@@ -1,15 +1,27 @@
-name: Core
+name: Core and app
 on:
   push:
     branches: [main]
   pull_request:
 permissions:
   contents: read
+concurrency:
+  group: boldshift-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   swift-core:
     runs-on: macos-15
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - run: swift --version
       - run: swift test
+      - run: python3 Scripts/test_design_lint.py
+      - run: python3 Scripts/design_lint.py
+  ios-app:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: xcodebuild -version
+      - run: xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
