@@ -123,6 +123,43 @@ final class AppModel {
         await apply { profile in profile.mutate(path) { $0.deferAttempt() } }
     }
 
+    func reflect(path: Path, id: Int, note: String) async -> Bool {
+        guard !busy, let store else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.transaction { profile in
+                try profile.mutate(path) { try $0.reflect(challengeID: id, note: note) }
+            }
+            launch = .ready(await store.snapshot())
+            return true
+        } catch JourneyError.reflectionTooLong {
+            message = "This reflection is too long. Shorten it and try again."
+        } catch {
+            message = "Your reflection could not be saved. Your previous progress is safe."
+        }
+        return false
+    }
+
+    func exportBackup() async throws -> Data {
+        guard let store, !busy else { throw JourneyError.unavailable }
+        return try await store.exportBackup()
+    }
+
+    func restoreBackup(_ data: Data) async -> Bool {
+        guard let store, !busy else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.restoreBackup(data)
+            launch = .ready(await store.snapshot())
+            return true
+        } catch {
+            message = "This backup could not be restored. Your previous progress is safe."
+            return false
+        }
+    }
+
     func rate(path: Path, id: Int, rating: DifficultyRating) async {
         await apply { profile in try profile.mutate(path) { try $0.rate(challengeID: id, rating: rating) } }
     }
