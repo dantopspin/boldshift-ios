@@ -428,6 +428,7 @@ private struct PersonalPracticeView: View {
                                 Button("Mark complete") {
                                     Task { await model.completePersonalPractice(id: item.id) }
                                 }
+                                .buttonStyle(.borderless)
                                 .frame(minHeight: Metrics.minTapTarget)
                             } else {
                                 Label("Completed", systemImage: "checkmark.circle")
@@ -436,6 +437,7 @@ private struct PersonalPracticeView: View {
                                 pendingDelete = item
                                 confirming = true
                             }
+                            .buttonStyle(.borderless)
                             .frame(minHeight: Metrics.minTapTarget)
                         }
                         .disabled(model.busy)

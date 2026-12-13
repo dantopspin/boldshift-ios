@@ -522,3 +522,30 @@ private func date(_ s: String) throws -> Date {
     #expect(decoded.skillCheckIns.isEmpty)
     try decoded.validate()
 }
+
+@Test func recoveryCopyDeletionCannotRemoveActiveProgressOrUnrelatedFiles() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial, curriculum: catalog)
+    let backup = try await store.exportBackup()
+    try Data("broken".utf8).write(to: url, options: .atomic)
+    let retained = try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: catalog)
+    let unrelated = folder.appendingPathComponent("unrelated.json")
+    try Data("keep".utf8).write(to: unrelated)
+    let reopened = try ProgressStore(url: url, curriculum: catalog)
+    let files = try await reopened.retainedRecoveryFiles()
+    let file = try #require(files.first)
+    #expect(files.count == 1)
+    #expect(file.byteCount == 6)
+    try await reopened.removeRetainedRecoveryFile(id: file.id)
+    #expect(!FileManager.default.fileExists(atPath: retained.path))
+    #expect(FileManager.default.fileExists(atPath: unrelated.path))
+    let persisted = try ProgressStore.validateBackup(Data(contentsOf: url), curriculum: catalog)
+    #expect(persisted == initial)
+    #expect(await reopened.snapshot() == initial)
+}

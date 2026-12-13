@@ -192,6 +192,18 @@ final class AppModel {
         return false
     }
 
+    func retainedRecoveryFiles() async throws -> [RetainedRecoveryFile] {
+        guard let store else { throw JourneyError.unavailable }
+        return try await store.retainedRecoveryFiles()
+    }
+
+    func removeRetainedRecoveryFile(id: UUID) async throws {
+        guard !busy, let store else { throw JourneyError.unavailable }
+        busy = true
+        defer { busy = false }
+        try await store.removeRetainedRecoveryFile(id: id)
+    }
+
     func exportBackup() async throws -> Data {
         guard let store, !busy else { throw JourneyError.unavailable }
         return try await store.exportBackup()

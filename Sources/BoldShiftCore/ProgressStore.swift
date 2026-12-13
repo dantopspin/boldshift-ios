@@ -1,5 +1,11 @@
 import Foundation
 
+public struct RetainedRecoveryFile: Identifiable, Equatable, Sendable {
+    public let id: UUID
+    public let byteCount: Int
+    public let modifiedAt: Date?
+}
+
 /// Single app-process writer. Do not use from a widget or extension until cross-process coordination exists.
 public actor ProgressStore {
     private enum RecoveryError: Error { case healthyPrimary }
@@ -80,10 +86,35 @@ public actor ProgressStore {
             // The bytes were readable but their structure or content is invalid.
         }
         let retained = url.deletingLastPathComponent()
-            .appendingPathComponent("progress-damaged-\(UUID().uuidString).json")
+            .appendingPathComponent(Self.retainedName(UUID()))
         try writeProtected(original, to: retained)
         try save(candidate, to: url)
         return retained
+    }
+
+    public func retainedRecoveryFiles() throws -> [RetainedRecoveryFile] {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
+        let files = try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(),
+                                                                includingPropertiesForKeys: Array(keys))
+        return try files.compactMap { file -> RetainedRecoveryFile? in
+            let name = file.lastPathComponent
+            guard name.hasPrefix("progress-damaged-"), name.hasSuffix(".json"),
+                  let id = UUID(uuidString: String(name.dropFirst("progress-damaged-".count).dropLast(5))),
+                  name == Self.retainedName(id) else { return nil }
+            let values = try file.resourceValues(forKeys: keys)
+            guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
+            return RetainedRecoveryFile(id: id, byteCount: values.fileSize ?? 0, modifiedAt: values.contentModificationDate)
+        }.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }
+    }
+
+    public func removeRetainedRecoveryFile(id: UUID) throws {
+        guard try retainedRecoveryFiles().contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        let file = url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id))
+        try FileManager.default.removeItem(at: file)
+    }
+
+    private static func retainedName(_ id: UUID) -> String {
+        "progress-damaged-\(id.uuidString).json"
     }
 
     private static func save(_ profile: Profile, to url: URL) throws {

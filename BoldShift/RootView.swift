@@ -236,6 +236,7 @@ struct MainView: View {
                     PrivacySettings()
                     Section("Your data") {
                         NavigationLink("Backup and restore") { BackupView(model: model) }
+                        NavigationLink("Recovery copies") { RecoveryCopiesView(model: model) }
                     }
                     Section("About") { Text("BoldShift is communication skills practice, not therapy.") }
                 }
@@ -415,6 +416,89 @@ private struct RecoveryView: View {
             Button("Cancel", role: .cancel) { candidate = nil }
         } message: {
             Text("This backup has \(completed) completed steps. The original unreadable file will be retained privately.")
+        }
+    }
+}
+
+private struct RecoveryCopiesView: View {
+    let model: AppModel
+    @State private var files: [RetainedRecoveryFile] = []
+    @State private var pending: RetainedRecoveryFile?
+    @State private var confirming = false
+    @State private var loading = true
+    @State private var failed = false
+
+    var body: some View {
+        List {
+            Section {
+                Text("Unreadable originals are retained during recovery. They may contain personal information. Removing a copy does not affect your current progress.")
+                    .font(Typography.body)
+            }
+            Section("Retained copies") {
+                if loading {
+                    ProgressView()
+                } else if failed {
+                    Text("Could not read recovery copies.")
+                    Button("Try again") { Task { await refresh() } }
+                } else if files.isEmpty {
+                    Text("No recovery copies are stored.")
+                } else {
+                    ForEach(files) { file in
+                        HStack {
+                            VStack(alignment: .leading, spacing: Metrics.small) {
+                                Text("Recovery copy")
+                                if let date = file.modifiedAt {
+                                    Text(date.formatted(date: .abbreviated, time: .shortened))
+                                        .font(Typography.caption)
+                                }
+                                Text(ByteCountFormatter.string(fromByteCount: Int64(file.byteCount), countStyle: .file))
+                                    .font(Typography.caption)
+                            }
+                            Spacer()
+                            Button(role: .destructive) {
+                                pending = file
+                                confirming = true
+                            } label: {
+                                Image(systemName: "trash")
+                                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                                    .accessibilityLabel("Delete recovery copy")
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(model.busy)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Recovery copies")
+        .task { await refresh() }
+        .confirmationDialog("Permanently delete this recovery copy?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Delete copy", role: .destructive) {
+                guard let id = pending?.id else { return }
+                pending = nil
+                Task {
+                    do {
+                        try await model.removeRetainedRecoveryFile(id: id)
+                        await refresh()
+                    } catch {
+                        model.message = "Could not delete the recovery copy."
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) { pending = nil }
+        } message: {
+            Text("Your active progress and other recovery copies will not be changed.")
+        }
+    }
+
+    private func refresh() async {
+        loading = true
+        defer { loading = false }
+        do {
+            files = try await model.retainedRecoveryFiles()
+            failed = false
+        } catch {
+            failed = true
         }
     }
 }
