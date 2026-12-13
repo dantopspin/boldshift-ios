@@ -1,0 +1,113 @@
+import SwiftUI
+import Observation
+import LocalAuthentication
+
+@MainActor @Observable
+final class PrivacyLock {
+    private static let key = "privacy.deviceAuthenticationEnabled"
+    private(set) var session = PrivacySession(enabled: UserDefaults.standard.bool(forKey: key))
+    private(set) var error: String?
+    @ObservationIgnored private var context: LAContext?
+
+    var enabled: Bool { session.enabled }
+    var authenticating: Bool {
+        if case .authenticating = session.phase { return true }
+        return false
+    }
+
+    func authenticate(_ intent: PrivacySession.Intent) async {
+        guard let token = session.begin(intent) else { return }
+        error = nil
+        let auth = LAContext()
+        context = auth
+        var reason: NSError?
+        guard auth.canEvaluatePolicy(.deviceOwnerAuthentication, error: &reason) else {
+            if session.resolve(token: token, success: false) {
+                error = "Set up a device passcode or biometrics in Settings to use app lock."
+            }
+            context = nil
+            return
+        }
+        let success: Bool
+        do {
+            success = try await auth.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Protect your private BoldShift progress.")
+        } catch {
+            success = false
+        }
+        guard session.resolve(token: token, success: success && !Task.isCancelled) else { return }
+        context = nil
+        UserDefaults.standard.set(session.enabled, forKey: Self.key)
+        if !success { error = "Authentication did not complete. You can try again." }
+    }
+
+    func background() {
+        session.background()
+        context?.invalidate()
+        context = nil
+        error = nil
+    }
+}
+
+struct PrivacyGate: View {
+    let model: AppModel
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var privacy = PrivacyLock()
+
+    var body: some View {
+        Group {
+            if privacy.enabled && (!privacy.session.allowsContent || scenePhase != .active) {
+                cover
+            } else {
+                RootView(model: model)
+            }
+        }
+        .environment(privacy)
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background { privacy.background() }
+        }
+    }
+
+    private var cover: some View {
+        VStack(spacing: Metrics.large) {
+            Image(systemName: "lock.shield")
+                .font(Typography.display)
+                .accessibilityHidden(true)
+            Text("BoldShift").font(Typography.display)
+            if scenePhase == .active {
+                Text("Your progress is private.").font(Typography.body)
+                PrimaryButton(title: privacy.authenticating ? "Authenticating" : "Unlock", path: .social) {
+                    Task { await privacy.authenticate(.unlock) }
+                }
+                .disabled(privacy.authenticating)
+                if let error = privacy.error {
+                    Text(error).font(Typography.caption).multilineTextAlignment(.center)
+                }
+            }
+        }
+        .padding(Metrics.pageInset)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+    }
+}
+
+struct PrivacySettings: View {
+    @Environment(PrivacyLock.self) private var privacy
+
+    var body: some View {
+        Section("Privacy") {
+            Button(privacy.enabled ? "Turn off app lock" : "Protect with device authentication") {
+                Task { await privacy.authenticate(privacy.enabled ? .disable : .enable) }
+            }
+            .frame(minHeight: Metrics.minTapTarget)
+            .disabled(privacy.authenticating)
+            Text(privacy.enabled
+                 ? "App lock is on. Use Face ID, Touch ID or your device passcode when returning to BoldShift."
+                 : "Require device authentication when opening BoldShift or returning from the background.")
+                .font(Typography.caption)
+            if let error = privacy.error {
+                Text(error).font(Typography.caption)
+            }
+        }
+    }
+}

@@ -239,6 +239,7 @@ struct MainView: View {
                         Toggle("Haptics", isOn: $hapticsEnabled)
                         Text("Daily boundary: \(profile.timezoneID)")
                     }
+                    PrivacySettings()
                     Section("Your data") {
                         NavigationLink("Backup and restore") { BackupView(model: model) }
                     }

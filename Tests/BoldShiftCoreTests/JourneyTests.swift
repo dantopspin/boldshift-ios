@@ -386,3 +386,35 @@ private func date(_ s: String) throws -> Date {
         }
     }
 }
+
+@Test func privacySessionLocksAndRejectsStaleAuthentication() throws {
+    var session = PrivacySession(enabled: true)
+    #expect(!session.allowsContent)
+    let token = try #require(session.begin(.unlock))
+    #expect(session.begin(.unlock) == nil)
+    session.background()
+    #expect(!session.resolve(token: token, success: true))
+    #expect(!session.allowsContent)
+    let retry = try #require(session.begin(.unlock))
+    #expect(session.resolve(token: retry, success: true))
+    #expect(session.allowsContent)
+    let disable = try #require(session.begin(.disable))
+    session.background()
+    #expect(!session.resolve(token: disable, success: true))
+    #expect(session.enabled)
+    #expect(!session.allowsContent)
+}
+@Test func privacyPreferenceChangesOnlyAfterSuccessfulAuthentication() throws {
+    var session = PrivacySession(enabled: false)
+    let token = try #require(session.begin(.enable))
+    #expect(session.resolve(token: token, success: false))
+    #expect(!session.enabled)
+    let retry = try #require(session.begin(.enable))
+    #expect(session.resolve(token: retry, success: true))
+    #expect(session.enabled)
+    #expect(session.allowsContent)
+    let disable = try #require(session.begin(.disable))
+    #expect(session.resolve(token: disable, success: true))
+    #expect(!session.enabled)
+    #expect(session.allowsContent)
+}
