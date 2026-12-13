@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct PracticeView: View {
+    let model: AppModel
+    let profile: Profile
     let preferred: PracticeSituation?
     @State private var selected: PracticeSituation?
     @State private var rehearsalStep: RehearsalStep = .prepare
@@ -11,6 +13,13 @@ struct PracticeView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Your practice") {
+                    NavigationLink("Personal exercises") {
+                        PersonalPracticeView(model: model)
+                    }
+                    Text("Create small, safe exercises that fit your own circumstances. These do not affect your climb.")
+                        .font(Typography.caption)
+                }
                 Section("Prepare for a real situation") {
                     ForEach(ordered, id: \.self) { item in
                         Button(item.title) { selected = item; rehearsalStep = .prepare }
@@ -139,6 +148,13 @@ struct GrowthView: View {
                 }
                 Section("Milestones") {
                     MilestoneSummary(profile: profile)
+                }
+                Section("Skill check-in") {
+                    NavigationLink("How does this skill feel?") {
+                        SkillCheckInView(model: model)
+                    }
+                    Text("Optional self-report, not a confidence score. Check in at your own pace.")
+                        .font(Typography.caption)
                 }
                 Section("Journal") {
                     Picker("Path", selection: $pathFilter) {
@@ -358,5 +374,171 @@ private struct PracticeCalendar: View {
         let date = formatter.string(from: calendarDate(day))
         let status = day.completed ? "Practice completed" : "No completed step"
         return day.ordinal == today ? "Today, \(date), \(status)" : "\(date), \(status)"
+    }
+}
+
+private struct PersonalPracticeView: View {
+    let model: AppModel
+    @State private var title = ""
+    @State private var pendingDelete: PersonalPractice?
+    @State private var confirming = false
+    private var profile: Profile? {
+        if case .ready(let profile) = model.launch { return profile }
+        return nil
+    }
+    var body: some View {
+        List {
+            if let profile {
+                Section("New exercise · " + profile.selectedPath.title) {
+                    TextField("A small action to practice", text: $title, axis: .vertical)
+                    Text("Choose an appropriate, low-stakes action. You can stop or change your mind at any time.")
+                        .font(Typography.caption)
+                    Button("Save exercise") {
+                        let text = title
+                        Task {
+                            if await model.addPersonalPractice(path: profile.selectedPath, title: text), title == text {
+                                title = ""
+                            }
+                        }
+                    }
+                    .disabled(model.busy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.utf8.count > 512)
+                    .frame(minHeight: Metrics.minTapTarget)
+                }
+                Section("Saved exercises") {
+                    if profile.personalPractices.isEmpty {
+                        Text("No personal exercises yet.").foregroundStyle(Palette.inkSecondary)
+                    }
+                    ForEach(profile.personalPractices.reversed()) { item in
+                        VStack(alignment: .leading, spacing: Metrics.small) {
+                            Text(item.title).font(Typography.cardTitle)
+                            Text(item.path.title).font(Typography.caption)
+                            if item.completedDay == nil {
+                                Button("Mark complete") {
+                                    Task { await model.completePersonalPractice(id: item.id) }
+                                }
+                                .frame(minHeight: Metrics.minTapTarget)
+                            } else {
+                                Label("Completed", systemImage: "checkmark.circle")
+                            }
+                            Button("Remove exercise", role: .destructive) {
+                                pendingDelete = item
+                                confirming = true
+                            }
+                            .frame(minHeight: Metrics.minTapTarget)
+                        }
+                        .disabled(model.busy)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Personal exercises")
+        .confirmationDialog("Remove this exercise?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let id = pendingDelete?.id {
+                    Task { await model.removePersonalPractice(id: id) }
+                }
+                pendingDelete = nil
+            }
+            Button("Cancel", role: .cancel) { pendingDelete = nil }
+        }
+    }
+}
+
+private extension SkillEase {
+    var title: String {
+        switch self {
+        case .difficult: "Difficult right now"
+        case .manageable: "Manageable"
+        case .comfortable: "Comfortable"
+        }
+    }
+}
+
+private struct SkillCheckInView: View {
+    let model: AppModel
+    @State private var ease: SkillEase?
+    @State private var deleting: SkillCheckIn?
+    @State private var confirming = false
+    private var profile: Profile? {
+        if case .ready(let profile) = model.launch { return profile }
+        return nil
+    }
+
+    var body: some View {
+        List {
+            if let profile {
+                Section(profile.selectedPath.title) {
+                    Text("How does practicing this skill feel right now?")
+                    Picker("Your experience", selection: $ease) {
+                        Text("Choose if you want").tag(nil as SkillEase?)
+                        ForEach(SkillEase.allCases, id: \.self) { item in
+                            Text(item.title).tag(Optional(item))
+                        }
+                    }
+                    Button("Save check-in") {
+                        guard let selected = ease else { return }
+                        Task {
+                            if await model.recordSkillCheckIn(path: profile.selectedPath, ease: selected) {
+                                ease = nil
+                            }
+                        }
+                    }
+                    .disabled(ease == nil || model.busy || !canRecord(profile))
+                    .frame(minHeight: Metrics.minTapTarget)
+                    Text(canRecord(profile) ? "You can edit today's answer or return after seven days. No right or wrong answer."
+                         : "You can record another check-in seven days after the last one.")
+                        .font(Typography.caption)
+                }
+                Section("Your previous answers") {
+                    let records = profile.skillCheckIns.filter { $0.path == profile.selectedPath }.sorted { $0.day > $1.day }
+                    if records.isEmpty {
+                        Text("No check-ins yet.").foregroundStyle(Palette.inkSecondary)
+                    }
+                    ForEach(records) { item in
+                        HStack {
+                            VStack(alignment: .leading, spacing: Metrics.small) {
+                                Text(item.ease.title)
+                                Text(dayTitle(item.day)).font(Typography.caption)
+                            }
+                            Spacer()
+                            Button(role: .destructive) {
+                                deleting = item
+                                confirming = true
+                            } label: {
+                                Image(systemName: "trash")
+                                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                                    .accessibilityLabel("Remove check-in")
+                            }
+                            .buttonStyle(.borderless)
+                            .disabled(model.busy)
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Skill check-in")
+        .confirmationDialog("Remove this check-in?", isPresented: $confirming, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let id = deleting?.id {
+                    Task { await model.removeSkillCheckIn(id: id) }
+                }
+                deleting = nil
+            }
+            Button("Cancel", role: .cancel) { deleting = nil }
+        }
+    }
+
+    private func canRecord(_ profile: Profile) -> Bool {
+        guard let day = model.day(for: profile) else { return false }
+        guard let last = profile.skillCheckIns.filter({ $0.path == profile.selectedPath }).map(\.day).max() else { return true }
+        return day == last || day - last >= 7
+    }
+
+    private func dayTitle(_ day: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.dateStyle = .medium
+        return formatter.string(from: Date(timeIntervalSince1970: Double(day) * 86_400))
     }
 }

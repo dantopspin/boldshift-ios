@@ -14,7 +14,7 @@ public enum StartingPreference: String, CaseIterable, Codable, Sendable { case g
 public enum JourneyError: Error, Equatable, Sendable {
     case invalidTimezone, invalidDate, unavailable, alreadyCompletedToday
     case finished, invalidCompletion, invalidState, unsupportedVersion
-    case locked, missingVariant, reflectionTooLong
+    case locked, missingVariant, reflectionTooLong, invalidPractice, practiceLimit, checkInTooSoon
 }
 
 public struct Challenge: Codable, Equatable, Sendable {
@@ -241,12 +241,83 @@ public struct PathProgress: Codable, Equatable, Sendable {
     }
 }
 
+/// Optional exercises do not alter journey completion, XP, or streaks.
+public struct PersonalPractice: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let path: Path
+    public let title: String
+    public let createdDay: Int
+    public var completedDay: Int?
+}
+
+/// Self-reported ease of a specific skill; not a clinical measure or a score.
+public enum SkillEase: String, Codable, CaseIterable, Sendable {
+    case difficult, manageable, comfortable
+}
+public struct SkillCheckIn: Codable, Equatable, Identifiable, Sendable {
+    public let id: UUID
+    public let path: Path
+    public let day: Int
+    public let ease: SkillEase
+}
+
 public struct Profile: Codable, Equatable, Sendable {
     public let timezoneID: String
     public var selectedPath: Path
     public var preference: StartingPreference
     public var preferredSituation: PracticeSituation?
     public private(set) var paths: [Path: PathProgress]
+    private var personalPracticeRecords: [PersonalPractice]?
+    private var skillCheckInRecords: [SkillCheckIn]?
+    public var personalPractices: [PersonalPractice] { personalPracticeRecords ?? [] }
+    public var skillCheckIns: [SkillCheckIn] { skillCheckInRecords ?? [] }
+
+    public mutating func addPersonalPractice(path: Path, title: String, today: Int, id: UUID = UUID()) throws {
+        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.utf8.count <= 512, (-3_000_000...3_000_000).contains(today),
+              !personalPractices.contains(where: { $0.id == id }) else { throw JourneyError.invalidPractice }
+        guard personalPractices.count < 100 else { throw JourneyError.practiceLimit }
+        personalPracticeRecords = personalPractices + [
+            PersonalPractice(id: id, path: path, title: clean, createdDay: today, completedDay: nil)
+        ]
+    }
+    @discardableResult
+    public mutating func completePersonalPractice(id: UUID, today: Int) throws -> Bool {
+        var records = personalPractices
+        guard let index = records.firstIndex(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        guard records[index].completedDay == nil else { return false }
+        guard today >= records[index].createdDay, (-3_000_000...3_000_000).contains(today) else {
+            throw JourneyError.invalidDate
+        }
+        records[index].completedDay = today
+        personalPracticeRecords = records
+        return true
+    }
+    public mutating func removePersonalPractice(id: UUID) throws {
+        guard personalPractices.contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        personalPracticeRecords = personalPractices.filter { $0.id != id }
+    }
+
+    public mutating func recordSkillCheckIn(path: Path, ease: SkillEase, today: Int, id: UUID = UUID()) throws {
+        guard (-3_000_000...3_000_000).contains(today) else { throw JourneyError.invalidDate }
+        var records = skillCheckIns
+        if let latest = records.filter({ $0.path == path }).max(by: { $0.day < $1.day }) {
+            if latest.day == today {
+                guard let index = records.firstIndex(where: { $0.id == latest.id }) else { throw JourneyError.invalidState }
+                records[index] = SkillCheckIn(id: latest.id, path: path, day: today, ease: ease)
+                skillCheckInRecords = records
+                return
+            }
+            guard today - latest.day >= 7 else { throw JourneyError.checkInTooSoon }
+        }
+        guard records.count < 600, !records.contains(where: { $0.id == id }) else { throw JourneyError.practiceLimit }
+        records.append(SkillCheckIn(id: id, path: path, day: today, ease: ease))
+        skillCheckInRecords = records
+    }
+    public mutating func removeSkillCheckIn(id: UUID) throws {
+        guard skillCheckIns.contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        skillCheckInRecords = skillCheckIns.filter { $0.id != id }
+    }
     public init(timezoneID: String, selectedPath: Path, preference: StartingPreference, preferredSituation: PracticeSituation? = nil) throws {
         _ = try DayPolicy(timezoneID: timezoneID)
         self.timezoneID = timezoneID
@@ -263,7 +334,21 @@ public struct Profile: Codable, Equatable, Sendable {
     }
     func validate() throws {
         _ = try DayPolicy(timezoneID: timezoneID)
-        guard Set(paths.keys) == Set(Path.allCases) else { throw JourneyError.invalidState }
+        guard Set(paths.keys) == Set(Path.allCases),
+              personalPractices.count <= 100, Set(personalPractices.map(\.id)).count == personalPractices.count,
+              personalPractices.allSatisfy({ item in
+                  !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+                  item.title.utf8.count <= 512 && (-3_000_000...3_000_000).contains(item.createdDay) &&
+                  (item.completedDay.map { $0 >= item.createdDay && (-3_000_000...3_000_000).contains($0) } ?? true)
+              }), skillCheckIns.count <= 600, Set(skillCheckIns.map(\.id)).count == skillCheckIns.count,
+              skillCheckIns.allSatisfy({ (-3_000_000...3_000_000).contains($0.day) })
+        else { throw JourneyError.invalidState }
+        for path in Path.allCases {
+            let days = skillCheckIns.filter { $0.path == path }.map(\.day).sorted()
+            guard zip(days, days.dropFirst()).allSatisfy({ $0.1 - $0.0 >= 7 }) else {
+                throw JourneyError.invalidState
+            }
+        }
         for (path, progress) in paths {
             guard path == progress.path else { throw JourneyError.invalidState }
             try progress.validate()

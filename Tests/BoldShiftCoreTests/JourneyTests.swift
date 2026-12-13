@@ -475,3 +475,50 @@ private func date(_ s: String) throws -> Date {
     #expect(try Data(contentsOf: url) == future)
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
 }
+
+@Test func personalPracticeDoesNotAffectJourneyAndIsIdempotent() throws {
+    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let id = UUID()
+    let before = p.paths
+    try p.addPersonalPractice(path: .social, title: " Ask a question ", today: 5, id: id)
+    #expect(p.personalPractices.first?.title == "Ask a question")
+    #expect(throws: JourneyError.invalidPractice) { try p.addPersonalPractice(path: .social, title: "duplicate", today: 5, id: id) }
+    #expect(throws: JourneyError.invalidDate) { try p.completePersonalPractice(id: id, today: 4) }
+    let first = try p.completePersonalPractice(id: id, today: 5)
+    let duplicate = try p.completePersonalPractice(id: id, today: 6)
+    #expect(first)
+    #expect(!duplicate)
+    #expect(p.personalPractices.first?.completedDay == 5)
+    #expect(p.paths == before)
+    try p.validate()
+    let restored = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p))
+    #expect(restored == p)
+    try p.removePersonalPractice(id: id)
+    #expect(p.personalPractices.isEmpty)
+}
+@Test func skillCheckInsAreOptionalPathSpecificAndWeekly() throws {
+    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let before = p.paths
+    let id = UUID()
+    try p.recordSkillCheckIn(path: .social, ease: .difficult, today: 10, id: id)
+    try p.recordSkillCheckIn(path: .social, ease: .manageable, today: 10)
+    #expect(p.skillCheckIns.count == 1)
+    #expect(p.skillCheckIns.first?.id == id)
+    #expect(p.skillCheckIns.first?.ease == .manageable)
+    #expect(throws: JourneyError.checkInTooSoon) { try p.recordSkillCheckIn(path: .social, ease: .comfortable, today: 16) }
+    try p.recordSkillCheckIn(path: .speaking, ease: .comfortable, today: 11)
+    try p.recordSkillCheckIn(path: .social, ease: .comfortable, today: 17)
+    #expect(p.skillCheckIns.count == 3)
+    #expect(p.paths == before)
+    try p.validate()
+    try p.removeSkillCheckIn(id: id)
+    #expect(p.skillCheckIns.count == 2)
+}
+@Test func legacyProfileWithoutPracticeAndCheckInsDecodes() throws {
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let data = try JSONEncoder().encode(initial)
+    let decoded = try JSONDecoder().decode(Profile.self, from: data)
+    #expect(decoded.personalPractices.isEmpty)
+    #expect(decoded.skillCheckIns.isEmpty)
+    try decoded.validate()
+}

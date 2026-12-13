@@ -204,7 +204,7 @@ struct MainView: View {
                 ClimbView(model: model, profile: profile)
             }
             Tab("Practice", systemImage: "bolt", value: MainTab.practice) {
-                PracticeView(preferred: profile.preferredSituation)
+                PracticeView(model: model, profile: profile, preferred: profile.preferredSituation)
             }
             Tab("Growth", systemImage: "chart.bar", value: MainTab.growth) {
                 GrowthView(model: model, profile: profile)

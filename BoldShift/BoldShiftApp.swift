@@ -99,22 +99,54 @@ final class AppModel {
         return list[index]
     }
 
-    private func apply(_ change: @escaping @Sendable (inout Profile) throws -> Void) async {
-        guard !busy, let store else { return }
+    @discardableResult
+    private func apply(_ change: @escaping @Sendable (inout Profile) throws -> Void) async -> Bool {
+        guard !busy, let store else { return false }
         busy = true
         defer { busy = false }
         do {
             try await store.transaction(change)
             launch = .ready(await store.snapshot())
+            return true
         } catch JourneyError.alreadyCompletedToday {
             message = "You have already completed a step today."
         } catch JourneyError.invalidCompletion {
             message = "This attempt is no longer current. Choose a version and start again."
         } catch JourneyError.locked {
             message = "You have completed the free journey steps."
+        } catch JourneyError.checkInTooSoon {
+            message = "You can check in again seven days after your last check-in."
+        } catch JourneyError.practiceLimit {
+            message = "Your saved practice history is full. Remove an entry before adding another."
         } catch {
             message = "Your change could not be saved. Your previous progress is safe."
         }
+        return false
+    }
+
+    func addPersonalPractice(path: Path, title: String) async -> Bool {
+        await apply { profile in
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.addPersonalPractice(path: path, title: title, today: day)
+        }
+    }
+    func completePersonalPractice(id: UUID) async {
+        await apply { profile in
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.completePersonalPractice(id: id, today: day)
+        }
+    }
+    func removePersonalPractice(id: UUID) async {
+        await apply { try $0.removePersonalPractice(id: id) }
+    }
+    func recordSkillCheckIn(path: Path, ease: SkillEase) async -> Bool {
+        await apply { profile in
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.recordSkillCheckIn(path: path, ease: ease, today: day)
+        }
+    }
+    func removeSkillCheckIn(id: UUID) async {
+        await apply { try $0.removeSkillCheckIn(id: id) }
     }
 
     func select(_ path: Path) async {
