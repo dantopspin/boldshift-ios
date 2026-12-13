@@ -42,6 +42,10 @@ The code has no licence file. It comes from your Kavsoft access, so keep it in t
 | **FWTransition** | Flip a badge to see how it was earned | Badges tab (phase 8), if badges get a detail view |
 | **ATPicker** | Appearance picker (light / dark / system) | When dark mode ships |
 | **LoopingCards** (iOS 16+ and iOS 18 versions) | Swipeable looping card stack | A gallery of earned camp posters on the Badges tab, if that's how Badges ends up designed (use the iOS 18 version, which uses `Group(subviews:)`) |
+| **AMPlayer** | Mini-player pattern: while a timed challenge runs, the today bar becomes a mini timer that expands to a full-screen timer, alongside the Live Activity | Phase 4, if the challenge timer stays in-app |
+| **TelegramHeader** | You tab: a big Pip and your stats that shrink into a compact header as you scroll | You tab (phase 8), once mocked |
+| **MailSwipeActions** | Swipe actions on journal cards, only if the Journal is a custom card layout. With a `List`, use the system `swipeActions` instead. | Journal (phase 8) |
+| **StickyHeaderList** | Sticky month headers, only for a custom Journal layout. With a `List`, use the system's sticky `Section` headers instead. | Journal (phase 8) |
 | **VersionAppCheck** | Looks up the App Store version and prompts to update | Only if a release ever needs users off an old version (for example a data migration). Not in v1: the App Store updates apps automatically. |
 
 ## Not used (and why)
@@ -55,8 +59,8 @@ The code has no licence file. It comes from your Kavsoft access, so keep it in t
 | GlassMenuEffect, GlassMorhpingEffects, CustomMenu, ToolBarCustomizations | Glass experiments and menus with no matching surface. The view toggle and sheets cover our glass. |
 | MView | Morph between two views with blur. Pip's expressions will be animated in Rive, and the other transitions are covered by `Motion`. |
 | AlertDrawer, SheetInteraction | CDialog and SystemTray already cover confirmations and small sheets. |
-| AMPlayer, AppleTVCarouselView, AppleStoreTabScroll, BooksHeroEffect, PhotosTransition, Map_Carousel, ImageColorBackground, CPPicker, TFPhotoPicker | Media, store, map and photo-gallery patterns BoldShift doesn't have. The journal photo uses the system `PhotosPicker`. |
-| MailSwipeActions, ReorderableAPI, Sortable Grid, StickyHeaderList, CustomScrollInteraction, TelegramHeader | List and grid behaviours the system already provides (`swipeActions`, sticky `Section` headers), or layouts with no screen in the app. |
+| AppleTVCarouselView, AppleStoreTabScroll, BooksHeroEffect, PhotosTransition, Map_Carousel, ImageColorBackground, CPPicker, TFPhotoPicker | Media, store, map and photo-gallery patterns BoldShift doesn't have. The journal photo uses the system `PhotosPicker`. |
+| ReorderableAPI, Sortable Grid, CustomScrollInteraction | Reordering, grids and scroll behaviours with no screen in the app. |
 | AnimatedKeyPad | Number entry keypad; BoldShift has no number input. Changing numbers use `.numericText()`. |
 | CustomGlassTabBar | A `UISegmentedControl`-based glass tab bar. Same reason as the other custom tab bars. |
 | PayWall-StoreKit | Built on `SubscriptionStoreView`, which can only sell subscriptions. BoldShift's paywall (Q4) sells the weekly plan **and** the Lifetime non-consumable on one screen, so it is a custom StoreKit 2 view; Money App's `PurchaseManager` is the closer model. |
