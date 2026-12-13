@@ -15,7 +15,7 @@ final class PurchaseManager {
 
     var hasPro: Bool { grants.contains { $0.allowsAccess(at: .now) } }
 
-    private static func grant(_ transaction: Transaction) -> ProGrant? {
+    private static func grant(_ transaction: StoreKit.Transaction) -> ProGrant? {
         guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
         switch (product, transaction.productType) {
         case (.monthly, .autoRenewable), (.lifetime, .nonConsumable): break
@@ -28,7 +28,7 @@ final class PurchaseManager {
     /// No cached UserDefaults entitlement, and never trust a UI unlock flag.
     func verifiedGrants() async -> [ProGrant] {
         var result: [ProGrant] = []
-        for await value in Transaction.currentEntitlements {
+        for await value in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = value,
                   let grant = Self.grant(transaction) else { continue }
             result.append(grant)
@@ -48,7 +48,7 @@ final class PurchaseManager {
     func monitor() async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { [weak self] in await self?.refresh() }
-            for await update in Transaction.updates {
+            for await update in StoreKit.Transaction.updates {
                 guard !Task.isCancelled else { break }
                 if case .verified(let transaction) = update,
                    Self.grant(transaction) != nil {

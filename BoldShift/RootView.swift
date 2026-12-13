@@ -196,6 +196,7 @@ struct MainView: View {
     let model: AppModel
     let profile: Profile
     @State private var tab: MainTab = .climb
+    @State private var showingPro = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 
     var body: some View {
@@ -230,7 +231,8 @@ struct MainView: View {
                         }
                     }
                     Section("BoldShift Pro") {
-                        NavigationLink("Plans and purchases") { ProView(purchases: model.purchases, path: profile.selectedPath) }
+                        Button("Plans and purchases") { showingPro = true }
+                            .frame(minHeight: Metrics.minTapTarget)
                     }
                     Section("Preferences") {
                         Toggle("Haptics", isOn: $hapticsEnabled)
@@ -250,6 +252,7 @@ struct MainView: View {
         }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
+        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath) }
     }
 }
 
