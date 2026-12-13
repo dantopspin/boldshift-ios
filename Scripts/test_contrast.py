@@ -1,0 +1,38 @@
+#!/usr/bin/env python3
+"""Check contrast on the actual Swift palette tokens, not separate fixtures."""
+import re
+import unittest
+from pathlib import Path
+
+SOURCE = (Path(__file__).resolve().parents[1] / "BoldShift/DesignSystem/Palette.swift").read_text()
+def color(name):
+    match = re.search(r"static let " + name + r" = color\(0x([A-Fa-f0-9]{6})\)", SOURCE)
+    if not match:
+        raise AssertionError(f"Missing palette token: {name}")
+    return int(match[1], 16)
+def paths(function):
+    body = SOURCE.split(f"static func {function}(for path: Path) -> Color", 1)[1].split("    }\n", 1)[0]
+    return {key: int(value, 16) for key, value in re.findall(r"case \.(\w+): color\(0x([0-9A-Fa-f]{6})\)", body)}
+def lum(rgb):
+    channels = [(rgb >> shift & 255) / 255 for shift in (16, 8, 0)]
+    linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+    return sum(a*b for a,b in zip(linear, (.2126, .7152, .0722)))
+def contrast(a, b):
+    x, y = sorted([lum(a), lum(b)])
+    return (y + .05) / (x + .05)
+class ContrastTests(unittest.TestCase):
+    def test_text_surfaces(self):
+        for fg in ("ink", "inkSecondary"):
+            for bg in ("card", "ground", "cardMuted"):
+                self.assertGreaterEqual(contrast(color(fg), color(bg)), 4.5, (fg, bg))
+    def test_path_action(self):
+        actions = paths("action")
+        self.assertEqual(set(actions), {"social", "speaking", "assertiveness"})
+        for key, value in actions.items():
+            self.assertGreaterEqual(contrast(value, color("onAction")), 4.5, key)
+    def test_semantic_colors(self):
+        self.assertGreaterEqual(contrast(color("onGold"), color("gold")), 4.5)
+        self.assertGreaterEqual(contrast(color("goldText"), color("goldTint")), 4.5)
+        self.assertGreaterEqual(contrast(color("emberText"), color("card")), 4.5)
+if __name__ == "__main__":
+    unittest.main()
