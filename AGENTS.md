@@ -20,7 +20,7 @@ Read BUILD_PLAN.md, DESIGN.md and this file first. These rules apply to all agen
 - Keep purchase, restore, entitlement, persistence and deletion boundaries isolated; no cosmetic PR may alter them silently. Add regression coverage whenever changing these areas. No product price hardcoding in released UI. No paywall blocking access to personal history.
 - Do not request notification, mic, photos, biometric or other permissions until a real user-initiated feature requires them. On-device speech must be explicitly enforced; no network fallback disguised as local.
 - No credentials or real personal fixtures. No logging sensitive content. Keep third-party references and test fixtures out of the release bundle.
-- Run swift test, python3 Scripts/design_lint.py and the simulator build before review. CI green on final head, no warnings introduced; report any unverified checks. UI PRs require default, AX3/AX5, Reduce Motion screenshots and device checks before release. Do not claim simulator testing from CI build alone.
+- During early prototyping, batch coherent changes and avoid redundant CI reruns or waiting on every intermediate commit (owner decision 2026-12-14). Preserve the existing automatic checks. Run swift test, python3 Scripts/design_lint.py and the simulator build at integration/release gates; final review/merge requires green CI, no new warnings, and disclosure of unverified checks. UI PRs require default, AX3/AX5, Reduce Motion screenshots and device checks before release. Do not claim simulator testing from CI build alone.
 - Keep changes in small reviewable commits; no force push or merge with failed checks. Owner authorization required for production releases, destructive actions or repository visibility changes.
 
 ## Before adding a feature

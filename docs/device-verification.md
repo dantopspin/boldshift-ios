@@ -7,3 +7,5 @@ CI builds and SwiftPM tests do not establish interactive or device behavior. Bef
 - Recovery: use disposable fixtures only. Verify healthy file, corrupt file, unknown future version, invalid backup, protected file inaccessible while device locked, interrupted write, explicit confirmation, and retention of exact original bytes. Retained damaged files may contain sensitive information; a user-visible management/deletion flow is required before release. Export is unencrypted.
 - No device authentication permission at first launch; only via opt-in. Backup cannot change lock setting.
 - Do not infer release readiness from CI alone.
+
+- Brand typography: verify registered PostScript names and variable weights on iOS 18/current SDK, AX1–AX5, fallback when a font is unavailable, and glyph coverage in future localized languages. Posters: verify 1080×1920 export, image share sheet, no path or notes in artwork, and privacy gate behavior during sharing.

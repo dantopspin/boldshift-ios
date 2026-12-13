@@ -87,7 +87,7 @@ struct OnboardingView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.large) {
-                Text("BoldShift").font(Typography.cardTitle)
+                Text("BoldShift").typography(.cardTitle)
                 ProgressView(value: Double(step.rawValue + 1), total: 3)
                 question
                 PrimaryButton(title: step == .difficulty ? "Start my climb" : "Continue", path: path, action: advance)
@@ -95,7 +95,7 @@ struct OnboardingView: View {
                     Button("Back") { step = step == .difficulty ? .situation : .goal }
                         .frame(minHeight: Metrics.minTapTarget)
                 }
-                Text("BoldShift is skills practice, not therapy.").font(Typography.caption)
+                Text("BoldShift is skills practice, not therapy.").typography(.caption)
                     .foregroundStyle(Palette.inkSecondary)
             }
             .padding(Metrics.pageInset)
@@ -116,11 +116,11 @@ struct OnboardingView: View {
 
     private var goalQuestion: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("Confidence is a skill. Train it.").font(Typography.display)
-            Text("Choose the skill you want to practice. Small real-world steps, at your pace.").font(Typography.body)
+            Text("Confidence is a skill. Train it.").typography(.display)
+            Text("Choose the skill you want to practice. Small real-world steps, at your pace.").typography(.body)
             ForEach(Path.allCases, id: \.self) { item in
                 option(item.title, selected: path == item) { path = item }
-                Text(item.summary).font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+                Text(item.summary).typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
             PathPreview(path: path, curriculum: model.curriculum)
         }
@@ -128,7 +128,7 @@ struct OnboardingView: View {
 
     private var situationQuestion: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("Which situation is difficult?").font(Typography.display)
+            Text("Which situation is difficult?").typography(.display)
             ForEach(PracticeSituation.allCases, id: \.self) { item in
                 option(item.title, selected: situation == item) { situation = item }
             }
@@ -138,7 +138,7 @@ struct OnboardingView: View {
 
     private var difficultyQuestion: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("How should your first steps feel?").font(Typography.display)
+            Text("How should your first steps feel?").typography(.display)
             ForEach(StartingPreference.allCases, id: \.self) { item in
                 option(item.title, selected: preference == item) { preference = item }
             }
@@ -157,7 +157,7 @@ struct OnboardingView: View {
     private func option(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
-                Text(title).font(Typography.body)
+                Text(title).typography(.body)
                 Spacer()
                 Image(systemName: selected ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
             }
@@ -179,7 +179,7 @@ struct PrimaryButton: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(Typography.button)
+                .typography(.button)
                 .multilineTextAlignment(.center)
                 .padding(Metrics.medium)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
@@ -280,7 +280,7 @@ private struct BackupView: View {
         Form {
             Section("Export") {
                 Text("Backups include your progress and personal reflections. Exported files are not encrypted by BoldShift. Keep them somewhere private.")
-                    .font(Typography.body)
+                    .typography(.body)
                 Button("Export backup") {
                     flow = .preparing
                     Task {
@@ -296,11 +296,11 @@ private struct BackupView: View {
             }
             Section("Restore") {
                 Text("Restoring replaces current progress. Export a copy first if you want to keep it.")
-                    .font(Typography.body)
+                    .typography(.body)
                 Button("Choose backup file") { flow = .importing }
                     .frame(minHeight: Metrics.minTapTarget)
             }
-            if let status { Text(status).font(Typography.caption) }
+            if let status { Text(status).typography(.caption) }
         }
         .disabled(flow != .idle || model.busy)
         .navigationTitle("Backup and restore")
@@ -353,13 +353,13 @@ private struct PathPreview: View {
     let curriculum: Curriculum?
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("Your first steps").font(Typography.cardTitle)
+            Text("Your first steps").typography(.cardTitle)
             ForEach(Array((curriculum?.ordered(path) ?? []).prefix(3)), id: \.id) { item in
                 Label(item.title, systemImage: "circle")
-                    .font(Typography.body)
+                    .typography(.body)
             }
             Text("60 steps · 8 camps · 1 summit. Go at your own pace; seven steps are free.")
-                .font(Typography.caption)
+                .typography(.caption)
                 .foregroundStyle(Palette.inkSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -378,7 +378,7 @@ private struct RecoveryView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.large) {
                 Label("Unable to open progress", systemImage: "exclamationmark.triangle")
-                    .font(Typography.title)
+                    .typography(.title)
                 Text("Your saved file has not been reset. If your device was locked, unlock it and try again.")
                 Button("Try again") { Task { await model.load() } }
                     .frame(minHeight: Metrics.minTapTarget)
@@ -432,7 +432,7 @@ private struct RecoveryCopiesView: View {
         List {
             Section {
                 Text("Unreadable originals are retained during recovery. They may contain personal information. Removing a copy does not affect your current progress.")
-                    .font(Typography.body)
+                    .typography(.body)
             }
             Section("Retained copies") {
                 if loading {
@@ -449,10 +449,10 @@ private struct RecoveryCopiesView: View {
                                 Text("Recovery copy")
                                 if let date = file.modifiedAt {
                                     Text(date.formatted(date: .abbreviated, time: .shortened))
-                                        .font(Typography.caption)
+                                        .typography(.caption)
                                 }
                                 Text(ByteCountFormatter.string(fromByteCount: Int64(file.byteCount), countStyle: .file))
-                                    .font(Typography.caption)
+                                    .typography(.caption)
                             }
                             Spacer()
                             Button(role: .destructive) {

@@ -9,5 +9,9 @@ enum Metrics {
     static let buttonRadius: CGFloat = 15
     static let minTapTarget: CGFloat = 44
     static let primaryHeight: CGFloat = 52
+    static let brandGlyph: CGFloat = 32
+    static let posterWidth: CGFloat = 360
+    static let posterHeight: CGFloat = 640
+    static let posterGlyph: CGFloat = 116
     static let pressedScale: CGFloat = 0.97
 }

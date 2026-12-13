@@ -1,0 +1,2 @@
+# Font provenance
+Unmodified variable fonts from google/fonts: Bricolage Grotesque blob 9a4ca271ff84357bb8f8830ce71b85ea3571f731; Nunito Sans blob ccc8565733e7d037ede2c9cc971ceb6375e28733. Both SIL Open Font License 1.1, respective complete licenses bundled. Original binary Git hashes verified. Renamed files only; font internals unchanged. Registered at runtime by Typography.swift, no network fetch. Font coverage and native visual QA pending.

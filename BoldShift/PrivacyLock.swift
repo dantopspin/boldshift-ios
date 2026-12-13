@@ -70,17 +70,17 @@ struct PrivacyGate: View {
     private var cover: some View {
         VStack(spacing: Metrics.large) {
             Image(systemName: "lock.shield")
-                .font(Typography.display)
+                .typography(.display)
                 .accessibilityHidden(true)
-            Text("BoldShift").font(Typography.display)
+            Text("BoldShift").typography(.display)
             if scenePhase == .active {
-                Text("Your progress is private.").font(Typography.body)
+                Text("Your progress is private.").typography(.body)
                 PrimaryButton(title: privacy.authenticating ? "Authenticating" : "Unlock", path: .social) {
                     Task { await privacy.authenticate(.unlock) }
                 }
                 .disabled(privacy.authenticating)
                 if let error = privacy.error {
-                    Text(error).font(Typography.caption).multilineTextAlignment(.center)
+                    Text(error).typography(.caption).multilineTextAlignment(.center)
                 }
             }
         }
@@ -104,9 +104,9 @@ struct PrivacySettings: View {
             Text(privacy.enabled
                  ? "App lock is on. Use Face ID, Touch ID or your device passcode when returning to BoldShift."
                  : "Require device authentication when opening BoldShift or returning from the background.")
-                .font(Typography.caption)
+                .typography(.caption)
             if let error = privacy.error {
-                Text(error).font(Typography.caption)
+                Text(error).typography(.caption)
             }
         }
     }

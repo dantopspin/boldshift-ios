@@ -1,0 +1,10 @@
+# Editorial review ledger
+
+Development editorial review is not clinical validation. Before App Store release, the entire curriculum and all optional tasks, tips, quotes and rewards must be reviewed by a qualified reviewer. Keep task IDs and base awards stable.
+
+- Steps 1–7 across all three paths: earlier editorial pass (21 tasks).
+- Steps 8–14 across all three paths: revised in this batch (21 tasks). Explicitly remove forced exposure, loudness and posture requirements, guaranteed outcomes, framing opinions as facts and unsafe boundary pressure. Each task includes a specific gentle and private alternative.
+- Steps 15–60: 138 tasks remain draft. No claim of complete editorial review.
+- Legacy bonus activities: remain draft and not exposed to users. The Personal exercises flow allows user-created low-stakes practice without importing the old XP economy.
+
+Editorial gate: realistic duration, contextual consent, accessibility, multiple communication styles, safe alternative, no compulsory recording or purchases, no diagnosis, no promises of changing brain function or confidence outcomes.

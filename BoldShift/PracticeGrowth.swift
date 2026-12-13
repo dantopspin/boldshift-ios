@@ -13,11 +13,16 @@ struct PracticeView: View {
         NavigationStack {
             List {
                 Section("Your practice") {
-                    NavigationLink("Personal exercises") {
+                    NavigationLink {
                         PersonalPracticeView(model: model)
+                    } label: {
+                        HStack {
+                            BrandGlyph(kind: .practice)
+                            Text("Personal exercises")
+                        }
                     }
                     Text("Create small, safe exercises that fit your own circumstances. These do not affect your climb.")
-                        .font(Typography.caption)
+                        .typography(.caption)
                 }
                 Section("Prepare for a real situation") {
                     ForEach(ordered, id: \.self) { item in
@@ -37,13 +42,13 @@ struct PracticeView: View {
     @ViewBuilder private func rehearsal(_ situation: PracticeSituation) -> some View {
         switch rehearsalStep {
         case .prepare:
-            Text(opening(situation)).font(Typography.body)
+            Text(opening(situation)).typography(.body)
             Text("Practice privately, in your own words. You do not have to act until it is safe and appropriate.")
-                .font(Typography.caption)
+                .typography(.caption)
             Button("Try a response") { rehearsalStep = .respond }
                 .frame(minHeight: Metrics.minTapTarget)
         case .respond:
-            Text(prompt(situation)).font(Typography.cardTitle)
+            Text(prompt(situation)).typography(.cardTitle)
             Text("Take a moment to respond out loud, silently or in your usual communication method.")
             Button("Review my response") { rehearsalStep = .reflect }
                 .frame(minHeight: Metrics.minTapTarget)
@@ -161,7 +166,7 @@ struct GrowthView: View {
                         SkillCheckInView(model: model)
                     }
                     Text("Optional self-report, not a confidence score. Check in at your own pace.")
-                        .font(Typography.caption)
+                        .typography(.caption)
                 }
                 journalFilters
                 ForEach(months) { month in
@@ -214,14 +219,14 @@ struct GrowthView: View {
     private func entryRow(_ item: ReflectionTarget) -> some View {
         VStack(alignment: .leading, spacing: Metrics.small) {
             Text(model.curriculum?.ordered(item.path).first(where: { $0.id == item.id })?.title ?? "Completed step")
-                .font(Typography.cardTitle)
+                .typography(.cardTitle)
             Text(item.path.title + " · " + item.completion.variant.title)
-                .font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
             if let mood = item.completion.mood {
-                Text(mood.title).font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+                Text(mood.title).typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
             Text(item.completion.reflection == nil ? "Add reflection" : "View or edit reflection")
-                .font(Typography.caption)
+                .typography(.caption)
         }
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
         .foregroundStyle(Palette.ink)
@@ -233,16 +238,18 @@ private struct MilestoneSummary: View {
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(profile.selectedPath.title).font(Typography.cardTitle)
+            Text(profile.selectedPath.title).typography(.cardTitle)
             Label("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached", systemImage: "tent")
             ProgressView(value: Double(progress.completedCount), total: 60)
             Text("\(progress.completedCount) of 60 steps completed")
-                .font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
             if progress.reachedHalfway { Label("Halfway reached", systemImage: "star.fill") }
             if progress.reachedSummit { Label("Summit reached", systemImage: "flag.checkered") }
             if progress.completedCount > 0 {
-                ShareLink(item: "I've completed \(progress.completedCount) of 60 practice steps in BoldShift.") {
-                    Label("Share progress", systemImage: "square.and.arrow.up")
+                NavigationLink {
+                    CampPosterView(completedCount: progress.completedCount)
+                } label: {
+                    Label("Preview progress poster", systemImage: "square.and.arrow.up")
                         .frame(minHeight: Metrics.minTapTarget)
                 }
             }
@@ -280,7 +287,7 @@ private struct ReflectionEditor: View {
                         .frame(minHeight: Metrics.primaryHeight * 3)
                         .accessibilityLabel("Private reflection")
                     Text("Optional. Saved on this device. Leave blank to remove the reflection.")
-                        .font(Typography.caption)
+                        .typography(.caption)
                 }
             }
             .navigationTitle("Reflection")
@@ -323,9 +330,9 @@ private struct PracticeCalendar: View {
 
     private func calendar(_ days: [PracticeDay], today: Int) -> some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(profile.selectedPath.title).font(Typography.cardTitle)
+            Text(profile.selectedPath.title).typography(.cardTitle)
             Text("\(days.filter(\.completed).count) of the last 28 days practiced")
-                .font(Typography.body)
+                .typography(.body)
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: Metrics.small) {
                     ForEach(days.reversed()) { day in
@@ -339,7 +346,7 @@ private struct PracticeCalendar: View {
                     }
                 }
                 Text("Oldest to newest. Checkmarks show completed practice.")
-                    .font(Typography.caption)
+                    .typography(.caption)
                     .foregroundStyle(Palette.inkSecondary)
             }
         }
@@ -349,9 +356,9 @@ private struct PracticeCalendar: View {
 
     private func cell(_ day: PracticeDay, today: Int) -> some View {
         VStack(spacing: Metrics.small) {
-            Text(dayNumber(day)).font(Typography.caption)
+            Text(dayNumber(day)).typography(.caption)
             Image(systemName: day.completed ? "checkmark" : "circle")
-                .font(Typography.caption)
+                .typography(.caption)
         }
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
         .foregroundStyle(day.completed ? Palette.onAction : Palette.inkSecondary)
@@ -404,7 +411,7 @@ private struct PersonalPracticeView: View {
                 Section("New exercise · " + profile.selectedPath.title) {
                     TextField("A small action to practice", text: $title, axis: .vertical)
                     Text("Choose an appropriate, low-stakes action. You can stop or change your mind at any time.")
-                        .font(Typography.caption)
+                        .typography(.caption)
                     Button("Save exercise") {
                         let text = title
                         Task {
@@ -422,8 +429,8 @@ private struct PersonalPracticeView: View {
                     }
                     ForEach(profile.personalPractices.reversed()) { item in
                         VStack(alignment: .leading, spacing: Metrics.small) {
-                            Text(item.title).font(Typography.cardTitle)
-                            Text(item.path.title).font(Typography.caption)
+                            Text(item.title).typography(.cardTitle)
+                            Text(item.path.title).typography(.caption)
                             if item.completedDay == nil {
                                 Button("Mark complete") {
                                     Task { await model.completePersonalPractice(id: item.id) }
@@ -501,7 +508,7 @@ private struct SkillCheckInView: View {
                     .frame(minHeight: Metrics.minTapTarget)
                     Text(canRecord(profile) ? "You can edit today's answer or return after seven days. No right or wrong answer."
                          : "You can record another check-in seven days after the last one.")
-                        .font(Typography.caption)
+                        .typography(.caption)
                 }
                 Section("Your previous answers") {
                     let records = profile.skillCheckIns.filter { $0.path == profile.selectedPath }.sorted { $0.day > $1.day }
@@ -512,7 +519,7 @@ private struct SkillCheckInView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: Metrics.small) {
                                 Text(item.ease.title)
-                                Text(dayTitle(item.day)).font(Typography.caption)
+                                Text(dayTitle(item.day)).typography(.caption)
                             }
                             Spacer()
                             Button(role: .destructive) {

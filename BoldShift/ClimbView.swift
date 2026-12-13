@@ -11,9 +11,9 @@ struct ClimbView: View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.large) {
-                    Text(profile.selectedPath.title).font(Typography.display)
+                    Text(profile.selectedPath.title).typography(.display)
                     Text("\(progress.completedCount) of 60 steps completed")
-                        .font(Typography.body)
+                        .typography(.body)
                     Picker("Journey view", selection: $mode) {
                         ForEach(ViewMode.allCases, id: \.self) { value in
                             Text(value.rawValue).tag(value)
@@ -43,11 +43,11 @@ struct ClimbView: View {
 
     @ViewBuilder private func challengeSection(today: Int) -> some View {
         if progress.reachedSummit {
-            Text("You reached the summit.").font(Typography.title)
+            Text("You reached the summit.").typography(.title)
         } else if let last = progress.completions.last, today <= last.dayOrdinal {
-            Text("Your step is complete.").font(Typography.title)
+            Text("Your step is complete.").typography(.title)
             if today == last.dayOrdinal {
-                Text("How challenging was it?").font(Typography.body)
+                Text("How challenging was it?").typography(.body)
                 ForEach([DifficultyRating.easy, .right, .hard], id: \.self) { rating in
                     Button {
                         Task { await model.rate(path: profile.selectedPath, id: last.challengeID, rating: rating) }
@@ -63,24 +63,24 @@ struct ClimbView: View {
             }
         } else if progress.completedCount >= 7 {
             // Internal development boundary; StoreKit is deliberately not simulated.
-            Text("Your free steps are complete.").font(Typography.title)
+            Text("Your free steps are complete.").typography(.title)
             Text("You can keep practicing and review your progress.")
         } else if let challenge = model.next(for: profile) {
             VStack(alignment: .leading, spacing: Metrics.medium) {
-                Text("Step \(challenge.day)").font(Typography.caption)
-                Text(challenge.title).font(Typography.title)
+                Text("Step \(challenge.day)").typography(.caption)
+                Text(challenge.title).typography(.title)
                 if let attempt = progress.attempt, attempt.challengeID == challenge.id, attempt.dayOrdinal == today {
                     Text(attempt.variant == .gentle ? challenge.gentle ?? challenge.description :
                             attempt.variant == .alternative ? challenge.alternative ?? challenge.description : challenge.description)
                     Text("Only practice in a safe, appropriate setting. You can stop at any time.")
-                        .font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     PrimaryButton(title: "I did it", path: profile.selectedPath) {
                         Task { await model.complete(challenge) }
                     }
                     Button("Not now") { Task { await model.deferAttempt(path: profile.selectedPath) } }
                         .frame(minHeight: Metrics.minTapTarget)
                 } else {
-                    Text(challenge.description).font(Typography.body)
+                    Text(challenge.description).typography(.body)
                     let recommended = progress.recommendation(today: today, preference: profile.preference)
                     let chosen: Variant = challenge.supports(recommended) ? recommended : .standard
                     PrimaryButton(title: "Start \(chosen.title.lowercased()) version", path: profile.selectedPath) {
@@ -119,7 +119,7 @@ private struct TrailScene: View {
                 Spacer()
                 Text("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) / 8 camps")
             }
-            .font(Typography.caption)
+            .typography(.caption)
             .foregroundStyle(Palette.inkSecondary)
             .accessibilityElement(children: .combine)
         }
@@ -237,15 +237,14 @@ private struct JourneyMap: View {
                         expanded = openCamp == camp.number ? 0 : camp.number
                     } label: {
                         HStack {
-                            Image(systemName: camp.reached ? "checkmark.circle.fill" : camp.isSummit ? "flag" : "tent")
-                                .accessibilityHidden(true)
+                            BrandGlyph(kind: camp.isSummit ? .summit : .camp)
                             VStack(alignment: .leading, spacing: Metrics.small) {
                                 Text(camp.isSummit ? "Summit" : "Camp \(camp.number)")
-                                    .font(Typography.cardTitle)
+                                    .typography(.cardTitle)
                                 Text(model.curriculum?.campName(path: profile.selectedPath, number: camp.number) ?? "Steps \(camp.firstStep)–\(camp.lastStep)")
-                                    .font(Typography.caption)
+                                    .typography(.caption)
                                 Text(camp.reached ? "Reached" : camp.number == progress.currentCamp ? "Current section" : "Ahead")
-                                    .font(Typography.caption)
+                                    .typography(.caption)
                             }
                             Spacer()
                             Image(systemName: openCamp == camp.number ? "chevron.up" : "chevron.down")
@@ -278,8 +277,8 @@ private struct JourneyMap: View {
                 .foregroundStyle(done ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Metrics.small) {
-                Text("\(step). \(title)").font(Typography.body)
-                Text(done ? "Completed" : current ? "Next step" : "Ahead").font(Typography.caption)
+                Text("\(step). \(title)").typography(.body)
+                Text(done ? "Completed" : current ? "Next step" : "Ahead").typography(.caption)
                     .foregroundStyle(Palette.inkSecondary)
             }
             Spacer()
