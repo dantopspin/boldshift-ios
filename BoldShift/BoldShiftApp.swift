@@ -70,6 +70,23 @@ final class AppModel {
         }
     }
 
+    func recover(_ backup: Data) async -> Bool {
+        guard !busy, case .failed = launch, let curriculum else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            let url = try storageURL()
+            _ = try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: curriculum)
+            let opened = try ProgressStore(url: url, curriculum: curriculum)
+            store = opened
+            launch = .ready(await opened.snapshot())
+            return true
+        } catch {
+            message = "Recovery could not complete. The original file has not been silently reset."
+            return false
+        }
+    }
+
     func day(for profile: Profile, date: Date = .now) -> Int? {
         try? DayPolicy(timezoneID: profile.timezoneID).ordinal(at: date)
     }

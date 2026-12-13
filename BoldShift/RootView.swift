@@ -61,13 +61,7 @@ struct RootView: View {
             case .ready(let profile):
                 MainView(model: model, profile: profile)
             case .failed:
-                ContentUnavailableView {
-                    Label("Unable to open progress", systemImage: "exclamationmark.triangle")
-                } description: {
-                    Text("Your saved file has not been reset. Try opening it again.")
-                } actions: {
-                    Button("Try again") { Task { await model.load() } }
-                }
+                RecoveryView(model: model)
             }
         }
         .task {
@@ -370,5 +364,57 @@ private struct PathPreview: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Metrics.cardPadding)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+}
+
+private struct RecoveryView: View {
+    let model: AppModel
+    @State private var importing = false
+    @State private var candidate: Data?
+    @State private var confirm = false
+    @State private var completed = 0
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.large) {
+                Label("Unable to open progress", systemImage: "exclamationmark.triangle")
+                    .font(Typography.title)
+                Text("Your saved file has not been reset. If your device was locked, unlock it and try again.")
+                Button("Try again") { Task { await model.load() } }
+                    .frame(minHeight: Metrics.minTapTarget)
+                if model.curriculum != nil {
+                    Text("If you have a BoldShift backup, you can choose it. Recovery keeps a private copy of the unreadable original before replacing it.")
+                    Button("Choose backup") { importing = true }
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            }
+            .padding(Metrics.pageInset)
+        }
+        .disabled(model.busy)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result, let curriculum = model.curriculum else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                guard let size, size <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
+                let data = try Data(contentsOf: url)
+                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
+                completed = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+                candidate = data
+                confirm = true
+            } catch {
+                model.message = "This is not a valid supported BoldShift backup."
+            }
+        }
+        .confirmationDialog("Recover from this backup?", isPresented: $confirm, titleVisibility: .visible) {
+            Button("Recover progress") {
+                guard let data = candidate else { return }
+                candidate = nil
+                Task { _ = await model.recover(data) }
+            }
+            Button("Cancel", role: .cancel) { candidate = nil }
+        } message: {
+            Text("This backup has \(completed) completed steps. The original unreadable file will be retained privately.")
+        }
     }
 }

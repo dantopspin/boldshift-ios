@@ -5,7 +5,7 @@ import LocalAuthentication
 @MainActor @Observable
 final class PrivacyLock {
     private static let key = "privacy.deviceAuthenticationEnabled"
-    private(set) var session = PrivacySession(enabled: UserDefaults.standard.bool(forKey: key))
+    private(set) var session = PrivacySession(enabled: UserDefaults.standard.bool(forKey: PrivacyLock.key))
     private(set) var error: String?
     @ObservationIgnored private var context: LAContext?
 

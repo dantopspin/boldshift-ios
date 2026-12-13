@@ -2,6 +2,7 @@ import Foundation
 
 /// Single app-process writer. Do not use from a widget or extension until cross-process coordination exists.
 public actor ProgressStore {
+    private enum RecoveryError: Error { case healthyPrimary }
     private struct Envelope: Codable { let version: Int; let profile: Profile }
     private let url: URL
     private let curriculum: Curriculum?
@@ -58,9 +59,38 @@ public actor ProgressStore {
         profile = candidate
     }
 
+    /// Recovery for an unreadable *existing* primary file. The original is
+    /// retained in a protected sibling file before any replacement. Never use
+    /// this for permission failures, missing files, or a healthy profile.
+    public static func recoverDamagedPrimary(at url: URL, from backup: Data, curriculum: Curriculum) throws -> URL {
+        let candidate = try validateBackup(backup, curriculum: curriculum)
+        let original = try Data(contentsOf: url)
+        do {
+            _ = try validateBackup(original, curriculum: curriculum)
+            throw RecoveryError.healthyPrimary
+        } catch JourneyError.unsupportedVersion {
+            // A newer schema is not damage. Never downgrade it through recovery.
+            throw JourneyError.unsupportedVersion
+        } catch RecoveryError.healthyPrimary {
+            throw JourneyError.invalidState
+        } catch {
+            // The bytes were readable but their structure or content is invalid.
+        }
+        let retained = url.deletingLastPathComponent()
+            .appendingPathComponent("progress-damaged-\(UUID().uuidString).json")
+        try writeProtected(original, to: retained)
+        try save(candidate, to: url)
+        return retained
+    }
+
     private static func save(_ profile: Profile, to url: URL) throws {
         let data = try JSONEncoder().encode(Envelope(version: 1, profile: profile))
+        guard data.count <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try writeProtected(data, to: url)
+    }
+
+    private static func writeProtected(_ data: Data, to url: URL) throws {
         #if os(iOS)
         try data.write(to: url, options: [.atomic, .completeFileProtection])
         #else

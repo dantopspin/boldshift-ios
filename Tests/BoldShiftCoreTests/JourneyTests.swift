@@ -418,3 +418,28 @@ private func date(_ s: String) throws -> Date {
     #expect(!session.enabled)
     #expect(session.allowsContent)
 }
+
+@Test func recoveryPreservesDamagedBytesAndRejectsHealthyPrimary() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial, curriculum: catalog)
+    let backup = try await store.exportBackup()
+    #expect(throws: JourneyError.invalidState) {
+        try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: catalog)
+    }
+    let broken = Data("unreadable progress".utf8)
+    try broken.write(to: url, options: .atomic)
+    #expect(throws: (any Error).self) {
+        try ProgressStore.recoverDamagedPrimary(at: url, from: Data(), curriculum: catalog)
+    }
+    #expect(try Data(contentsOf: url) == broken)
+    let retained = try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: catalog)
+    #expect(try Data(contentsOf: retained) == broken)
+    let reopened = try ProgressStore(url: url, curriculum: catalog)
+    #expect(await reopened.snapshot() == initial)
+}
