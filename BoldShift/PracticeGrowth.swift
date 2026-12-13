@@ -2,7 +2,6 @@ import SwiftUI
 
 struct PracticeView: View {
     let model: AppModel
-    let profile: Profile
     let preferred: PracticeSituation?
     @State private var selected: PracticeSituation?
     @State private var rehearsalStep: RehearsalStep = .prepare
@@ -122,23 +121,31 @@ struct GrowthView: View {
         Date(timeIntervalSince1970: Double(completion.dayOrdinal) * 86_400)
     }
     private var months: [Month] {
-        let paths = pathFilter.map { [$0] } ?? Path.allCases
-        let entries = paths.flatMap { path in
-            profile.progress(for: path).completions.map { ReflectionTarget(path: path, completion: $0) }
-        }.filter { item in
-            (!notesOnly || item.completion.reflection != nil || item.completion.mood != nil)
-            && (moodFilter == nil || item.completion.mood == moodFilter)
+        let paths: [Path] = pathFilter.map { [$0] } ?? Path.allCases
+        var entries: [ReflectionTarget] = []
+        for path in paths {
+            for completion in profile.progress(for: path).completions {
+                if notesOnly && completion.reflection == nil && completion.mood == nil { continue }
+                if let moodFilter, completion.mood != moodFilter { continue }
+                entries.append(ReflectionTarget(path: path, completion: completion))
+            }
         }
         let calendar = civilCalendar
-        let groups = Dictionary(grouping: entries) { item in
-            calendar.dateInterval(of: .month, for: date(item.completion))?.start ?? date(item.completion)
+        var groups: [Date: [ReflectionTarget]] = [:]
+        for item in entries {
+            let day = date(item.completion)
+            let month = calendar.dateInterval(of: .month, for: day)?.start ?? day
+            groups[month, default: []].append(item)
         }
         return groups.keys.sorted(by: >).map { key in
-            Month(date: key, entries: (groups[key] ?? []).sorted {
-                if $0.completion.dayOrdinal == $1.completion.dayOrdinal { return $0.id < $1.id }
-                return $0.completion.dayOrdinal > $1.completion.dayOrdinal
-            })
+            let sorted = (groups[key] ?? []).sorted(by: newestFirst)
+            return Month(date: key, entries: sorted)
         }
+    }
+
+    private func newestFirst(_ lhs: ReflectionTarget, _ rhs: ReflectionTarget) -> Bool {
+        let left = lhs.completion.dayOrdinal, right = rhs.completion.dayOrdinal
+        return left == right ? lhs.id < rhs.id : left > right
     }
     var body: some View {
         NavigationStack {
@@ -156,25 +163,7 @@ struct GrowthView: View {
                     Text("Optional self-report, not a confidence score. Check in at your own pace.")
                         .font(Typography.caption)
                 }
-                Section("Journal") {
-                    Picker("Path", selection: $pathFilter) {
-                        Text("All paths").tag(nil as Path?)
-                        ForEach(Path.allCases, id: \.self) { path in
-                            Text(path.title).tag(Optional(path))
-                        }
-                    }
-                    Picker("Mood", selection: $moodFilter) {
-                        Text("All moods").tag(nil as ReflectionMood?)
-                        ForEach(ReflectionMood.allCases, id: \.self) { mood in
-                            Text(mood.title).tag(Optional(mood))
-                        }
-                    }
-                    Toggle("Reflections only", isOn: $notesOnly)
-                    if months.isEmpty {
-                        Text("No matching entries. Completed steps appear here, and reflections are always optional.")
-                            .foregroundStyle(Palette.inkSecondary)
-                    }
-                }
+                journalFilters
                 ForEach(months) { month in
                     Section(monthTitle(month.date)) {
                         ForEach(month.entries) { item in
@@ -189,6 +178,29 @@ struct GrowthView: View {
                 ReflectionEditor(model: model, target: target)
             }
         }
+    }
+
+    private var journalFilters: some View {
+    Section("Journal") {
+        Picker("Path", selection: $pathFilter) {
+            Text("All paths").tag(nil as Path?)
+            ForEach(Path.allCases, id: \.self) { path in
+                Text(path.title).tag(Optional(path))
+            }
+        }
+        Picker("Mood", selection: $moodFilter) {
+            Text("All moods").tag(nil as ReflectionMood?)
+            ForEach(ReflectionMood.allCases, id: \.self) { mood in
+                Text(mood.title).tag(Optional(mood))
+            }
+        }
+        Toggle("Reflections only", isOn: $notesOnly)
+        if months.isEmpty {
+            Text("No matching entries. Completed steps appear here, and reflections are always optional.")
+                .foregroundStyle(Palette.inkSecondary)
+        }
+    }
+
     }
 
     private func monthTitle(_ date: Date) -> String {
