@@ -1,60 +1,33 @@
-# BoldShift build plan
+# BoldShift build plan — revised 2026-12-14
 
-Start here in a new session. Read this file, then `DESIGN.md`, then build. Nothing below needs to be decided again unless the user says so.
+Owner approved the product audit. This plan supersedes earlier conflicting decisions. DESIGN.md remains the visual reference; its interaction rules must be reconciled with this plan before building UI.
 
-## Decisions (approved 2026-12-13)
+## Product decisions
+- Native SwiftUI, iOS 18+, iPhone portrait. Native system glass on iOS 26+, materials earlier. Preserve existing mountain, Pip, type, palette, and motion tokens.
+- Confidence is a skill. Train it. Practical communication skills, not therapy or diagnosis.
+- Three independent saved paths, 60 completed stops at a flexible pace. Eight camps plus summit. Never erase progress when switching paths or missing days.
+- Climb / Practice / Growth / You. Practice: scripted rehearsal, situational preparation and custom challenges. Growth: journal, optional self-reported skill assessments, badges and camp posters. No clinical scores.
+- Pip grows with accumulated completion; recent activity affects glow, not size. One subtle idle animation; save before celebrations.
+- Three onboarding questions (goal, situations, preferred difficulty), immediate reveal and first real exercise; collect remaining preferences later. No simulated processing.
+- Initial free tier seven stops per path. Test three versus seven after release. Initial price hypothesis monthly $6.99 and lifetime $29.99 (test $39.99 later); no weekly or trial initially. Verify actual StoreKit terms. Journal, earned progress, export and reset always accessible.
+- Local only, no accounts/cloud/third-party analytics. Private notifications, optional Face ID, verified backup/restore. Speech only if on-device processing explicitly required and supported; typed/scripted alternative. Future friends require separate opt-in architecture.
+- Public repository retained at owner's direction, including reference samples; verify applicable redistribution terms with the author. References excluded from app targets.
+- Swift 6 strict concurrency, zero dependencies, pure domain logic, explicit state, versioned atomic persistence, migration and regression tests. Widgets read-only until coordinated cross-process writes are implemented.
+- First implementation uses Gregorian local days in user's stored home timezone; disclose boundary in settings; automatic zone switching deferred. One completed journey stop per path/day. No double XP or backdating. Comeback recommendation after breaks.
+- Adaptive difficulty starts with variant recommendations based on explicit preference and recent ratings; never force escalation after a single rating. Later context-aware challenge selection must preserve stable historical IDs. Mood separate from difficulty.
+- Preserve existing developer team 4FUGKH9SC7 and bundle ID com.dantopspin.boldshift (widget .widget, tests .tests).
 
-| Topic | Decision |
-|---|---|
-| App | Native SwiftUI rewrite of BoldShift (old Expo app: github.com/dantopspin/rork-boldshift; original web version: github.com/dantopspin/boldshift) |
-| Platform | iOS 18+, iPhone, portrait. Liquid Glass on iOS 26+ with material fallback. Light theme first; dark is a token change later. |
-| Account | Same Apple developer team as Money App: `4FUGKH9SC7`. Bundle ID `com.dantopspin.boldshift` (widget: `.widget`, tests: `.tests`). |
-| Name | BoldShift. Full rebrand, same name. |
-| Design | `DESIGN.md` (rules) + canvas https://claude.ai/artifact/3CLeoLckmMVWq7o1qnsLVW, page "Trail + mascot", rows Q1–Q6 and Q7–Q11. Direction: first-person "Toward the Summit" trail + Map view toggle, Pip the spark mascot. |
-| Pricing | StoreKit 2, no RevenueCat. Weekly $3.99 with a 3-day free trial (introductory offer). Lifetime $29.99 (non-consumable). No monthly. |
-| Free tier | Day 1 of any path is free. Paywall after Day 1 is completed (Q4). |
-| Data | Local only: no accounts, no server. Privacy label "Data Not Collected". |
-| Commits | Always `git -c user.email=252707634+dantopspin@users.noreply.github.com commit …`. Ask before creating the GitHub repo or pushing. |
+## Content release gate
+Legacy content is draft, not a validated curriculum. Audit all 180 tasks, 60 bonuses, quotes and tips for safety, realistic context/duration, consent, cultural differences and accessibility. Add specific gentle and safe alternative versions and per-path whys. No consequential required actions, no medical or guaranteed outcome claims. A user can defer safely without losing progress. Seek qualified review before release. Fix halfway threshold to 30; achievement targets exist in JSON (compound consistency: 25 completions AND longest streak >=20).
 
-## Content
+## Build sequence
+0. Align specifications and content; explicitly identify release blockers.
+1. Swift 6 domain package, deterministic progression, persistence, tests, CI. Then native Xcode app target, design tokens, font licenses, lint and contrast tests.
+2. Vertical slice: onboarding -> today -> challenge variant -> persist completion -> optional difficulty rating -> next day. Independent paths, comeback, Trail. Test before decorating.
+3. Practice with scripted rehearsal and custom challenges; Growth and journal; optional weekly self-assessment, private backup/restore, biometrics.
+4. Map camera, Pip, camp posters, StoreKit 2, reminder deduplication, read-only widgets. Prefer native sheets and tab bar.
+5. TestFlight: content sign-off, AX1–AX5, VoiceOver, Reduce Motion, small devices, iOS 18 fallback, real StoreKit lifecycle, persistence and recovery. Review local privacy and accessibility.
+Later: Rive, optional on-device speech/model, Live Activities and collaborative friends. No artificial urgency, leaderboard or forced review.
 
-`Content/content.json` is exported from the Expo app (plus `challengeWhys` from the original web app):
-
-- `challenges`: 60 per path for `introvert` (Social Confidence), `speaking`, `assertiveness`. Fields: id, day, title, description, difficulty, baseXP, category, proTip, path.
-- `challengeWhys`: one "why" line per day, days 1–60. Written for the Social path; Speaking and Assertiveness need their own (content task).
-- `bonusChallenges` (60), `quotes` (57), `weekThemes` (9) + `pathWeekNames`, `xpLevels` (20), `achievements` (13).
-- Lost in export, re-implement in Swift: achievement conditions (`progressMetric` + `target`; `consistency_king` = 25 days done **and** longest streak ≥ 20), and the per-path bonus flavour suffixes (in the old `data/bonusChallenges.ts`, `PATH_FLAVOURS`).
-- New content still needed: a gentle version for each of the 180 challenges, rehearsal scenes, onboarding questions (Q9), Pip's lines, notification copy.
-
-## Old-app bugs to not carry over
-
-- The reflection photo was never saved.
-- "Today" was computed in UTC, so streaks broke for users far from UTC near midnight. Use the user's calendar day.
-- A checksum mismatch wiped all progress. Never delete user data on a read error.
-- `expo-location` was installed but unused. Ask for no permissions we don't use.
-
-## Build order
-
-Each phase ends with a build in the simulator and `design_lint.py` at 0 problems.
-
-Reviewed Kavsoft components to adapt are in `Reference/Kavsoft/` (see its README for which phase uses which, and the adaptation rules). Keep `Reference/` out of the app target and out of the lint's source list.
-
-1. **Project + design system.** Xcode project (app, widget extension, tests; synchronized folders like Money App). `DesignSystem/`: `Palette`, `PathTheme`, `Typography` (bundle Bricolage Grotesque + Nunito Sans, OFL), `Metrics`, `Motion`, `Haptics`. Port `Scripts/design_lint.py` from Money App and adapt its rules to `DESIGN.md`. Contrast unit tests for section 3.
-2. **Model + store.** `Path`, `Challenge`, `Progress` (Codable, saved to a file or SwiftData), streak logic with local calendar days, monthly freezes, XP, achievements, gentle-version completion. Unit tests for streaks around midnight and time zones.
-3. **Journey: Trail view (Q1).** The scene in SwiftUI `Canvas`/shapes, Pip placeholder (SVG-equivalent shapes), today bar, scene chips, the five stop states, scrolling the camera along 60 days.
-4. **Completion + states (Q2, Q3, Q7).** Celebration sequence, mood + voice note, dusk "at risk" state, freezes, camp poster + share sheet.
-5. **Map view (Q6)** and the Trail ↔ Map camera transition. Fix the lighting so lit faces point at the sun (top right).
-6. **Onboarding (Q9, Q10)** and notification permission + reminders (including the trial-ending reminder).
-7. **Paywall (Q4)** with StoreKit 2 and a `Products.storekit` file for the simulator.
-8. **Journal, Badges, You** tabs (not mocked yet: design them from `DESIGN.md` components, show the user before building).
-9. **Widgets + Live Activity (Q8).**
-10. **Rehearse with Pip (Q11).** On-device speech (`SpeechAnalyzer` on iOS 26, `SFSpeechRecognizer` fallback); the feedback approach needs its own design decision.
-11. **App Store prep:** icon, screenshots from the Trail view, privacy label, review notes, localisation plan. Ask for a rating with Apple's `requestReview` only, right after the first camp poster and at most once per version; no custom pre-prompt.
-
-Friend sparks on the Map (v1.1) and final Pip art in Rive (needs a character designer) come after v1.
-
-## Open questions for the user
-
-- The Journal, Badges and You tabs have no mockups yet.
-- Who writes the new content (gentle versions, rehearsal scenes, Speaking/Assertiveness "whys")? It could be drafted by Claude and edited by the user.
-- Rehearse with Pip: fully on-device rules-based notes, or an on-device language model where available?
+## Regression guardrails
+Old app lost reflection photos, used UTC calendar days, wiped data on checksum mismatch, installed unused location permissions. Never repeat these. Persist before celebrating, fail closed on corrupt or unsupported storage, don't duplicate completion/XP. Never gate personal data behind purchase. Use owner Git identity when committing locally; ask before push unless explicitly authorized for current work.
