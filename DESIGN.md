@@ -8,14 +8,14 @@ Reference mockups: [BoldShift rebrand directions canvas](https://claude.ai/artif
 
 ## 1. Brand
 
-**What BoldShift is:** a 60-day climb out of social anxiety, one small challenge a day. The app is a journey you can see, not a to-do list.
+**What BoldShift is:** a flexible 60-stop real-world confidence training journey. The app is a journey you can see, not a to-do list.
 
 **Personality:** warm, brave, a little playful, never childish. A coach who is on your side, not a drill sergeant and not a therapist.
 
 **The three ideas everything comes back to:**
 
 1. **The path is the product.** The user always sees where they are, how far they have come and what is next.
-2. **Pip is the streak, alive.** The mascot is progress made visible, never decoration.
+2. **Pip is accumulated courage, alive.** The mascot is progress made visible, never decoration.
 3. **Calm light, bold moments.** Most of the screen is soft daylight. Colour and motion are saved for today, rewards and celebrations.
 
 **Name:** always "BoldShift", one word, capital B and S. Never "Bold Shift", "BOLDSHIFT" or "Boldshift".
@@ -210,9 +210,9 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 
 ## 7. Pip
 
-- **Pip is a spark: the streak, alive.** There is exactly one Pip on any screen (friends appear as small gold sparks with their initial, never as a second Pip), and Pip only appears where progress is shown (journey, completion, paywall, streak screens, onboarding).
+- **Pip is a spark: accumulated courage, alive.** There is exactly one Pip on any screen (friends appear as small gold sparks with their initial, never as a second Pip), and Pip only appears where progress is shown (journey, completion, paywall, streak screens, onboarding).
 - **Colour:** always gold (`#FFE7A8` → `#F8B23A` → `#E8890C` shading), on every path. Pip never takes the path colour.
-- **Size follows the current streak:** Day 1 at 55%, 7 days at 75%, 30 days at 100%, 60 days at 125% of the base size. The glow grows with it.
+- **Size follows permanent completed stops:** 1 at 55%, 7 at 75%, 30 at 100%, 60 at 125%. Recent activity affects glow only.
 - **Expressions and when to use them:**
 
 | Expression | When |
@@ -221,7 +221,7 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 | Proud | Just finished a day, the Day 1 paywall |
 | Cheering | Hopping to the next stop, reaching a camp |
 | Sleepy (dimmed colours) | Evening, today not done, streak at risk |
-| Worried | Streak just lost; Pip is smaller until the next completion |
+| Ready | Returning after a break; Pip retains its size |
 
 - Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
 - Final art and animation are made in Rive by a character designer from the Q5 sheet. The SVG Pip in the mockups is a placeholder.
@@ -255,7 +255,7 @@ Same philosophy as Money App: every animation has a job, nothing waits on decora
 | Pip idle hop | Every 2.6 s | 5 pt up |
 | Sparks rising | 2.4 s, staggered | 26 pt up, fading out |
 
-At most three ambient loops on screen at once. They pause when the app is in the background or the screen is not visible.
+At most one subtle ambient loop on screen at once. Idle hops and sparks are off by default. They pause when the app is in the background or the screen is not visible.
 
 ### 8.3 Key sequences
 
@@ -305,7 +305,7 @@ Each component exists once in code and is reused everywhere. No one-off copies.
 | **Banner** | `card`, radius 20, padding 12 × 14, 40 pt icon disc in the meaning colour's tint, title `bodyStrong` + one line of `caption` |
 | **Plan option** | Radius 18, padding 14 × 16. Selected: tint fill + 2.5 pt inset path-colour ring + filled check. Unselected: white + 1.5 pt `hairline` ring + empty circle. |
 | **Sheet** | System sheet with detents; top radius 34 on iOS 18–25 fallback; grabber; close button 36 pt `cardMuted` circle |
-| **Tab bar** | Floating pill, inset 18, height 64, four tabs: Climb, Badges, Journal, You. System glass on iOS 26+. |
+| **Tab bar** | Floating pill, inset 18, height 64, four tabs: Climb, Practice, Growth, You. System glass on iOS 26+. |
 
 Shadows: only two elevations exist.
 - **Float** (`0 12 32 rgba(20,22,28,0.14)`) for the today bar, sheets and the tab bar.
@@ -318,13 +318,13 @@ Shadows: only two elevations exist.
 ### 10.1 Gentle version
 
 - Every challenge has a gentle version: the same skill, smaller (about 30 seconds, lower stakes). It is offered on the today bar, never hidden in a menu.
-- Doing the gentle version keeps the streak and earns half the XP. The stop is marked done with a smaller check, and the journal notes "gentle".
+- Doing the gentle version keeps the streak and earns half the XP. The stop has the same completed check, and the journal notes the variant. Offer a safe alternative or defer without penalty.
 - Never frame it as failure. Copy: "Gentle version · 30 s", never "Easy mode" or "Skip".
 
 ### 10.2 Completing a day
 
-- Completion is one tap (the today bar, or "I did it" on the Live Activity), then the celebration sequence (section 8.3), then the completion card.
-- The card asks **"How did it feel?"** with four one-tap moods (Great, Good, Okay, Hard) and an optional voice note (up to 30 seconds, transcribed on device). No minimum text, no required field.
+- Completion is one tap, persisted idempotently before any celebration (Live Activity completion is postponed), then the celebration sequence (section 8.3), then the completion card.
+- The card asks **"How challenging was it?"** with optional responses (Too easy, Just right, Too hard). Mood is a separate optional journal field and an optional voice note (up to 30 seconds, transcribed on device). No minimum text, no required field.
 - Optional photo and a written note live in the journal entry, not in the completion card.
 
 ### 10.3 Camp poster
@@ -343,11 +343,10 @@ Shadows: only two elevations exist.
 ### 10.5 Onboarding
 
 1. Welcome, one line, no Pip yet.
-2. 8–12 quick questions, one per screen, mostly multi-select cards (Q9). Progress bar with "n/10". Back is always available.
-3. "Building your climb…" (2–3 s, skippable, Reduce Motion: static).
-4. The reveal (Q10): the personalised climb on a small mountain, three facts (60 days, 2–5 min a day, 8 camps) and Pip introduced in one sentence.
-5. "Start Day 1 now": Day 1 is a 30-second win before any paywall.
-6. Reminder time, then notification permission (explained first, never on launch).
+2. Three questions: goal, difficult situations, starting difficulty. Back is always available.
+3. Immediate reveal with 60 flexible stops, eight camps plus summit, and Pip. No artificial loading.
+4. Start the first real exercise, with a 30-second option.
+5. Offer reminder setup after completion. Neutral Continue before system permission.
 
 ### 10.6 Climbing with friends (v1.1)
 
@@ -357,7 +356,7 @@ Shadows: only two elevations exist.
 ### 10.7 Rehearse with Pip
 
 - Before a challenge, the user can practise it out loud: Pip plays the other person, the user holds to talk, and Pip gives up to three short notes (what went well first, then one thing to try).
-- Speech is processed on device where the OS allows. The screen says "On device". Recordings are not stored unless the user saves them to the journal.
+- Begin with scripted branching rehearsal and typed input. Speech must explicitly require supported on-device processing; otherwise use typed input. Only label verified processing as on-device. Recordings are not stored unless the user saves them to the journal.
 - Notes are encouraging and specific ("Try it without 'sorry'"), never scores or grades.
 - The way out is always "I'm ready for the real thing", which returns to the challenge.
 
@@ -376,8 +375,8 @@ Shadows: only two elevations exist.
 - Buttons start with a verb and say what happens: "Start 3 free days", "Climb", "Use a streak freeze (2 left)".
 - Digits for numbers ("6 days", "+50 XP"). Prices exactly as StoreKit returns them.
 - No emoji in the UI. Pip carries the emotion.
-- The paywall always shows the price after the trial, "Cancel anytime in Settings", Restore, Terms and Privacy.
-- A reminder notification goes out the day before a free trial ends.
+- The dismissible paywall shows localized StoreKit prices and renewal terms, Restore, Terms and Privacy. Never gate earned progress, journal or export.
+- No trial initially. If offered later, reminders are optional and based on verified expiry. Practice reminders are deduplicated; private preview text by default.
 - Onboarding states once, plainly: "BoldShift helps you practise confidence. It isn't therapy."
 
 ---
@@ -420,7 +419,7 @@ Shadows: only two elevations exist.
 - Don't use gradients on cards, buttons or text. Gradients belong only to the sky, the sun, the road surface, Pip's body and glows.
 - Don't use emoji, ALL-CAPS titles or exclamation marks in more than one place per screen.
 - Don't cover the scene with full-width opaque panels on the journey (sheets excepted).
-- Don't add a third view mode, a fourth tab, or a fifth scene chip without updating this file.
+- Don't add a third view mode, a fifth tab, or a fifth scene chip without updating this file.
 - Don't let ambient motion run during a sheet, the keyboard or when Reduce Motion is on.
 - Don't guilt-trip, nag or use dark patterns on the paywall (no fake timers, no hidden close button).
 - Don't show XP, level or freezes as permanent counters in the header.
@@ -437,3 +436,7 @@ Shadows: only two elevations exist.
 - Contrast pairs from section 3 are covered by unit tests.
 - Every pull request that touches UI includes screenshots for the default size, AX3 and Reduce Motion.
 - Changing a rule means changing this file in the same pull request.
+
+## 15. Revised product behavior
+
+Follow BUILD_PLAN.md for approved release decisions. A climb is 60 completed stops at the user's pace, not a deadline. No destructive path switching or forced catch-up. Practice provides short scripted rehearsal, situational preparation and custom exercises. Growth contains journal, badges, camp posters and voluntary self-assessments, never inferred psychological scores. You holds independent saved paths, privacy, accessibility, export and reset. Rehearsal and speech, widgets and friend sync remain subject to the release gates. Prefer native tab bars and sheets. Keep personal data accessible after expiry.
