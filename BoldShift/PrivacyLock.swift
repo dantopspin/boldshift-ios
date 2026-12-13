@@ -28,11 +28,11 @@ final class PrivacyLock {
             context = nil
             return
         }
-        let success: Bool
-        do {
-            success = try await auth.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Protect your private BoldShift progress.")
-        } catch {
-            success = false
+        // LAContext stays on the main actor; the callback transfers only Bool.
+        let success: Bool = await withCheckedContinuation { continuation in
+            auth.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: "Protect your private BoldShift progress.") { success, _ in
+                continuation.resume(returning: success)
+            }
         }
         guard session.resolve(token: token, success: success && !Task.isCancelled) else { return }
         context = nil
