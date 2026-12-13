@@ -89,12 +89,14 @@ public struct Attempt: Codable, Equatable, Sendable {
     public let challengeID: Int
     public let variant: Variant
     public let dayOrdinal: Int
+    public let xp: Int
 }
 
 public struct PathProgress: Codable, Equatable, Sendable {
+    public let path: Path
     public private(set) var completions: [Completion] = []
     public private(set) var attempt: Attempt?
-    public init() {}
+    public init(path: Path = .social) { self.path = path }
     public var completedCount: Int { completions.count }
     public var xp: Int { completions.reduce(0) { $0 + $1.xp } }
     public var longestStreak: Int {
@@ -128,23 +130,25 @@ public struct PathProgress: Codable, Equatable, Sendable {
     public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool) throws {
         guard completedCount < 60 else { throw JourneyError.finished }
         guard entitled || completedCount < 7 else { throw JourneyError.locked }
-        guard challenge.day == completedCount + 1,
+        guard (-3_000_000...3_000_000).contains(today), challenge.path == path,
+              challenge.id > 0, (0...1000).contains(challenge.baseXP), challenge.day == completedCount + 1,
               !completions.contains(where: { $0.challengeID == challenge.id }) else { throw JourneyError.unavailable }
         guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
         guard challenge.supports(variant) else { throw JourneyError.missingVariant }
-        attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today)
+        let earned = variant == .standard ? challenge.baseXP : challenge.baseXP / 2
+        attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today, xp: earned)
     }
     public mutating func deferAttempt() { attempt = nil }
     @discardableResult
     public mutating func complete(_ challenge: Challenge, today: Int, entitled: Bool) throws -> Bool {
+        guard challenge.path == path else { throw JourneyError.unavailable }
         if completions.contains(where: { $0.challengeID == challenge.id }) { return false }
         guard entitled || completedCount < 7 else { throw JourneyError.locked }
         guard completedCount < 60, challenge.day == completedCount + 1,
               let a = attempt, a.challengeID == challenge.id, a.dayOrdinal == today,
               challenge.supports(a.variant) else { throw JourneyError.invalidCompletion }
         guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
-        let earned = a.variant == .standard ? challenge.baseXP : challenge.baseXP / 2
-        completions.append(Completion(challengeID: challenge.id, dayOrdinal: today, variant: a.variant, xp: earned, rating: nil))
+        completions.append(Completion(challengeID: challenge.id, dayOrdinal: today, variant: a.variant, xp: a.xp, rating: nil))
         attempt = nil
         return true
     }
@@ -154,9 +158,9 @@ public struct PathProgress: Codable, Equatable, Sendable {
     }
     func validate() throws {
         guard completions.count <= 60, Set(completions.map(\.challengeID)).count == completions.count,
-              completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) }),
+              completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) && (-3_000_000...3_000_000).contains($0.dayOrdinal) }),
               zip(completions, completions.dropFirst()).allSatisfy({ $0.0.dayOrdinal < $0.1.dayOrdinal }),
-              attempt.map({ a in completions.last.map { a.dayOrdinal > $0.dayOrdinal } ?? true }) ?? true
+              attempt.map({ a in completions.count < 60 && a.challengeID > 0 && (0...1000).contains(a.xp) && (-3_000_000...3_000_000).contains(a.dayOrdinal) && !completions.contains(where: { $0.challengeID == a.challengeID }) && (completions.last.map { a.dayOrdinal > $0.dayOrdinal } ?? true) }) ?? true
         else { throw JourneyError.invalidState }
     }
 }
@@ -171,9 +175,9 @@ public struct Profile: Codable, Equatable, Sendable {
         self.timezoneID = timezoneID
         self.selectedPath = selectedPath
         self.preference = preference
-        self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress()) })
+        self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress(path: $0)) })
     }
-    public func progress(for path: Path) -> PathProgress { paths[path] ?? PathProgress() }
+    public func progress(for path: Path) -> PathProgress { paths[path] ?? PathProgress(path: path) }
     public mutating func mutate(_ path: Path, _ action: (inout PathProgress) throws -> Void) rethrows {
         var next = progress(for: path)
         try action(&next)
@@ -182,6 +186,9 @@ public struct Profile: Codable, Equatable, Sendable {
     func validate() throws {
         _ = try DayPolicy(timezoneID: timezoneID)
         guard Set(paths.keys) == Set(Path.allCases) else { throw JourneyError.invalidState }
-        for progress in paths.values { try progress.validate() }
+        for (path, progress) in paths {
+            guard path == progress.path else { throw JourneyError.invalidState }
+            try progress.validate()
+        }
     }
 }
