@@ -5,6 +5,7 @@ public enum Path: String, CaseIterable, Codable, Sendable {
 }
 public enum Variant: String, Codable, Sendable { case standard, gentle, alternative }
 public enum DifficultyRating: String, Codable, Sendable { case easy, right, hard }
+public enum ReflectionMood: String, CaseIterable, Codable, Sendable { case positive, calm, mixed, difficult }
 public enum PracticeSituation: String, CaseIterable, Codable, Sendable {
     case conversation, group, call, presentation, boundary, interview
 }
@@ -91,6 +92,7 @@ public struct Completion: Codable, Equatable, Sendable {
     public let xp: Int
     public var rating: DifficultyRating?
     public var reflection: String? = nil
+    public var mood: ReflectionMood? = nil
 }
 
 public struct Attempt: Codable, Equatable, Sendable {
@@ -201,11 +203,12 @@ public struct PathProgress: Codable, Equatable, Sendable {
         guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
         completions[index].rating = rating
     }
-    public mutating func reflect(challengeID: Int, note: String) throws {
+    public mutating func reflect(challengeID: Int, note: String, mood: ReflectionMood? = nil) throws {
         guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
         let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
         guard clean.utf8.count <= 16_384 else { throw JourneyError.reflectionTooLong }
         completions[index].reflection = clean.isEmpty ? nil : clean
+        completions[index].mood = mood
     }
     func validate() throws {
         guard completions.count <= 60, Set(completions.map(\.challengeID)).count == completions.count,

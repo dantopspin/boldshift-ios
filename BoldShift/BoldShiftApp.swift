@@ -123,13 +123,13 @@ final class AppModel {
         await apply { profile in profile.mutate(path) { $0.deferAttempt() } }
     }
 
-    func reflect(path: Path, id: Int, note: String) async -> Bool {
+    func reflect(path: Path, id: Int, note: String, mood: ReflectionMood? = nil) async -> Bool {
         guard !busy, let store else { return false }
         busy = true
         defer { busy = false }
         do {
             try await store.transaction { profile in
-                try profile.mutate(path) { try $0.reflect(challengeID: id, note: note) }
+                try profile.mutate(path) { try $0.reflect(challengeID: id, note: note, mood: mood) }
             }
             launch = .ready(await store.snapshot())
             return true

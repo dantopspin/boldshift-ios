@@ -312,3 +312,22 @@ private func date(_ s: String) throws -> Date {
         #expect(p.camps.filter(\.reached).count == (step == 60 ? 9 : step / 7))
     }
 }
+
+@Test func reflectionMoodIsOptionalAndIndependentOfDifficulty() throws {
+    var p = PathProgress()
+    let c = try challenge(1)
+    try p.begin(c, variant: .standard, today: 1, entitled: false)
+    try p.complete(c, today: 1, entitled: false)
+    try p.rate(challengeID: c.id, rating: .hard)
+    try p.reflect(challengeID: c.id, note: "", mood: .positive)
+    #expect(p.completions.first?.mood == .positive)
+    #expect(p.completions.first?.reflection == nil)
+    #expect(p.completions.first?.rating == .hard)
+    #expect(p.recommendation(today: 2, preference: .standard) == .gentle)
+    let data = try JSONEncoder().encode(p)
+    let reopened = try JSONDecoder().decode(PathProgress.self, from: data)
+    #expect(reopened == p)
+    try p.reflect(challengeID: c.id, note: "", mood: nil)
+    #expect(p.completions.first?.mood == nil)
+    #expect(p.completedCount == 1)
+}

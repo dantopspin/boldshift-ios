@@ -80,32 +80,90 @@ private struct ReflectionTarget: Identifiable {
     var id: Int { completion.challengeID }
 }
 
+private extension ReflectionMood {
+    var title: String {
+        switch self {
+        case .positive: "Positive"
+        case .calm: "Calm"
+        case .mixed: "Mixed"
+        case .difficult: "Difficult"
+        }
+    }
+}
+
 struct GrowthView: View {
     let model: AppModel
     let profile: Profile
     @State private var reflection: ReflectionTarget?
+    @State private var pathFilter: Path?
+    @State private var moodFilter: ReflectionMood?
+    @State private var notesOnly = false
+
+    private struct Month: Identifiable {
+        let date: Date
+        let entries: [ReflectionTarget]
+        var id: Date { date }
+    }
+    private var civilCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }
+    private func date(_ completion: Completion) -> Date {
+        Date(timeIntervalSince1970: Double(completion.dayOrdinal) * 86_400)
+    }
+    private var months: [Month] {
+        let paths = pathFilter.map { [$0] } ?? Path.allCases
+        let entries = paths.flatMap { path in
+            profile.progress(for: path).completions.map { ReflectionTarget(path: path, completion: $0) }
+        }.filter { item in
+            (!notesOnly || item.completion.reflection != nil || item.completion.mood != nil)
+            && (moodFilter == nil || item.completion.mood == moodFilter)
+        }
+        let calendar = civilCalendar
+        let groups = Dictionary(grouping: entries) { item in
+            calendar.dateInterval(of: .month, for: date(item.completion))?.start ?? date(item.completion)
+        }
+        return groups.keys.sorted(by: >).map { key in
+            Month(date: key, entries: (groups[key] ?? []).sorted {
+                if $0.completion.dayOrdinal == $1.completion.dayOrdinal { return $0.id < $1.id }
+                return $0.completion.dayOrdinal > $1.completion.dayOrdinal
+            })
+        }
+    }
     var body: some View {
         NavigationStack {
             List {
                 Section("Practice calendar") {
                     PracticeCalendar(model: model, profile: profile)
                 }
-                ForEach(Path.allCases, id: \.self) { path in
-                    Section(path.title) {
-                        let progress = profile.progress(for: path)
-                        Text("\(progress.completedCount) of 60 steps completed")
-                        ForEach(progress.completions.reversed(), id: \.challengeID) { item in
-                            Button {
-                                reflection = ReflectionTarget(path: path, completion: item)
-                            } label: {
-                                VStack(alignment: .leading, spacing: Metrics.small) {
-                                    Text(model.curriculum?.ordered(path).first(where: { $0.id == item.challengeID })?.title ?? "Completed step")
-                                    Text(item.variant.title).font(Typography.caption).foregroundStyle(Palette.inkSecondary)
-                                    Text(item.reflection == nil ? "Add reflection" : "View or edit reflection")
-                                        .font(Typography.caption)
-                                }
-                                .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
-                            }
+                Section("Milestones") {
+                    MilestoneSummary(profile: profile)
+                }
+                Section("Journal") {
+                    Picker("Path", selection: $pathFilter) {
+                        Text("All paths").tag(nil as Path?)
+                        ForEach(Path.allCases, id: \.self) { path in
+                            Text(path.title).tag(Optional(path))
+                        }
+                    }
+                    Picker("Mood", selection: $moodFilter) {
+                        Text("All moods").tag(nil as ReflectionMood?)
+                        ForEach(ReflectionMood.allCases, id: \.self) { mood in
+                            Text(mood.title).tag(Optional(mood))
+                        }
+                    }
+                    Toggle("Reflections only", isOn: $notesOnly)
+                    if months.isEmpty {
+                        Text("No matching entries. Completed steps appear here, and reflections are always optional.")
+                            .foregroundStyle(Palette.inkSecondary)
+                    }
+                }
+                ForEach(months) { month in
+                    Section(monthTitle(month.date)) {
+                        ForEach(month.entries) { item in
+                            Button { reflection = item } label: { entryRow(item) }
+                                .buttonStyle(PressableButtonStyle())
                         }
                     }
                 }
@@ -116,6 +174,53 @@ struct GrowthView: View {
             }
         }
     }
+
+    private func monthTitle(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = civilCalendar
+        formatter.timeZone = .gmt
+        formatter.setLocalizedDateFormatFromTemplate("MMMM yyyy")
+        return formatter.string(from: date)
+    }
+
+    private func entryRow(_ item: ReflectionTarget) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.small) {
+            Text(model.curriculum?.ordered(item.path).first(where: { $0.id == item.id })?.title ?? "Completed step")
+                .font(Typography.cardTitle)
+            Text(item.path.title + " · " + item.completion.variant.title)
+                .font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+            if let mood = item.completion.mood {
+                Text(mood.title).font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            Text(item.completion.reflection == nil ? "Add reflection" : "View or edit reflection")
+                .font(Typography.caption)
+        }
+        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+        .foregroundStyle(Palette.ink)
+    }
+}
+
+private struct MilestoneSummary: View {
+    let profile: Profile
+    private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Text(profile.selectedPath.title).font(Typography.cardTitle)
+            Label("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached", systemImage: "tent")
+            ProgressView(value: Double(progress.completedCount), total: 60)
+            Text("\(progress.completedCount) of 60 steps completed")
+                .font(Typography.caption).foregroundStyle(Palette.inkSecondary)
+            if progress.reachedHalfway { Label("Halfway reached", systemImage: "star.fill") }
+            if progress.reachedSummit { Label("Summit reached", systemImage: "flag.checkered") }
+            if progress.completedCount > 0 {
+                ShareLink(item: "I've completed \(progress.completedCount) of 60 practice steps in BoldShift.") {
+                    Label("Share progress", systemImage: "square.and.arrow.up")
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            }
+        }
+        .foregroundStyle(Palette.ink)
+    }
 }
 
 private struct ReflectionEditor: View {
@@ -123,15 +228,25 @@ private struct ReflectionEditor: View {
     let target: ReflectionTarget
     @Environment(\.dismiss) private var dismiss
     @State private var note: String
+    @State private var mood: ReflectionMood?
     @State private var saving = false
     init(model: AppModel, target: ReflectionTarget) {
         self.model = model
         self.target = target
         _note = State(initialValue: target.completion.reflection ?? "")
+        _mood = State(initialValue: target.completion.mood)
     }
     var body: some View {
         NavigationStack {
             Form {
+                Section("How did it feel? (optional)") {
+                    Picker("Mood", selection: $mood) {
+                        Text("Not specified").tag(nil as ReflectionMood?)
+                        ForEach(ReflectionMood.allCases, id: \.self) { value in
+                            Text(value.title).tag(Optional(value))
+                        }
+                    }
+                }
                 Section("What did you notice?") {
                     TextEditor(text: $note)
                         .frame(minHeight: Metrics.primaryHeight * 3)
@@ -149,7 +264,7 @@ private struct ReflectionEditor: View {
                     Button("Save") {
                         saving = true
                         Task {
-                            let saved = await model.reflect(path: target.path, id: target.completion.challengeID, note: note)
+                            let saved = await model.reflect(path: target.path, id: target.completion.challengeID, note: note, mood: mood)
                             saving = false
                             if saved { dismiss() }
                         }
