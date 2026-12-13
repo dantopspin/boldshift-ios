@@ -86,33 +86,8 @@ struct OnboardingView: View {
             VStack(alignment: .leading, spacing: Metrics.large) {
                 Text("BoldShift").font(Typography.cardTitle)
                 ProgressView(value: Double(step.rawValue + 1), total: 3)
-                switch step {
-                case .goal:
-                    Text("Confidence is a skill. Train it.").font(Typography.display)
-                    Text("Choose the skill you want to practice. Small real-world steps, at your pace.").font(Typography.body)
-                    ForEach(Path.allCases, id: \.self) { item in
-                        option(item.title, selected: path == item) { path = item }
-                    }
-                case .situation:
-                    Text("Which situation is difficult?").font(Typography.display)
-                    ForEach(PracticeSituation.allCases, id: \.self) { item in
-                        option(item.title, selected: situation == item) { situation = item }
-                    }
-                    option("Prefer not to answer", selected: situation == nil) { situation = nil }
-                case .difficulty:
-                    Text("How should your first steps feel?").font(Typography.display)
-                    ForEach(StartingPreference.allCases, id: \.self) { item in
-                        option(item.title, selected: preference == item) { preference = item }
-                    }
-                }
-                PrimaryButton(title: step == .difficulty ? "Start my climb" : "Continue", path: path) {
-                    switch step {
-                    case .goal: step = .situation
-                    case .situation: step = .difficulty
-                    case .difficulty:
-                        Task { await model.finishOnboarding(path: path, situation: situation, preference: preference) }
-                    }
-                }
+                question
+                PrimaryButton(title: step == .difficulty ? "Start my climb" : "Continue", path: path, action: advance)
                 if step != .goal {
                     Button("Back") { step = step == .difficulty ? .situation : .goal }
                         .frame(minHeight: Metrics.minTapTarget)
@@ -128,6 +103,52 @@ struct OnboardingView: View {
         .disabled(model.busy)
     }
 
+    @ViewBuilder private var question: some View {
+        switch step {
+        case .goal: goalQuestion
+        case .situation: situationQuestion
+        case .difficulty: difficultyQuestion
+        }
+    }
+
+    private var goalQuestion: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Text("Confidence is a skill. Train it.").font(Typography.display)
+            Text("Choose the skill you want to practice. Small real-world steps, at your pace.").font(Typography.body)
+            ForEach(Path.allCases, id: \.self) { item in
+                option(item.title, selected: path == item) { path = item }
+            }
+        }
+    }
+
+    private var situationQuestion: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Text("Which situation is difficult?").font(Typography.display)
+            ForEach(PracticeSituation.allCases, id: \.self) { item in
+                option(item.title, selected: situation == item) { situation = item }
+            }
+            option("Prefer not to answer", selected: situation == nil) { situation = nil }
+        }
+    }
+
+    private var difficultyQuestion: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Text("How should your first steps feel?").font(Typography.display)
+            ForEach(StartingPreference.allCases, id: \.self) { item in
+                option(item.title, selected: preference == item) { preference = item }
+            }
+        }
+    }
+
+    private func advance() {
+        switch step {
+        case .goal: step = .situation
+        case .situation: step = .difficulty
+        case .difficulty:
+            Task { await model.finishOnboarding(path: path, situation: situation, preference: preference) }
+        }
+    }
+
     private func option(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
@@ -141,7 +162,7 @@ struct OnboardingView: View {
             .background(selected ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
         }
         .buttonStyle(PressableButtonStyle())
-        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : [])
     }
 }
 
