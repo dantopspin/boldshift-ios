@@ -14,7 +14,7 @@ Every adapted component must, before it lands in the app:
 4. **Respect Reduce Motion.** Every looping or celebratory animation needs the static branch from `DESIGN.md` §8.4.
 5. **Pass `design_lint.py`** with 0 problems and keep copy in BoldShift's voice (no lorem ipsum, no "iJustine").
 
-The code has no licence file. It comes from your Kavsoft access, so keep it in this private repo only. Don't publish `Reference/Kavsoft` if the repo ever goes public.
+The owner explicitly directed that this repository remain public and retain these reference samples. Verify applicable redistribution terms with the author; this note does not create a third-party license. Keep references outside app targets.
 
 ## Adopted (12)
 
@@ -31,7 +31,7 @@ The code has no licence file. It comes from your Kavsoft access, so keep it in t
 | **HView** | Spotlight coach marks with a cut-out over any view | One-time tips after Day 1: the Trail/Map toggle and the Gentle version link | 6 | At most two tips, shown once, never before the first win. Dim with `ink` at 60%, VoiceOver reads the tip. |
 | **DynamicHeightSheet** | Sheet whose height follows its content and animates when the content changes (iOS 16+; only the demo uses glass) | Fold into the `TraySheet` built from SystemTray, so trays fit their content: the gentle-version tray growing into its confirmation, the freeze tray, the support sheet | 1 | Use `DynamicSheet`'s height tracking inside the tray; drop the demo's `TrayView` and its brand logos. Height changes use `Motion.smooth`. |
 | **OrderLatte** | App Intents with interactive snippets: choices, confirmations and buttons inside Siri / Shortcuts / Spotlight results | "What's my BoldShift challenge?" → a snippet with today's challenge, "Start" and "I did it"; "Use a streak freeze" from Shortcuts | 9 | Snippet intents need iOS 26: on iOS 18–25 ship a plain `AppIntent` that opens the app on today's challenge. Same `Progress` store as the widgets. Copy in BoldShift's voice. |
-| **CDialog** | Hold-to-confirm dialog for destructive actions | "Reset progress" and "Switch path" (both erase the current climb) in You | 8 | Tint `ember` is wrong here (streak only): use system red for destructive. Hold duration 1.6 s via `Motion`. Money App's `HoldToConfirmSheet` phases are a good model. |
+| **CDialog** | Hold-to-confirm dialog for destructive actions | "Reset progress" only; switching paths is non-destructive in You | 8 | Tint `ember` is wrong here (streak only): use system red for destructive. Hold duration 1.6 s via `Motion`. Money App's `HoldToConfirmSheet` phases are a good model. |
 
 ## Maybe later (copied for reference; revisit when the screen is designed)
 
