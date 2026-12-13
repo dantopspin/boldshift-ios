@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 extension Path {
     var title: String {
@@ -205,6 +206,7 @@ struct MainView: View {
                 GrowthView(model: model, profile: profile)
             }
             Tab("You", systemImage: "person.crop.circle", value: MainTab.you) {
+                NavigationStack {
                 Form {
                     Section("Your paths") {
                         ForEach(Path.allCases, id: \.self) { path in
@@ -227,11 +229,114 @@ struct MainView: View {
                         Toggle("Haptics", isOn: $hapticsEnabled)
                         Text("Daily boundary: \(profile.timezoneID)")
                     }
+                    Section("Your data") {
+                        NavigationLink("Backup and restore") { BackupView(model: model) }
+                    }
                     Section("About") { Text("BoldShift is communication skills practice, not therapy.") }
+                }
+                .navigationTitle("You")
                 }
             }
         }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
+    }
+}
+
+private struct BackupDocument: FileDocument {
+    static var readableContentTypes: [UTType] { [.json] }
+    let data: Data
+    init(data: Data) { self.data = data }
+    init(configuration: ReadConfiguration) throws {
+        guard let bytes = configuration.file.regularFileContents else { throw JourneyError.invalidState }
+        data = bytes
+    }
+    func fileWrapper(configuration: WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents: data)
+    }
+}
+
+private struct BackupView: View {
+    let model: AppModel
+    private enum Flow { case idle, preparing, exporting, importing, confirming, restoring }
+    @State private var flow: Flow = .idle
+    @State private var document: BackupDocument?
+    @State private var pendingData: Data?
+    @State private var pendingCount = 0
+    @State private var status: String?
+    private func binding(_ value: Flow) -> Binding<Bool> {
+        Binding(get: { flow == value }, set: { shown in
+            if !shown && flow == value { flow = .idle }
+        })
+    }
+
+    var body: some View {
+        Form {
+            Section("Export") {
+                Text("Backups include your progress and personal reflections. Exported files are not encrypted by BoldShift. Keep them somewhere private.")
+                    .font(Typography.body)
+                Button("Export backup") {
+                    flow = .preparing
+                    Task {
+                        do {
+                            document = BackupDocument(data: try await model.exportBackup())
+                            flow = .exporting
+                        } catch {
+                            flow = .idle
+                            status = "Could not prepare a backup."
+                        }
+                    }
+                }.frame(minHeight: Metrics.minTapTarget)
+            }
+            Section("Restore") {
+                Text("Restoring replaces current progress. Export a copy first if you want to keep it.")
+                    .font(Typography.body)
+                Button("Choose backup file") { flow = .importing }
+                    .frame(minHeight: Metrics.minTapTarget)
+            }
+            if let status { Text(status).font(Typography.caption) }
+        }
+        .disabled(flow != .idle || model.busy)
+        .navigationTitle("Backup and restore")
+        .fileExporter(isPresented: binding(.exporting), document: document, contentType: .json, defaultFilename: "BoldShift-backup") { result in
+            document = nil
+            flow = .idle
+            switch result {
+            case .success: status = "Backup exported."
+            case .failure: status = "Backup export did not complete."
+            }
+        }
+        .fileImporter(isPresented: binding(.importing), allowedContentTypes: [.json]) { result in
+            flow = .idle
+            guard case .success(let url) = result else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
+                guard let size, size <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
+                let data = try Data(contentsOf: url)
+                let profile = try ProgressStore.validateBackup(data)
+                pendingCount = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+                pendingData = data
+                flow = .confirming
+            } catch {
+                status = "This file is not a valid supported BoldShift backup."
+            }
+        }
+        .confirmationDialog("Replace current progress?", isPresented: binding(.confirming), titleVisibility: .visible) {
+            Button("Replace progress", role: .destructive) {
+                guard let data = pendingData else { return }
+                pendingData = nil
+                flow = .restoring
+                Task {
+                    let restored = await model.restoreBackup(data)
+                    status = restored ? "Backup restored." : "Restore did not complete."
+                    flow = .idle
+                }
+            }
+            Button("Cancel", role: .cancel) { pendingData = nil; flow = .idle }
+        } message: {
+            Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections.")
+        }
     }
 }
