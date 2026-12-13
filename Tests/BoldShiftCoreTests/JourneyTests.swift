@@ -372,3 +372,17 @@ private func date(_ s: String) throws -> Date {
     #expect(completion.reflection == "Old note")
     #expect(completion.rating == .right)
 }
+
+@Test func trailWindowContainsNextStepAndNeverExceedsCurriculum() throws {
+    var progress = PathProgress()
+    for step in 0...60 {
+        #expect(progress.trailSteps.count == 7)
+        #expect(progress.trailSteps.allSatisfy { (1...60).contains($0) })
+        #expect(progress.trailSteps.contains(min(step + 1, 60)))
+        if step < 60 {
+            let next = try challenge(step + 1)
+            try progress.begin(next, variant: .standard, today: step + 1, entitled: true)
+            try progress.complete(next, today: step + 1, entitled: true)
+        }
+    }
+}

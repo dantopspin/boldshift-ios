@@ -142,6 +142,12 @@ public struct PathProgress: Codable, Equatable, Sendable {
     public init(path: Path = .social) { self.path = path }
     public var completedCount: Int { completions.count }
     public var currentCamp: Int { min(completedCount / 7 + 1, 9) }
+    /// A bounded window around the next stop; all markers correspond to real steps.
+    public var trailSteps: [Int] {
+        let next = min(completedCount + 1, 60)
+        let first = max(1, min(next - 2, 54))
+        return Array(first...min(first + 6, 60))
+    }
     public var camps: [JourneyCamp] {
         (1...9).map { number in
             let first = (number - 1) * 7 + 1

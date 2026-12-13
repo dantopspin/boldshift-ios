@@ -25,6 +25,10 @@ enum Palette {
     static let ridgeFar = color(0xE6EDF8)
     static let ridgeNear = color(0xD2DFF0)
     static let slope = color(0xC9D8EC)
+    static let roadCurb = color(0xAEBFD8)
+    static let pipLight = color(0xFFE7A8)
+    static let pipMid = color(0xF8B23A)
+    static let pipShade = color(0xE8890C)
 
     static func action(for path: Path) -> Color {
         switch path {
