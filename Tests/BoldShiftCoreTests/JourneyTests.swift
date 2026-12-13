@@ -158,3 +158,36 @@ private func date(_ s: String) throws -> Date {
     #expect(p.completedCount == 0)
     #expect(try p.complete(right, today: 1, entitled: false))
 }
+
+@Test func bundledCurriculumIsValidAndFreeStepsHaveVariants() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    for path in Path.allCases {
+        let items = curriculum.ordered(path)
+        #expect(items.count == 60)
+        for item in items.prefix(7) {
+            #expect(item.supports(.gentle))
+            #expect(item.supports(.alternative))
+        }
+    }
+}
+@Test func openingMissingProfileDoesNotCreateIt() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    #expect(throws: (any Error).self) { try ProgressStore(url: url) }
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+}
+@Test func onboardingSituationSurvivesReopen() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .speaking,
+                              preference: .gentle, preferredSituation: .interview)
+    _ = try ProgressStore(url: url, initial: initial)
+    let reopened = try ProgressStore(url: url)
+    let profile = await reopened.snapshot()
+    #expect(profile.preferredSituation == .interview)
+    #expect(profile.preference == .gentle)
+}
