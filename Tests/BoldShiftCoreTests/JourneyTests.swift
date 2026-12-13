@@ -443,3 +443,22 @@ private func date(_ s: String) throws -> Date {
     let reopened = try ProgressStore(url: url, curriculum: catalog)
     #expect(await reopened.snapshot() == initial)
 }
+
+@Test func recoveryNeverDowngradesFutureSchema() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial, curriculum: catalog)
+    let backup = try await store.exportBackup()
+    let future = Data(#"{"version":999,"differentSchema":true}"#.utf8)
+    try future.write(to: url, options: .atomic)
+    #expect(throws: JourneyError.unsupportedVersion) {
+        try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: catalog)
+    }
+    #expect(try Data(contentsOf: url) == future)
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
+}

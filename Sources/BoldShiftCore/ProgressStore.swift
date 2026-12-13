@@ -3,6 +3,7 @@ import Foundation
 /// Single app-process writer. Do not use from a widget or extension until cross-process coordination exists.
 public actor ProgressStore {
     private enum RecoveryError: Error { case healthyPrimary }
+    private struct Header: Decodable { let version: Int }
     private struct Envelope: Codable { let version: Int; let profile: Profile }
     private let url: URL
     private let curriculum: Curriculum?
@@ -44,8 +45,10 @@ public actor ProgressStore {
 
     public static func validateBackup(_ data: Data, curriculum: Curriculum? = nil) throws -> Profile {
         guard data.count <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
-        let envelope = try JSONDecoder().decode(Envelope.self, from: data)
-        guard envelope.version == 1 else { throw JourneyError.unsupportedVersion }
+        let decoder = JSONDecoder()
+        let header = try decoder.decode(Header.self, from: data)
+        guard header.version == 1 else { throw JourneyError.unsupportedVersion }
+        let envelope = try decoder.decode(Envelope.self, from: data)
         try envelope.profile.validate()
         try curriculum?.validateHistory(envelope.profile)
         return envelope.profile

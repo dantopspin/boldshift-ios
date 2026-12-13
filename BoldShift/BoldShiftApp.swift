@@ -34,6 +34,7 @@ final class AppModel {
         busy = true
         defer { busy = false }
         launch = .loading
+        curriculum = nil
         do {
             guard let url = Bundle.main.url(forResource: "content", withExtension: "json") else {
                 throw JourneyError.invalidState
