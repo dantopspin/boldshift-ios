@@ -191,3 +191,80 @@ private func date(_ s: String) throws -> Date {
     #expect(profile.preferredSituation == .interview)
     #expect(profile.preference == .gentle)
 }
+
+@Test func reflectionsPersistAndCanBeRemoved() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let c = try challenge(1)
+    try await store.transaction { profile in
+        try profile.mutate(.social) {
+            try $0.begin(c, variant: .standard, today: 1, entitled: false)
+            try $0.complete(c, today: 1, entitled: false)
+            try $0.reflect(challengeID: c.id, note: " A small win ")
+        }
+    }
+    let reopened = try ProgressStore(url: url)
+    let before = await reopened.snapshot()
+    #expect(before.progress(for: .social).completions.first?.reflection == "A small win")
+    try await reopened.transaction { profile in
+        try profile.mutate(.social) { try $0.reflect(challengeID: c.id, note: "  ") }
+    }
+    let after = await reopened.snapshot()
+    #expect(after.progress(for: .social).completions.first?.reflection == nil)
+    #expect(after.progress(for: .social).completedCount == 1)
+    #expect(after.progress(for: .social).xp == 50)
+}
+@Test func invalidReflectionDoesNotMutateProgress() throws {
+    var p = PathProgress()
+    let c = try challenge(1)
+    try p.begin(c, variant: .standard, today: 1, entitled: false)
+    try p.complete(c, today: 1, entitled: false)
+    let before = p
+    #expect(throws: JourneyError.reflectionTooLong) {
+        try p.reflect(challengeID: c.id, note: String(repeating: "a", count: 16_385))
+    }
+    #expect(throws: JourneyError.unavailable) {
+        try p.reflect(challengeID: 9999, note: "Not a completion")
+    }
+    #expect(p == before)
+}
+@Test func backupRoundTripAndInvalidRestoreRollback() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let backup = try await store.exportBackup()
+    #expect(try ProgressStore.validateBackup(backup) == initial)
+    try await store.transaction { $0.selectedPath = .speaking }
+    let current = await store.snapshot()
+    let bytes = try Data(contentsOf: url)
+    do {
+        try await store.restoreBackup(Data("broken".utf8))
+        Issue.record("Corrupt backup was accepted")
+    } catch {}
+    let unchanged = await store.snapshot()
+    #expect(unchanged == current)
+    #expect(try Data(contentsOf: url) == bytes)
+    try await store.restoreBackup(backup)
+    let restored = await store.snapshot()
+    #expect(restored == initial)
+    let reopened = try ProgressStore(url: url)
+    let persisted = await reopened.snapshot()
+    #expect(persisted == initial)
+}
+@Test func unsupportedBackupVersionRejected() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    _ = try ProgressStore(url: url, initial: profile)
+    let data = try Data(contentsOf: url)
+    var object = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    object["version"] = 999
+    let future = try JSONSerialization.data(withJSONObject: object)
+    #expect(throws: JourneyError.unsupportedVersion) { try ProgressStore.validateBackup(future) }
+}
