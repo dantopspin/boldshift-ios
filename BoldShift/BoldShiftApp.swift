@@ -1,0 +1,129 @@
+import SwiftUI
+import Observation
+
+@main
+struct BoldShiftApp: App {
+    @State private var model = AppModel()
+    var body: some Scene {
+        WindowGroup {
+            RootView(model: model)
+                .preferredColorScheme(.light)
+        }
+    }
+}
+
+@MainActor @Observable
+final class AppModel {
+    enum Launch {
+        case loading, onboarding, ready(Profile), failed
+    }
+    private(set) var launch: Launch = .loading
+    private(set) var curriculum: Curriculum?
+    private(set) var busy = false
+    var message: String?
+    @ObservationIgnored private var store: ProgressStore?
+
+    private func storageURL() throws -> URL {
+        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                    appropriateFor: nil, create: true)
+            .appendingPathComponent("BoldShift/progress.json")
+    }
+
+    func load() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        launch = .loading
+        do {
+            guard let url = Bundle.main.url(forResource: "content", withExtension: "json") else {
+                throw JourneyError.invalidState
+            }
+            curriculum = try Curriculum.load(Data(contentsOf: url))
+            do {
+                let opened = try ProgressStore(url: storageURL())
+                let snapshot = await opened.snapshot()
+                guard !Task.isCancelled else { return }
+                store = opened
+                launch = .ready(snapshot)
+            } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                launch = .onboarding
+            }
+        } catch {
+            launch = .failed
+        }
+    }
+
+    func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference) async {
+        guard !busy, case .onboarding = launch else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            let profile = try Profile(timezoneID: TimeZone.current.identifier, selectedPath: path,
+                                      preference: preference, preferredSituation: situation)
+            let opened = try ProgressStore(url: storageURL(), initial: profile)
+            store = opened
+            let snapshot = await opened.snapshot()
+            launch = .ready(snapshot)
+        } catch {
+            message = "Your setup could not be saved. Please try again."
+        }
+    }
+
+    func day(for profile: Profile, date: Date = .now) -> Int? {
+        try? DayPolicy(timezoneID: profile.timezoneID).ordinal(at: date)
+    }
+
+    func next(for profile: Profile) -> Challenge? {
+        let path = profile.selectedPath
+        let index = profile.progress(for: path).completedCount
+        guard let list = curriculum?.ordered(path), list.indices.contains(index) else { return nil }
+        return list[index]
+    }
+
+    private func apply(_ change: @escaping @Sendable (inout Profile) throws -> Void) async {
+        guard !busy, let store else { return }
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.transaction(change)
+            launch = .ready(await store.snapshot())
+        } catch JourneyError.alreadyCompletedToday {
+            message = "You have already completed a step today."
+        } catch JourneyError.invalidCompletion {
+            message = "This attempt is no longer current. Choose a version and start again."
+        } catch JourneyError.locked {
+            message = "You have completed the free journey steps."
+        } catch {
+            message = "Your change could not be saved. Your previous progress is safe."
+        }
+    }
+
+    func select(_ path: Path) async {
+        await apply { $0.selectedPath = path }
+    }
+
+    func begin(_ challenge: Challenge, variant: Variant) async {
+        await apply { profile in
+            guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            // No paid entitlement exists in the development build. Never unlock by UI state.
+            try profile.mutate(challenge.path) { try $0.begin(challenge, variant: variant, today: day, entitled: false) }
+        }
+    }
+
+    func complete(_ challenge: Challenge) async {
+        await apply { profile in
+            guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.mutate(challenge.path) { _ = try $0.complete(challenge, today: day, entitled: false) }
+        }
+    }
+
+    func deferAttempt(path: Path) async {
+        await apply { profile in profile.mutate(path) { $0.deferAttempt() } }
+    }
+
+    func rate(path: Path, id: Int, rating: DifficultyRating) async {
+        await apply { profile in try profile.mutate(path) { try $0.rate(challengeID: id, rating: rating) } }
+    }
+}
