@@ -4,11 +4,15 @@ import Observation
 @main
 struct BoldShiftApp: App {
     @State private var model = AppModel()
+    @Environment(\.scenePhase) private var scenePhase
     var body: some Scene {
         WindowGroup {
             PrivacyGate(model: model)
                 .preferredColorScheme(.light)
                 .task { await model.purchases.monitor() }
+                .task(id: scenePhase) {
+                    if scenePhase == .active { await model.purchases.refresh() }
+                }
         }
     }
 }
@@ -36,6 +40,7 @@ final class AppModel {
         busy = true
         defer { busy = false }
         launch = .loading
+        store = nil
         curriculum = nil
         do {
             guard let url = Bundle.main.url(forResource: "content", withExtension: "json") else {
@@ -74,6 +79,23 @@ final class AppModel {
         }
     }
 
+    func importOnboardingBackup(_ data: Data) async -> Bool {
+        guard !busy, case .onboarding = launch, let curriculum else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            let url = try storageURL()
+            try ProgressStore.installBackup(at: url, from: data, curriculum: curriculum)
+            let opened = try ProgressStore(url: url, curriculum: curriculum)
+            store = opened
+            launch = .ready(await opened.snapshot())
+            return true
+        } catch {
+            message = "The backup could not be installed. Existing progress has not been replaced."
+            return false
+        }
+    }
+
     func recover(_ backup: Data) async -> Bool {
         guard !busy, case .failed = launch, let curriculum else { return false }
         busy = true
@@ -107,6 +129,10 @@ final class AppModel {
         guard !busy, let store else { return false }
         busy = true
         defer { busy = false }
+        return await commit(change, to: store)
+    }
+
+    private func commit(_ change: @escaping @Sendable (inout Profile) throws -> Void, to store: ProgressStore) async -> Bool {
         do {
             try await store.transaction(change)
             launch = .ready(await store.snapshot())
@@ -156,28 +182,40 @@ final class AppModel {
         await apply { $0.selectedPath = path }
     }
 
-    func begin(_ challenge: Challenge, variant: Variant) async {
+    private func journeyAction(_ challenge: Challenge,
+                               _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async {
+        // Acquire the operation boundary BEFORE awaiting StoreKit. A second
+        // tap, restore or path switch cannot overtake an in-flight action.
+        guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return }
+        busy = true
+        defer { busy = false }
         let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
-        await apply { profile in
+        guard !Task.isCancelled else { return }
+        _ = await commit({ profile in
             guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             let entitled = grants.contains { $0.allowsAccess(at: .now) }
-            try profile.mutate(challenge.path) { try $0.begin(challenge, variant: variant, today: day, entitled: entitled) }
+            try profile.mutate(challenge.path) { progress in try action(&progress, day, entitled) }
+        }, to: store)
+    }
+
+    func begin(_ challenge: Challenge, variant: Variant) async {
+        await journeyAction(challenge) { progress, day, entitled in
+            try progress.begin(challenge, variant: variant, today: day, entitled: entitled)
         }
     }
 
     func complete(_ challenge: Challenge) async {
-        let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
-        await apply { profile in
-            guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
-            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
-            let entitled = grants.contains { $0.allowsAccess(at: .now) }
-            try profile.mutate(challenge.path) { _ = try $0.complete(challenge, today: day, entitled: entitled) }
+        await journeyAction(challenge) { progress, day, entitled in
+            _ = try progress.complete(challenge, today: day, entitled: entitled)
         }
     }
 
     func deferAttempt(path: Path) async {
-        await apply { profile in profile.mutate(path) { $0.deferAttempt() } }
+        await apply { profile in
+            guard profile.selectedPath == path else { throw JourneyError.unavailable }
+            try profile.mutate(path) { $0.deferAttempt() }
+        }
     }
 
     func reflect(path: Path, id: Int, note: String, mood: ReflectionMood? = nil) async -> Bool {

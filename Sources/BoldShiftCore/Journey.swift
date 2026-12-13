@@ -53,6 +53,9 @@ public struct Curriculum: Decodable, Sendable {
     public func campName(path: Path, number: Int) -> String? {
         pathWeekNames?[path.rawValue]?[String(number)]
     }
+    public func contains(_ challenge: Challenge) -> Bool {
+        ordered(challenge.path).contains(challenge)
+    }
     public func ordered(_ path: Path) -> [Challenge] {
         (challenges[path.rawValue] ?? []).sorted { $0.day < $1.day }
     }
@@ -66,7 +69,9 @@ public struct Curriculum: Decodable, Sendable {
                 else { throw JourneyError.invalidState }
             if let attempt = progress.attempt {
                 guard expected.indices.contains(progress.completedCount),
-                      expected[progress.completedCount].id == attempt.challengeID
+                      expected[progress.completedCount].id == attempt.challengeID,
+                      expected[progress.completedCount].supports(attempt.variant),
+                      attempt.xp == (attempt.variant == .standard ? expected[progress.completedCount].baseXP : expected[progress.completedCount].baseXP / 2)
                     else { throw JourneyError.invalidState }
             }
         }
@@ -96,6 +101,7 @@ public struct DayPolicy: Sendable {
         self.timezoneID = timezoneID
     }
     public func ordinal(at date: Date) throws -> Int {
+        guard date.timeIntervalSinceReferenceDate.isFinite else { throw JourneyError.invalidDate }
         guard let zone = TimeZone(identifier: timezoneID) else { throw JourneyError.invalidTimezone }
         var local = Calendar(identifier: .gregorian)
         local.timeZone = zone
@@ -105,6 +111,7 @@ public struct DayPolicy: Sendable {
         guard let midnight = utc.date(from: parts),
               let n = utc.dateComponents([.day], from: Date(timeIntervalSince1970: 0), to: midnight).day
         else { throw JourneyError.invalidDate }
+        guard (-3_000_000...3_000_000).contains(n) else { throw JourneyError.invalidDate }
         return n
     }
 }
@@ -246,7 +253,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
         guard challenge.path == path else { throw JourneyError.unavailable }
         if completions.contains(where: { $0.challengeID == challenge.id }) { return false }
         guard entitled || completedCount < 7 else { throw JourneyError.locked }
-        guard completedCount < 60, challenge.day == completedCount + 1,
+        guard (-3_000_000...3_000_000).contains(today), completedCount < 60, challenge.day == completedCount + 1,
               let a = attempt, a.challengeID == challenge.id, a.dayOrdinal == today,
               challenge.supports(a.variant) else { throw JourneyError.invalidCompletion }
         guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
@@ -265,6 +272,15 @@ public struct PathProgress: Codable, Equatable, Sendable {
         completions[index].reflection = clean.isEmpty ? nil : clean
         completions[index].mood = mood
     }
+    func validateTransition(from previous: PathProgress) throws {
+        guard path == previous.path, completedCount >= previous.completedCount,
+              zip(previous.completions, completions).allSatisfy({ pair in
+                  let (old, new) = pair
+                  return old.challengeID == new.challengeID && old.dayOrdinal == new.dayOrdinal &&
+                         old.variant == new.variant && old.xp == new.xp
+              }) else { throw JourneyError.invalidState }
+    }
+
     func validate() throws {
         guard completions.count <= 60, Set(completions.map(\.challengeID)).count == completions.count,
               completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) && (-3_000_000...3_000_000).contains($0.dayOrdinal) && ($0.reflection?.utf8.count ?? 0) <= 16_384 }),
@@ -360,11 +376,24 @@ public struct Profile: Codable, Equatable, Sendable {
         self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress(path: $0)) })
     }
     public func progress(for path: Path) -> PathProgress { paths[path] ?? PathProgress(path: path) }
-    public mutating func mutate(_ path: Path, _ action: (inout PathProgress) throws -> Void) rethrows {
-        var next = progress(for: path)
+    public mutating func mutate(_ path: Path, _ action: (inout PathProgress) throws -> Void) throws {
+        let previous = progress(for: path)
+        var next = previous
         try action(&next)
+        // This mutation API is not a reset/restore API. Existing completed
+        // identity, dates, version and awards must remain immutable.
+        guard next.path == path else { throw JourneyError.invalidState }
+        try next.validateTransition(from: previous)
+        try next.validate()
         paths[path] = next
     }
+    func validateTransition(from previous: Profile) throws {
+        guard timezoneID == previous.timezoneID else { throw JourneyError.invalidState }
+        for path in Path.allCases {
+            try progress(for: path).validateTransition(from: previous.progress(for: path))
+        }
+    }
+
     func validate() throws {
         _ = try DayPolicy(timezoneID: timezoneID)
         guard Set(paths.keys) == Set(Path.allCases),

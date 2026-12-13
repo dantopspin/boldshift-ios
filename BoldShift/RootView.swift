@@ -80,6 +80,10 @@ private enum SetupStep: Int { case welcome, goal, situation, difficulty }
 struct OnboardingView: View {
     let model: AppModel
     @State private var step: SetupStep = .welcome
+    @State private var importingBackup = false
+    @State private var setupBackup: Data?
+    @State private var confirmBackup = false
+    @State private var backupCount = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var questionFocused: Bool
     @State private var path: Path = .social
@@ -117,13 +121,40 @@ struct OnboardingView: View {
         .background(Palette.ground.ignoresSafeArea())
         .tint(Palette.action(for: path))
         .disabled(model.busy)
+        .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result, let curriculum = model.curriculum else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try ProgressStore.readBackup(at: url)
+                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
+                backupCount = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+                setupBackup = data
+                confirmBackup = true
+            } catch {
+                model.message = "This file is not a valid supported BoldShift backup."
+            }
+        }
+        .confirmationDialog("Restore your backup?", isPresented: $confirmBackup, titleVisibility: .visible) {
+            Button("Restore progress") {
+                guard let data = setupBackup else { return }
+                setupBackup = nil
+                Task { _ = await model.importOnboardingBackup(data) }
+            }
+            Button("Cancel", role: .cancel) { setupBackup = nil }
+        } message: {
+            Text("This backup contains \(backupCount) completed steps. Restore it instead of starting a new climb.")
+        }
     }
 
     private var footer: some View {
         VStack(spacing: Metrics.small) {
             PrimaryButton(title: step == .welcome ? "Get started" : step == .difficulty ? "Start my climb" : "Continue",
                           path: path, action: advance)
-            if step != .welcome {
+            if step == .welcome {
+                Button("Restore a backup") { importingBackup = true }
+                    .frame(minHeight: Metrics.minTapTarget)
+            } else {
                 Button("Back") {
                     guard let previous = SetupStep(rawValue: step.rawValue - 1) else { return }
                     move(to: previous)
@@ -353,7 +384,7 @@ private struct BackupView: View {
     var body: some View {
         Form {
             Section("Export") {
-                Text("Backups include your progress and personal reflections. Exported files are not encrypted by BoldShift. Keep them somewhere private.")
+                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. Exported files contain private data and are not encrypted by BoldShift.")
                     .typography(.body)
                 Button("Export backup") {
                     flow = .preparing
@@ -392,9 +423,7 @@ private struct BackupView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-                guard let size, size <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
-                let data = try Data(contentsOf: url)
+                let data = try ProgressStore.readBackup(at: url)
                 guard let curriculum = model.curriculum else { throw JourneyError.invalidState }
                 let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
                 pendingCount = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
@@ -470,9 +499,7 @@ private struct RecoveryView: View {
             let scoped = url.startAccessingSecurityScopedResource()
             defer { if scoped { url.stopAccessingSecurityScopedResource() } }
             do {
-                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
-                guard let size, size <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
-                let data = try Data(contentsOf: url)
+                let data = try ProgressStore.readBackup(at: url)
                 let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
                 completed = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
                 candidate = data

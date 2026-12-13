@@ -71,9 +71,18 @@ struct ClimbView: View {
         case .completeToday:
             completionCard
         case .locked:
-            Text("Your free steps are complete.").typography(.title)
-            Text("You can keep practicing and review your progress.")
-            PrimaryButton(title: "Explore Pro", path: profile.selectedPath) { showingPro = true }
+            if model.purchases.checked {
+                Text("Your free steps are complete.").typography(.title)
+                Text("You can keep practicing and review your progress.")
+                PrimaryButton(title: "Explore Pro", path: profile.selectedPath) { showingPro = true }
+            } else {
+                ProgressView("Checking access")
+            }
+            if progress.attempt != nil {
+                Button("Stop current exercise") {
+                    Task { await model.deferAttempt(path: profile.selectedPath) }
+                }.frame(minHeight: Metrics.minTapTarget)
+            }
         case .ready:
             if let challenge = model.next(for: profile) {
                 ChallengeCard(model: model, challenge: challenge, progress: progress,

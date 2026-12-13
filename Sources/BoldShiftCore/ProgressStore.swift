@@ -8,6 +8,7 @@ public struct RetainedRecoveryFile: Identifiable, Equatable, Sendable {
 
 /// Single app-process writer. Do not use from a widget or extension until cross-process coordination exists.
 public actor ProgressStore {
+    public static let maximumBackupBytes = 8 * 1024 * 1024
     private enum RecoveryError: Error { case healthyPrimary }
     private struct Header: Decodable { let version: Int }
     private struct Envelope: Codable { let version: Int; let profile: Profile }
@@ -19,7 +20,8 @@ public actor ProgressStore {
         self.url = url
         self.curriculum = curriculum
         do {
-            let data = try Data(contentsOf: url)
+            let data = try Self.readBackup(at: url)
+            try Self.prepareDirectory(for: url)
             profile = try Self.validateBackup(data, curriculum: curriculum)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             guard let initial else { throw error }
@@ -36,6 +38,7 @@ public actor ProgressStore {
         var candidate = profile
         try change(&candidate)
         try candidate.validate()
+        try candidate.validateTransition(from: profile)
         try curriculum?.validateHistory(candidate)
         try Self.save(candidate, to: url)
         profile = candidate
@@ -46,11 +49,39 @@ public actor ProgressStore {
     public func exportBackup() throws -> Data {
         try profile.validate()
         try curriculum?.validateHistory(profile)
-        return try JSONEncoder().encode(Envelope(version: 1, profile: profile))
+        let data = try JSONEncoder().encode(Envelope(version: 1, profile: profile))
+        guard data.count <= Self.maximumBackupBytes else { throw JourneyError.invalidState }
+        return data
+    }
+
+    /// A bounded read, even if the source changes after metadata inspection.
+    public static func readBackup(at url: URL) throws -> Data {
+        let handle = try FileHandle(forReadingFrom: url)
+        defer { try? handle.close() }
+        var result = Data()
+        while result.count <= maximumBackupBytes {
+            let remaining = maximumBackupBytes + 1 - result.count
+            guard let chunk = try handle.read(upToCount: min(remaining, 64 * 1024)), !chunk.isEmpty else { break }
+            result.append(chunk)
+        }
+        guard result.count <= maximumBackupBytes else { throw JourneyError.invalidState }
+        return result
+    }
+
+    /// First-launch restore must not overwrite an existing primary file.
+    /// Called only before opening the single app-process store.
+    public static func installBackup(at url: URL, from data: Data, curriculum: Curriculum) throws {
+        let candidate = try validateBackup(data, curriculum: curriculum)
+        do {
+            try FileHandle(forReadingFrom: url).close()
+            throw JourneyError.invalidState
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            try save(candidate, to: url)
+        }
     }
 
     public static func validateBackup(_ data: Data, curriculum: Curriculum? = nil) throws -> Profile {
-        guard data.count <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
+        guard data.count <= maximumBackupBytes else { throw JourneyError.invalidState }
         let decoder = JSONDecoder()
         let header = try decoder.decode(Header.self, from: data)
         guard header.version == 1 else { throw JourneyError.unsupportedVersion }
@@ -73,7 +104,7 @@ public actor ProgressStore {
     /// this for permission failures, missing files, or a healthy profile.
     public static func recoverDamagedPrimary(at url: URL, from backup: Data, curriculum: Curriculum) throws -> URL {
         let candidate = try validateBackup(backup, curriculum: curriculum)
-        let original = try Data(contentsOf: url)
+        let original = try readBackup(at: url)
         do {
             _ = try validateBackup(original, curriculum: curriculum)
             throw RecoveryError.healthyPrimary
@@ -87,6 +118,7 @@ public actor ProgressStore {
         }
         let retained = url.deletingLastPathComponent()
             .appendingPathComponent(Self.retainedName(UUID()))
+        try prepareDirectory(for: url)
         try writeProtected(original, to: retained)
         try save(candidate, to: url)
         return retained
@@ -119,9 +151,22 @@ public actor ProgressStore {
 
     private static func save(_ profile: Profile, to url: URL) throws {
         let data = try JSONEncoder().encode(Envelope(version: 1, profile: profile))
-        guard data.count <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
-        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        guard data.count <= maximumBackupBytes else { throw JourneyError.invalidState }
+        try prepareDirectory(for: url)
         try writeProtected(data, to: url)
+    }
+
+    private static func prepareDirectory(for url: URL) throws {
+        let directoryURL = url.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        #if os(iOS)
+        var directory = directoryURL
+        // The product promises local-only storage; explicit exported backups
+        // remain the user's choice. Apply only to the app-owned data directory.
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try directory.setResourceValues(values)
+        #endif
     }
 
     private static func writeProtected(_ data: Data, to url: URL) throws {

@@ -11,6 +11,8 @@ final class ReminderManager {
 
     func refresh() async {
         guard !busy else { return }
+        busy = true
+        defer { busy = false }
         let center = UNUserNotificationCenter.current()
         // Convert non-Sendable SDK objects inside their callback. Only value
         // types cross into the main actor.
@@ -25,8 +27,13 @@ final class ReminderManager {
                 }
             }
         }
-        guard !busy, !Task.isCancelled else { return }
+        guard !Task.isCancelled else { return }
         scheduled = value
+        let status = await authorizationStatus(center)
+        guard !Task.isCancelled else { return }
+        if status == UNAuthorizationStatus.denied.rawValue {
+            message = "Notifications are off. You can enable them in Settings."
+        } else { message = nil }
     }
 
     func schedule(hour: Int, minute: Int) async {
@@ -36,11 +43,7 @@ final class ReminderManager {
         message = nil
         let center = UNUserNotificationCenter.current()
         do {
-            let status: Int = await withCheckedContinuation { continuation in
-                center.getNotificationSettings { settings in
-                    continuation.resume(returning: settings.authorizationStatus.rawValue)
-                }
-            }
+            let status = await authorizationStatus(center)
             if status == UNAuthorizationStatus.notDetermined.rawValue {
                 guard try await center.requestAuthorization(options: [.alert, .sound]) else {
                     message = "Notifications are off. You can enable them in Settings."
@@ -62,6 +65,14 @@ final class ReminderManager {
             scheduled = time
         } catch {
             message = "The reminder could not be saved. Your previous reminder has not been intentionally removed."
+        }
+    }
+
+    private func authorizationStatus(_ center: UNUserNotificationCenter) async -> Int {
+        await withCheckedContinuation { continuation in
+            center.getNotificationSettings { settings in
+                continuation.resume(returning: settings.authorizationStatus.rawValue)
+            }
         }
     }
 

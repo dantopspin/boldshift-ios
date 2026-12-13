@@ -65,6 +65,7 @@ final class PurchaseManager {
         operation = .loading
         defer { operation = .idle }
         message = nil
+        products = []
         do {
             let found = try await Product.products(for: ProProduct.allCases.map(\.rawValue))
             products = ProProduct.allCases.compactMap { kind in
@@ -87,6 +88,9 @@ final class PurchaseManager {
         defer { operation = .idle }
         message = nil
         do {
+            await refresh()
+            guard !Task.isCancelled else { return }
+            if hasPro { message = "You already have active BoldShift Pro access."; return }
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification,
@@ -138,7 +142,9 @@ struct ProView: View {
                     Text("Keep climbing").typography(.display)
                     Text("Unlock all 60 steps on each of the three paths. Your existing progress, private journal and backups always remain yours.")
                         .typography(.body)
-                    if purchases.hasPro {
+                    if !purchases.checked {
+                        ProgressView("Checking access")
+                    } else if purchases.hasPro {
                         Label("Pro is active", systemImage: "checkmark.circle.fill")
                         Button("Manage subscriptions") { managing = true }
                             .frame(minHeight: Metrics.minTapTarget)
@@ -161,7 +167,10 @@ struct ProView: View {
             .navigationTitle("BoldShift Pro")
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
             .manageSubscriptionsSheet(isPresented: $managing)
-            .task { await purchases.loadProducts() }
+            .task {
+                await purchases.refresh()
+                if !purchases.hasPro { await purchases.loadProducts() }
+            }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
         }

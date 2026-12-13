@@ -34,10 +34,11 @@ final class PrivacyLock {
                 continuation.resume(returning: success)
             }
         }
-        guard session.resolve(token: token, success: success && !Task.isCancelled) else { return }
+        let accepted = success && !Task.isCancelled
+        guard session.resolve(token: token, success: accepted) else { return }
         context = nil
         UserDefaults.standard.set(session.enabled, forKey: Self.key)
-        if !success { error = "Authentication did not complete. You can try again." }
+        if !accepted { error = "Authentication did not complete. You can try again." }
     }
 
     func background() {

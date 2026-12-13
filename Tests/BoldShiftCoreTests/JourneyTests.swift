@@ -593,3 +593,89 @@ private func date(_ s: String) throws -> Date {
     #expect(unsupported.text(for: .gentle) == nil)
     #expect(unsupported.text(for: .standard) == unsupported.description)
 }
+
+@Test func profileMutationCannotSilentlyResetEarnedProgress() throws {
+    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let first = try challenge(1)
+    try p.mutate(.social) {
+        try $0.begin(first, variant: .standard, today: 1, entitled: false)
+        try $0.complete(first, today: 1, entitled: false)
+    }
+    let original = p
+    #expect(throws: JourneyError.invalidState) {
+        try p.mutate(.social) { $0 = PathProgress(path: .social) }
+    }
+    #expect(p == original)
+    #expect(throws: JourneyError.invalidState) {
+        try p.mutate(.social) { $0 = PathProgress(path: .speaking) }
+    }
+    #expect(p == original)
+}
+@Test func boundedBackupReadRejectsOversizeWithoutDeletingSource() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("large.json")
+    let bytes = Data(repeating: 0, count: ProgressStore.maximumBackupBytes + 1)
+    try bytes.write(to: url)
+    #expect(throws: JourneyError.invalidState) { try ProgressStore.readBackup(at: url) }
+    #expect(try Data(contentsOf: url) == bytes)
+}
+@Test func freshInstallBackupCannotOverwriteExistingPrimary() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let source = folder.appendingPathComponent("source.json")
+    let target = folder.appendingPathComponent("target.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: source, initial: initial, curriculum: catalog)
+    let backup = try await store.exportBackup()
+    try ProgressStore.installBackup(at: target, from: backup, curriculum: catalog)
+    let opened = try ProgressStore(url: target, curriculum: catalog)
+    #expect(await opened.snapshot() == initial)
+    #expect(throws: JourneyError.invalidState) {
+        try ProgressStore.installBackup(at: target, from: backup, curriculum: catalog)
+    }
+    #expect(try ProgressStore.validateBackup(ProgressStore.readBackup(at: target), curriculum: catalog) == initial)
+}
+@Test func curriculumRejectsAlteredChallengePayloadAndInvalidPendingAward() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let first = try #require(catalog.ordered(.social).first)
+    var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(first)) as? [String: Any])
+    object["baseXP"] = first.baseXP == 1000 ? 999 : 1000
+    let altered = try JSONDecoder().decode(Challenge.self, from: JSONSerialization.data(withJSONObject: object))
+    #expect(!catalog.contains(altered))
+    #expect(catalog.contains(first))
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    try profile.mutate(.social) { try $0.begin(altered, variant: .standard, today: 1, entitled: false) }
+    #expect(throws: JourneyError.invalidState) { try catalog.validateHistory(profile) }
+}
+
+@Test func ordinaryStoreTransactionCannotReplaceWholeProfileWithEmptyHistory() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let empty = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: empty)
+    let first = try challenge(1)
+    try await store.transaction { profile in
+        try profile.mutate(.social) {
+            try $0.begin(first, variant: .standard, today: 1, entitled: false)
+            try $0.complete(first, today: 1, entitled: false)
+        }
+    }
+    let committed = await store.snapshot()
+    do {
+        try await store.transaction { $0 = empty }
+        Issue.record("Unexpectedly accepted a destructive ordinary transaction")
+    } catch {
+        #expect(error as? JourneyError == .invalidState)
+    }
+    #expect(await store.snapshot() == committed)
+    let reopened = try ProgressStore(url: url)
+    #expect(await reopened.snapshot() == committed)
+}
