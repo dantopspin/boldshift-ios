@@ -1,0 +1,145 @@
+import Foundation
+import Testing
+@testable import BoldShiftCore
+
+private func challenge(_ day: Int, path: Path = .social, variants: Bool = true) throws -> Challenge {
+    let object: [String: Any] = [
+        "id": day + (path == .social ? 0 : path == .speaking ? 100 : 200),
+        "day": day, "title": "Practice", "description": "A small step", "difficulty": "easy",
+        "baseXP": 50, "category": "foundation", "proTip": "Practice",
+        "path": path.rawValue, "gentle": variants ? "Smaller step" : "",
+        "alternative": variants ? "Private practice" : ""
+    ]
+    return try JSONDecoder().decode(Challenge.self, from: JSONSerialization.data(withJSONObject: object))
+}
+private func date(_ s: String) throws -> Date {
+    try #require(ISO8601DateFormatter().date(from: s))
+}
+
+@Test func localMidnightAndDST() throws {
+    let policy = try DayPolicy(timezoneID: "Asia/Aqtobe")
+    let a = try policy.ordinal(at: date("2026-12-13T18:59:00Z"))
+    let b = try policy.ordinal(at: date("2026-12-13T19:00:00Z"))
+    #expect(b == a + 1)
+    let ny = try DayPolicy(timezoneID: "America/New_York")
+    let c = try ny.ordinal(at: date("2026-03-08T05:00:00Z"))
+    let d = try ny.ordinal(at: date("2026-03-09T04:00:00Z"))
+    #expect(d == c + 1)
+}
+@Test func duplicateCompletionAndBackdating() throws {
+    var p = PathProgress()
+    let first = try challenge(1)
+    try p.begin(first, variant: .gentle, today: 10, entitled: false)
+    let completed = try p.complete(first, today: 10, entitled: false)
+    let duplicate = try p.complete(first, today: 10, entitled: false)
+    #expect(completed)
+    #expect(!duplicate)
+    #expect(p.xp == 25)
+    let second = try challenge(2)
+    #expect(throws: JourneyError.alreadyCompletedToday) {
+        try p.begin(second, variant: .standard, today: 10, entitled: false)
+    }
+    #expect(throws: JourneyError.alreadyCompletedToday) {
+        try p.begin(second, variant: .standard, today: 9, entitled: false)
+    }
+}
+@Test func sevenFreeStopsThenGate() throws {
+    var p = PathProgress()
+    for day in 1...7 {
+        let c = try challenge(day)
+        try p.begin(c, variant: .standard, today: day, entitled: false)
+        try p.complete(c, today: day, entitled: false)
+    }
+    let eighth = try challenge(8)
+    #expect(throws: JourneyError.locked) {
+        try p.begin(eighth, variant: .standard, today: 8, entitled: false)
+    }
+    try p.begin(eighth, variant: .standard, today: 8, entitled: true)
+    #expect(throws: JourneyError.locked) {
+        try p.complete(eighth, today: 8, entitled: false)
+    }
+    #expect(p.completedCount == 7)
+    try p.complete(eighth, today: 8, entitled: true)
+    #expect(p.completedCount == 8)
+}
+@Test func streakAndComeback() throws {
+    var p = PathProgress()
+    for day in 1...3 {
+        let c = try challenge(day)
+        try p.begin(c, variant: .standard, today: day, entitled: false)
+        try p.complete(c, today: day, entitled: false)
+    }
+    #expect(p.currentStreak(today: 4) == 3)
+    #expect(p.currentStreak(today: 5) == 0)
+    #expect(p.longestStreak == 3)
+    #expect(p.recommendation(today: 5, preference: .stretch) == .gentle)
+    let next = try challenge(4)
+    try p.begin(next, variant: .gentle, today: 5, entitled: false)
+    try p.complete(next, today: 5, entitled: false)
+    #expect(p.completedCount == 4)
+    #expect(p.currentStreak(today: 5) == 1)
+    #expect(p.longestStreak == 3)
+}
+@Test func noInventedVariantsAndDefer() throws {
+    var p = PathProgress()
+    let c = try challenge(1, variants: false)
+    #expect(throws: JourneyError.missingVariant) {
+        try p.begin(c, variant: .gentle, today: 1, entitled: false)
+    }
+    try p.begin(c, variant: .standard, today: 1, entitled: false)
+    p.deferAttempt()
+    #expect(throws: JourneyError.invalidCompletion) {
+        try p.complete(c, today: 1, entitled: false)
+    }
+    #expect(p.completedCount == 0)
+}
+@Test func pathSwitchDoesNotReset() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let c = try challenge(1)
+    try profile.mutate(.social) {
+        try $0.begin(c, variant: .standard, today: 1, entitled: false)
+        try $0.complete(c, today: 1, entitled: false)
+    }
+    profile.selectedPath = .speaking
+    #expect(profile.progress(for: .speaking).completedCount == 0)
+    profile.selectedPath = .social
+    #expect(profile.progress(for: .social).completedCount == 1)
+}
+@Test func ratingRecommendsGentle() throws {
+    var p = PathProgress()
+    let c = try challenge(1)
+    try p.begin(c, variant: .standard, today: 1, entitled: false)
+    try p.complete(c, today: 1, entitled: false)
+    try p.rate(challengeID: c.id, rating: .hard)
+    #expect(p.recommendation(today: 2, preference: .stretch) == .gentle)
+}
+@Test func persistenceAndCorruptFileNeverReset() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    try await store.transaction { $0.selectedPath = .speaking }
+    let reopened = try ProgressStore(url: url, initial: initial)
+    let snapshot = await reopened.snapshot()
+    #expect(snapshot.selectedPath == .speaking)
+    let corrupt = Data("not json".utf8)
+    try corrupt.write(to: url)
+    #expect(throws: (any Error).self) { try ProgressStore(url: url, initial: initial) }
+    #expect(try Data(contentsOf: url) == corrupt)
+}
+@Test func failedTransactionDoesNotPublish() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    try FileManager.default.removeItem(at: url)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+    do {
+        try await store.transaction { $0.selectedPath = .speaking }
+        Issue.record("Expected write failure")
+    } catch {}
+    let snapshot = await store.snapshot()
+    #expect(snapshot == initial)
+}
