@@ -1,0 +1,439 @@
+# BoldShift design guidelines
+
+The single source of truth for how BoldShift looks, moves and reads. Every screen, component and asset follows this file. If something you need is not covered, add it here first, then build it.
+
+Reference mockups: [BoldShift rebrand directions canvas](https://claude.ai/artifact/3CLeoLckmMVWq7o1qnsLVW), page "Trail + mascot", rows Q1–Q6 and Q7–Q11. Where a mockup and this file disagree, this file wins.
+
+---
+
+## 1. Brand
+
+**What BoldShift is:** a 60-day climb out of social anxiety, one small challenge a day. The app is a journey you can see, not a to-do list.
+
+**Personality:** warm, brave, a little playful, never childish. A coach who is on your side, not a drill sergeant and not a therapist.
+
+**The three ideas everything comes back to:**
+
+1. **The path is the product.** The user always sees where they are, how far they have come and what is next.
+2. **Pip is the streak, alive.** The mascot is progress made visible, never decoration.
+3. **Calm light, bold moments.** Most of the screen is soft daylight. Colour and motion are saved for today, rewards and celebrations.
+
+**Name:** always "BoldShift", one word, capital B and S. Never "Bold Shift", "BOLDSHIFT" or "Boldshift".
+
+---
+
+## 2. Platform
+
+- Native SwiftUI, iOS 18 and later, iPhone only, portrait.
+- **iOS 26+:** system Liquid Glass for the tab bar, sheets, toolbars and the view toggle.
+- **iOS 18–25:** the same shapes with `.regularMaterial` / white at 94% opacity. Layout never changes between OS versions; only the material does.
+- System chrome (navigation titles, alerts, share sheets, keyboards) stays native and uses SF. Our fonts are for our content.
+- Light theme ships first. Every colour is a named token with a light value now and a dark value later, so dark mode is a token change, never a layout change.
+
+---
+
+## 3. Colour
+
+### 3.1 Core tokens
+
+| Token | Light | Role | Rules |
+|---|---|---|---|
+| `ink` | `#14161C` | Primary text, icons | 18:1 on white |
+| `inkSecondary` | `#4E5A6B` | Secondary text, captions, inactive tabs | 7:1 on white, 6.3:1 on `ground`. The lightest colour allowed for text. |
+| `ground` | `#EEF4FC` | Screen background behind the scene | Never pure white |
+| `card` | `#FFFFFF` | Cards, bars, chips, sheets, bubbles | |
+| `cardMuted` | `#EEF2F8` | Secondary buttons, close buttons | |
+| `hairline` | `#DCE3EE` | Borders, unselected outlines | Never for text |
+| `disabledMark` | `#A9B6C8` | Dotted future trail, inactive marks | Never for text (2:1) |
+
+### 3.2 Path colours
+
+Each path owns one hue. It means "you, your progress, act here". It is used for the walked trail, finished stops, the primary button, the active tab and the view toggle.
+
+| Path | Fill (marks, shapes) | Action (text, buttons) | Tint (backgrounds) |
+|---|---|---|---|
+| Social Confidence | `#1A8CFF` | `#0A66CC` (5.6:1 with white) | `#EAF4FF` |
+| Public Speaking | `#FA7918` | `#B4530C` (5.0:1) | `#FFF1E6` |
+| Assertiveness | `#9B49E8` | `#7A28C9` (7.1:1) | `#F5EEFD` |
+
+- **Fill** is never used behind white text: white on `#1A8CFF` is 3.4:1, which fails. Buttons and text always use the **Action** value.
+- Only the current path's colour appears on screen. Other paths' colours appear only when choosing or switching a path.
+- Code references `PathTheme.current.fill / .action / .tint`, never the hex.
+
+### 3.3 Meaning colours (fixed, same on every path)
+
+| Token | Fill | Text on light | Tint | Only for |
+|---|---|---|---|---|
+| `gold` | `#F5A623` | `#8A5A00` (5.9:1) | `#FFF4DE` | Today's stop, camps, rewards, XP, the summit, Pip |
+| `ember` | `#FB5436` | `#B93A20` (5.7:1) | `#FFF1EC` | The streak, and only the streak |
+| `freeze` | `#22D3EE` | `#0E7490` (5.4:1) | `#EAFBFE` | Streak freezes |
+| `onGold` | `#2A1A00` | | | Text or icons placed on a `gold` fill (8.3:1) |
+
+- Gold is earned. Never use it for decoration, headings or buttons that are not about a reward.
+- Ember never means "error". Errors use system red through native alerts.
+
+### 3.4 Scene palette (the world)
+
+| Token | Day | Dusk (streak at risk) |
+|---|---|---|
+| `skyTop` / `skyBottom` | `#E3EEFC` / `#F5F9FE` | `#F1E6EF` / `#FBF3EE` |
+| `sun` | `#FFE7B3` | `#FFD3A8` |
+| `ridgeFar` | `#E6EDF8` | `#ECE4EF` |
+| `ridgeMid` | `#DCE6F4` | `#E3DAEA` |
+| `ridgeNear` | `#D2DFF0` | `#D9D0E5` |
+| `slope` | `#C9D8EC` | `#CFC6DE` |
+| `road` | `#FFFFFF` → `#EDF2F9` toward the horizon | same |
+| `roadCurb` | `#AEBFD8` | same |
+| `post` | `#B89B72`, gold cap | same |
+
+- The scene is always lighter and less saturated than anything interactive on top of it. If a mark in the scene competes with a button, the scene is wrong.
+- **Light comes from the sun, top right.** Faces turned toward it are lighter; faces turned away are darker. Every view follows this. (The Q6 map mockup has it backwards and must be fixed in the build.)
+
+---
+
+## 4. Typography
+
+Two families, bundled in the app, both under the SIL Open Font License:
+
+- **Bricolage Grotesque** (display): headlines, day numbers, prices, the wordmark. Weight 800 only.
+- **Nunito Sans** (text): everything else. Weights 600, 700 and 800 only. Never 400, which is too thin on the light scene.
+
+Every size is tied to a text style with `relativeTo:` so it scales with Dynamic Type. Sizes below are at the default size (Large).
+
+| Token | Family | Size / weight | Tracking | Line height | Use |
+|---|---|---|---|---|---|
+| `display` | Bricolage | 34 / 800 | −1.0 | 1.05 | One per screen at most: paywall, onboarding, Pip sheet |
+| `screenTitle` | Bricolage | 24–30 / 800 | −0.6 to −0.8 | 1.05–1.1 | Week title in the header, sheet headings |
+| `cardTitle` | Bricolage | 19–20 / 800 | −0.3 | 1.1 | Challenge name in the today bar and cards |
+| `numeral` | Bricolage | 16–22 / 800 | 0 | 1 | Ring numbers, prices, +XP badges |
+| `body` | Nunito Sans | 15 / 600 | 0 | 1.4 | Paragraphs, descriptions |
+| `bodyStrong` | Nunito Sans | 15–16 / 800 | 0 | 1.3 | Row titles, plan names, stat pills |
+| `button` | Nunito Sans | 15–17 / 800 | 0 | 1 | All buttons |
+| `eyebrow` | Nunito Sans | 12 / 800, UPPERCASE | +0.4 to +0.6 | 1.2 | The line above a title: "TODAY · 2 MIN · +50 XP" |
+| `caption` | Nunito Sans | 12–13 / 700 | 0 | 1.35 | Speech bubbles, legal lines, helper text |
+| `label` | Nunito Sans | 11 / 700–800 | 0 | 1.2 | Scene chips, tab labels. The smallest text allowed. |
+
+Rules:
+
+- One `display` or `screenTitle` per screen. Hierarchy comes from size and weight, never from colour alone.
+- Eyebrows use ` · ` (middle dot) between facts, and uppercase is only ever applied to eyebrows.
+- Numbers that change (XP, streak, days) use `.contentTransition(.numericText())`.
+- Text inside the scene (chips, labels) sits on a white chip, never straight on the sky or haze.
+- Sentence case everywhere ("Start 3 free days", not "Start 3 Free Days"). The only exceptions are eyebrows and proper names.
+
+---
+
+## 5. Spacing, shape and layout
+
+### 5.1 Grid and spacing
+
+- 4 pt base grid. Allowed gaps: 2, 4, 6, 8, 10, 12, 14, 16, 18, 22, 24, 28.
+- **Page inset:** 18 pt left and right for every floating element (header, today bar, tab bar, banners).
+- **Card padding:** 12 (compact bars), 14–16 (banners), 18 (content cards), 22 (sheets).
+- **Inside a card:** 6–10 between text lines and groups, 8–10 between stacked buttons.
+
+### 5.2 Corner radii
+
+| Token | Radius | Used on |
+|---|---|---|
+| `sheet` | 34 (top corners) | Bottom sheets |
+| `card` | 24 | Today bar, banners, content cards |
+| `plan` | 18 | Plan options, list tiles |
+| `button` | 15 | Primary and secondary buttons |
+| `bubble` | 16 | Pip's speech bubble |
+| `chip` | 10–12 | Scene labels, small tags |
+| `pill` | full | Stat pills, view toggle, tab bar, progress ring |
+
+Nested shapes are concentric: inner radius = outer radius − padding.
+
+### 5.3 The journey screen (Trail and Map)
+
+The scene fills the whole screen, edge to edge, under the status bar. Everything else floats on it, in this fixed order from top to bottom:
+
+| Layer | Position | Height |
+|---|---|---|
+| Header row: wordmark + streak pill | top safe area + 10 | 40 |
+| Title row: week title, day line, view toggle | below header, 6 pt gap | 44 |
+| Optional banner (at risk, announcements) | below title row, 10 pt gap | content |
+| **Scene focus zone:** today's stop and Pip | middle third of the screen | — |
+| Today bar | 12 pt above the tab bar | 76 |
+| Floating tab bar | 26 pt above the bottom edge | 64 |
+
+Guardrails:
+
+- **Pip and today's stop are never covered**, not by a card, banner, bubble or chip. If something must grow (Dynamic Type, a long translation), the camera moves the scene up; the stop never slides under a card.
+- **One primary action per screen.** On the journey it is the today bar's button.
+- At most **four scene chips** at once (next day, the day after, the camp, the summit). More than that turns the world into a form.
+- Speech bubbles sit beside Pip, never above the header and never over a chip. Maximum about 40 characters.
+- Every tap target is at least 44 × 44 pt, including toggle segments and chips that open a day.
+- At accessibility text sizes (AX1 and up) the today bar can grow to two rows, scene chips hide, and the day list stays available to VoiceOver (see section 12).
+
+---
+
+## 6. The world
+
+### 6.1 Trail view (default)
+
+- First person: the road runs from the bottom of the screen toward the summit on the horizon.
+- The road narrows with distance, with a curb (side face) and trail posts that shrink as they recede.
+- The walked stretch nearest the camera carries a solid path-colour centre line and a 7% path-colour tint. Ahead, the centre line is a dotted `disabledMark`.
+- Haze sits between ridge layers. Further away means lighter and lower contrast.
+
+### 6.2 Map view
+
+- From above, isometric: the whole 60-day climb as one mountain with switchbacks.
+- The current week shows every day. Other weeks show only their camp, with the week's name.
+- Same stop states, same colours, same Pip (smaller).
+- The today bar shows overall progress ("4 of 60") and "Go to Day N", which returns to the Trail view.
+
+### 6.3 The view toggle
+
+- Two segments, Trail and Map, in one pill on the right of the title row. The active segment is filled with the path's Action colour and has a white icon.
+- Icon-only, so each segment has an accessibility label ("Trail view", "Map view") and the selected one is marked as selected.
+- Switching is a camera move, not a new screen: the camera tilts up and pulls back (Trail → Map) or swoops down (Map → Trail), and Pip is matched between the two.
+- The app remembers the last view per user.
+
+### 6.4 Stops
+
+| State | Look |
+|---|---|
+| Done | Path-colour platform, darker side face, white check |
+| Today | Gold platform, lighter top rim, pulsing gold glow, Pip on it |
+| Ahead | White platform, `hairline` outline, day number in `inkSecondary` |
+| Camp (day 7, 14, 21…) | Gold-tint platform with a tent and flag |
+| Summit (day 60) | Gold flag with a soft pulse, always visible on the horizon |
+| Locked by the paywall | Same as Ahead plus a small lock. Never greyed into invisibility. |
+
+Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never flat circles, never Duolingo-style coins.
+
+---
+
+## 7. Pip
+
+- **Pip is a spark: the streak, alive.** There is exactly one Pip on any screen (friends appear as small gold sparks with their initial, never as a second Pip), and Pip only appears where progress is shown (journey, completion, paywall, streak screens, onboarding).
+- **Colour:** always gold (`#FFE7A8` → `#F8B23A` → `#E8890C` shading), on every path. Pip never takes the path colour.
+- **Size follows the current streak:** Day 1 at 55%, 7 days at 75%, 30 days at 100%, 60 days at 125% of the base size. The glow grows with it.
+- **Expressions and when to use them:**
+
+| Expression | When |
+|---|---|
+| Ready | Idle on today's stop |
+| Proud | Just finished a day, the Day 1 paywall |
+| Cheering | Hopping to the next stop, reaching a camp |
+| Sleepy (dimmed colours) | Evening, today not done, streak at risk |
+| Worried | Streak just lost; Pip is smaller until the next completion |
+
+- Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
+- Final art and animation are made in Rive by a character designer from the Q5 sheet. The SVG Pip in the mockups is a placeholder.
+
+---
+
+## 8. Motion
+
+Same philosophy as Money App: every animation has a job, nothing waits on decoration, and everything respects Reduce Motion.
+
+### 8.1 Tokens
+
+| Token | Spring | Use |
+|---|---|---|
+| `press` | 0.15 s, no bounce | Button and tile press-in (scale 0.97) |
+| `snappy` | 0.22 s, no bounce | Toggles, selection, numbers updating |
+| `smooth` | 0.30 s, no bounce | Chips and banners appearing or leaving |
+| `camera` | 0.60 s, no bounce | Trail ↔ Map switch, moving the camera to the next stop |
+| `hop` | 0.45 s, bounce 0.15 | Pip hopping between stops |
+| `celebrate` | 0.50 s, bounce 0.15 | Completion card, +XP badge, camp reached |
+
+- Never ease-in. Never iOS's default 0.5 s `withAnimation {}`. Never a raw `.spring(...)` in a view; use the tokens.
+- Animate transform and opacity only. Never animate the size of the whole scene or relayout lists.
+
+### 8.2 Ambient loops (the world feels alive)
+
+| Loop | Period | Amplitude |
+|---|---|---|
+| Pip flicker | 1.4 s | Scale 0.97 ↔ 1.05, anchored at the base |
+| Today glow pulse | 2.2 s | Opacity 0.5 ↔ 0.85, scale 1 ↔ 1.08 |
+| Pip idle hop | Every 2.6 s | 5 pt up |
+| Sparks rising | 2.4 s, staggered | 26 pt up, fading out |
+
+At most three ambient loops on screen at once. They pause when the app is in the background or the screen is not visible.
+
+### 8.3 Key sequences
+
+1. **Day complete:** platform flips to path colour with a check (`snappy`) → +XP badge pops (`celebrate`) → the streak number ticks up → Pip hops along a dotted arc to the next stop (`hop`) → the camera follows (`camera`) → the completion card rises (`celebrate`). Total under 1.6 s, and tapping skips to the end.
+2. **Camp reached (every 7th day):** the above, then one confetti burst and Pip cheering. Once per camp, never repeated on revisit.
+3. **Streak at risk:** after 8 pm local time with today not done, the scene fades to the dusk palette over 1 s and Pip switches to Sleepy.
+
+### 8.4 Reduce Motion
+
+| Normal | With Reduce Motion |
+|---|---|
+| Camera moves | Cross-fade, 0.2 s |
+| Pip hops | Pip appears at the new stop |
+| Ambient loops | Off. Pip holds the matching static pose. |
+| Confetti | A static "Camp reached" badge |
+
+### 8.5 Haptics
+
+Haptics go through one modifier that respects the user's setting.
+
+| Moment | Haptic |
+|---|---|
+| Any button press | Light impact |
+| Toggle switch | Selection |
+| Day complete | Success |
+| Camp reached | Success, then a medium impact on landing |
+| Streak lost | None. We don't punish. |
+
+---
+
+## 9. Components
+
+Each component exists once in code and is reused everywhere. No one-off copies.
+
+| Component | Spec |
+|---|---|
+| **Header** | Wordmark (Bricolage 22/800) on the left; the streak pill on the right. Only the streak lives in the header. XP appears when it is earned (completion) and on the profile, never as a permanent counter. |
+| **Streak pill** | White at 92%, height 30, horizontal padding 11, flame 16, `bodyStrong` 15/800 in `ember` text: "6 day streak" |
+| **View toggle** | Pill, 3 pt inner padding, segments 40 × 32 (hit area 44), radius full. Glass on iOS 26+. |
+| **Today bar** | `card`, radius 24, padding 12. Contents: progress ring (52); eyebrow + `cardTitle` + the "Gentle version · 30 s" text button (path Action colour, 12/800, underlined, 44 pt hit area); primary button. On Map the middle column shows overall progress and the button reads "Go to Day N". |
+| **Progress ring** | 52 pt, path-colour arc on `#E6ECF4`, numeral + "of N" in the centre |
+| **Primary button** | Path Action colour, white `button` text, radius 15, height 48–54, 4 pt solid bottom shadow in a darker shade (the "step"). One per screen. |
+| **Secondary button** | `cardMuted` fill, `ink` text, same shape, no step shadow |
+| **Freeze button** | `freeze` tint, `freeze` text colour, shield icon |
+| **Scene chip** | White at 94%, radius 10, padding 4 × 8, `label` 11/700–800, shadow `0 2 8 rgba(20,22,28,0.06)` |
+| **Speech bubble** | `card`, radius 16, padding 9 × 11, `caption` 13/700, tail pointing at Pip |
+| **Banner** | `card`, radius 20, padding 12 × 14, 40 pt icon disc in the meaning colour's tint, title `bodyStrong` + one line of `caption` |
+| **Plan option** | Radius 18, padding 14 × 16. Selected: tint fill + 2.5 pt inset path-colour ring + filled check. Unselected: white + 1.5 pt `hairline` ring + empty circle. |
+| **Sheet** | System sheet with detents; top radius 34 on iOS 18–25 fallback; grabber; close button 36 pt `cardMuted` circle |
+| **Tab bar** | Floating pill, inset 18, height 64, four tabs: Climb, Badges, Journal, You. System glass on iOS 26+. |
+
+Shadows: only two elevations exist.
+- **Float** (`0 12 32 rgba(20,22,28,0.14)`) for the today bar, sheets and the tab bar.
+- **Rest** (`0 4 12 rgba(20,22,28,0.08)`) for chips, bubbles and banners.
+
+---
+
+## 10. Flows and surfaces
+
+### 10.1 Gentle version
+
+- Every challenge has a gentle version: the same skill, smaller (about 30 seconds, lower stakes). It is offered on the today bar, never hidden in a menu.
+- Doing the gentle version keeps the streak and earns half the XP. The stop is marked done with a smaller check, and the journal notes "gentle".
+- Never frame it as failure. Copy: "Gentle version · 30 s", never "Easy mode" or "Skip".
+
+### 10.2 Completing a day
+
+- Completion is one tap (the today bar, or "I did it" on the Live Activity), then the celebration sequence (section 8.3), then the completion card.
+- The card asks **"How did it feel?"** with four one-tap moods (Great, Good, Okay, Hard) and an optional voice note (up to 30 seconds, transcribed on device). No minimum text, no required field.
+- Optional photo and a written note live in the journal entry, not in the completion card.
+
+### 10.3 Camp poster
+
+- Reaching a camp (every 7th day) opens a full-screen poster: Pip cheering at the camp, "Camp N of 8", a headline ("7 days braver."), the week name, days left, the streak and the wordmark.
+- Actions: "Share your camp" (primary, system share sheet with a 9:16 image) and "Save to Photos".
+- The poster never shows reflections, moods or anything private. Only progress.
+
+### 10.4 Widgets and Live Activity
+
+- **Small widget:** Pip, the streak, today's challenge. Pip dims through the day on a timeline (bright in the morning, Sleepy after 8 pm) and brightens the moment today is done.
+- **Medium widget:** the week as a strip of seven stops with Pip on today, plus "Streak ends in N h" in the evening.
+- **Live Activity:** starts when a timed challenge starts. Shows Pip, the challenge, time left and an "I did it" button. Dynamic Island compact: Pip + time left.
+- Widgets use the same tokens. On the dark Live Activity background, text is white and the timer is `#FFC453`.
+
+### 10.5 Onboarding
+
+1. Welcome, one line, no Pip yet.
+2. 8–12 quick questions, one per screen, mostly multi-select cards (Q9). Progress bar with "n/10". Back is always available.
+3. "Building your climb…" (2–3 s, skippable, Reduce Motion: static).
+4. The reveal (Q10): the personalised climb on a small mountain, three facts (60 days, 2–5 min a day, 8 camps) and Pip introduced in one sentence.
+5. "Start Day 1 now": Day 1 is a 30-second win before any paywall.
+6. Reminder time, then notification permission (explained first, never on launch).
+
+### 10.6 Climbing with friends (v1.1)
+
+- Invite one or more friends with a link. On the Map view, each friend is a small gold spark with their initial and a "Sam · Day 6" chip.
+- Cooperative only: send a spark when a friend finishes a day. No leaderboards, no rankings, no "you're behind".
+
+### 10.7 Rehearse with Pip
+
+- Before a challenge, the user can practise it out loud: Pip plays the other person, the user holds to talk, and Pip gives up to three short notes (what went well first, then one thing to try).
+- Speech is processed on device where the OS allows. The screen says "On device". Recordings are not stored unless the user saves them to the journal.
+- Notes are encouraging and specific ("Try it without 'sorry'"), never scores or grades.
+- The way out is always "I'm ready for the real thing", which returns to the challenge.
+
+### 10.8 Support
+
+- A quiet "Need more support?" link appears in onboarding (under the questions) and in You → Help. It opens a sheet with local crisis lines and a short note that BoldShift is practice, not therapy.
+- Never use it as a nudge, and never place it next to the paywall.
+
+---
+
+## 11. Copy and voice
+
+- Second person, present tense, short: "Two minutes where people can see you."
+- Encourage, never shame. "Still time: 2 min" instead of "You're about to fail".
+- No medical or therapy claims ("cure", "treat", "anxiety disorder"). Say "build confidence", "practise", "step outside your comfort zone".
+- Buttons start with a verb and say what happens: "Start 3 free days", "Climb", "Use a streak freeze (2 left)".
+- Digits for numbers ("6 days", "+50 XP"). Prices exactly as StoreKit returns them.
+- No emoji in the UI. Pip carries the emotion.
+- The paywall always shows the price after the trial, "Cancel anytime in Settings", Restore, Terms and Privacy.
+- A reminder notification goes out the day before a free trial ends.
+- Onboarding states once, plainly: "BoldShift helps you practise confidence. It isn't therapy."
+
+---
+
+## 12. Accessibility
+
+- All text meets 4.5:1 against what it actually sits on, including scene chips. Check with the tokens in section 3, not by eye.
+- Dynamic Type up to AX5. Layout grows; text is never truncated in buttons.
+- **VoiceOver:** the scene is one element with a summary label ("Day 4 of 60. Days 1 to 3 done. Today: Visible Waiting."), plus a rotor or list of days so every stop can be reached without seeing it.
+- Colour is never the only signal: done stops have a check, locked stops have a lock, today has Pip.
+- Increase Contrast: the scene haze is removed, and chips and cards get a 1 pt `inkSecondary` border.
+
+---
+
+## 13. Do's and don'ts
+
+### Do
+
+- Use tokens for every colour, font, radius, spacing value, shadow and animation.
+- Keep Pip and today's stop visible on every journey state.
+- Use the path's **Action** colour for buttons and text, and its **Fill** colour for marks.
+- Use gold only for today, rewards, camps, the summit and Pip.
+- Put scene text on a white chip.
+- Give every icon-only button an accessibility label.
+- Give every animation a Reduce Motion version.
+- Draw the world with soft light from the top right, haze in the distance, and depth on every platform.
+- Keep one primary button per screen.
+- Write copy that is short, kind and specific.
+- Offer the gentle version wherever a challenge is offered.
+- Let a day be completed in one tap; everything after it is optional.
+- Keep sharing to progress only.
+
+### Don't
+
+- Don't use raw hex values, `Color.blue`, `.font(.system(size:))` or `.spring()` in views.
+- Don't put white text on a path **Fill** colour (`#1A8CFF` fails contrast).
+- Don't use gold or ember as decoration, or ember for errors.
+- Don't show more than one Pip, or Pip in the path colour.
+- Don't draw stops as flat coins or circles in a zig-zag column. That's Duolingo's language, not ours.
+- Don't use gradients on cards, buttons or text. Gradients belong only to the sky, the sun, the road surface, Pip's body and glows.
+- Don't use emoji, ALL-CAPS titles or exclamation marks in more than one place per screen.
+- Don't cover the scene with full-width opaque panels on the journey (sheets excepted).
+- Don't add a third view mode, a fourth tab, or a fifth scene chip without updating this file.
+- Don't let ambient motion run during a sheet, the keyboard or when Reduce Motion is on.
+- Don't guilt-trip, nag or use dark patterns on the paywall (no fake timers, no hidden close button).
+- Don't show XP, level or freezes as permanent counters in the header.
+- Don't require typing to finish a day.
+- Don't rank users against each other, anywhere.
+- Don't grade rehearsals with scores.
+
+---
+
+## 14. How this is enforced
+
+- All tokens live in `DesignSystem/` (`Palette`, `PathTheme`, `Typography`, `Metrics`, `Motion`, `Haptics`), the same way Money App does it.
+- A lint script (`Scripts/design_lint.py`, ported from Money App) fails the build on raw colours, raw fonts, raw animations, raw haptics, tap gestures instead of Buttons, and icon-only buttons without a label.
+- Contrast pairs from section 3 are covered by unit tests.
+- Every pull request that touches UI includes screenshots for the default size, AX3 and Reduce Motion.
+- Changing a rule means changing this file in the same pull request.
