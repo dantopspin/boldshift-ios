@@ -1,0 +1,187 @@
+import Foundation
+
+public enum Path: String, CaseIterable, Codable, Sendable {
+    case social = "introvert", speaking, assertiveness
+}
+public enum Variant: String, Codable, Sendable { case standard, gentle, alternative }
+public enum DifficultyRating: String, Codable, Sendable { case easy, right, hard }
+public enum StartingPreference: String, Codable, Sendable { case gentle, standard, stretch }
+
+public enum JourneyError: Error, Equatable, Sendable {
+    case invalidTimezone, invalidDate, unavailable, alreadyCompletedToday
+    case finished, invalidCompletion, invalidState, unsupportedVersion
+    case locked, missingVariant
+}
+
+public struct Challenge: Codable, Equatable, Sendable {
+    public let id: Int
+    public let day: Int
+    public let title: String
+    public let description: String
+    public let difficulty: String
+    public let baseXP: Int
+    public let category: String
+    public let proTip: String
+    public let path: Path
+    public let gentle: String?
+    public let alternative: String?
+    
+    public func supports(_ variant: Variant) -> Bool {
+        switch variant {
+        case .standard: true
+        case .gentle: gentle?.isEmpty == false
+        case .alternative: alternative?.isEmpty == false
+        }
+    }
+}
+
+public struct Curriculum: Decodable, Sendable {
+    private let challenges: [String: [Challenge]]
+    public func ordered(_ path: Path) -> [Challenge] {
+        (challenges[path.rawValue] ?? []).sorted { $0.day < $1.day }
+    }
+    public static func load(_ data: Data) throws -> Self {
+        let result = try JSONDecoder().decode(Self.self, from: data)
+        var ids = Set<Int>()
+        for path in Path.allCases {
+            let items = result.ordered(path)
+            guard items.map(\.day) == Array(1...60) else { throw JourneyError.invalidState }
+            for item in items {
+                guard item.path == path, item.id > 0, (0...1000).contains(item.baseXP),
+                      !item.title.isEmpty, !item.description.isEmpty,
+                      ids.insert(item.id).inserted else { throw JourneyError.invalidState }
+            }
+        }
+        return result
+    }
+}
+
+/// Calendar-day ordinal in a persisted home timezone; DST does not change adjacency.
+public struct DayPolicy: Sendable {
+    public let timezoneID: String
+    public init(timezoneID: String) throws {
+        guard TimeZone(identifier: timezoneID) != nil else { throw JourneyError.invalidTimezone }
+        self.timezoneID = timezoneID
+    }
+    public func ordinal(at date: Date) throws -> Int {
+        guard let zone = TimeZone(identifier: timezoneID) else { throw JourneyError.invalidTimezone }
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let parts = local.dateComponents([.year, .month, .day], from: date)
+        guard let midnight = utc.date(from: parts),
+              let n = utc.dateComponents([.day], from: Date(timeIntervalSince1970: 0), to: midnight).day
+        else { throw JourneyError.invalidDate }
+        return n
+    }
+}
+
+public struct Completion: Codable, Equatable, Sendable {
+    public let challengeID: Int
+    public let dayOrdinal: Int
+    public let variant: Variant
+    public let xp: Int
+    public var rating: DifficultyRating?
+}
+
+public struct Attempt: Codable, Equatable, Sendable {
+    public let challengeID: Int
+    public let variant: Variant
+    public let dayOrdinal: Int
+}
+
+public struct PathProgress: Codable, Equatable, Sendable {
+    public private(set) var completions: [Completion] = []
+    public private(set) var attempt: Attempt?
+    public init() {}
+    public var completedCount: Int { completions.count }
+    public var xp: Int { completions.reduce(0) { $0 + $1.xp } }
+    public var longestStreak: Int {
+        var best = 0, run = 0
+        var previous: Int?
+        for item in completions {
+            run = previous.map { item.dayOrdinal - $0 == 1 } == true ? run + 1 : 1
+            best = max(best, run)
+            previous = item.dayOrdinal
+        }
+        return best
+    }
+    public func currentStreak(today: Int) -> Int {
+        guard let last = completions.last, today >= last.dayOrdinal,
+              today - last.dayOrdinal <= 1 else { return 0 }
+        var count = 1
+        for i in completions.indices.reversed().dropLast() {
+            if completions[i].dayOrdinal - completions[i-1].dayOrdinal != 1 { break }
+            count += 1
+        }
+        return count
+    }
+    public func recommendation(today: Int, preference: StartingPreference) -> Variant {
+        if let last = completions.last, today - last.dayOrdinal > 1 { return .gentle }
+        let recent = completions.suffix(3).compactMap(\.rating)
+        if recent.last == .hard { return .gentle }
+        if recent.count >= 2 && recent.suffix(2).allSatisfy({ $0 == .easy }) { return .standard }
+        if completions.last?.variant == .gentle { return .gentle }
+        return preference == .gentle && completions.isEmpty ? .gentle : .standard
+    }
+    public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool) throws {
+        guard completedCount < 60 else { throw JourneyError.finished }
+        guard entitled || completedCount < 7 else { throw JourneyError.locked }
+        guard challenge.day == completedCount + 1,
+              !completions.contains(where: { $0.challengeID == challenge.id }) else { throw JourneyError.unavailable }
+        guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
+        guard challenge.supports(variant) else { throw JourneyError.missingVariant }
+        attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today)
+    }
+    public mutating func deferAttempt() { attempt = nil }
+    @discardableResult
+    public mutating func complete(_ challenge: Challenge, today: Int, entitled: Bool) throws -> Bool {
+        if completions.contains(where: { $0.challengeID == challenge.id }) { return false }
+        guard entitled || completedCount < 7 else { throw JourneyError.locked }
+        guard completedCount < 60, challenge.day == completedCount + 1,
+              let a = attempt, a.challengeID == challenge.id, a.dayOrdinal == today,
+              challenge.supports(a.variant) else { throw JourneyError.invalidCompletion }
+        guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
+        let earned = a.variant == .standard ? challenge.baseXP : challenge.baseXP / 2
+        completions.append(Completion(challengeID: challenge.id, dayOrdinal: today, variant: a.variant, xp: earned, rating: nil))
+        attempt = nil
+        return true
+    }
+    public mutating func rate(challengeID: Int, rating: DifficultyRating) throws {
+        guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
+        completions[index].rating = rating
+    }
+    func validate() throws {
+        guard completions.count <= 60, Set(completions.map(\.challengeID)).count == completions.count,
+              completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) }),
+              zip(completions, completions.dropFirst()).allSatisfy({ $0.0.dayOrdinal < $0.1.dayOrdinal }),
+              attempt.map({ a in completions.last.map { a.dayOrdinal > $0.dayOrdinal } ?? true }) ?? true
+        else { throw JourneyError.invalidState }
+    }
+}
+
+public struct Profile: Codable, Equatable, Sendable {
+    public let timezoneID: String
+    public var selectedPath: Path
+    public var preference: StartingPreference
+    public private(set) var paths: [Path: PathProgress]
+    public init(timezoneID: String, selectedPath: Path, preference: StartingPreference) throws {
+        _ = try DayPolicy(timezoneID: timezoneID)
+        self.timezoneID = timezoneID
+        self.selectedPath = selectedPath
+        self.preference = preference
+        self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress()) })
+    }
+    public func progress(for path: Path) -> PathProgress { paths[path] ?? PathProgress() }
+    public mutating func mutate(_ path: Path, _ action: (inout PathProgress) throws -> Void) rethrows {
+        var next = progress(for: path)
+        try action(&next)
+        paths[path] = next
+    }
+    func validate() throws {
+        _ = try DayPolicy(timezoneID: timezoneID)
+        guard Set(paths.keys) == Set(Path.allCases) else { throw JourneyError.invalidState }
+        for progress in paths.values { try progress.validate() }
+    }
+}
