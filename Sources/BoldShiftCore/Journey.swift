@@ -8,7 +8,7 @@ public enum DifficultyRating: String, Codable, Sendable { case easy, right, hard
 public enum PracticeSituation: String, CaseIterable, Codable, Sendable {
     case conversation, group, call, presentation, boundary, interview
 }
-public enum StartingPreference: String, Codable, Sendable { case gentle, standard, stretch }
+public enum StartingPreference: String, CaseIterable, Codable, Sendable { case gentle, standard, stretch }
 
 public enum JourneyError: Error, Equatable, Sendable {
     case invalidTimezone, invalidDate, unavailable, alreadyCompletedToday
