@@ -6,7 +6,7 @@ public actor ProgressStore {
     private let url: URL
     private var profile: Profile
 
-    public init(url: URL, initial: Profile) throws {
+    public init(url: URL, initial: Profile? = nil) throws {
         self.url = url
         do {
             let data = try Data(contentsOf: url)
@@ -15,6 +15,7 @@ public actor ProgressStore {
             try envelope.profile.validate()
             profile = envelope.profile
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            guard let initial else { throw error }
             try initial.validate()
             profile = initial
             try Self.save(initial, to: url)
