@@ -4,16 +4,19 @@ import Foundation
 public actor ProgressStore {
     private struct Envelope: Codable { let version: Int; let profile: Profile }
     private let url: URL
+    private let curriculum: Curriculum?
     private var profile: Profile
 
-    public init(url: URL, initial: Profile? = nil) throws {
+    public init(url: URL, initial: Profile? = nil, curriculum: Curriculum? = nil) throws {
         self.url = url
+        self.curriculum = curriculum
         do {
             let data = try Data(contentsOf: url)
-            profile = try Self.validateBackup(data)
+            profile = try Self.validateBackup(data, curriculum: curriculum)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             guard let initial else { throw error }
             try initial.validate()
+            try curriculum?.validateHistory(initial)
             profile = initial
             try Self.save(initial, to: url)
         }
@@ -25,6 +28,7 @@ public actor ProgressStore {
         var candidate = profile
         try change(&candidate)
         try candidate.validate()
+        try curriculum?.validateHistory(candidate)
         try Self.save(candidate, to: url)
         profile = candidate
     }
@@ -33,21 +37,23 @@ public actor ProgressStore {
     /// exported files contain personal reflections and are not encrypted.
     public func exportBackup() throws -> Data {
         try profile.validate()
+        try curriculum?.validateHistory(profile)
         return try JSONEncoder().encode(Envelope(version: 1, profile: profile))
     }
 
-    public static func validateBackup(_ data: Data) throws -> Profile {
+    public static func validateBackup(_ data: Data, curriculum: Curriculum? = nil) throws -> Profile {
         guard data.count <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
         let envelope = try JSONDecoder().decode(Envelope.self, from: data)
         guard envelope.version == 1 else { throw JourneyError.unsupportedVersion }
         try envelope.profile.validate()
+        try curriculum?.validateHistory(envelope.profile)
         return envelope.profile
     }
 
     /// Only after explicit user confirmation. Keep the previous snapshot on disk
     /// until the replacement has been validated and persisted.
     public func restoreBackup(_ data: Data) throws {
-        let candidate = try Self.validateBackup(data)
+        let candidate = try Self.validateBackup(data, curriculum: curriculum)
         try Self.save(candidate, to: url)
         profile = candidate
     }

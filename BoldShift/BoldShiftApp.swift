@@ -38,9 +38,10 @@ final class AppModel {
             guard let url = Bundle.main.url(forResource: "content", withExtension: "json") else {
                 throw JourneyError.invalidState
             }
-            curriculum = try Curriculum.load(Data(contentsOf: url))
+            let loaded = try Curriculum.load(Data(contentsOf: url))
+            curriculum = loaded
             do {
-                let opened = try ProgressStore(url: storageURL())
+                let opened = try ProgressStore(url: storageURL(), curriculum: loaded)
                 let snapshot = await opened.snapshot()
                 guard !Task.isCancelled else { return }
                 store = opened
@@ -54,13 +55,13 @@ final class AppModel {
     }
 
     func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference) async {
-        guard !busy, case .onboarding = launch else { return }
+        guard !busy, case .onboarding = launch, let curriculum else { return }
         busy = true
         defer { busy = false }
         do {
             let profile = try Profile(timezoneID: TimeZone.current.identifier, selectedPath: path,
                                       preference: preference, preferredSituation: situation)
-            let opened = try ProgressStore(url: storageURL(), initial: profile)
+            let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
             let snapshot = await opened.snapshot()
             launch = .ready(snapshot)

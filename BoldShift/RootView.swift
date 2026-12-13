@@ -325,7 +325,8 @@ private struct BackupView: View {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize
                 guard let size, size <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
                 let data = try Data(contentsOf: url)
-                let profile = try ProgressStore.validateBackup(data)
+                guard let curriculum = model.curriculum else { throw JourneyError.invalidState }
+                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
                 pendingCount = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
                 pendingData = data
                 flow = .confirming

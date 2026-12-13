@@ -331,3 +331,44 @@ private func date(_ s: String) throws -> Date {
     #expect(p.completions.first?.mood == nil)
     #expect(p.completedCount == 1)
 }
+
+@Test func curriculumBoundStoreRejectsUnknownChallengeIdentity() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let first = try #require(catalog.ordered(.social).first)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial, curriculum: catalog)
+    var object = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(first)) as? [String: Any])
+    object["id"] = Int.max
+    let bogus = try JSONDecoder().decode(Challenge.self, from: JSONSerialization.data(withJSONObject: object))
+    do {
+        try await store.transaction { p in
+            try p.mutate(.social) { try $0.begin(bogus, variant: .standard, today: 1, entitled: false) }
+        }
+        Issue.record("Accepted an unknown challenge ID")
+    } catch let error as JourneyError {
+        #expect(error == .invalidState)
+    }
+    #expect(await store.snapshot() == initial)
+    try await store.transaction { p in
+        try p.mutate(.social) {
+            try $0.begin(first, variant: .standard, today: 1, entitled: false)
+            try $0.complete(first, today: 1, entitled: false)
+        }
+    }
+    let backup = try await store.exportBackup()
+    #expect(try ProgressStore.validateBackup(backup, curriculum: catalog).progress(for: .social).completedCount == 1)
+}
+@Test func oldCompletionWithoutMoodDecodes() throws {
+    let data = Data("""
+    {"challengeID":1,"dayOrdinal":1,"variant":"standard","xp":50,"reflection":"Old note","rating":"right"}
+    """.utf8)
+    let completion = try JSONDecoder().decode(Completion.self, from: data)
+    #expect(completion.mood == nil)
+    #expect(completion.reflection == "Old note")
+    #expect(completion.rating == .right)
+}

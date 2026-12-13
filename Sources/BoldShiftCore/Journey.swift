@@ -48,6 +48,22 @@ public struct Curriculum: Decodable, Sendable {
     public func ordered(_ path: Path) -> [Challenge] {
         (challenges[path.rawValue] ?? []).sorted { $0.day < $1.day }
     }
+    /// Validate historical identity, not current award values or difficulty copy:
+    /// content can be revised without rewriting a user's earned history.
+    public func validateHistory(_ profile: Profile) throws {
+        for path in Path.allCases {
+            let expected = ordered(path)
+            let progress = profile.progress(for: path)
+            guard progress.completions.map(\.challengeID) == Array(expected.prefix(progress.completedCount)).map(\.id)
+                else { throw JourneyError.invalidState }
+            if let attempt = progress.attempt {
+                guard expected.indices.contains(progress.completedCount),
+                      expected[progress.completedCount].id == attempt.challengeID
+                    else { throw JourneyError.invalidState }
+            }
+        }
+    }
+
     public static func load(_ data: Data) throws -> Self {
         let result = try JSONDecoder().decode(Self.self, from: data)
         var ids = Set<Int>()
