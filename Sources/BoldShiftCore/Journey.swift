@@ -5,6 +5,9 @@ public enum Path: String, CaseIterable, Codable, Sendable {
 }
 public enum Variant: String, Codable, Sendable { case standard, gentle, alternative }
 public enum DifficultyRating: String, Codable, Sendable { case easy, right, hard }
+public enum PracticeSituation: String, CaseIterable, Codable, Sendable {
+    case conversation, group, call, presentation, boundary, interview
+}
 public enum StartingPreference: String, Codable, Sendable { case gentle, standard, stretch }
 
 public enum JourneyError: Error, Equatable, Sendable {
@@ -169,12 +172,14 @@ public struct Profile: Codable, Equatable, Sendable {
     public let timezoneID: String
     public var selectedPath: Path
     public var preference: StartingPreference
+    public var preferredSituation: PracticeSituation?
     public private(set) var paths: [Path: PathProgress]
-    public init(timezoneID: String, selectedPath: Path, preference: StartingPreference) throws {
+    public init(timezoneID: String, selectedPath: Path, preference: StartingPreference, preferredSituation: PracticeSituation? = nil) throws {
         _ = try DayPolicy(timezoneID: timezoneID)
         self.timezoneID = timezoneID
         self.selectedPath = selectedPath
         self.preference = preference
+        self.preferredSituation = preferredSituation
         self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress(path: $0)) })
     }
     public func progress(for path: Path) -> PathProgress { paths[path] ?? PathProgress(path: path) }
