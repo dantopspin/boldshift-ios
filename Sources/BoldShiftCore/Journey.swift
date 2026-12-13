@@ -96,12 +96,28 @@ public struct Attempt: Codable, Equatable, Sendable {
     public let xp: Int
 }
 
+/// A calendar day in the persisted home timezone. Never implies a missed day is a failure.
+public struct PracticeDay: Equatable, Identifiable, Sendable {
+    public let ordinal: Int
+    public let completed: Bool
+    public var id: Int { ordinal }
+}
+
 public struct PathProgress: Codable, Equatable, Sendable {
     public let path: Path
     public private(set) var completions: [Completion] = []
     public private(set) var attempt: Attempt?
     public init(path: Path = .social) { self.path = path }
     public var completedCount: Int { completions.count }
+
+    /// Four rolling weeks ending today, based on real completion records rather than streak estimates.
+    public func recentActivity(endingAt today: Int) -> [PracticeDay] {
+        guard (-2_999_973...3_000_000).contains(today) else { return [] }
+        let completedDays = Set(completions.map(\.dayOrdinal))
+        return (today - 27...today).map {
+            PracticeDay(ordinal: $0, completed: completedDays.contains($0))
+        }
+    }
     public var xp: Int { completions.reduce(0) { $0 + $1.xp } }
     public var longestStreak: Int {
         var best = 0, run = 0

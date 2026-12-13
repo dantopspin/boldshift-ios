@@ -87,6 +87,9 @@ struct GrowthView: View {
     var body: some View {
         NavigationStack {
             List {
+                Section("Practice calendar") {
+                    PracticeCalendar(model: model, profile: profile)
+                }
                 ForEach(Path.allCases, id: \.self) { path in
                     Section(path.title) {
                         let progress = profile.progress(for: path)
@@ -156,5 +159,89 @@ private struct ReflectionEditor: View {
             }
             .interactiveDismissDisabled(saving)
         }
+    }
+}
+
+private struct PracticeCalendar: View {
+    let model: AppModel
+    let profile: Profile
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 60)) { context in
+            if let today = model.day(for: profile, date: context.date) {
+                let days = profile.progress(for: profile.selectedPath).recentActivity(endingAt: today)
+                if !days.isEmpty {
+                    calendar(days, today: today)
+                }
+            }
+        }
+    }
+
+    private func calendar(_ days: [PracticeDay], today: Int) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Text(profile.selectedPath.title).font(Typography.cardTitle)
+            Text("\(days.filter(\.completed).count) of the last 28 days practiced")
+                .font(Typography.body)
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Metrics.small) {
+                    ForEach(days.reversed()) { day in
+                        Label(dayLabel(day, today: today), systemImage: day.completed ? "checkmark.circle.fill" : "circle")
+                    }
+                }
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.small), count: 7), spacing: Metrics.small) {
+                    ForEach(days) { day in
+                        cell(day, today: today)
+                    }
+                }
+                Text("Oldest to newest. Checkmarks show completed practice.")
+                    .font(Typography.caption)
+                    .foregroundStyle(Palette.inkSecondary)
+            }
+        }
+        .padding(.vertical, Metrics.small)
+        .foregroundStyle(Palette.ink)
+    }
+
+    private func cell(_ day: PracticeDay, today: Int) -> some View {
+        VStack(spacing: Metrics.small) {
+            Text(dayNumber(day)).font(Typography.caption)
+            Image(systemName: day.completed ? "checkmark" : "circle")
+                .font(Typography.caption)
+        }
+        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        .foregroundStyle(day.completed ? Palette.onAction : Palette.inkSecondary)
+        .background(day.completed ? Palette.action(for: profile.selectedPath) : Palette.cardMuted,
+                    in: RoundedRectangle(cornerRadius: Metrics.small))
+        .overlay {
+            if day.ordinal == today {
+                RoundedRectangle(cornerRadius: Metrics.small)
+                    .strokeBorder(Palette.ink, lineWidth: 1)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(dayLabel(day, today: today))
+    }
+
+    private func calendarDate(_ day: PracticeDay) -> Date {
+        // The ordinal is a civil date, not the actual completion instant.
+        Date(timeIntervalSince1970: Double(day.ordinal) * 86_400)
+    }
+
+    private func dayNumber(_ day: PracticeDay) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return String(calendar.component(.day, from: calendarDate(day)))
+    }
+
+    private func dayLabel(_ day: PracticeDay, today: Int) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.timeZone = .gmt
+        formatter.dateStyle = .medium
+        let date = formatter.string(from: calendarDate(day))
+        let status = day.completed ? "Practice completed" : "No completed step"
+        return day.ordinal == today ? "Today, \(date), \(status)" : "\(date), \(status)"
     }
 }

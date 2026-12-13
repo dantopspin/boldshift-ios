@@ -268,3 +268,30 @@ private func date(_ s: String) throws -> Date {
     let future = try JSONSerialization.data(withJSONObject: object)
     #expect(throws: JourneyError.unsupportedVersion) { try ProgressStore.validateBackup(future) }
 }
+
+@Test func calendarUsesActualCompletionsAndPreservesGaps() throws {
+    var p = PathProgress()
+    for (step, ordinal) in [(1, 100), (2, 103), (3, 104)] {
+        let c = try challenge(step)
+        try p.begin(c, variant: .standard, today: ordinal, entitled: false)
+        try p.complete(c, today: ordinal, entitled: false)
+    }
+    let days = p.recentActivity(endingAt: 105)
+    #expect(days.map(\.ordinal) == Array(78...105))
+    #expect(days.filter(\.completed).map(\.ordinal) == [100, 103, 104])
+    #expect(days.last?.completed == false)
+    #expect(p.recentActivity(endingAt: 140).allSatisfy { !$0.completed })
+    #expect(p.recentActivity(endingAt: Int.min).isEmpty)
+    #expect(p.recentActivity(endingAt: Int.max).isEmpty)
+}
+@Test func calendarIsPathSpecific() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let c = try challenge(1)
+    try profile.mutate(.social) {
+        try $0.begin(c, variant: .standard, today: 100, entitled: false)
+        try $0.complete(c, today: 100, entitled: false)
+    }
+    profile.selectedPath = .speaking
+    #expect(profile.progress(for: .speaking).recentActivity(endingAt: 100).allSatisfy { !$0.completed })
+    #expect(profile.progress(for: .social).recentActivity(endingAt: 100).last?.completed == true)
+}
