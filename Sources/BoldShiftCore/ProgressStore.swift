@@ -10,10 +10,7 @@ public actor ProgressStore {
         self.url = url
         do {
             let data = try Data(contentsOf: url)
-            let envelope = try JSONDecoder().decode(Envelope.self, from: data)
-            guard envelope.version == 1 else { throw JourneyError.unsupportedVersion }
-            try envelope.profile.validate()
-            profile = envelope.profile
+            profile = try Self.validateBackup(data)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             guard let initial else { throw error }
             try initial.validate()
@@ -32,9 +29,36 @@ public actor ProgressStore {
         profile = candidate
     }
 
+    /// Export the authoritative, validated snapshot. The caller must warn users that
+    /// exported files contain personal reflections and are not encrypted.
+    public func exportBackup() throws -> Data {
+        try profile.validate()
+        return try JSONEncoder().encode(Envelope(version: 1, profile: profile))
+    }
+
+    public static func validateBackup(_ data: Data) throws -> Profile {
+        guard data.count <= 8 * 1024 * 1024 else { throw JourneyError.invalidState }
+        let envelope = try JSONDecoder().decode(Envelope.self, from: data)
+        guard envelope.version == 1 else { throw JourneyError.unsupportedVersion }
+        try envelope.profile.validate()
+        return envelope.profile
+    }
+
+    /// Only after explicit user confirmation. Keep the previous snapshot on disk
+    /// until the replacement has been validated and persisted.
+    public func restoreBackup(_ data: Data) throws {
+        let candidate = try Self.validateBackup(data)
+        try Self.save(candidate, to: url)
+        profile = candidate
+    }
+
     private static func save(_ profile: Profile, to url: URL) throws {
         let data = try JSONEncoder().encode(Envelope(version: 1, profile: profile))
         try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        #if os(iOS)
+        try data.write(to: url, options: [.atomic, .completeFileProtection])
+        #else
         try data.write(to: url, options: [.atomic])
+        #endif
     }
 }
