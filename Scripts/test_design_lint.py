@@ -1,0 +1,19 @@
+import unittest
+from design_lint import lint_source
+
+class LintTests(unittest.TestCase):
+    def test_raw_color(self):
+        self.assertTrue(lint_source("let c = Color.blue", "BoldShift/Features/Climb.swift"))
+    def test_token_definition(self):
+        self.assertFalse(lint_source("let c = Color(red: 0, green: 0, blue: 0)", "BoldShift/DesignSystem/Palette.swift"))
+    def test_reason_required(self):
+        self.assertTrue(lint_source("Color.blue // design-lint: ignore", "BoldShift/App.swift"))
+    def test_reasoned_exception(self):
+        self.assertFalse(lint_source("Color.blue // design-lint: ignore -- system example", "BoldShift/App.swift"))
+    def test_reduce_motion(self):
+        self.assertFalse(lint_source(".transition(reduceMotion ? .opacity : .scale)", "BoldShift/App.swift"))
+        self.assertTrue(lint_source(".transition(.scale)", "BoldShift/App.swift"))
+    def test_raw_haptics(self):
+        self.assertTrue(lint_source(".sensoryFeedback(.success, trigger: done)", "BoldShift/App.swift"))
+if __name__ == "__main__":
+    unittest.main()
