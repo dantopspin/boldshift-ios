@@ -37,6 +37,8 @@ Start here in a new session. Read this file, then `DESIGN.md`, then build. Nothi
 
 Each phase ends with a build in the simulator and `design_lint.py` at 0 problems.
 
+Reviewed Kavsoft components to adapt are in `Reference/Kavsoft/` (see its README for which phase uses which, and the adaptation rules). Keep `Reference/` out of the app target and out of the lint's source list.
+
 1. **Project + design system.** Xcode project (app, widget extension, tests; synchronized folders like Money App). `DesignSystem/`: `Palette`, `PathTheme`, `Typography` (bundle Bricolage Grotesque + Nunito Sans, OFL), `Metrics`, `Motion`, `Haptics`. Port `Scripts/design_lint.py` from Money App and adapt its rules to `DESIGN.md`. Contrast unit tests for section 3.
 2. **Model + store.** `Path`, `Challenge`, `Progress` (Codable, saved to a file or SwiftData), streak logic with local calendar days, monthly freezes, XP, achievements, gentle-version completion. Unit tests for streaks around midnight and time zones.
 3. **Journey: Trail view (Q1).** The scene in SwiftUI `Canvas`/shapes, Pip placeholder (SVG-equivalent shapes), today bar, scene chips, the five stop states, scrolling the camera along 60 days.
