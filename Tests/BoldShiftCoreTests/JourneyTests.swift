@@ -143,3 +143,18 @@ private func date(_ s: String) throws -> Date {
     let snapshot = await store.snapshot()
     #expect(snapshot == initial)
 }
+
+@Test func crossPathChallengeCannotBeCompleted() throws {
+    var p = PathProgress(path: .social)
+    let wrong = try challenge(1, path: .speaking)
+    #expect(throws: JourneyError.unavailable) {
+        try p.begin(wrong, variant: .standard, today: 1, entitled: false)
+    }
+    let right = try challenge(1)
+    try p.begin(right, variant: .standard, today: 1, entitled: false)
+    #expect(throws: JourneyError.unavailable) {
+        try p.complete(wrong, today: 1, entitled: false)
+    }
+    #expect(p.completedCount == 0)
+    #expect(try p.complete(right, today: 1, entitled: false))
+}
