@@ -2,6 +2,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension Path {
+    var summary: String {
+        switch self {
+        case .social: "Practice everyday conversations and connecting with other people."
+        case .speaking: "Practice expressing ideas clearly in your own communication style."
+        case .assertiveness: "Practice respectful requests, preferences and boundaries."
+        }
+    }
+
     var title: String {
         switch self {
         case .social: "Social confidence"
@@ -118,7 +126,9 @@ struct OnboardingView: View {
             Text("Choose the skill you want to practice. Small real-world steps, at your pace.").font(Typography.body)
             ForEach(Path.allCases, id: \.self) { item in
                 option(item.title, selected: path == item) { path = item }
+                Text(item.summary).font(Typography.caption).foregroundStyle(Palette.inkSecondary)
             }
+            PathPreview(path: path, curriculum: model.curriculum)
         }
     }
 
@@ -338,5 +348,25 @@ private struct BackupView: View {
         } message: {
             Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections.")
         }
+    }
+}
+
+private struct PathPreview: View {
+    let path: Path
+    let curriculum: Curriculum?
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Text("Your first steps").font(Typography.cardTitle)
+            ForEach(Array((curriculum?.ordered(path) ?? []).prefix(3)), id: \.id) { item in
+                Label(item.title, systemImage: "circle")
+                    .font(Typography.body)
+            }
+            Text("60 steps · 8 camps · 1 summit. Go at your own pace; seven steps are free.")
+                .font(Typography.caption)
+                .foregroundStyle(Palette.inkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(Metrics.cardPadding)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 }

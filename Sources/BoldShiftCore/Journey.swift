@@ -40,6 +40,10 @@ public struct Challenge: Codable, Equatable, Sendable {
 
 public struct Curriculum: Decodable, Sendable {
     private let challenges: [String: [Challenge]]
+    private let pathWeekNames: [String: [String: String]]?
+    public func campName(path: Path, number: Int) -> String? {
+        pathWeekNames?[path.rawValue]?[String(number)]
+    }
     public func ordered(_ path: Path) -> [Challenge] {
         (challenges[path.rawValue] ?? []).sorted { $0.day < $1.day }
     }
@@ -103,12 +107,33 @@ public struct PracticeDay: Equatable, Identifiable, Sendable {
     public var id: Int { ordinal }
 }
 
+public struct JourneyCamp: Identifiable, Equatable, Sendable {
+    public let number: Int
+    public let firstStep: Int
+    public let lastStep: Int
+    public let completedSteps: Int
+    public var id: Int { number }
+    public var isSummit: Bool { number == 9 }
+    public var reached: Bool { completedSteps == lastStep - firstStep + 1 }
+}
+
 public struct PathProgress: Codable, Equatable, Sendable {
     public let path: Path
     public private(set) var completions: [Completion] = []
     public private(set) var attempt: Attempt?
     public init(path: Path = .social) { self.path = path }
     public var completedCount: Int { completions.count }
+    public var currentCamp: Int { min(completedCount / 7 + 1, 9) }
+    public var camps: [JourneyCamp] {
+        (1...9).map { number in
+            let first = (number - 1) * 7 + 1
+            let last = min(number * 7, 60)
+            return JourneyCamp(number: number, firstStep: first, lastStep: last,
+                               completedSteps: max(0, min(completedCount, last) - first + 1))
+        }
+    }
+    public var reachedHalfway: Bool { completedCount >= 30 }
+    public var reachedSummit: Bool { completedCount == 60 }
 
     /// Four rolling weeks ending today, based on real completion records rather than streak estimates.
     public func recentActivity(endingAt today: Int) -> [PracticeDay] {

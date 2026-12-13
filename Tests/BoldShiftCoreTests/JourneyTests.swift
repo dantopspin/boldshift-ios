@@ -295,3 +295,20 @@ private func date(_ s: String) throws -> Date {
     #expect(profile.progress(for: .speaking).recentActivity(endingAt: 100).allSatisfy { !$0.completed })
     #expect(profile.progress(for: .social).recentActivity(endingAt: 100).last?.completed == true)
 }
+
+@Test func campBoundariesAreDerivedFromCompletedSteps() throws {
+    var p = PathProgress()
+    #expect(p.camps.map(\.lastStep) == [7,14,21,28,35,42,49,56,60])
+    #expect(p.currentCamp == 1)
+    #expect(p.camps.allSatisfy { !$0.reached })
+    for step in 1...60 {
+        let c = try challenge(step)
+        try p.begin(c, variant: .standard, today: step * 2, entitled: true)
+        try p.complete(c, today: step * 2, entitled: true)
+        #expect(p.currentCamp == min(step / 7 + 1, 9))
+        #expect(p.reachedHalfway == (step >= 30))
+        #expect(p.reachedSummit == (step == 60))
+        #expect(p.camps.reduce(0) { $0 + $1.completedSteps } == step)
+        #expect(p.camps.filter(\.reached).count == (step == 60 ? 9 : step / 7))
+    }
+}

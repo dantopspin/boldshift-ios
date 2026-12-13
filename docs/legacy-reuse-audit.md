@@ -19,3 +19,6 @@ Source snapshots: [web](https://github.com/dantopspin/boldshift/tree/0a21ed810f5
 | Web Supabase/RevenueCat and Rork subscription provider | Legacy service integration and entitlement logic | Do not port. Local-only and verified StoreKit2 as approved. |
 
 Neither legacy app was built or visually tested during this audit. The web tree contains a tracked .env; values were not inspected or copied. Owner should verify it contains only intended public configuration, and rotate any exposed secrets if necessary. Do not copy environment files or legacy service IDs into this public native repository.
+
+## Native follow-up
+- Added path preview based on actual curriculum titles, a collapsible nine-section Map, and pure derived camp/summit state. Camps are at 7,14,21,28,35,42,49,56 and summit at 60. No new persisted reward state or calendar requirement. Native map is an accessible functional list, not the final camera artwork.
