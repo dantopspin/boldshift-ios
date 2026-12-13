@@ -549,3 +549,22 @@ private func date(_ s: String) throws -> Date {
     #expect(persisted == initial)
     #expect(await reopened.snapshot() == initial)
 }
+
+@Test func proGrantFailsClosedForExpiredRevokedOrWrongShape() {
+    let now = Date(timeIntervalSince1970: 1000)
+    #expect(ProGrant(product: .monthly, expiration: now.addingTimeInterval(1)).allowsAccess(at: now))
+    #expect(!ProGrant(product: .monthly, expiration: now).allowsAccess(at: now))
+    #expect(!ProGrant(product: .monthly, expiration: nil).allowsAccess(at: now))
+    #expect(!ProGrant(product: .lifetime, expiration: nil, revoked: true).allowsAccess(at: now))
+    #expect(!ProGrant(product: .lifetime, expiration: nil, upgraded: true).allowsAccess(at: now))
+    #expect(!ProGrant(product: .lifetime, expiration: now).allowsAccess(at: now))
+    #expect(ProGrant(product: .lifetime, expiration: nil).allowsAccess(at: now))
+    #expect(ProProduct(rawValue: "unknown") == nil)
+}
+@Test func reminderTimeRejectsInvalidValues() {
+    #expect(ReminderTime(hour: 0, minute: 0) != nil)
+    #expect(ReminderTime(hour: 23, minute: 59) != nil)
+    #expect(ReminderTime(hour: 24, minute: 0) == nil)
+    #expect(ReminderTime(hour: 7, minute: 60) == nil)
+    #expect(ReminderTime(hour: -1, minute: 15) == nil)
+}

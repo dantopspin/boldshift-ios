@@ -8,6 +8,7 @@ struct BoldShiftApp: App {
         WindowGroup {
             PrivacyGate(model: model)
                 .preferredColorScheme(.light)
+                .task { await model.purchases.monitor() }
         }
     }
 }
@@ -17,6 +18,7 @@ final class AppModel {
     enum Launch {
         case loading, onboarding, ready(Profile), failed
     }
+    let purchases = PurchaseManager()
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
@@ -154,19 +156,22 @@ final class AppModel {
     }
 
     func begin(_ challenge: Challenge, variant: Variant) async {
+        let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
         await apply { profile in
             guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
-            // No paid entitlement exists in the development build. Never unlock by UI state.
-            try profile.mutate(challenge.path) { try $0.begin(challenge, variant: variant, today: day, entitled: false) }
+            let entitled = grants.contains { $0.allowsAccess(at: .now) }
+            try profile.mutate(challenge.path) { try $0.begin(challenge, variant: variant, today: day, entitled: entitled) }
         }
     }
 
     func complete(_ challenge: Challenge) async {
+        let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
         await apply { profile in
             guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
-            try profile.mutate(challenge.path) { _ = try $0.complete(challenge, today: day, entitled: false) }
+            let entitled = grants.contains { $0.allowsAccess(at: .now) }
+            try profile.mutate(challenge.path) { _ = try $0.complete(challenge, today: day, entitled: entitled) }
         }
     }
 

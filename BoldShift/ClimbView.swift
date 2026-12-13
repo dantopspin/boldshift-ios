@@ -5,6 +5,7 @@ struct ClimbView: View {
     let profile: Profile
     private enum ViewMode: String, CaseIterable { case trail = "Trail", map = "Map" }
     @State private var mode: ViewMode = .trail
+    @State private var showingPro = false
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
 
     var body: some View {
@@ -39,6 +40,7 @@ struct ClimbView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
         .disabled(model.busy)
+        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath) }
     }
 
     @ViewBuilder private func challengeSection(today: Int) -> some View {
@@ -61,10 +63,10 @@ struct ClimbView: View {
                     }
                 }
             }
-        } else if progress.completedCount >= 7 {
-            // Internal development boundary; StoreKit is deliberately not simulated.
+        } else if progress.completedCount >= 7 && !model.purchases.hasPro {
             Text("Your free steps are complete.").typography(.title)
             Text("You can keep practicing and review your progress.")
+            PrimaryButton(title: "Explore Pro", path: profile.selectedPath) { showingPro = true }
         } else if let challenge = model.next(for: profile) {
             VStack(alignment: .leading, spacing: Metrics.medium) {
                 Text("Step \(challenge.day)").typography(.caption)

@@ -1,0 +1,192 @@
+import SwiftUI
+import Observation
+import StoreKit
+
+@MainActor @Observable
+final class PurchaseManager {
+    enum Operation: Equatable { case idle, loading, purchasing, restoring }
+    private(set) var operation: Operation = .idle
+    private(set) var products: [Product] = []
+    private(set) var grants: [ProGrant] = []
+    private(set) var checked = false
+    private(set) var message: String?
+
+    private var refreshGeneration = 0
+
+    var hasPro: Bool { grants.contains { $0.allowsAccess(at: .now) } }
+
+    private static func grant(_ transaction: Transaction) -> ProGrant? {
+        guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
+        switch (product, transaction.productType) {
+        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable): break
+        default: return nil
+        }
+        return ProGrant(product: product, expiration: transaction.expirationDate,
+                        revoked: transaction.revocationDate != nil, upgraded: transaction.isUpgraded)
+    }
+
+    /// No cached UserDefaults entitlement, and never trust a UI unlock flag.
+    func verifiedGrants() async -> [ProGrant] {
+        var result: [ProGrant] = []
+        for await value in Transaction.currentEntitlements {
+            guard case .verified(let transaction) = value,
+                  let grant = Self.grant(transaction) else { continue }
+            result.append(grant)
+        }
+        return result
+    }
+
+    func refresh() async {
+        refreshGeneration += 1
+        let generation = refreshGeneration
+        let result = await verifiedGrants()
+        guard !Task.isCancelled, generation == refreshGeneration else { return }
+        grants = result
+        checked = true
+    }
+
+    func monitor() async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask { [weak self] in await self?.refresh() }
+            for await update in Transaction.updates {
+                guard !Task.isCancelled else { break }
+                if case .verified(let transaction) = update,
+                   Self.grant(transaction) != nil {
+                    await refresh()
+                    await transaction.finish()
+                }
+            }
+            group.cancelAll()
+        }
+    }
+
+    func loadProducts() async {
+        guard operation == .idle else { return }
+        operation = .loading
+        defer { operation = .idle }
+        message = nil
+        do {
+            let found = try await Product.products(for: ProProduct.allCases.map(\.rawValue))
+            products = ProProduct.allCases.compactMap { kind in
+                found.first { product in
+                    guard product.id == kind.rawValue else { return false }
+                    return kind == .monthly
+                        ? product.type == .autoRenewable && product.subscription?.subscriptionPeriod.unit == .month && product.subscription?.subscriptionPeriod.value == 1
+                        : product.type == .nonConsumable
+                }
+            }
+            if products.isEmpty { message = "Plans are currently unavailable. You can continue using free features." }
+        } catch {
+            message = "Plans could not be loaded. Please try again."
+        }
+    }
+
+    func buy(_ product: Product) async {
+        guard operation == .idle, products.contains(where: { $0.id == product.id }) else { return }
+        operation = .purchasing
+        defer { operation = .idle }
+        message = nil
+        do {
+            switch try await product.purchase() {
+            case .success(let verification):
+                guard case .verified(let transaction) = verification,
+                      transaction.productID == product.id,
+                      Self.grant(transaction) != nil else {
+                    message = "The purchase could not be verified. No access has been granted."
+                    return
+                }
+                await refresh()
+                await transaction.finish()
+                if !hasPro { message = "Access is not active yet. You can try restoring purchases." }
+            case .pending:
+                message = "The purchase is awaiting approval. Access will update when it is confirmed."
+            case .userCancelled: break
+            @unknown default:
+                message = "The purchase did not complete."
+            }
+        } catch {
+            message = "The purchase could not be completed. Please try again."
+        }
+    }
+
+    func restore() async {
+        guard operation == .idle else { return }
+        operation = .restoring
+        defer { operation = .idle }
+        message = nil
+        do {
+            try await AppStore.sync()
+            await refresh()
+            message = hasPro ? "Your access has been restored." : "No active BoldShift Pro purchase was found."
+        } catch {
+            message = "Purchases could not be restored. Please try again."
+        }
+    }
+}
+
+struct ProView: View {
+    let purchases: PurchaseManager
+    let path: Path
+    @Environment(\.dismiss) private var dismiss
+    @State private var managing = false
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.large) {
+                    BrandGlyph(kind: .summit, size: Metrics.posterGlyph)
+                    Text("Keep climbing").typography(.display)
+                    Text("Unlock all 60 steps on each of the three paths. Your existing progress, private journal and backups always remain yours.")
+                        .typography(.body)
+                    if purchases.hasPro {
+                        Label("Pro is active", systemImage: "checkmark.circle.fill")
+                        Button("Manage subscriptions") { managing = true }
+                            .frame(minHeight: Metrics.minTapTarget)
+                    } else {
+                        plans
+                    }
+                    Button("Restore purchases") { Task { await purchases.restore() } }
+                        .disabled(purchases.operation != .idle)
+                        .frame(minHeight: Metrics.minTapTarget)
+                    if let message = purchases.message { Text(message).typography(.caption) }
+                    Text("Monthly plans renew automatically until cancelled. Manage or cancel in your Apple account settings. Lifetime access is a one-time purchase.")
+                        .typography(.caption)
+                    Link("Apple Terms of Use", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                        .frame(minHeight: Metrics.minTapTarget)
+                    Text("Privacy: progress and reflections stay on this device unless you explicitly export or share them.")
+                        .typography(.caption)
+                }
+                .padding(Metrics.pageInset)
+            }
+            .navigationTitle("BoldShift Pro")
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
+            .manageSubscriptionsSheet(isPresented: $managing)
+            .task { await purchases.loadProducts() }
+            .foregroundStyle(Palette.ink)
+            .background(Palette.ground.ignoresSafeArea())
+        }
+    }
+    private var plans: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            if purchases.operation == .loading { ProgressView("Loading plans") }
+            ForEach(purchases.products) { product in
+                VStack(alignment: .leading, spacing: Metrics.small) {
+                    Text(product.displayName).typography(.cardTitle)
+                    Text(product.displayPrice + (product.type == .autoRenewable ? " / month" : " one time"))
+                        .typography(.title)
+                    PrimaryButton(title: "Choose " + product.displayName, path: path) {
+                        Task { await purchases.buy(product) }
+                    }
+                    .disabled(purchases.operation != .idle)
+                }
+                .padding(Metrics.cardPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            }
+            if purchases.products.isEmpty && purchases.operation == .idle {
+                Button("Reload plans") { Task { await purchases.loadProducts() } }
+                    .frame(minHeight: Metrics.minTapTarget)
+            }
+        }
+    }
+}

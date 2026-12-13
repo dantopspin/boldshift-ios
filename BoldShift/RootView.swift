@@ -229,8 +229,12 @@ struct MainView: View {
                             .disabled(model.busy)
                         }
                     }
+                    Section("BoldShift Pro") {
+                        NavigationLink("Plans and purchases") { ProView(purchases: model.purchases, path: profile.selectedPath) }
+                    }
                     Section("Preferences") {
                         Toggle("Haptics", isOn: $hapticsEnabled)
+                        NavigationLink("Reminders") { ReminderSettingsView() }
                         Text("Daily boundary: \(profile.timezoneID)")
                     }
                     PrivacySettings()

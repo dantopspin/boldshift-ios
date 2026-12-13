@@ -9,3 +9,6 @@ CI builds and SwiftPM tests do not establish interactive or device behavior. Bef
 - Do not infer release readiness from CI alone.
 
 - Brand typography: verify registered PostScript names and variable weights on iOS 18/current SDK, AX1–AX5, fallback when a font is unavailable, and glyph coverage in future localized languages. Posters: verify 1080×1920 export, image share sheet, no path or notes in artwork, and privacy gate behavior during sharing.
+
+- StoreKit: proposed IDs need App Store Connect configuration; local StoreKit configuration and sandbox test accounts still required. Test purchase, pending approval, cancellation, restore, subscription expiration, refund/revocation, unknown and unverified transactions, offline startup, entitlement changes between begin/complete, and availability when no products returned. Verify localized prices, terms, privacy policy link and actual subscription management before release. No production purchase configuration performed.
+- Reminders: test opt-in, denial, Settings change, time update (one pending identifier only), disabling and delivered-notification removal, travel/DST, locked-device notification text, and relaunch. No permission request during onboarding.
