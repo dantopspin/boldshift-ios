@@ -13,7 +13,7 @@ public enum StartingPreference: String, Codable, Sendable { case gentle, standar
 public enum JourneyError: Error, Equatable, Sendable {
     case invalidTimezone, invalidDate, unavailable, alreadyCompletedToday
     case finished, invalidCompletion, invalidState, unsupportedVersion
-    case locked, missingVariant
+    case locked, missingVariant, reflectionTooLong
 }
 
 public struct Challenge: Codable, Equatable, Sendable {
@@ -86,6 +86,7 @@ public struct Completion: Codable, Equatable, Sendable {
     public let variant: Variant
     public let xp: Int
     public var rating: DifficultyRating?
+    public var reflection: String? = nil
 }
 
 public struct Attempt: Codable, Equatable, Sendable {
@@ -113,7 +114,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
         return best
     }
     public func currentStreak(today: Int) -> Int {
-        guard let last = completions.last, today >= last.dayOrdinal,
+        guard (-3_000_000...3_000_000).contains(today), let last = completions.last, today >= last.dayOrdinal,
               today - last.dayOrdinal <= 1 else { return 0 }
         var count = 1
         for i in completions.indices.reversed().dropLast() {
@@ -123,7 +124,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
         return count
     }
     public func recommendation(today: Int, preference: StartingPreference) -> Variant {
-        if let last = completions.last, today - last.dayOrdinal > 1 { return .gentle }
+        if (-3_000_000...3_000_000).contains(today), let last = completions.last, today - last.dayOrdinal > 1 { return .gentle }
         let recent = completions.suffix(3).compactMap(\.rating)
         if recent.last == .hard { return .gentle }
         if recent.count >= 2 && recent.suffix(2).allSatisfy({ $0 == .easy }) { return .standard }
@@ -159,9 +160,15 @@ public struct PathProgress: Codable, Equatable, Sendable {
         guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
         completions[index].rating = rating
     }
+    public mutating func reflect(challengeID: Int, note: String) throws {
+        guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
+        let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.utf8.count <= 16_384 else { throw JourneyError.reflectionTooLong }
+        completions[index].reflection = clean.isEmpty ? nil : clean
+    }
     func validate() throws {
         guard completions.count <= 60, Set(completions.map(\.challengeID)).count == completions.count,
-              completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) && (-3_000_000...3_000_000).contains($0.dayOrdinal) }),
+              completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) && (-3_000_000...3_000_000).contains($0.dayOrdinal) && ($0.reflection?.utf8.count ?? 0) <= 16_384 }),
               zip(completions, completions.dropFirst()).allSatisfy({ $0.0.dayOrdinal < $0.1.dayOrdinal }),
               attempt.map({ a in completions.count < 60 && a.challengeID > 0 && (0...1000).contains(a.xp) && (-3_000_000...3_000_000).contains(a.dayOrdinal) && !completions.contains(where: { $0.challengeID == a.challengeID }) && (completions.last.map { a.dayOrdinal > $0.dayOrdinal } ?? true) }) ?? true
         else { throw JourneyError.invalidState }
