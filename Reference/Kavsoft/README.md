@@ -1,8 +1,8 @@
 # Kavsoft components: review for BoldShift
 
-Source: the 49 Kavsoft SwiftUI samples in `~/Documents/SwiftUI (BoldShift x Kavsoft)`, reviewed 2026-12-14 against `DESIGN.md` and `BUILD_PLAN.md`.
+Source: the 49 Kavsoft SwiftUI samples in `~/Documents/SwiftUI (BoldShift x Kavsoft)` plus a second batch of 18 from `~/Downloads`, reviewed 2026-12-14 against `DESIGN.md` and `BUILD_PLAN.md`. Ten of the second batch were byte-for-byte the same as the first (AlertDrawer, AnimatedKeyPad, AnimatedTabBar, CustomMenu, GlassMenuEffect, GlassMorhpingEffects, iOSStyleOnBoarding, MailSwipeActions, MorphingTabBarEffect, SystemTray), so their verdicts stand. Eight were new.
 
-The ten adopted samples are copied here unchanged (their `ContentView.swift` renamed `Example.swift`). They are **reference code, not part of the app target**. Each one is adapted into `DesignSystem/` or its feature folder in the build phase listed below, then the copy here can be deleted.
+The twelve adopted samples are copied here unchanged (their `ContentView.swift` renamed `Example.swift`). They are **reference code, not part of the app target**. Each one is adapted into `DesignSystem/` or its feature folder in the build phase listed below, then the copy here can be deleted.
 
 ## Rules for adapting any of these
 
@@ -16,7 +16,7 @@ Every adapted component must, before it lands in the app:
 
 The code has no licence file. It comes from your Kavsoft access, so keep it in this private repo only. Don't publish `Reference/Kavsoft` if the repo ever goes public.
 
-## Adopted (10)
+## Adopted (12)
 
 | Sample | What it does | Where it goes in BoldShift | Phase | Adaptation notes |
 |---|---|---|---|---|
@@ -29,6 +29,8 @@ The code has no licence file. It comes from your Kavsoft access, so keep it in t
 | **TWTextEffect** | Typewriter text with a caret and per-character haptics | Pip's speech bubbles, the "Building your climb…" step, Pip's lines in Rehearse | 3, 6, 10 | Single message, not a rotating loop. Shorter timings (about 0.6 s per bubble), haptics through `.haptic` and off by default for bubbles. Reduce Motion: text appears at once. |
 | **CompactNotificationView** | Animated stack of sample notifications + "Enable" / "Maybe later" | Notification permission priming, onboarding step 6 (`DESIGN.md` §10.5) | 6 | Sample notifications become Pip's reminders ("Pip's waiting at Day 4"). Replace the image assets with Pip. Primary button = path Action colour. |
 | **HView** | Spotlight coach marks with a cut-out over any view | One-time tips after Day 1: the Trail/Map toggle and the Gentle version link | 6 | At most two tips, shown once, never before the first win. Dim with `ink` at 60%, VoiceOver reads the tip. |
+| **DynamicHeightSheet** | Sheet whose height follows its content and animates when the content changes (iOS 16+; only the demo uses glass) | Fold into the `TraySheet` built from SystemTray, so trays fit their content: the gentle-version tray growing into its confirmation, the freeze tray, the support sheet | 1 | Use `DynamicSheet`'s height tracking inside the tray; drop the demo's `TrayView` and its brand logos. Height changes use `Motion.smooth`. |
+| **OrderLatte** | App Intents with interactive snippets: choices, confirmations and buttons inside Siri / Shortcuts / Spotlight results | "What's my BoldShift challenge?" → a snippet with today's challenge, "Start" and "I did it"; "Use a streak freeze" from Shortcuts | 9 | Snippet intents need iOS 26: on iOS 18–25 ship a plain `AppIntent` that opens the app on today's challenge. Same `Progress` store as the widgets. Copy in BoldShift's voice. |
 | **CDialog** | Hold-to-confirm dialog for destructive actions | "Reset progress" and "Switch path" (both erase the current climb) in You | 8 | Tint `ember` is wrong here (streak only): use system red for destructive. Hold duration 1.6 s via `Motion`. Money App's `HoldToConfirmSheet` phases are a good model. |
 
 ## Maybe later (not copied; revisit when the screen is designed)
@@ -39,6 +41,8 @@ The code has no licence file. It comes from your Kavsoft access, so keep it in t
 | **TruncationEffect** | Expand / collapse long journal reflections | Journal (phase 8) |
 | **FWTransition** | Flip a badge to see how it was earned | Badges tab (phase 8), if badges get a detail view |
 | **ATPicker** | Appearance picker (light / dark / system) | When dark mode ships |
+| **LoopingCards** (iOS 16+ and iOS 18 versions) | Swipeable looping card stack | A gallery of earned camp posters on the Badges tab, if that's how Badges ends up designed (use the iOS 18 version, which uses `Group(subviews:)`) |
+| **VersionAppCheck** | Looks up the App Store version and prompts to update | Only if a release ever needs users off an old version (for example a data migration). Not in v1: the App Store updates apps automatically. |
 
 ## Not used (and why)
 
@@ -54,3 +58,6 @@ The code has no licence file. It comes from your Kavsoft access, so keep it in t
 | AMPlayer, AppleTVCarouselView, AppleStoreTabScroll, BooksHeroEffect, PhotosTransition, Map_Carousel, ImageColorBackground, CPPicker, TFPhotoPicker | Media, store, map and photo-gallery patterns BoldShift doesn't have. The journal photo uses the system `PhotosPicker`. |
 | MailSwipeActions, ReorderableAPI, Sortable Grid, StickyHeaderList, CustomScrollInteraction, TelegramHeader | List and grid behaviours the system already provides (`swipeActions`, sticky `Section` headers), or layouts with no screen in the app. |
 | AnimatedKeyPad | Number entry keypad; BoldShift has no number input. Changing numbers use `.numericText()`. |
+| CustomGlassTabBar | A `UISegmentedControl`-based glass tab bar. Same reason as the other custom tab bars. |
+| PayWall-StoreKit | Built on `SubscriptionStoreView`, which can only sell subscriptions. BoldShift's paywall (Q4) sells the weekly plan **and** the Lifetime non-consumable on one screen, so it is a custom StoreKit 2 view; Money App's `PurchaseManager` is the closer model. |
+| RatingHelper | Shows a custom "Would you like to rate the app?" alert before Apple's prompt. Use Apple's `requestReview` directly instead, at a proud moment (after the first camp poster, at most once per version), without a pre-prompt. The rule is in `BUILD_PLAN.md` phase 11. |

@@ -49,7 +49,7 @@ Reviewed Kavsoft components to adapt are in `Reference/Kavsoft/` (see its README
 8. **Journal, Badges, You** tabs (not mocked yet: design them from `DESIGN.md` components, show the user before building).
 9. **Widgets + Live Activity (Q8).**
 10. **Rehearse with Pip (Q11).** On-device speech (`SpeechAnalyzer` on iOS 26, `SFSpeechRecognizer` fallback); the feedback approach needs its own design decision.
-11. **App Store prep:** icon, screenshots from the Trail view, privacy label, review notes, localisation plan.
+11. **App Store prep:** icon, screenshots from the Trail view, privacy label, review notes, localisation plan. Ask for a rating with Apple's `requestReview` only, right after the first camp poster and at most once per version; no custom pre-prompt.
 
 Friend sparks on the Map (v1.1) and final Pip art in Rive (needs a character designer) come after v1.
 
