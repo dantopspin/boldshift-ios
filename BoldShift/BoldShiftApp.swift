@@ -46,7 +46,8 @@ final class AppModel {
             do {
                 let opened = try ProgressStore(url: storageURL(), curriculum: loaded)
                 let snapshot = await opened.snapshot()
-                guard !Task.isCancelled else { return }
+                // A completed store open must publish its state even if the root
+                // view disappears behind the privacy cover during the await.
                 store = opened
                 launch = .ready(snapshot)
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile {

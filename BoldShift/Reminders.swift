@@ -12,13 +12,21 @@ final class ReminderManager {
     func refresh() async {
         guard !busy else { return }
         let center = UNUserNotificationCenter.current()
-        let requests = await center.pendingNotificationRequests()
-        guard !busy else { return }
-        let match = requests.first { $0.identifier == ReminderTime.requestID }
-        if let trigger = match?.trigger as? UNCalendarNotificationTrigger,
-           let hour = trigger.dateComponents.hour, let minute = trigger.dateComponents.minute {
-            scheduled = ReminderTime(hour: hour, minute: minute)
-        } else { scheduled = nil }
+        // Convert non-Sendable SDK objects inside their callback. Only value
+        // types cross into the main actor.
+        let value: ReminderTime? = await withCheckedContinuation { continuation in
+            center.getPendingNotificationRequests { requests in
+                let match = requests.first { $0.identifier == ReminderTime.requestID }
+                if let trigger = match?.trigger as? UNCalendarNotificationTrigger,
+                   let hour = trigger.dateComponents.hour, let minute = trigger.dateComponents.minute {
+                    continuation.resume(returning: ReminderTime(hour: hour, minute: minute))
+                } else {
+                    continuation.resume(returning: nil)
+                }
+            }
+        }
+        guard !busy, !Task.isCancelled else { return }
+        scheduled = value
     }
 
     func schedule(hour: Int, minute: Int) async {
@@ -28,13 +36,17 @@ final class ReminderManager {
         message = nil
         let center = UNUserNotificationCenter.current()
         do {
-            let settings = await center.notificationSettings()
-            if settings.authorizationStatus == .notDetermined {
+            let status: Int = await withCheckedContinuation { continuation in
+                center.getNotificationSettings { settings in
+                    continuation.resume(returning: settings.authorizationStatus.rawValue)
+                }
+            }
+            if status == UNAuthorizationStatus.notDetermined.rawValue {
                 guard try await center.requestAuthorization(options: [.alert, .sound]) else {
                     message = "Notifications are off. You can enable them in Settings."
                     return
                 }
-            } else if settings.authorizationStatus == .denied {
+            } else if status == UNAuthorizationStatus.denied.rawValue {
                 message = "Notifications are off. You can enable them in Settings."
                 return
             }

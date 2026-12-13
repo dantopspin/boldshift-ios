@@ -55,10 +55,18 @@ struct PrivacyGate: View {
 
     var body: some View {
         Group {
-            if privacy.enabled && (!privacy.session.allowsContent || scenePhase != .active) {
+            if privacy.enabled && !privacy.session.allowsContent {
                 cover
             } else {
+                // Keep local drafts and navigation alive during a transient
+                // inactive phase. Actual backgrounding still locks the session.
                 RootView(model: model)
+                    .opacity(privacy.enabled && scenePhase != .active ? 0 : 1)
+                    .accessibilityHidden(privacy.enabled && scenePhase != .active)
+                    .allowsHitTesting(!privacy.enabled || scenePhase == .active)
+                    .overlay {
+                        if privacy.enabled && scenePhase != .active { cover }
+                    }
             }
         }
         .environment(privacy)

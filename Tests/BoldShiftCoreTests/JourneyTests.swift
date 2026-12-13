@@ -568,3 +568,28 @@ private func date(_ s: String) throws -> Date {
     #expect(ReminderTime(hour: 7, minute: 60) == nil)
     #expect(ReminderTime(hour: -1, minute: 15) == nil)
 }
+
+@Test func journeyPresentationDistinguishesClockRollbackAndComeback() throws {
+    var p = PathProgress()
+    #expect(p.pipState(today: 1) == .firstStep)
+    #expect(p.availability(today: 1, entitled: false) == .ready)
+    let first = try challenge(1)
+    try p.begin(first, variant: .standard, today: 10, entitled: false)
+    try p.complete(first, today: 10, entitled: false)
+    let scale = p.pipScale
+    #expect(p.availability(today: 9, entitled: false) == .clockBehind)
+    #expect(p.availability(today: 10, entitled: false) == .completeToday)
+    #expect(p.pipState(today: 10) == .completed)
+    #expect(p.pipState(today: 11) == .ready)
+    #expect(p.pipState(today: 12) == .returning)
+    #expect(p.pipScale == scale)
+    #expect(p.pipScale > 1)
+}
+@Test func variantPreviewNeverSubstitutesMissingAlternative() throws {
+    let supported = try challenge(1)
+    #expect(supported.text(for: .gentle) == "Smaller step")
+    #expect(supported.text(for: .alternative) == "Private practice")
+    let unsupported = try challenge(1, variants: false)
+    #expect(unsupported.text(for: .gentle) == nil)
+    #expect(unsupported.text(for: .standard) == unsupported.description)
+}

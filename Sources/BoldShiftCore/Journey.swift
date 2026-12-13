@@ -30,6 +30,14 @@ public struct Challenge: Codable, Equatable, Sendable {
     public let gentle: String?
     public let alternative: String?
     
+    public func text(for variant: Variant) -> String? {
+        switch variant {
+        case .standard: description
+        case .gentle: gentle.flatMap { $0.isEmpty ? nil : $0 }
+        case .alternative: alternative.flatMap { $0.isEmpty ? nil : $0 }
+        }
+    }
+
     public func supports(_ variant: Variant) -> Bool {
         switch variant {
         case .standard: true
@@ -135,6 +143,15 @@ public struct JourneyCamp: Identifiable, Equatable, Sendable {
     public var reached: Bool { completedSteps == lastStep - firstStep + 1 }
 }
 
+public enum JourneyAvailability: Equatable, Sendable {
+    case summit, completeToday, clockBehind, locked, ready
+}
+
+public enum PipState: Equatable, Sendable {
+    case firstStep, ready, returning, completed, summit
+}
+
+/// Presentation state is derived, never persisted as an extra source of truth.
 public struct PathProgress: Codable, Equatable, Sendable {
     public let path: Path
     public private(set) var completions: [Completion] = []
@@ -158,6 +175,22 @@ public struct PathProgress: Codable, Equatable, Sendable {
     }
     public var reachedHalfway: Bool { completedCount >= 30 }
     public var reachedSummit: Bool { completedCount == 60 }
+    public func availability(today: Int, entitled: Bool) -> JourneyAvailability {
+        if reachedSummit { return .summit }
+        if let last = completions.last {
+            if today < last.dayOrdinal { return .clockBehind }
+            if today == last.dayOrdinal { return .completeToday }
+        }
+        return completedCount >= 7 && !entitled ? .locked : .ready
+    }
+    public func pipState(today: Int) -> PipState {
+        if reachedSummit { return .summit }
+        guard let last = completions.last else { return .firstStep }
+        if today == last.dayOrdinal { return .completed }
+        if (-3_000_000...3_000_000).contains(today), today - last.dayOrdinal > 1 { return .returning }
+        return .ready
+    }
+    public var pipScale: Double { 1 + Double(completedCount) / 60 * 0.46 }
 
     /// Four rolling weeks ending today, based on real completion records rather than streak estimates.
     public func recentActivity(endingAt today: Int) -> [PracticeDay] {
