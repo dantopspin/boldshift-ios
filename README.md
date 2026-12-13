@@ -1,9 +1,11 @@
 # BoldShift
 
-A 60-day climb to social confidence, one small challenge a day. Native SwiftUI, iOS 18+.
+Confidence is a skill. Train it. A flexible 60-stop journey of real-world communication practice. Native SwiftUI, iOS 18+.
 
-- `BUILD_PLAN.md`: decisions, content notes and the build order. Start here.
-- `DESIGN.md`: the design rules every screen follows.
-- `Content/content.json`: challenges, quotes, achievements and levels, exported from the previous app.
+- BUILD_PLAN.md: approved decisions and release gates.
+- DESIGN.md: design and interaction rules.
+- Content/content.json: draft curriculum; review required before shipping.
+- Package.swift: dependency-free Swift 6 domain and regression tests (swift test).
+- Reference/Kavsoft: reference-only samples, excluded from app targets.
 
 Design mockups: https://claude.ai/artifact/3CLeoLckmMVWq7o1qnsLVW
