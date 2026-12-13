@@ -33,7 +33,7 @@ The code has no licence file. It comes from your Kavsoft access, so keep it in t
 | **OrderLatte** | App Intents with interactive snippets: choices, confirmations and buttons inside Siri / Shortcuts / Spotlight results | "What's my BoldShift challenge?" → a snippet with today's challenge, "Start" and "I did it"; "Use a streak freeze" from Shortcuts | 9 | Snippet intents need iOS 26: on iOS 18–25 ship a plain `AppIntent` that opens the app on today's challenge. Same `Progress` store as the widgets. Copy in BoldShift's voice. |
 | **CDialog** | Hold-to-confirm dialog for destructive actions | "Reset progress" and "Switch path" (both erase the current climb) in You | 8 | Tint `ember` is wrong here (streak only): use system red for destructive. Hold duration 1.6 s via `Motion`. Money App's `HoldToConfirmSheet` phases are a good model. |
 
-## Maybe later (not copied; revisit when the screen is designed)
+## Maybe later (copied for reference; revisit when the screen is designed)
 
 | Sample | Possible use | When |
 |---|---|---|
