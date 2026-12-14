@@ -30,3 +30,6 @@ Automatic CI on 39f9a0a exposed a regression from the bounded reader: FileHandle
 
 ## P0 follow-up
 Explicit local-data erase from Settings and recovery screen, with destructive confirmation, exact-file scope, recovery copies deleted before primary, old store invalidated, app lock/preferences/reminders cleared after success. Exported files and purchases are untouched. Partial recovery-copy deletion on filesystem error is disclosed. StoreKit verified grace status and renewal info now support a signed grace expiration; revocation/upgrade still fail closed. Duplicate purchase check uses a fresh lookup, and subscription management remains available after expiry. Real StoreKit sandbox and modal privacy checks remain required.
+
+## Later editorial and design pass
+All 180 primary exercises have a development editorial review and variant coverage; previous 117-primary-task blocker resolved at source level. Supplemental legacy bonus/quote/why copy and independent qualified review remain pending. See docs/design-audit.md and docs/widget-design.md. Step 60 rating restored on completion day; provisional app icon integrated. No device verification claimed.

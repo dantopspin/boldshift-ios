@@ -22,9 +22,7 @@ struct ClimbView: View {
                     Text(profile.selectedPath.title).typography(.display)
                     Text("\(progress.completedCount) of 60 steps completed")
                         .typography(.body)
-                    Picker("Journey view", selection: Binding(get: { mode }, set: { value in
-                        mode = value
-                    })) {
+                    Picker("Journey view", selection: $mode) {
                         ForEach(ViewMode.allCases, id: \.self) { value in
                             Text(value.rawValue).tag(value)
                         }
@@ -59,6 +57,7 @@ struct ClimbView: View {
         switch progress.availability(today: today, entitled: model.purchases.hasPro) {
         case .summit:
             Text("You reached the summit.").typography(.title)
+            if progress.completions.last?.dayOrdinal == today { completionCard }
         case .clockBehind:
             Text("Your progress is safe.").typography(.title)
             Text("The current date is earlier than your last saved step. Check your device date or come back later.")
@@ -92,7 +91,7 @@ struct ClimbView: View {
             Label("Your step is complete.", systemImage: "checkmark.circle.fill")
                 .typography(.title)
                 .foregroundStyle(Palette.action(for: profile.selectedPath))
-            Text("Your next step will be here when you return.").typography(.body)
+            Text(progress.reachedSummit ? "You can keep practicing and reflect on what you learned." : "Your next step will be here when you return.").typography(.body)
             if let last = progress.completions.last {
                 Text("How challenging was it? (optional)").typography(.caption)
                 ForEach([DifficultyRating.easy, .right, .hard], id: \.self) { rating in

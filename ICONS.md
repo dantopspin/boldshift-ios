@@ -8,3 +8,5 @@ Reference: ronykax draw-icons methodology, reviewed 2026-12-14. No external icon
 - Current sizes: 32pt in UI, 116pt for poster artwork. Pip's poster mark is a prototype, not final character art. Inspect at actual display sizes and with larger text before shipping. No claim of a complete icon set.
 
 Pip refinement: consistent upper-right highlight, rounded cheeks and a restrained smile. Use the same spark glyph in onboarding, Trail, rehearsal and posters. No continuous idle loops. Final illustration review remains pending.
+
+App icon prototype: opaque, full-bleed 1024×1024 RGB PNG, pale sky/mountain backdrop with gold Pip. System applies the corner mask. This is a provisional source-generated asset, not final visually reviewed artwork.

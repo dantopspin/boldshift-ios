@@ -159,14 +159,14 @@ private func date(_ s: String) throws -> Date {
     #expect(try p.complete(right, today: 1, entitled: false))
 }
 
-@Test func bundledCurriculumIsValidAndFreeStepsHaveVariants() throws {
+@Test func bundledCurriculumIsValidAndAllStepsHaveVariants() throws {
     let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .deletingLastPathComponent().deletingLastPathComponent()
     let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
     for path in Path.allCases {
         let items = curriculum.ordered(path)
         #expect(items.count == 60)
-        for item in items.prefix(7) {
+        for item in items {
             #expect(item.supports(.gentle))
             #expect(item.supports(.alternative))
         }
