@@ -158,3 +158,92 @@ public struct MapExploration: Equatable, Sendable {
         return .ahead
     }
 }
+
+/// A single owner for transient rehearsals. No content or progress is persisted.
+/// An ordinary interruption preserves the draft in memory; a privacy lock,
+/// reset or explicit dismissal discards it instead.
+public struct RehearsalLifecycle: Equatable, Sendable {
+    private enum State: Equatable, Sendable {
+        case active(RehearsalSession), suspended(RehearsalSession), closed
+    }
+    private var state: State
+    public init(script: RehearsalScript) { state = .active(RehearsalSession(script: script)) }
+    public var session: RehearsalSession? {
+        guard case .active(let session) = state else { return nil }
+        return session
+    }
+    public var isSuspended: Bool {
+        if case .suspended = state { return true }
+        return false
+    }
+    public enum Action: Equatable, Sendable {
+        case select(String), selectPart(String, String), submit, retry, next, end
+    }
+    public mutating func send(_ action: Action, expected: RehearsalSession.Token) throws {
+        guard case .active(var session) = state else { throw RehearsalError.unavailableAction }
+        switch action {
+        case .select(let id): try session.select(id, expected: expected)
+        case .selectPart(let part, let choice): try session.selectPart(part, choiceID: choice, expected: expected)
+        case .submit: try session.submit(expected: expected)
+        case .retry: try session.exploreAnotherResponse(expected: expected)
+        case .next: try session.continueAfterFeedback(expected: expected)
+        case .end: try session.end(expected: expected)
+        }
+        state = session.phase == .ended ? .closed : .active(session)
+    }
+    public mutating func suspend() {
+        guard case .active(var session) = state else { return }
+        session.invalidateActions()
+        state = .suspended(session)
+    }
+    public mutating func resume() {
+        guard case .suspended(var session) = state else { return }
+        session.invalidateActions()
+        state = .active(session)
+    }
+    public mutating func discard() { state = .closed }
+}
+
+/// Presentation-only handoff for a canonical journey step. This type cannot
+/// mutate Profile or grant entitlements. The authoritative attempt/completion
+/// is read from the latest store snapshot on every render/action.
+public struct JourneyPracticeHandoff: Equatable, Sendable {
+    public enum Phase: Equatable, Sendable {
+        case unavailable
+        case preview(JourneyAvailability)
+        case inProgress(Attempt)
+        case needsRestart(Attempt)
+        case reflect(Completion)
+    }
+    public let path: Path
+    public let challengeID: Int
+    public let step: Int
+    public init(challenge: Challenge) {
+        path = challenge.path; challengeID = challenge.id; step = challenge.day
+    }
+    public func phase(profile: Profile, curriculum: Curriculum, today: Int, entitled: Bool) -> Phase {
+        guard profile.selectedPath == path,
+              curriculum.challenge(path: path, day: step)?.id == challengeID else { return .unavailable }
+        let progress = profile.progress(for: path)
+        if let completion = progress.completions.first(where: { $0.challengeID == challengeID }) {
+            return .reflect(completion)
+        }
+        guard step == progress.completedCount + 1 else { return .unavailable }
+        let availability = progress.availability(today: today, entitled: entitled)
+        guard availability == .ready else { return .preview(availability) }
+        if let attempt = progress.attempt, attempt.challengeID == challengeID {
+            return attempt.dayOrdinal == today ? .inProgress(attempt) : .needsRestart(attempt)
+        }
+        return .preview(.ready)
+    }
+    /// Optional private preparation for the currently available step only.
+    /// The returned session cannot initiate an attempt.
+    public func preparation(profile: Profile, curriculum: Curriculum, today: Int, entitled: Bool) throws -> RehearsalScript {
+        guard phase(profile: profile, curriculum: curriculum, today: today, entitled: entitled) == .preview(.ready),
+              let challenge = curriculum.challenge(path: path, day: step),
+              let alternative = challenge.text(for: .alternative) else { throw JourneyError.unavailable }
+        return try RehearsalScript(id: "prepare." + path.rawValue + "." + String(challengeID),
+            situation: RehearsalLibrary.defaultSituation(for: path), title: challenge.title,
+            steps: [RehearsalStep(id: "private", prompt: alternative, format: .guidedPractice)])
+    }
+}

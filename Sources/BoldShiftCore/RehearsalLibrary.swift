@@ -86,9 +86,44 @@ public enum RehearsalLibrary {
         }
         return try RehearsalScript(id: "situation." + situation.rawValue + ".v1", situation: situation, title: title, steps: [
             RehearsalStep(id: "opening", prompt: first, format: .responseSelection(options)),
-            RehearsalStep(id: "reply", prompt: follow, format: .dialogue(followOptions)),
+            RehearsalStep(id: "reply", prompt: follow, format: .dialogue(followOptions), replies: contextualReplies(for: situation)),
             RehearsalStep(id: "private", prompt: practice, format: .guidedPractice)
         ])
+    }
+
+    private static func contextualReplies(for situation: PracticeSituation) -> [String: DialogueReply] {
+        func reply(_ prompt: String, _ first: String, _ second: String) -> DialogueReply {
+            DialogueReply(prompt: "Pip · scripted scenario: " + prompt, choices: [
+                RehearsalChoice(id: "reply1", text: first, perspective: "Consider whether this response fits your circumstances. You can adapt it."),
+                RehearsalChoice(id: "reply2", text: second, perspective: "This is another possible way to respond or pause. Choose what suits you.")
+            ])
+        }
+        switch situation {
+        case .conversation: return [
+            "greet": reply("Pretty good, thanks. What about you?", "Not bad, thanks.", "I'm enjoying a quiet day."),
+            "context": reply("Yes, I have been here before.", "Oh, nice. Do you come here often?", "Thanks, that's helpful."),
+            "wait": reply("No need to continue the conversation right now.", "I'll give them space.", "I'll return to my own activity.")]
+        case .group: return [
+            "add": reply("Of course. What did you have in mind?", "One option is to start earlier.", "I'd like to explain one small idea."),
+            "question": reply("Sure. What's your question?", "What time would work for everyone?", "Could you clarify the plan?"),
+            "later": reply("That's fine; we can revisit this later.", "Thanks, I'll think it over.", "I'll share if I have something useful.")]
+        case .call: return [
+            "direct": reply("Certainly. Which day are you asking about?", "Could you tell me about Saturday?", "I'm asking about today's hours."),
+            "check": reply("Yes, how can I help?", "I'd like to know your opening hours.", "I have a quick question about your schedule."),
+            "alternative": reply("You have time to prepare before calling.", "I'll write down the hours question.", "I'll choose another contact method if available.")]
+        case .presentation: return [
+            "point": reply("What is your main idea?", "The main idea is…", "Let me refer to my notes."),
+            "example": reply("What does your example illustrate?", "It illustrates the main point because…", "I'll explain the connection briefly."),
+            "notes": reply("Take your time with the outline.", "I'll begin with the first point.", "I'll check my notes before continuing.")]
+        case .boundary: return [
+            "accept": reply("When would you know if you have time?", "I'll check before committing.", "I can't promise a time yet."),
+            "decline": reply("Okay, thanks for letting me know.", "Thanks for understanding.", "I appreciate you checking with me."),
+            "negotiate": reply("Could another day work?", "I'll check my schedule first.", "I may not be available another day either.")]
+        case .interview: return [
+            "example": reply("What was your role in that project?", "My actual role was…", "I'll describe my contribution."),
+            "clarify": reply("Please focus on how you used the skill.", "I'll describe one specific example.", "I'll explain the skill and the result."),
+            "pause": reply("Of course. Take a moment.", "Thank you. One example is…", "I'd like to choose an accurate example.")]
+        }
     }
 
     public static func defaultSituation(for path: Path) -> PracticeSituation {
@@ -144,6 +179,43 @@ public enum RehearsalLibrary {
         return try RehearsalScript(id: "compose." + situation.rawValue + ".v1", situation: situation, title: title, steps: [
             RehearsalStep(id: "compose", prompt: prompt, format: .composition(parts)),
             RehearsalStep(id: "private", prompt: "Try the message in your preferred communication style, or adapt it privately. Stop whenever you want.", format: .guidedPractice)
+        ])
+    }
+
+    public static func situationAnalysis(for situation: PracticeSituation) throws -> RehearsalScript {
+        func c(_ id: String, _ text: String, _ perspective: String) -> RehearsalChoice {
+            RehearsalChoice(id: id, text: text, perspective: perspective)
+        }
+        let title: String, prompt: String, choices: [RehearsalChoice]
+        switch situation {
+        case .conversation:
+            title = "Explore a short reply"
+            prompt = "Someone you know answers your greeting briefly and looks at their bag."
+            choices = [c("view1", "They may be busy.", "A practical distraction could explain a short reply."), c("view2", "They may prefer quiet.", "Respecting someone's wish for space is appropriate."), c("view3", "There isn't enough information to know.", "You do not need to resolve another person's motives.")]
+        case .group:
+            title = "Explore a quiet group"
+            prompt = "You offer an idea in a familiar group and no one responds immediately."
+            choices = [c("view1", "They may be considering it.", "A pause can be part of a discussion."), c("view2", "They may have missed it.", "A brief clarification might help if the setting is welcoming."), c("view3", "They may disagree.", "A different view is possible; agreement is not required.")]
+        case .call:
+            title = "Explore a request to repeat"
+            prompt = "During a routine call, the listener asks you to repeat a question."
+            choices = [c("view1", "The connection may be unclear.", "Technical conditions can affect communication."), c("view2", "They may need a detail.", "Repeating the key point may help."), c("view3", "I cannot tell from that alone.", "You can ask what needs clarification.")]
+        case .presentation:
+            title = "Explore a follow-up question"
+            prompt = "A willing listener asks a follow-up after your short explanation."
+            choices = [c("view1", "They may be interested.", "A question can reflect interest."), c("view2", "They may need clarification.", "A concise example might help."), c("view3", "They may have another view.", "You can acknowledge a difference without assuming criticism.")]
+        case .boundary:
+            title = "Explore an unexpected reply"
+            prompt = "After you decline an optional request, the other person pauses."
+            choices = [c("view1", "They may need time to adjust.", "A pause does not require you to change your response."), c("view2", "They may have another option.", "You can let them suggest one if appropriate."), c("view3", "I don't need to interpret the pause.", "You can leave the answer as it stands.")]
+        case .interview:
+            title = "Explore a request for detail"
+            prompt = "An imagined interviewer asks for more detail about your example."
+            choices = [c("view1", "They may want to understand my role.", "Specific details can clarify your contribution."), c("view2", "They may be checking a requirement.", "Asking what they want to know may help."), c("view3", "The reason is uncertain.", "You can answer accurately without guessing their motives.")]
+        }
+        return try RehearsalScript(id: "perspective." + situation.rawValue + ".v1", situation: situation, title: title, steps: [
+            RehearsalStep(id: "consider", prompt: prompt + " Which interpretation might fit? More than one can be reasonable.", format: .responseSelection(choices)),
+            RehearsalStep(id: "reflect", prompt: "Consider another possible explanation. You can also leave the situation unresolved.", format: .guidedPractice)
         ])
     }
 

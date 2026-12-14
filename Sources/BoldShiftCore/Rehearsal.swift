@@ -38,12 +38,23 @@ public enum RehearsalFormat: Equatable, Sendable {
     }
 }
 
+/// A bounded reply to the immediately preceding submitted choice.
+/// Both prompt and choices are authored together, not generated.
+public struct DialogueReply: Equatable, Sendable {
+    public let prompt: String
+    public let choices: [RehearsalChoice]
+    public init(prompt: String, choices: [RehearsalChoice]) {
+        self.prompt = prompt; self.choices = choices
+    }
+}
+
 public struct RehearsalStep: Equatable, Sendable, Identifiable {
     public let id: String
     public let prompt: String
     public let format: RehearsalFormat
-    public init(id: String, prompt: String, format: RehearsalFormat) {
-        self.id = id; self.prompt = prompt; self.format = format
+    public let replies: [String: DialogueReply]
+    public init(id: String, prompt: String, format: RehearsalFormat, replies: [String: DialogueReply] = [:]) {
+        self.id = id; self.prompt = prompt; self.format = format; self.replies = replies
     }
 }
 
@@ -58,8 +69,20 @@ public struct RehearsalScript: Equatable, Sendable, Identifiable {
         }
         guard valid(id, max: 128), valid(title), (1...12).contains(steps.count),
               Set(steps.map(\.id)).count == steps.count else { throw RehearsalError.invalidScript }
-        for step in steps {
+        for (index, step) in steps.enumerated() {
             guard valid(step.id, max: 128), valid(step.prompt) else { throw RehearsalError.invalidScript }
+            if !step.replies.isEmpty {
+                // Only one adjacent choice-dependent reply, no recursive graphs.
+                guard index > 0, case .dialogue = step.format,
+                      steps[index - 1].replies.isEmpty,
+                      Set(step.replies.keys) == Set(steps[index - 1].format.choices.map(\.id)),
+                      !steps[index - 1].format.choices.isEmpty,
+                      step.replies.values.allSatisfy({ reply in
+                          valid(reply.prompt) && (2...4).contains(reply.choices.count) &&
+                          Set(reply.choices.map(\.id)).count == reply.choices.count &&
+                          reply.choices.allSatisfy { valid($0.id, max: 128) && valid($0.text) && valid($0.perspective) }
+                      }) else { throw RehearsalError.invalidScript }
+            }
             switch step.format {
             case .guidedPractice: break
             case .composition(let parts):
@@ -112,6 +135,7 @@ public struct RehearsalSession: Equatable, Sendable {
     public let script: RehearsalScript
     public private(set) var phase: Phase
     private var revision = UUID()
+    private var previousChoiceID: String?
     public init(script: RehearsalScript, id: UUID = UUID()) {
         self.id = id; self.script = script
         phase = Self.initialPhase(script: script, index: 0)
@@ -125,9 +149,16 @@ public struct RehearsalSession: Equatable, Sendable {
     public var token: Token { Token(sessionID: id, revision: revision) }
     public var currentStep: RehearsalStep? {
         switch phase {
-        case .responding(let index, _), .feedback(let index, _), .composing(let index, _), .compositionFeedback(let index, _): script.steps[index]
+        case .responding(let index, _), .feedback(let index, _), .composing(let index, _), .compositionFeedback(let index, _): resolvedStep(index)
         case .completed, .ended: nil
         }
+    }
+    private func resolvedStep(_ index: Int) -> RehearsalStep {
+        let step = script.steps[index]
+        if let previousChoiceID, let reply = step.replies[previousChoiceID] {
+            return RehearsalStep(id: step.id, prompt: reply.prompt, format: .dialogue(reply.choices))
+        }
+        return step
     }
     public var completedParts: Int {
         switch phase {
@@ -197,7 +228,7 @@ public struct RehearsalSession: Equatable, Sendable {
     public mutating func select(_ choiceID: String, expected: Token) throws {
         try check(expected)
         guard case .responding(let index, _) = phase else { throw RehearsalError.unavailableAction }
-        guard script.steps[index].format.choices.contains(where: { $0.id == choiceID })
+        guard resolvedStep(index).format.choices.contains(where: { $0.id == choiceID })
         else { throw RehearsalError.invalidChoice }
         transition(to: .responding(index: index, selectedID: choiceID))
     }
@@ -233,13 +264,19 @@ public struct RehearsalSession: Equatable, Sendable {
     public mutating func continueAfterFeedback(expected: Token) throws {
         try check(expected)
         switch phase {
-        case .feedback(let index, _), .compositionFeedback(let index, _): advance(after: index)
+        case .feedback(let index, let choice): advance(after: index, choice: choice)
+        case .compositionFeedback(let index, _): advance(after: index)
         default: throw RehearsalError.unavailableAction
         }
     }
-    private mutating func advance(after index: Int) {
+    private mutating func advance(after index: Int, choice: String? = nil) {
+        previousChoiceID = choice
         transition(to: index + 1 == script.steps.count ? .completed : Self.initialPhase(script: script, index: index + 1))
     }
+    /// Invalidate render callbacks when a covering interruption ends.
+    /// The owner must withhold the session while suspended.
+    mutating func invalidateActions() { revision = UUID() }
+
     public mutating func end(expected: Token) throws {
         try check(expected)
         switch phase {

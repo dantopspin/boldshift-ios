@@ -315,3 +315,89 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     #expect(script.steps.first?.prompt == first.text(for: .alternative))
     #expect(profile == before)
 }
+
+@Test func contextualDialogueFollowsConfirmedChoiceAndRetryDoesNotAdvance() throws {
+    let script = try RehearsalLibrary.script(for: .conversation)
+    var session = RehearsalSession(script: script)
+    try session.select("greet", expected: session.token)
+    try session.submit(expected: session.token)
+    try session.exploreAnotherResponse(expected: session.token)
+    try session.select("wait", expected: session.token)
+    try session.submit(expected: session.token)
+    try session.continueAfterFeedback(expected: session.token)
+    #expect(session.currentStep?.prompt.contains("No need to continue") == true)
+    #expect(session.completedParts == 1)
+    #expect(session.currentStep?.format.choices.first?.text == "I'll give them space.")
+    try session.select("reply1", expected: session.token)
+    try session.submit(expected: session.token)
+    try session.exploreAnotherResponse(expected: session.token)
+    #expect(session.currentStep?.prompt.contains("No need to continue") == true)
+}
+@Test func allContextualRepliesAndSituationAnalysisScriptsValidate() throws {
+    for situation in PracticeSituation.allCases {
+        let script = try RehearsalLibrary.script(for: situation)
+        for choice in script.steps[0].format.choices {
+            var session = RehearsalSession(script: script)
+            try session.select(choice.id, expected: session.token)
+            try session.submit(expected: session.token)
+            try session.continueAfterFeedback(expected: session.token)
+            let reply = try #require(script.steps[1].replies[choice.id])
+            #expect(session.currentStep?.prompt == reply.prompt)
+            #expect(session.currentStep?.format.choices == reply.choices)
+        }
+        let analysis = try RehearsalLibrary.situationAnalysis(for: situation)
+        #expect(analysis.steps.count == 2)
+        #expect(analysis.steps[0].format.choices.count == 3)
+    }
+}
+@Test func incompleteReplyMappingIsRejected() throws {
+    let base = try RehearsalLibrary.script(for: .conversation)
+    let original = base.steps[1]
+    var replies = original.replies
+    replies.removeValue(forKey: "wait")
+    let step = RehearsalStep(id: original.id, prompt: original.prompt, format: original.format, replies: replies)
+    #expect(throws: RehearsalError.invalidScript) {
+        try RehearsalScript(id: "bad", situation: .conversation, title: "Bad", steps: [base.steps[0], step])
+    }
+}
+@Test func lifecycleSuspendsWithoutExposingDraftAndDiscardsOnLock() throws {
+    var owner = RehearsalLifecycle(script: try RehearsalLibrary.script(for: .boundary))
+    let first = try #require(owner.session)
+    try owner.send(.select("decline"), expected: first.token)
+    let selected = try #require(owner.session)
+    owner.suspend()
+    #expect(owner.isSuspended)
+    #expect(owner.session == nil)
+    #expect(throws: RehearsalError.unavailableAction) { try owner.send(.submit, expected: selected.token) }
+    owner.resume()
+    #expect(owner.session?.selectedChoice?.id == "decline")
+    #expect(throws: RehearsalError.staleAction) { try owner.send(.submit, expected: selected.token) }
+    let resumed = try #require(owner.session)
+    try owner.send(.submit, expected: resumed.token)
+    owner.discard()
+    owner.resume()
+    #expect(owner.session == nil)
+}
+@Test func journeyHandoffReadsSavedAttemptAndCompletionWithoutGrantingProgress() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let challenge = try #require(curriculum.challenge(path: .social, day: 1))
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let flow = JourneyPracticeHandoff(challenge: challenge)
+    #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .preview(.ready))
+    let preparation = try flow.preparation(profile: profile, curriculum: curriculum, today: 1, entitled: false)
+    var rehearsal = RehearsalSession(script: preparation)
+    try rehearsal.submit(expected: rehearsal.token)
+    #expect(rehearsal.phase == .completed)
+    #expect(profile.progress(for: .social).completedCount == 0)
+    #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .preview(.ready))
+    try profile.mutate(.social) { try $0.begin(challenge, variant: .gentle, today: 1, entitled: false) }
+    let attempt = try #require(profile.progress(for: .social).attempt)
+    #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .inProgress(attempt))
+    #expect(flow.phase(profile: profile, curriculum: curriculum, today: 2, entitled: false) == .needsRestart(attempt))
+    try profile.mutate(.social) { _ = try $0.complete(challenge, today: 1, entitled: false) }
+    let completion = try #require(profile.progress(for: .social).completions.first)
+    #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .reflect(completion))
+    profile.selectedPath = .speaking
+    #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .unavailable)
+}
