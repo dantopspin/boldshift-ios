@@ -17,6 +17,7 @@ struct PressableButtonStyle: ButtonStyle {
 
 /// The mockups' grey secondary button, full width in its row.
 struct SecondaryFillStyle: ButtonStyle {
+    var fill: Color = Palette.cardMuted
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -25,7 +26,7 @@ struct SecondaryFillStyle: ButtonStyle {
             .foregroundStyle(Palette.ink)
             .padding(.horizontal, Metrics.small)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            .background(fill, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             .scaleEffect(configuration.isPressed && !reduceMotion ? Metrics.pressedScale : 1)
             .animation(reduceMotion ? nil : (configuration.isPressed ? Motion.touchDown : Motion.release), value: configuration.isPressed)
     }

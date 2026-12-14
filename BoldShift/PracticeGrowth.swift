@@ -3,6 +3,15 @@ import SwiftUI
 struct PracticeView: View {
     let model: AppModel
     let preferred: PracticeSituation?
+    /// Opens Climb from the rehearsal done screen.
+    var onClimb: () -> Void = {}
+    /// Today's step, if it is ready, for the hand-off after a rehearsal.
+    private var today: (number: Int, title: String)? {
+        guard case .ready(let profile) = model.launch, let day = model.day(for: profile),
+              profile.progress(for: profile.selectedPath).availability(today: day, entitled: model.purchases.hasPro) == .ready,
+              let challenge = model.next(for: profile) else { return nil }
+        return (challenge.day, challenge.title)
+    }
     private var selectedPath: Path {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
         return .social
@@ -32,7 +41,7 @@ struct PracticeView: View {
                         LazyVGrid(columns: columns, spacing: 10) {
                             ForEach(others, id: \.self) { situation in
                                 tile(situation.title, detail: String(localized: "3 short parts"), icon: situation.icon) {
-                                    RehearsalView(situation: situation, path: selectedPath)
+                                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
                                 }
                             }
                             tile(String(localized: "Your own situation"), detail: String(localized: "Write it yourself"), icon: .write) {
@@ -66,7 +75,7 @@ struct PracticeView: View {
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             NavigationLink("Start rehearsal") {
-                RehearsalView(situation: situation, path: selectedPath)
+                RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
             }
             .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
@@ -116,118 +125,6 @@ private extension PracticeSituation {
         case .presentation: "person.wave.2"
         case .boundary: "hand.raised"
         case .interview: "person.crop.rectangle"
-        }
-    }
-}
-
-private struct RehearsalView: View {
-    let situation: PracticeSituation
-    let path: Path
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var step: Step = .prepare
-    private enum Step: Int { case prepare, respond, reflect }
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
-                    SegmentBar(done: step.rawValue, current: step.rawValue, path: path)
-                        .accessibilityLabel("Rehearsal progress")
-                        .accessibilityValue("Part \(step.rawValue + 1) of 3")
-                        .id("rehearsal-top")
-                    PipView(size: Metrics.practicePip)
-                    exercise
-                        .id(step)
-                        .transition(.opacity)
-                    Text("Scripted practice. Nothing is recorded, analyzed or saved.")
-                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
-                .padding(Metrics.pageInset)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .onChange(of: step) { _, _ in proxy.scrollTo("rehearsal-top", anchor: .top) }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Metrics.small) {
-                PrimaryButton(title: step == .prepare ? String(localized: "Try a response") : step == .respond ? String(localized: "Review my response") : String(localized: "Done practicing"),
-                              path: path) {
-                    switch step {
-                    case .prepare: move(.respond)
-                    case .respond: move(.reflect)
-                    case .reflect: dismiss()
-                    }
-                }
-                Button(step == .reflect ? "Practise again" : "End practice") {
-                    if step == .reflect { move(.prepare) } else { dismiss() }
-                }
-                .typography(.button)
-                .foregroundStyle(Palette.inkSecondary)
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            }
-            .padding(Metrics.pageInset)
-            .background(.regularMaterial)
-        }
-        .navigationTitle(situation.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .foregroundStyle(Palette.ink)
-        .background(Palette.ground.ignoresSafeArea())
-    }
-
-    private func move(_ next: Step) {
-        withAnimation(reduceMotion ? nil : Motion.smooth) { step = next }
-    }
-
-    @ViewBuilder private var exercise: some View {
-        switch step {
-        case .prepare:
-            Text("Prepare").typography(.display).accessibilityAddTraits(.isHeader)
-            promptCard("Try opening with", message: opening)
-            Text("Practice privately in your own words. You do not have to act until it is safe and appropriate.")
-                .typography(.body)
-        case .respond:
-            Text("Your turn").typography(.display).accessibilityAddTraits(.isHeader)
-            promptCard("Pip · scripted response", message: prompt)
-            Text("Respond out loud, silently or in your usual communication method. Take as much time as you need.")
-                .typography(.body)
-        case .reflect:
-            Text("What did you notice?").typography(.display).accessibilityAddTraits(.isHeader)
-            Text("Did you express your main point clearly? It is fine to pause, ask for time or stop.")
-                .typography(.body)
-            Text("You can try again, or return to your day. There is no score.")
-                .typography(.body)
-        }
-    }
-
-    private func promptCard(_ label: String, message: String) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
-            Text(message).typography(.title)
-        }
-        .padding(Metrics.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-    }
-
-    private var prompt: String {
-        switch situation {
-        case .conversation: "Pretty good, thanks. What about you?"
-        case .group: "What do you think we should do?"
-        case .call: "Hello, how can I help?"
-        case .presentation: "What is the one thing you want us to remember?"
-        case .boundary: "Could you do it another day instead?"
-        case .interview: "Can you give me an example?"
-        }
-    }
-
-    private var opening: String {
-        switch situation {
-        case .conversation: "Hi, how has your day been?"
-        case .group: "I'd like to add one thought."
-        case .call: "Hello, I'm calling to ask about…"
-        case .presentation: "Today I'd like to share one idea."
-        case .boundary: "Thanks for asking. That doesn't work for me."
-        case .interview: "One experience I'd like to tell you about is…"
         }
     }
 }

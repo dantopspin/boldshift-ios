@@ -388,9 +388,10 @@ struct SegmentBar: View {
     let done: Int
     let current: Int
     let path: Path
+    var total = 3
     var body: some View {
         HStack(spacing: 6) {
-            ForEach(0..<3, id: \.self) { index in
+            ForEach(0..<total, id: \.self) { index in
                 Capsule()
                     .fill(index < done ? Palette.fill(for: path)
                           : index == current ? Palette.fill(for: path).opacity(0.4) : Palette.hairline)
@@ -399,7 +400,7 @@ struct SegmentBar: View {
         }
         .accessibilityElement()
         .accessibilityLabel("Setup progress")
-        .accessibilityValue("Question \(min(done + 1, 3)) of 3")
+        .accessibilityValue("Part \(min(done + 1, total)) of \(total)")
     }
 }
 
@@ -407,6 +408,7 @@ struct SegmentBar: View {
 struct PipBubble: View {
     let text: String
     init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
+    init(text: String) { self.text = text }
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
             PipView(size: 56, glow: false, idle: false)
@@ -424,7 +426,7 @@ struct PipBubble: View {
 }
 
 /// Selected means: path ring + tint + filled check (DESIGN.md one system).
-private struct SelectionMark: View {
+struct SelectionMark: View {
     let selected: Bool
     let path: Path
     var body: some View {
@@ -441,7 +443,7 @@ private struct SelectionMark: View {
     }
 }
 
-private struct SelectableCard<Content: View>: View {
+struct SelectableCard<Content: View>: View {
     let selected: Bool
     let path: Path
     let action: () -> Void
@@ -487,7 +489,7 @@ private struct PathCard: View {
     }
 }
 
-private struct ChoiceRow: View {
+struct ChoiceRow: View {
     let title: String
     let selected: Bool
     let path: Path

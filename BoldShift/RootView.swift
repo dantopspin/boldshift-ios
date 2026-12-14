@@ -131,7 +131,7 @@ struct MainView: View {
                 ClimbView(model: model, profile: profile) { tab = .practice }
             } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
             Tab(value: MainTab.practice) {
-                PracticeView(model: model, preferred: profile.preferredSituation)
+                PracticeView(model: model, preferred: profile.preferredSituation) { tab = .climb }
             } label: { Label { Text("Practice") } icon: { BrandIcon.tabImage(.practice) } }
             Tab(value: MainTab.growth) {
                 GrowthView(model: model, profile: profile)

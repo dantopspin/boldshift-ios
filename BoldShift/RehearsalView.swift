@@ -1,0 +1,273 @@
+import SwiftUI
+
+/// Rehearse with Pip, as in mockups 11–15 and 24: one shell for every part (close, three-part
+/// bar, Pip's prompt as a bubble, choices as cards, one pinned button), feedback in a gold sheet,
+/// a done screen that hands off to today's step, and a tray before leaving. Driven by the
+/// core `RehearsalSession`; nothing is scored, recorded or saved.
+struct RehearsalView: View {
+    let situation: PracticeSituation
+    let path: Path
+    /// Today's step, for the hand-off on the done screen.
+    var today: (number: Int, title: String)?
+    var onGoToStep: () -> Void = {}
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var session: RehearsalSession?
+    @State private var leaving = false
+
+    var body: some View {
+        Group {
+            if let session {
+                switch session.phase {
+                case .completed: done(session)
+                default: shell(session)
+                }
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .toolbar(.hidden, for: .tabBar)
+        .task {
+            if session == nil, let script = try? RehearsalLibrary.script(for: situation) {
+                session = RehearsalSession(script: script)
+            }
+        }
+        .traySheet(isPresented: $leaving) { leaveTray }
+        .onChange(of: session?.phase) { _, phase in
+            if phase == .ended { dismiss() }
+        }
+    }
+
+    // MARK: Shell
+
+    private func shell(_ session: RehearsalSession) -> some View {
+        let step = session.currentStep
+        let total = session.script.steps.count
+        let guided = step?.format == .guidedPractice
+        let inFeedback: Bool = {
+            switch session.phase {
+            case .feedback, .compositionFeedback: true
+            default: false
+            }
+        }()
+        return VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: Metrics.medium) {
+                Button { leaving = true } label: {
+                    Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .background(Palette.card, in: Circle())
+                        .shadow(color: Palette.ink.opacity(0.06), radius: 4, y: 2)
+                }
+                .accessibilityLabel("Leave rehearsal")
+                SegmentBar(done: session.completedParts, current: session.completedParts, path: path, total: total)
+                Text("\(min(session.completedParts + 1, total))/\(total)")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary).monospacedDigit()
+            }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.top, Metrics.small)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                    Text(guided ? String(localized: "Private practice · Part \(session.completedParts + 1)")
+                                : String(localized: "Rehearse · \(situation.title)"))
+                        .typography(.caption).textCase(.uppercase).tracking(0.5)
+                        .foregroundStyle(Palette.inkSecondary)
+                    if let step {
+                        PipBubble(text: Self.spoken(step.prompt)).id(step.prompt)
+                        content(step, session: session, locked: inFeedback)
+                    }
+                }
+                .padding(.horizontal, Metrics.pageInset)
+                .padding(.top, Metrics.medium + 4)
+                .padding(.bottom, Metrics.large)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            if !inFeedback { footer(session, guided: guided) }
+        }
+        .overlay(alignment: .bottom) {
+            if inFeedback {
+                feedbackSheet(session)
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: inFeedback)
+        .haptic(.selection, trigger: session.selectedChoice?.id)
+    }
+
+    @ViewBuilder private func content(_ step: RehearsalStep, session: RehearsalSession, locked: Bool) -> some View {
+        switch step.format {
+        case .responseSelection(let choices), .dialogue(let choices):
+            VStack(spacing: 10) {
+                ForEach(choices) { choice in
+                    let selected = session.selectedChoice?.id == choice.id
+                    // In feedback, only the chosen reply stays, as on mockup 24.
+                    if !locked || selected {
+                        ChoiceRow(title: choice.text, selected: selected, path: path) { act { try $0.select(choice.id, expected: $0.token) } }
+                            .disabled(locked)
+                    }
+                }
+            }
+        case .composition(let parts):
+            VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        Eyebrow(LocalizedStringKey(part.label))
+                        ForEach(part.options) { option in
+                            let selected = session.compositionSelections[safe: index]??.id == option.id
+                            ChoiceRow(title: option.text, selected: selected, path: path) {
+                                act { try $0.selectPart(part.id, choiceID: option.id, expected: $0.token) }
+                            }
+                            .disabled(locked)
+                        }
+                    }
+                }
+            }
+        case .guidedPractice:
+            Label { Text("Nothing is recorded or saved.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+    }
+
+    private func footer(_ session: RehearsalSession, guided: Bool) -> some View {
+        VStack(spacing: Metrics.tight) {
+            if !guided {
+                Text("No scores. Every option is allowed.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            Button(guided ? "I tried it" : "See how it might land") { act { try $0.submit(expected: $0.token) } }
+                .buttonStyle(PrimaryFillStyle(path: path))
+                .disabled(!session.canSubmit)
+                .opacity(session.canSubmit ? 1 : 0.5)
+            if guided {
+                Button("Skip this part") { act { try $0.submit(expected: $0.token) } }
+                    .typography(.button).foregroundStyle(Palette.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+            }
+        }
+        .padding(.horizontal, Metrics.pageInset)
+        .padding(.bottom, Metrics.small)
+    }
+
+    /// Mockup 24: "How it might land" slides up in gold. No green or red, no right answer.
+    private func feedbackSheet(_ session: RehearsalSession) -> some View {
+        let lines = session.perspective.map { [$0] } ?? session.compositionPerspectives
+        return VStack(alignment: .leading, spacing: Metrics.medium) {
+            HStack(spacing: Metrics.medium) {
+                PipView(size: 46, glow: false)
+                Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
+            }
+            ForEach(lines, id: \.self) { line in
+                TypewriterText(text: line)
+                    .typography(.body).foregroundStyle(Palette.onGold)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack(spacing: Metrics.small) {
+                Button("Try another") { act { try $0.exploreAnotherResponse(expected: $0.token) } }
+                    .buttonStyle(SecondaryFillStyle(fill: Palette.card))
+                Button("Continue") { act { try $0.continueAfterFeedback(expected: $0.token) } }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+            }
+            .padding(.top, Metrics.tight)
+        }
+        .padding(.horizontal, Metrics.pageInset + 2)
+        .padding(.top, Metrics.large)
+        .padding(.bottom, Metrics.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            UnevenRoundedRectangle(topLeadingRadius: Metrics.trayRadius, topTrailingRadius: Metrics.trayRadius)
+                .fill(Palette.goldTint)
+                .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: -6)
+                .ignoresSafeArea(edges: .bottom)
+        )
+        .accessibilityElement(children: .contain)
+    }
+
+    // MARK: Done (mockup 14)
+
+    private func done(_ session: RehearsalSession) -> some View {
+        VStack(spacing: Metrics.medium) {
+            HStack {
+                Spacer()
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .background(Palette.card, in: Circle())
+                }
+                .accessibilityLabel("Close")
+            }
+            PipView(size: 140, mood: .celebrating)
+                .padding(.top, Metrics.large)
+            Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
+            Text("You practised \(situation.title.lowercased()) in \(session.script.steps.count) parts. That counts.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .multilineTextAlignment(.center)
+            if let today {
+                VStack(alignment: .leading, spacing: Metrics.small) {
+                    Eyebrow("Ready for the real thing?")
+                    HStack(spacing: Metrics.medium) {
+                        IconTile(kind: .climb, path: path)
+                        VStack(alignment: .leading, spacing: 0) {
+                            Text("Step \(today.number) · Today").typography(.caption).textCase(.uppercase)
+                                .foregroundStyle(Palette.inkSecondary)
+                            Text(today.title).typography(.label)
+                        }
+                    }
+                }
+                .padding(Metrics.cardPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                .padding(.top, Metrics.small)
+            }
+            Spacer()
+            if today != nil {
+                Button("Go to today's step") { dismiss(); onGoToStep() }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+            }
+            Button("Back to Practice") { dismiss() }
+                .typography(.button).foregroundStyle(Palette.inkSecondary)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        }
+        .padding(.horizontal, Metrics.pageInset)
+        .padding(.bottom, Metrics.small)
+        .haptic(.success, trigger: true)
+    }
+
+    // MARK: Leave (mockup 15)
+
+    private var leaveTray: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            PipView(size: 52, mood: .resting, glow: false, idle: false)
+            Text("Leave this rehearsal?").typography(.title)
+            Text("Nothing is saved. You can start again any time from Practice.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Keep practising") { leaving = false }
+                .buttonStyle(PrimaryFillStyle(path: path))
+            Button("Leave") {
+                leaving = false
+                act { try $0.end(expected: $0.token) }
+            }
+            .typography(.button).foregroundStyle(Palette.inkSecondary)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        }
+    }
+
+    /// Pip says the line in its own bubble, so a leading "Pip · …:" speaker label is dropped.
+    static func spoken(_ prompt: String) -> String {
+        guard prompt.hasPrefix("Pip"), let colon = prompt.firstIndex(of: ":") else { return prompt }
+        return prompt[prompt.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+    }
+
+    /// Every action carries the session's token, so a late or repeated tap can't apply twice.
+    private func act(_ change: (inout RehearsalSession) throws -> Void) {
+        guard var current = session else { return }
+        do {
+            try change(&current)
+            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { session = current }
+        } catch {
+            // Stale or unavailable: the screen already reflects the latest state.
+        }
+    }
+}

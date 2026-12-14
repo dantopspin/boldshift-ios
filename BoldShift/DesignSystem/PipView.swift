@@ -4,7 +4,7 @@ import SwiftUI
 /// a face and an optional glow. Geometry is the mockup's, on a 68 × 68 unit box
 /// centred on x = 0 and spanning y −58…10, so every surface draws the same Pip.
 struct PipView: View {
-    enum Mood { case happy, resting }
+    enum Mood { case happy, celebrating, resting }
     /// Width and height of the whole box, glow included.
     var size: CGFloat
     var mood: Mood = .happy
@@ -14,7 +14,7 @@ struct PipView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let moving = idle && !reduceMotion && mood == .happy
+        let moving = idle && !reduceMotion && mood != .resting
         // Time-driven idle motion: it never animates layout, so Pip stays put in
         // scroll views and sheets. Paused (static) when it shouldn't move.
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { context in
@@ -22,7 +22,7 @@ struct PipView: View {
             let pulse = (1 - cos(t * 2 * .pi / 2.2)) / 2
             let bob = (1 - cos(t * 2 * .pi / 2.6)) / 2
             ZStack {
-                if glow && mood == .happy {
+                if glow && mood != .resting {
                     Circle()
                         .fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.75), Palette.pipGlow.opacity(0)],
                                              center: .center, startRadius: 0, endRadius: size / 2))
@@ -92,9 +92,18 @@ private struct PipBody: View {
                 context.fill(ellipse(0, -10, 2.2, 1.6), with: .color(Palette.onGold))
                 return
             }
-            for x in [-7, 7] as [CGFloat] {
-                context.fill(ellipse(x, -19, 2.7, 3.5), with: .color(Palette.onGold))
-                context.fill(ellipse(x + 0.8, -20.3, 1, 1), with: .color(Palette.card))
+            if mood == .celebrating {
+                // Happy closed eyes, as in the celebration mockups.
+                var eyes = SwiftUI.Path()
+                for x in [-7, 7] as [CGFloat] {
+                    eyes.move(to: p(x - 3.5, -18)); eyes.addQuadCurve(to: p(x + 3.5, -18), control: p(x, -23))
+                }
+                context.stroke(eyes, with: .color(Palette.onGold), style: StrokeStyle(lineWidth: 2.2 * unit, lineCap: .round))
+            } else {
+                for x in [-7, 7] as [CGFloat] {
+                    context.fill(ellipse(x, -19, 2.7, 3.5), with: .color(Palette.onGold))
+                    context.fill(ellipse(x + 0.8, -20.3, 1, 1), with: .color(Palette.card))
+                }
             }
             for x in [-12, 12] as [CGFloat] {
                 context.fill(ellipse(x, -13, 2.2, 2.2), with: .color(Palette.pipCheek.opacity(0.45)))
