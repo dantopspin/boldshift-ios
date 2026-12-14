@@ -15,9 +15,7 @@ struct PracticeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.large) {
-                    Text("Practice in private before trying it in real life.")
-                        .typography(.body)
-                        .foregroundStyle(Palette.inkSecondary)
+                    ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
                     if let preferred {
                         suggested(preferred)
                     }
@@ -52,7 +50,7 @@ struct PracticeView: View {
             }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
-            .navigationTitle("Practice")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
@@ -245,6 +243,7 @@ struct GrowthView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.large) {
+                    ScreenTitle("Growth", subtitle: profile.selectedPath.title)
                     MilestoneSummary(profile: profile)
                         .padding(Metrics.cardPadding)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -275,7 +274,7 @@ struct GrowthView: View {
             }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
-            .navigationTitle("Growth")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
@@ -519,9 +518,10 @@ private struct PracticeCalendar: View {
 
     private func calendar(_ days: [PracticeDay], today: Int) -> some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(profile.selectedPath.title).typography(.cardTitle)
-            Text("\(days.filter(\.completed).count) of the last 28 days practiced")
-                .typography(.body)
+            Text(days.filter(\.completed).count == 1 ? "1 day practised in the last 4 weeks · each one gets a spark"
+                 : "\(days.filter(\.completed).count) days practised in the last 4 weeks · each one gets a spark")
+                .typography(.caption)
+                .foregroundStyle(Palette.inkSecondary)
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: Metrics.small) {
                     ForEach(days.reversed()) { day in
@@ -529,34 +529,53 @@ private struct PracticeCalendar: View {
                     }
                 }
             } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.small), count: 7), spacing: Metrics.small) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7), spacing: Metrics.tight) {
+                    ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
+                        Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .frame(maxWidth: .infinity).accessibilityHidden(true)
+                    }
+                    ForEach(0..<leadingBlanks(days), id: \.self) { _ in Color.clear.frame(height: 1) }
                     ForEach(days) { day in
                         cell(day, today: today)
                     }
                 }
-                Text("Oldest to newest. Checkmarks show completed practice.")
-                    .typography(.caption)
-                    .foregroundStyle(Palette.inkSecondary)
             }
         }
         .padding(.vertical, Metrics.small)
         .foregroundStyle(Palette.ink)
     }
 
+    /// Weekday initials starting on the user's first weekday, so columns line up with real weeks.
+    private var weekdaySymbols: [String] {
+        let calendar = Calendar.current
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let first = calendar.firstWeekday - 1
+        return Array(symbols[first...] + symbols[..<first])
+    }
+
+    private func leadingBlanks(_ days: [PracticeDay]) -> Int {
+        guard let first = days.first else { return 0 }
+        var gmt = Calendar(identifier: .gregorian)
+        gmt.timeZone = .gmt
+        let weekday = gmt.component(.weekday, from: calendarDate(first))
+        return (weekday - Calendar.current.firstWeekday + 7) % 7
+    }
+
     private func cell(_ day: PracticeDay, today: Int) -> some View {
-        VStack(spacing: Metrics.small) {
+        let path = profile.selectedPath
+        let isToday = day.ordinal == today
+        return VStack(spacing: 1) {
             Text(dayNumber(day)).typography(.caption)
-            Image(systemName: day.completed ? "checkmark" : "circle")
-                .typography(.caption)
+            BrandGlyph(kind: .spark, size: 11)
+                .opacity(day.completed ? 1 : 0)
         }
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-        .foregroundStyle(day.completed ? Palette.onAction : Palette.inkSecondary)
-        .background(day.completed ? Palette.action(for: profile.selectedPath) : Palette.cardMuted,
-                    in: RoundedRectangle(cornerRadius: Metrics.small))
+        .foregroundStyle(day.completed || isToday ? Palette.action(for: path) : Palette.inkSecondary)
+        .background(day.completed ? Palette.tint(for: path) : .clear, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
         .overlay {
-            if day.ordinal == today {
-                RoundedRectangle(cornerRadius: Metrics.small)
-                    .strokeBorder(Palette.ink, lineWidth: 1)
+            if isToday {
+                RoundedRectangle(cornerRadius: Metrics.iconTileRadius)
+                    .strokeBorder(Palette.fill(for: path), lineWidth: 2)
             }
         }
         .accessibilityElement(children: .ignore)

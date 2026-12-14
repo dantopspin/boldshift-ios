@@ -8,7 +8,7 @@ struct BrandIcon: View {
     enum Kind: CaseIterable {
         case climb, practice, growth, you
         case group, phone, present, boundary, interview, write
-        case bell, clock, lock, backup, haptic, tent
+        case bell, clock, lock, backup, haptic, tent, trail, map
     }
 
     let kind: Kind
@@ -101,6 +101,10 @@ struct BrandIcon: View {
                 lines = [poly([(4,14),(4,19),(6,21),(18,21),(20,19),(20,14)]), poly([(12,3),(12,15)]), poly([(7,8),(12,3),(17,8)])]
             case .haptic:
                 lines = [rect(7, 3, 10, 18, 2), poly([(3,9),(3,15)]), poly([(21,9),(21,15)])]
+            case .trail:
+                lines = [poly([(8,21),(11,3)]), poly([(16,21),(13,3)]), poly([(12,18.5),(12,16.5)]), poly([(12,12.5),(12,10.5)]), poly([(12,7),(12,6)])]
+            case .map:
+                lines = [poly([(12,3),(21,8),(12,13),(3,8)], closed: true), poly([(3,13),(12,18),(21,13)])]
             case .tent:
                 lines = [poly([(3,20),(12,5),(21,20)], closed: true), poly([(9,20),(12,15),(15,20)])]
                 accentFill = [circle(12, 5, 1.5)]
@@ -142,6 +146,12 @@ struct ScreenTitle<Trailing: View>: View {
     let title: LocalizedStringKey
     var subtitle: String? = nil
     @ViewBuilder var trailing: Trailing
+
+    init(_ title: LocalizedStringKey, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
+        self.title = title
+        self.subtitle = subtitle
+        self.trailing = trailing()
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.tight) {

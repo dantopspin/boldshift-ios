@@ -12,6 +12,11 @@ enum Metrics {
     static let iconTile: CGFloat = 36
     static let iconTileRadius: CGFloat = 12
     static let rowHeight: CGFloat = 60
+    static let sceneTop: CGFloat = 96
+    static let mapAspect: CGFloat = 0.8
+    static let optionRadius: CGFloat = 14
+    static let chipCardRadius: CGFloat = 16
+    static let labelRadius: CGFloat = 8
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
     static let practicePip: CGFloat = 64
