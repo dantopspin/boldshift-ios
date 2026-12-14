@@ -23,6 +23,7 @@ final class AppModel {
         case loading, onboarding, ready(Profile), failed
     }
     let purchases = PurchaseManager()
+    let reminders = ReminderManager()
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
@@ -93,6 +94,34 @@ final class AppModel {
         } catch {
             message = "The backup could not be installed. Existing progress has not been replaced."
             return false
+        }
+    }
+
+    func eraseLocalData(privacy: PrivacyLock) async {
+        guard !busy, !reminders.busy, !privacy.authenticating,
+              purchases.operation == .idle else { return }
+        switch launch {
+        case .ready, .failed: break
+        default: return
+        }
+        busy = true
+        defer { busy = false }
+        do {
+            if let store {
+                try await store.eraseLocalData()
+            } else {
+                try ProgressStore.eraseOwnedFiles(at: storageURL())
+            }
+            store = nil
+            reminders.disable()
+            UserDefaults.standard.removeObject(forKey: "hapticsEnabled")
+            privacy.resetAfterErase()
+            launch = curriculum == nil ? .failed : .onboarding
+            message = curriculum == nil
+                ? "Local data was erased. Try opening BoldShift again."
+                : nil
+        } catch {
+            message = "Erasure did not finish. Some recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again."
         }
     }
 

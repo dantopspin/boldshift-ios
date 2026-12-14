@@ -15,14 +15,15 @@ final class PurchaseManager {
 
     var hasPro: Bool { grants.contains { $0.allowsAccess(at: .now) } }
 
-    private static func grant(_ transaction: StoreKit.Transaction) -> ProGrant? {
+    private static func grant(_ transaction: StoreKit.Transaction, graceUntil: Date? = nil) -> ProGrant? {
         guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
         switch (product, transaction.productType) {
         case (.monthly, .autoRenewable), (.lifetime, .nonConsumable): break
         default: return nil
         }
         return ProGrant(product: product, expiration: transaction.expirationDate,
-                        revoked: transaction.revocationDate != nil, upgraded: transaction.isUpgraded)
+                        revoked: transaction.revocationDate != nil, upgraded: transaction.isUpgraded,
+                        gracePeriodExpiration: graceUntil)
     }
 
     /// No cached UserDefaults entitlement, and never trust a UI unlock flag.
@@ -32,6 +33,28 @@ final class PurchaseManager {
             guard case .verified(let transaction) = value,
                   let grant = Self.grant(transaction) else { continue }
             result.append(grant)
+        }
+        // Avoid a product/status lookup when a verified current grant suffices.
+        if result.contains(where: { $0.allowsAccess(at: .now) }) { return result }
+        guard !Task.isCancelled else { return result }
+        // The nominal transaction expiration may be past while Apple is
+        // granting billing grace. Trust only signed status/renewal data.
+        // A failed status lookup cannot create an extra grant.
+        do {
+            let monthly = try await Product.products(for: [ProProduct.monthly.rawValue]).first
+            if let subscription = monthly?.subscription {
+                for status in try await subscription.status {
+                    guard status.state == .inGracePeriod,
+                          case .verified(let transaction) = status.transaction,
+                          case .verified(let renewal) = status.renewalInfo,
+                          transaction.productID == ProProduct.monthly.rawValue,
+                          let expiration = renewal.gracePeriodExpirationDate,
+                          let grant = Self.grant(transaction, graceUntil: expiration) else { continue }
+                    result.append(grant)
+                }
+            }
+        } catch {
+            // A normal, verified current entitlement remains usable offline.
         }
         return result
     }
@@ -88,9 +111,9 @@ final class PurchaseManager {
         defer { operation = .idle }
         message = nil
         do {
-            await refresh()
+            let current = await verifiedGrants()
             guard !Task.isCancelled else { return }
-            if hasPro { message = "You already have active BoldShift Pro access."; return }
+            if current.contains(where: { $0.allowsAccess(at: .now) }) { message = "You already have active BoldShift Pro access."; return }
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification,
@@ -146,11 +169,12 @@ struct ProView: View {
                         ProgressView("Checking access")
                     } else if purchases.hasPro {
                         Label("Pro is active", systemImage: "checkmark.circle.fill")
-                        Button("Manage subscriptions") { managing = true }
-                            .frame(minHeight: Metrics.minTapTarget)
                     } else {
                         plans
                     }
+                    Button("Manage subscriptions") { managing = true }
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .disabled(purchases.operation != .idle)
                     Button("Restore purchases") { Task { await purchases.restore() } }
                         .disabled(purchases.operation != .idle)
                         .frame(minHeight: Metrics.minTapTarget)

@@ -691,3 +691,49 @@ private func date(_ s: String) throws -> Date {
     }
     #expect(!FileManager.default.fileExists(atPath: folder.path))
 }
+
+@Test func explicitEraseRemovesOwnedFilesAndInvalidatesOldWriter() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: profile)
+    let copy = folder.appendingPathComponent("progress-damaged-\(UUID().uuidString).json")
+    let unrelated = folder.appendingPathComponent("unrelated.json")
+    try Data("private copy".utf8).write(to: copy)
+    try Data("keep".utf8).write(to: unrelated)
+    try await store.eraseLocalData()
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+    #expect(!FileManager.default.fileExists(atPath: copy.path))
+    #expect(FileManager.default.fileExists(atPath: unrelated.path))
+    do {
+        try await store.transaction { $0.selectedPath = .speaking }
+        Issue.record("An erased store accepted another write")
+    } catch { #expect(error as? JourneyError == .unavailable) }
+    do {
+        _ = try await store.exportBackup()
+        Issue.record("An erased store exported old data")
+    } catch { #expect(error as? JourneyError == .unavailable) }
+    try await store.eraseLocalData()
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+}
+@Test func eraseWorksOnUnreadablePrimaryAndMissingDirectory() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    try ProgressStore.eraseOwnedFiles(at: url)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    try Data("unreadable".utf8).write(to: url)
+    try ProgressStore.eraseOwnedFiles(at: url)
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+}
+@Test func verifiedGracePeriodDoesNotOverrideRevocationOrUpgrade() {
+    let now = Date(timeIntervalSince1970: 1000)
+    let past = now.addingTimeInterval(-1)
+    let future = now.addingTimeInterval(60)
+    #expect(ProGrant(product: .monthly, expiration: past, gracePeriodExpiration: future).allowsAccess(at: now))
+    #expect(!ProGrant(product: .monthly, expiration: past, gracePeriodExpiration: now).allowsAccess(at: now))
+    #expect(!ProGrant(product: .monthly, expiration: past, revoked: true, gracePeriodExpiration: future).allowsAccess(at: now))
+    #expect(!ProGrant(product: .monthly, expiration: past, upgraded: true, gracePeriodExpiration: future).allowsAccess(at: now))
+    #expect(!ProGrant(product: .lifetime, expiration: nil, gracePeriodExpiration: future).allowsAccess(at: now))
+}

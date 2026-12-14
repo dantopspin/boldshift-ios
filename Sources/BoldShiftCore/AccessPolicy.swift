@@ -11,17 +11,21 @@ public struct ProGrant: Equatable, Sendable {
     public let expiration: Date?
     public let revoked: Bool
     public let upgraded: Bool
-    public init(product: ProProduct, expiration: Date?, revoked: Bool = false, upgraded: Bool = false) {
+    public let gracePeriodExpiration: Date?
+    public init(product: ProProduct, expiration: Date?, revoked: Bool = false, upgraded: Bool = false, gracePeriodExpiration: Date? = nil) {
         self.product = product
         self.expiration = expiration
         self.revoked = revoked
         self.upgraded = upgraded
+        self.gracePeriodExpiration = gracePeriodExpiration
     }
     public func allowsAccess(at date: Date) -> Bool {
         guard !revoked, !upgraded else { return false }
         switch product {
-        case .monthly: return expiration.map { $0 > date } ?? false
-        case .lifetime: return expiration == nil
+        case .monthly:
+            guard let expiration else { return false }
+            return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
+        case .lifetime: return expiration == nil && gracePeriodExpiration == nil
         }
     }
 }

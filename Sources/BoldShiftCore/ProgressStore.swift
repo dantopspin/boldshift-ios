@@ -15,6 +15,7 @@ public actor ProgressStore {
     private let url: URL
     private let curriculum: Curriculum?
     private var profile: Profile
+    private var erased = false
 
     public init(url: URL, initial: Profile? = nil, curriculum: Curriculum? = nil) throws {
         self.url = url
@@ -35,6 +36,7 @@ public actor ProgressStore {
 
     /// Commit to disk first. If persistence fails, the in-memory state is unchanged.
     public func transaction(_ change: @Sendable (inout Profile) throws -> Void) throws {
+        guard !erased else { throw JourneyError.unavailable }
         var candidate = profile
         try change(&candidate)
         try candidate.validate()
@@ -47,6 +49,7 @@ public actor ProgressStore {
     /// Export the authoritative, validated snapshot. The caller must warn users that
     /// exported files contain personal reflections and are not encrypted.
     public func exportBackup() throws -> Data {
+        guard !erased else { throw JourneyError.unavailable }
         try profile.validate()
         try curriculum?.validateHistory(profile)
         let data = try JSONEncoder().encode(Envelope(version: 1, profile: profile))
@@ -104,6 +107,7 @@ public actor ProgressStore {
     /// Only after explicit user confirmation. Keep the previous snapshot on disk
     /// until the replacement has been validated and persisted.
     public func restoreBackup(_ data: Data) throws {
+        guard !erased else { throw JourneyError.unavailable }
         let candidate = try Self.validateBackup(data, curriculum: curriculum)
         try Self.save(candidate, to: url)
         profile = candidate
@@ -135,6 +139,7 @@ public actor ProgressStore {
     }
 
     public func retainedRecoveryFiles() throws -> [RetainedRecoveryFile] {
+        guard !erased else { throw JourneyError.unavailable }
         let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey, .fileSizeKey, .contentModificationDateKey]
         let files = try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(),
                                                                 includingPropertiesForKeys: Array(keys))
@@ -153,6 +158,45 @@ public actor ProgressStore {
         guard try retainedRecoveryFiles().contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
         let file = url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id))
         try FileManager.default.removeItem(at: file)
+    }
+
+    /// Explicit destructive operation; ordinary mutations may never do this.
+    /// Delete recovery copies first and primary last so an error cannot leave
+    /// a surviving actor able to recreate a successfully deleted primary.
+    public func eraseLocalData() throws {
+        guard !erased else { return }
+        try Self.eraseOwnedFiles(at: url)
+        erased = true
+    }
+
+    /// Also usable when the primary cannot be decoded. Only the exact primary
+    /// and app-generated recovery filenames are removed, never the directory.
+    public static func eraseOwnedFiles(at url: URL) throws {
+        let directory = url.deletingLastPathComponent()
+        let entries: [URL]
+        do {
+            entries = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            return
+        }
+        for file in entries {
+            let name = file.lastPathComponent
+            guard name.hasPrefix("progress-damaged-"), name.hasSuffix(".json"),
+                  let id = UUID(uuidString: String(name.dropFirst("progress-damaged-".count).dropLast(5))),
+                  name == retainedName(id) else { continue }
+            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard values.isRegularFile == true, values.isSymbolicLink != true else {
+                throw JourneyError.invalidState
+            }
+            try FileManager.default.removeItem(at: file)
+        }
+        if let primary = entries.first(where: { $0.lastPathComponent == url.lastPathComponent }) {
+            let values = try primary.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+            guard values.isRegularFile == true, values.isSymbolicLink != true else {
+                throw JourneyError.invalidState
+            }
+            try FileManager.default.removeItem(at: primary)
+        }
     }
 
     private static func retainedName(_ id: UUID) -> String {

@@ -98,7 +98,8 @@ final class ReminderManager {
 }
 
 struct ReminderSettingsView: View {
-    @State private var manager = ReminderManager()
+    let manager: ReminderManager
+    let model: AppModel
     @State private var time = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: .now) ?? .now
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
@@ -115,11 +116,11 @@ struct ReminderSettingsView: View {
                         Task { await manager.schedule(hour: hour, minute: minute) }
                     }
                 }
-                .disabled(manager.busy)
+                .disabled(manager.busy || model.busy)
                 .frame(minHeight: Metrics.minTapTarget)
                 if manager.scheduled != nil {
                     Button("Turn off reminder", role: .destructive) { manager.disable() }
-                        .disabled(manager.busy)
+                        .disabled(manager.busy || model.busy)
                         .frame(minHeight: Metrics.minTapTarget)
                 }
                 if let message = manager.message {
@@ -132,7 +133,7 @@ struct ReminderSettingsView: View {
         }
         .navigationTitle("Reminders")
         .task(id: phase) {
-            guard phase == .active else { return }
+            guard phase == .active, !model.busy else { return }
             await manager.refresh()
             if let scheduled = manager.scheduled,
                let date = Calendar.current.date(bySettingHour: scheduled.hour, minute: scheduled.minute, second: 0, of: .now) {

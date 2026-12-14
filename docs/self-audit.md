@@ -27,3 +27,6 @@ Baseline 6156f2d: both automatic CI jobs passed. This was a source-level review 
 
 ## CI follow-up
 Automatic CI on 39f9a0a exposed a regression from the bounded reader: FileHandle returned Cocoa code 4 instead of 260 for missing files, causing 12 first-creation-dependent tests to fail. Normalize only missing-file open errors, preserving permission/corruption failures; add a direct regression test. Native build also rejected passing a reused notification-center object to async authorization/add methods. Use completion callbacks and transfer only the result through continuations, retaining strict concurrency. These fixes are submitted together; do not treat them as verified until the new automatic checks pass.
+
+## P0 follow-up
+Explicit local-data erase from Settings and recovery screen, with destructive confirmation, exact-file scope, recovery copies deleted before primary, old store invalidated, app lock/preferences/reminders cleared after success. Exported files and purchases are untouched. Partial recovery-copy deletion on filesystem error is disclosed. StoreKit verified grace status and renewal info now support a signed grace expiration; revocation/upgrade still fail closed. Duplicate purchase check uses a fresh lookup, and subscription management remains available after expiry. Real StoreKit sandbox and modal privacy checks remain required.

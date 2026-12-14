@@ -334,13 +334,14 @@ struct MainView: View {
                     }
                     Section("Preferences") {
                         Toggle("Haptics", isOn: $hapticsEnabled)
-                        NavigationLink("Reminders") { ReminderSettingsView() }
+                        NavigationLink("Reminders") { ReminderSettingsView(manager: model.reminders, model: model) }
                         Text("Daily boundary: \(profile.timezoneID)")
                     }
                     PrivacySettings()
                     Section("Your data") {
                         NavigationLink("Backup and restore") { BackupView(model: model) }
                         NavigationLink("Recovery copies") { RecoveryCopiesView(model: model) }
+                        EraseDataControl(model: model)
                     }
                     Section("About") { Text("BoldShift is communication skills practice, not therapy.") }
                 }
@@ -490,6 +491,7 @@ private struct RecoveryView: View {
                     Button("Choose backup") { importing = true }
                         .frame(minHeight: Metrics.minTapTarget)
                 }
+                EraseDataControl(model: model)
             }
             .padding(Metrics.pageInset)
         }
@@ -601,5 +603,25 @@ private struct RecoveryCopiesView: View {
         } catch {
             failed = true
         }
+    }
+}
+
+private struct EraseDataControl: View {
+    let model: AppModel
+    @Environment(PrivacyLock.self) private var privacy
+    @State private var confirming = false
+
+    var body: some View {
+        Button("Erase local data", role: .destructive) { confirming = true }
+            .frame(minHeight: Metrics.minTapTarget)
+            .disabled(model.busy || model.reminders.busy || privacy.authenticating || model.purchases.operation != .idle)
+            .alert("Erase all BoldShift data on this device?", isPresented: $confirming) {
+                Button("Cancel", role: .cancel) {}
+                Button("Erase data", role: .destructive) {
+                    Task { await model.eraseLocalData(privacy: privacy) }
+                }
+            } message: {
+                Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+            }
     }
 }

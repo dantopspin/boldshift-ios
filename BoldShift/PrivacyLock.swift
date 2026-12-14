@@ -41,6 +41,15 @@ final class PrivacyLock {
         if !accepted { error = "Authentication did not complete. You can try again." }
     }
 
+    /// Only after confirmed successful local erasure.
+    func resetAfterErase() {
+        context?.invalidate()
+        context = nil
+        session = PrivacySession(enabled: false)
+        UserDefaults.standard.removeObject(forKey: Self.key)
+        error = nil
+    }
+
     func background() {
         session.background()
         context?.invalidate()
