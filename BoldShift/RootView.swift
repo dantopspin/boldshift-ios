@@ -291,6 +291,13 @@ struct PrimaryButton: View {
 
 private enum MainTab: Hashable { case climb, practice, growth, you }
 struct MainView: View {
+    /// "Midnight · Central European Time" rather than a raw identifier like "Europe/Paris".
+    static func dayStart(for timezoneID: String) -> String {
+        let zone = TimeZone(identifier: timezoneID)
+        let name = zone?.localizedName(for: .generic, locale: .current) ?? timezoneID
+        return String(localized: "Midnight · \(name)")
+    }
+
     let model: AppModel
     let profile: Profile
     @State private var tab: MainTab = .climb
@@ -335,7 +342,7 @@ struct MainView: View {
                     Section("Preferences") {
                         Toggle("Haptics", isOn: $hapticsEnabled)
                         NavigationLink("Reminders") { ReminderSettingsView(manager: model.reminders, model: model) }
-                        Text("Daily boundary: \(profile.timezoneID)")
+                        LabeledContent("New day starts", value: Self.dayStart(for: profile.timezoneID))
                     }
                     PrivacySettings()
                     Section("Your data") {
