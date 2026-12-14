@@ -253,7 +253,7 @@ struct ClimbView: View {
             if progress.completions.last?.dayOrdinal == today && !closedCompletion.hasSuffix("-\(today)") { completionCard } else {
                 BarCard {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("Summit reached").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
+                        Text("All 8 camps · Step 60").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                         Text("60 steps of courage").typography(.cardTitle).lineLimit(1)
                     }
                     Spacer(minLength: 0)

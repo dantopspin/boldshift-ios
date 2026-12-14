@@ -54,6 +54,6 @@ Findings only; nothing here is fixed yet. P0 first.
 
 **P1 · Localization and text overflow.** All copy goes through localized strings, but long eyebrows ("CAMP 1 REACHED · 7 STEPS OF COURAGE") already wrap in English; German and French will be about 30% longer. Check chips (Next, camp, sparks) with a pseudo-language.
 
-**P1 · Redundant UI.** At the summit the card says "Summit reached · 60 steps of courage" and the header says "Summit reached" too; drop one.
+**P1 · Redundant UI.** Fixed: the summit card now reads "All 8 camps · Step 60" under the "Summit reached" header.
 
 **Fine as is:** choice load (welcome back offers one recommended action plus "See versions"), motion (every new transition has a Reduce Motion branch), component consistency (one button and card system).
