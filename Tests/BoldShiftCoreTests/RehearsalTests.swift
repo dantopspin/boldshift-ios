@@ -91,47 +91,46 @@ import Testing
 }
 @Test func onboardingRequiresSelectionsAndDurableSaveAcknowledgment() throws {
     var flow = OnboardingFlow()
-    try flow.start()
-    #expect(throws: RehearsalError.unavailableAction) { try flow.next() }
-    try flow.choose(path: .speaking)
-    try flow.next()
-    try flow.choose(situation: .presentation)
-    try flow.next()
-    try flow.choose(preference: .gentle)
-    try flow.next()
-    let intro = try flow.introduction()
+    try flow.start(expected: flow.navigationToken)
+    #expect(throws: RehearsalError.unavailableAction) { try flow.next(expected: flow.navigationToken) }
+    try flow.choose(path: .speaking, expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
+    try flow.choose(situation: .presentation, expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
+    try flow.choose(preference: .gentle, expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
+    let intro = try flow.introduction(expected: flow.navigationToken)
     #expect(intro.script.situation == .presentation)
-    #expect(throws: RehearsalError.unavailableAction) { try flow.finishIntroduction(intro) }
-    try flow.skipIntroduction()
-    let id = UUID()
-    let selection = try flow.beginSave(id: id)
-    #expect(selection.path == .speaking)
+    #expect(throws: RehearsalError.unavailableAction) { try flow.finishIntroduction(intro, expected: flow.navigationToken) }
+    try flow.skipIntroduction(expected: flow.navigationToken)
+    let request = try flow.beginSave(expected: flow.navigationToken)
+    let id = request.id
+    #expect(request.selection.path == .speaking)
     #expect(flow.stage == .saving(id))
     let stale = flow.resolveSave(id: UUID(), success: true)
     #expect(!stale)
     let failed = flow.resolveSave(id: id, success: false)
     #expect(failed)
     #expect(flow.stage == .readyToSave)
-    let second = UUID()
-    _ = try flow.beginSave(id: second)
-    let saved = flow.resolveSave(id: second, success: true)
+    let second = try flow.beginSave(expected: flow.navigationToken)
+    let saved = flow.resolveSave(id: second.id, success: true)
     #expect(saved)
     #expect(flow.stage == .finished)
 }
 @Test func onboardingBackPreservesAnswersAndIntroIsPathSpecific() throws {
     var flow = OnboardingFlow()
-    try flow.start()
-    try flow.choose(path: .social)
-    try flow.next()
-    try flow.choose(situation: .conversation)
-    try flow.back()
-    try flow.choose(path: .assertiveness)
-    try flow.next()
+    try flow.start(expected: flow.navigationToken)
+    try flow.choose(path: .social, expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
+    try flow.choose(situation: .conversation, expected: flow.navigationToken)
+    try flow.back(expected: flow.navigationToken)
+    try flow.choose(path: .assertiveness, expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
     #expect(flow.situation == .conversation)
-    try flow.next()
-    try flow.choose(preference: .standard)
-    try flow.next()
-    let intro = try flow.introduction()
+    try flow.next(expected: flow.navigationToken)
+    try flow.choose(preference: .standard, expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
+    let intro = try flow.introduction(expected: flow.navigationToken)
     #expect(intro.script.situation == .boundary)
     var session = intro
     for _ in 0..<2 {
@@ -144,7 +143,7 @@ import Testing
         let c = session.token
         try session.continueAfterFeedback(expected: c)
     }
-    try flow.finishIntroduction(session)
+    try flow.finishIntroduction(session, expected: flow.navigationToken)
     #expect(flow.stage == .readyToSave)
 }
 private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> Challenge {
@@ -185,4 +184,134 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     let before = progress
     #expect(progress.suggestedRevisits.map(\.challengeID) == [5,4,3])
     #expect(progress == before)
+}
+
+@Test func compositionRequiresEveryPartAndReturnsContextualFeedback() throws {
+    var session = RehearsalSession(script: try RehearsalLibrary.composition(for: .boundary))
+    let start = session.token
+    #expect(!session.canSubmit)
+    #expect(throws: RehearsalError.invalidChoice) { try session.selectPart("opening", choiceID: "alternative", expected: start) }
+    try session.selectPart("opening", choiceID: "limit", expected: start)
+    let first = session.token
+    #expect(!session.canSubmit)
+    #expect(throws: RehearsalError.unavailableAction) { try session.submit(expected: first) }
+    try session.selectPart("next", choiceID: "alternative", expected: first)
+    #expect(session.composedResponse == "I'm not available today. Could we discuss another option?")
+    let selected = session.token
+    try session.submit(expected: selected)
+    #expect(session.compositionPerspectives.count == 2)
+    #expect(session.completedParts == 0)
+    let feedback = session.token
+    try session.exploreAnotherResponse(expected: feedback)
+    #expect(session.composedResponse == nil)
+    #expect(session.compositionPerspectives.isEmpty)
+    #expect(throws: RehearsalError.staleAction) { try session.continueAfterFeedback(expected: feedback) }
+    try session.selectPart("opening", choiceID: "time", expected: session.token)
+    try session.selectPart("next", choiceID: "thanks", expected: session.token)
+    try session.submit(expected: session.token)
+    try session.continueAfterFeedback(expected: session.token)
+    #expect(session.currentStep?.format == .guidedPractice)
+    try session.submit(expected: session.token)
+    #expect(session.phase == .completed)
+}
+@Test func everyCompositionScriptHasDistinctStableParts() throws {
+    for situation in PracticeSituation.allCases {
+        let script = try RehearsalLibrary.composition(for: situation)
+        let first = try #require(script.steps.first)
+        guard case .composition(let parts) = first.format else {
+            Issue.record("Missing composition")
+            continue
+        }
+        #expect(parts.count == 2)
+        #expect(Set(parts.map(\.id)).count == 2)
+        #expect(parts.allSatisfy { $0.options.count == 2 })
+    }
+}
+@Test func copiedSessionCannotAcceptActionFromDivergentRevision() throws {
+    var first = RehearsalSession(script: try RehearsalLibrary.script(for: .boundary))
+    var second = first
+    try first.select("decline", expected: first.token)
+    try second.select("negotiate", expected: second.token)
+    let foreign = second.token
+    #expect(throws: RehearsalError.staleAction) { try first.submit(expected: foreign) }
+}
+@Test func introFromEarlierVisitAndDuplicateNavigationAreRejected() throws {
+    var flow = OnboardingFlow()
+    try flow.start(expected: flow.navigationToken)
+    try flow.choose(path: .social, expected: flow.navigationToken)
+    let next = flow.navigationToken
+    try flow.next(expected: next)
+    try flow.choose(situation: .conversation, expected: flow.navigationToken)
+    #expect(throws: RehearsalError.staleAction) { try flow.next(expected: next) }
+    try flow.next(expected: flow.navigationToken)
+    try flow.choose(preference: .standard, expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
+    var old = try flow.introduction(expected: flow.navigationToken)
+    for _ in 0..<2 {
+        let step = try #require(old.currentStep)
+        let choice = try #require(step.format.choices.first)
+        try old.select(choice.id, expected: old.token)
+        try old.submit(expected: old.token)
+        try old.continueAfterFeedback(expected: old.token)
+    }
+    try flow.back(expected: flow.navigationToken)
+    try flow.next(expected: flow.navigationToken)
+    _ = try flow.introduction(expected: flow.navigationToken)
+    #expect(throws: RehearsalError.unavailableAction) {
+        try flow.finishIntroduction(old, expected: flow.navigationToken)
+    }
+    try flow.skipIntroduction(expected: flow.navigationToken)
+    #expect(flow.stage == .readyToSave)
+}
+@Test func mapFollowingMovesWithCampButExplicitExplorationStays() throws {
+    var progress = PathProgress()
+    var following = MapExploration(progress: progress)
+    var exploring = following
+    try exploring.viewCamp(8, progress: progress)
+    for day in 1...7 {
+        let challenge = try rehearsalTestChallenge(day)
+        try progress.begin(challenge, variant: .standard, today: day, entitled: false)
+        _ = try progress.complete(challenge, today: day, entitled: false)
+    }
+    following.reconcile(with: progress)
+    exploring.reconcile(with: progress)
+    #expect(following.viewedCamp == 2)
+    #expect(!following.showsReturnToPip(progress: progress))
+    #expect(exploring.viewedCamp == 8)
+    #expect(exploring.showsReturnToPip(progress: progress))
+}
+@Test func recommendationUsesExplicitPreferencesAndDoesNotChangeProfile() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .speaking, preference: .standard)
+    let initial = try RehearsalLibrary.recommendation(for: profile)
+    #expect(initial.reason == .pathDefault)
+    #expect(initial.script.situation == .presentation)
+    profile.preferredSituation = .call
+    let preferred = try RehearsalLibrary.recommendation(for: profile)
+    #expect(preferred.reason == .preferredSituation)
+    #expect(preferred.script.situation == .call)
+    profile.preference = .gentle
+    let original = profile
+    let gentle = try RehearsalLibrary.recommendation(for: profile)
+    #expect(gentle.reason == .gentlerPractice)
+    #expect(gentle.script.steps.count == 1)
+    #expect(gentle.script.situation == .call)
+    #expect(profile == original)
+}
+@Test func revisitRequiresEarnedCanonicalStep() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let first = try #require(curriculum.challenge(path: .social, day: 1))
+    #expect(throws: JourneyError.unavailable) {
+        try RehearsalLibrary.revisit(challengeID: first.id, path: .social, profile: profile, curriculum: curriculum)
+    }
+    try profile.mutate(.social) {
+        try $0.begin(first, variant: .standard, today: 1, entitled: false)
+        _ = try $0.complete(first, today: 1, entitled: false)
+    }
+    let before = profile
+    let script = try RehearsalLibrary.revisit(challengeID: first.id, path: .social, profile: profile, curriculum: curriculum)
+    #expect(script.steps.count == 1)
+    #expect(script.steps.first?.prompt == first.text(for: .alternative))
+    #expect(profile == before)
 }

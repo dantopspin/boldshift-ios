@@ -91,15 +91,106 @@ public enum RehearsalLibrary {
         ])
     }
 
-    public static func introduction(for path: Path) throws -> RehearsalScript {
-        let situation: PracticeSituation
+    public static func defaultSituation(for path: Path) -> PracticeSituation {
         switch path {
-        case .social: situation = .conversation
-        case .speaking: situation = .presentation
-        case .assertiveness: situation = .boundary
+        case .social: .conversation
+        case .speaking: .presentation
+        case .assertiveness: .boundary
         }
+    }
+
+    /// A two-part message builder. Each combination is grammatical and
+    /// intentionally context-dependent rather than graded.
+    public static func composition(for situation: PracticeSituation) throws -> RehearsalScript {
+        func c(_ id: String, _ text: String, _ perspective: String) -> RehearsalChoice {
+            RehearsalChoice(id: id, text: text, perspective: perspective)
+        }
+        let title: String, prompt: String
+        let first: [RehearsalChoice], second: [RehearsalChoice]
+        switch situation {
+        case .conversation:
+            title = "Build a conversation opener"
+            prompt = "Imagine greeting a receptive person in a familiar setting. Choose an opening and a follow-up."
+            first = [c("hello", "Hi!", "A brief greeting can be enough."), c("nice", "Nice to see you.", "A warm acknowledgment can open a conversation.")]
+            second = [c("day", "How has your day been?", "This invites an answer without demanding one."), c("setting", "Have you been here before?", "A shared setting offers a practical topic.")]
+        case .group:
+            title = "Build a contribution"
+            prompt = "In a friendly group discussing a shared activity, combine an opening and a next sentence."
+            first = [c("add", "I'd like to add something.", "This signals an intention to contribute."), c("question", "Can I share a thought?", "A request for space can fit a busy discussion.")]
+            second = [c("example", "One option might be to start earlier.", "A concrete suggestion invites discussion."), c("clarify", "What time would work for everyone?", "A question can make room for other views.")]
+        case .call:
+            title = "Build a practical request"
+            prompt = "Imagine contacting an office about opening hours. Build a short request."
+            first = [c("hello", "Hello.", "A simple greeting is sufficient."), c("thanks", "Thanks for taking my call.", "A courteous opening may suit the context.")]
+            second = [c("hours", "Could you tell me your opening hours?", "A specific question makes the purpose clear."), c("weekend", "Are you open this weekend?", "A focused question is useful when you need one detail.")]
+        case .presentation:
+            title = "Build a clear opening"
+            prompt = "Prepare the beginning of a short explanation of a familiar topic."
+            first = [c("today", "Today I'd like to share one idea.", "A clear intention helps orient listeners."), c("example", "I'd like to start with an example.", "An example can introduce a concept.")]
+            second = [c("summary", "I'll explain the main point first.", "A signpost can organize expectations."), c("questions", "We can discuss questions afterward.", "A suggested structure can help when appropriate.")]
+        case .boundary:
+            title = "Build a respectful boundary"
+            prompt = "An optional request does not fit your plans. Combine a response with an appropriate next step."
+            first = [c("limit", "I'm not available today.", "A clear statement communicates your limit."), c("time", "I need time to consider that.", "Taking time avoids an immediate commitment.")]
+            second = [c("alternative", "Could we discuss another option?", "An alternative may help if you genuinely want to negotiate."), c("thanks", "Thanks for understanding.", "A courteous closing can be useful, without guaranteeing agreement.")]
+        case .interview:
+            title = "Build an interview response"
+            prompt = "Imagine being asked about a genuine example of a skill. Choose an opening and a way to continue."
+            first = [c("example", "I can share an example from a project.", "A relevant example can support your answer."), c("think", "Let me think of a relevant example.", "A pause can help you choose accurately.")]
+            second = [c("role", "I'll explain my role and what I learned.", "Describing your actual contribution provides context."), c("detail", "I'll focus on one specific experience.", "A focused example can be easier to follow.")]
+        }
+        let parts = [CompositionPart(id: "opening", label: "Opening", options: first),
+                     CompositionPart(id: "next", label: "Next sentence", options: second)]
+        return try RehearsalScript(id: "compose." + situation.rawValue + ".v1", situation: situation, title: title, steps: [
+            RehearsalStep(id: "compose", prompt: prompt, format: .composition(parts)),
+            RehearsalStep(id: "private", prompt: "Try the message in your preferred communication style, or adapt it privately. Stop whenever you want.", format: .guidedPractice)
+        ])
+    }
+
+    public static func introduction(for path: Path) throws -> RehearsalScript {
+        let situation = defaultSituation(for: path)
         let source = try script(for: situation)
         return try RehearsalScript(id: "intro." + path.rawValue + ".v1", situation: situation,
                                    title: source.title, steps: Array(source.steps.prefix(2)))
+    }
+}
+
+public struct PracticeRecommendation: Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        case preferredSituation, pathDefault, gentlerPractice
+    }
+    public let script: RehearsalScript
+    public let reason: Reason
+}
+public extension RehearsalLibrary {
+    /// Explicit situation preference wins over a path default. A gentle
+    /// starting preference or last hard rating suggests a shorter rehearsal,
+    /// never a mandatory change to difficulty or a journey award.
+    static func recommendation(for profile: Profile) throws -> PracticeRecommendation {
+        let situation = profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
+        let progress = profile.progress(for: profile.selectedPath)
+        let source = try script(for: situation)
+        if profile.preference == .gentle || progress.completions.last?.rating == .hard {
+            let guided = try RehearsalScript(id: "short." + situation.rawValue + ".v1",
+                situation: situation, title: source.title, steps: Array(source.steps.suffix(1)))
+            return PracticeRecommendation(script: guided, reason: .gentlerPractice)
+        }
+        return PracticeRecommendation(script: source, reason: profile.preferredSituation == nil ? .pathDefault : .preferredSituation)
+    }
+
+    /// Only a completed canonical step can be revisited. No entitlement
+    /// lookup is needed to read earned history; this private exercise cannot
+    /// call a progression mutation or award another completion.
+    static func revisit(challengeID: Int, path: Path, profile: Profile, curriculum: Curriculum) throws -> RehearsalScript {
+        let progress = profile.progress(for: path)
+        guard let index = progress.completions.firstIndex(where: { $0.challengeID == challengeID }),
+              let challenge = curriculum.challenge(path: path, day: index + 1),
+              challenge.id == challengeID,
+              let alternative = challenge.text(for: .alternative)
+        else { throw JourneyError.unavailable }
+        return try RehearsalScript(id: "revisit." + path.rawValue + "." + String(challengeID),
+            situation: defaultSituation(for: path), title: challenge.title, steps: [
+                RehearsalStep(id: "private", prompt: alternative, format: .guidedPractice)
+            ])
     }
 }

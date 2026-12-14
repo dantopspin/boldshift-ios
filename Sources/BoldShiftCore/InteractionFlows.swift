@@ -14,6 +14,9 @@ public struct OnboardingFlow: Equatable, Sendable {
         public let preference: StartingPreference
     }
     public private(set) var stage: Stage = .welcome
+    private var activeIntroductionID: UUID?
+    /// Capture at render time to reject a repeated navigation action after a transition.
+    public private(set) var navigationToken = UUID()
     public private(set) var path: Path?
     public private(set) var situation: PracticeSituation?
     public private(set) var preference: StartingPreference?
@@ -22,63 +25,90 @@ public struct OnboardingFlow: Equatable, Sendable {
         guard let path, let situation, let preference else { return nil }
         return Selection(path: path, situation: situation, preference: preference)
     }
-    public mutating func start() throws {
+    public mutating func start(expected: UUID) throws {
+        try checkNavigation(expected)
         guard stage == .welcome else { throw RehearsalError.unavailableAction }
-        stage = .goal
+        move(to: .goal)
     }
-    public mutating func choose(path: Path) throws {
+    private func checkNavigation(_ expected: UUID) throws {
+        guard expected == navigationToken else { throw RehearsalError.staleAction }
+    }
+    private mutating func move(to next: Stage) {
+        stage = next; navigationToken = UUID(); activeIntroductionID = nil
+    }
+    public mutating func choose(path: Path, expected: UUID) throws {
+        try checkNavigation(expected)
         guard stage == .goal else { throw RehearsalError.unavailableAction }
         self.path = path
+        navigationToken = UUID()
     }
-    public mutating func choose(situation: PracticeSituation) throws {
+    public mutating func choose(situation: PracticeSituation, expected: UUID) throws {
+        try checkNavigation(expected)
         guard stage == .situation else { throw RehearsalError.unavailableAction }
         self.situation = situation
+        navigationToken = UUID()
     }
-    public mutating func choose(preference: StartingPreference) throws {
+    public mutating func choose(preference: StartingPreference, expected: UUID) throws {
+        try checkNavigation(expected)
         guard stage == .difficulty else { throw RehearsalError.unavailableAction }
         self.preference = preference
+        navigationToken = UUID()
     }
-    public mutating func next() throws {
+    public mutating func next(expected: UUID) throws {
+        try checkNavigation(expected)
         switch stage {
-        case .goal where path != nil: stage = .situation
-        case .situation where situation != nil: stage = .difficulty
-        case .difficulty where selection != nil: stage = .introduction
+        case .goal where path != nil: move(to: .situation)
+        case .situation where situation != nil: move(to: .difficulty)
+        case .difficulty where selection != nil: move(to: .introduction)
         default: throw RehearsalError.unavailableAction
         }
     }
-    public mutating func back() throws {
+    public mutating func back(expected: UUID) throws {
+        try checkNavigation(expected)
         switch stage {
-        case .goal: stage = .welcome
-        case .situation: stage = .goal
-        case .difficulty: stage = .situation
-        case .introduction: stage = .difficulty
-        case .readyToSave: stage = .introduction
+        case .goal: move(to: .welcome)
+        case .situation: move(to: .goal)
+        case .difficulty: move(to: .situation)
+        case .introduction: move(to: .difficulty)
+        case .readyToSave: move(to: .introduction)
         default: throw RehearsalError.unavailableAction
         }
     }
-    public func introduction(id: UUID = UUID()) throws -> RehearsalSession {
+    public mutating func introduction(expected: UUID) throws -> RehearsalSession {
+        try checkNavigation(expected)
         guard stage == .introduction, let path else { throw RehearsalError.unavailableAction }
-        return RehearsalSession(script: try RehearsalLibrary.introduction(for: path), id: id)
+        let session = RehearsalSession(script: try RehearsalLibrary.introduction(for: path))
+        activeIntroductionID = session.id
+        navigationToken = UUID()
+        return session
     }
-    public mutating func finishIntroduction(_ session: RehearsalSession) throws {
-        guard stage == .introduction, let path,
+    public mutating func finishIntroduction(_ session: RehearsalSession, expected: UUID) throws {
+        try checkNavigation(expected)
+        guard stage == .introduction, let path, activeIntroductionID == session.id,
               session.script == (try RehearsalLibrary.introduction(for: path)),
               session.phase == .completed else { throw RehearsalError.unavailableAction }
-        stage = .readyToSave
+        move(to: .readyToSave)
     }
-    public mutating func skipIntroduction() throws {
+    public mutating func skipIntroduction(expected: UUID) throws {
+        try checkNavigation(expected)
         guard stage == .introduction else { throw RehearsalError.unavailableAction }
-        stage = .readyToSave
+        move(to: .readyToSave)
     }
-    public mutating func beginSave(id: UUID = UUID()) throws -> Selection {
+    public struct SaveRequest: Equatable, Sendable {
+        public let id: UUID
+        public let selection: Selection
+    }
+    public mutating func beginSave(expected: UUID) throws -> SaveRequest {
+        try checkNavigation(expected)
         guard stage == .readyToSave, let selection else { throw RehearsalError.unavailableAction }
-        stage = .saving(id)
-        return selection
+        let id = UUID()
+        move(to: .saving(id))
+        return SaveRequest(id: id, selection: selection)
     }
     @discardableResult
     public mutating func resolveSave(id: UUID, success: Bool) -> Bool {
         guard stage == .saving(id) else { return false }
-        stage = success ? .finished : .readyToSave
+        move(to: success ? .finished : .readyToSave)
         return true
     }
 }
@@ -93,20 +123,30 @@ public enum JourneyNodePreview: Equatable, Sendable {
 /// future camps cannot unlock anything or start an exercise.
 public struct MapExploration: Equatable, Sendable {
     public private(set) var path: Path
-    public private(set) var viewedCamp: Int
+    private enum Focus: Equatable, Sendable { case following(Int), exploring(Int) }
+    private var focus: Focus
+    public var viewedCamp: Int {
+        switch focus { case .following(let camp), .exploring(let camp): camp }
+    }
     public init(progress: PathProgress) {
-        path = progress.path; viewedCamp = progress.currentCamp
+        path = progress.path; focus = .following(progress.currentCamp)
     }
     public mutating func reconcile(with progress: PathProgress) {
-        if path != progress.path { self = MapExploration(progress: progress) }
+        if path != progress.path { self = MapExploration(progress: progress); return }
+        switch focus {
+        case .following: focus = .following(progress.currentCamp)
+        case .exploring(let camp) where camp == progress.currentCamp: focus = .following(camp)
+        case .exploring: break
+        }
     }
     public mutating func viewCamp(_ number: Int, progress: PathProgress) throws {
         guard path == progress.path, progress.camps.contains(where: { $0.number == number })
         else { throw JourneyError.unavailable }
-        viewedCamp = number
+        focus = number == progress.currentCamp ? .following(number) : .exploring(number)
     }
     public func showsReturnToPip(progress: PathProgress) -> Bool {
-        path == progress.path && viewedCamp != progress.currentCamp
+        guard path == progress.path, case .exploring(let camp) = focus else { return false }
+        return camp != progress.currentCamp
     }
     public mutating func returnToPip(progress: PathProgress) {
         self = MapExploration(progress: progress)
