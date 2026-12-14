@@ -219,7 +219,7 @@ private struct RehearsalView: View {
     }
 }
 
-private struct ReflectionTarget: Identifiable {
+struct ReflectionTarget: Identifiable {
     let path: Path
     let completion: Completion
     var id: Int { completion.challengeID }
@@ -295,7 +295,7 @@ struct GrowthView: View {
     }
 }
 
-private struct JournalView: View {
+struct JournalView: View {
     let model: AppModel
     private var profile: Profile? {
         if case .ready(let profile) = model.launch { return profile }
@@ -439,7 +439,7 @@ private struct MilestoneSummary: View {
     }
 }
 
-private struct ReflectionEditor: View {
+struct ReflectionEditor: View {
     let model: AppModel
     let target: ReflectionTarget
     @Environment(\.dismiss) private var dismiss

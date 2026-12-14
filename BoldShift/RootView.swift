@@ -120,7 +120,7 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: MainTab.climb) {
-                ClimbView(model: model, profile: profile)
+                ClimbView(model: model, profile: profile) { tab = .practice }
             } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
             Tab(value: MainTab.practice) {
                 PracticeView(model: model, preferred: profile.preferredSituation)

@@ -4,17 +4,19 @@ import SwiftUI
 /// a face and an optional glow. Geometry is the mockup's, on a 68 × 68 unit box
 /// centred on x = 0 and spanning y −58…10, so every surface draws the same Pip.
 struct PipView: View {
+    enum Mood { case happy, resting }
     /// Width and height of the whole box, glow included.
     var size: CGFloat
+    var mood: Mood = .happy
     var glow = true
     /// The idle flicker and hop from DESIGN.md 8.2. Off under Reduce Motion.
     var idle = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let moving = idle && !reduceMotion
+        let moving = idle && !reduceMotion && mood == .happy
         ZStack {
-            if glow {
+            if glow && mood == .happy {
                 Circle()
                     .fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.75), Palette.pipGlow.opacity(0)],
                                          center: .center, startRadius: 0, endRadius: size / 2))
@@ -22,7 +24,7 @@ struct PipView: View {
                         glow.scaleEffect(on ? 1.08 : 1).opacity(on ? 1 : 0.75)
                     } animation: { _ in Motion.pipPulse }
             }
-            PipBody()
+            PipBody(mood: mood)
                 .phaseAnimator(moving ? [0, 1] : [0]) { body, phase in
                     body.offset(y: phase == 1 ? -size * 0.04 : 0)
                 } animation: { _ in Motion.pipHop }
@@ -34,6 +36,7 @@ struct PipView: View {
 
 /// The flame, belly, arms, feet and face, without the glow.
 private struct PipBody: View {
+    let mood: PipView.Mood
     var body: some View {
         Canvas { context, bounds in
             let unit = min(bounds.width, bounds.height) / 68
@@ -58,13 +61,16 @@ private struct PipBody: View {
             var arms = SwiftUI.Path()
             arms.move(to: p(-20, -14)); arms.addLine(to: p(-28, -21))
             arms.move(to: p(20, -14)); arms.addLine(to: p(28, -23))
-            context.stroke(arms, with: .color(Palette.pipLimb), style: limb)
-            context.fill(ellipse(-7, 1, 5, 2.6), with: .color(Palette.pipLimb))
-            context.fill(ellipse(7, 1, 5, 2.6), with: .color(Palette.pipLimb))
+            let limbColor = mood == .resting ? Palette.pipDimShade : Palette.pipLimb
+            context.stroke(arms, with: .color(limbColor), style: limb)
+            context.fill(ellipse(-7, 1, 5, 2.6), with: .color(limbColor))
+            context.fill(ellipse(7, 1, 5, 2.6), with: .color(limbColor))
 
+            let resting = mood == .resting
             context.fill(flame, with: .radialGradient(
-                Gradient(stops: [.init(color: Palette.pipLight, location: 0), .init(color: Palette.pipMid, location: 0.55),
-                                 .init(color: Palette.pipShade, location: 1)]),
+                Gradient(stops: [.init(color: resting ? Palette.pipDimLight : Palette.pipLight, location: 0),
+                                 .init(color: resting ? Palette.pipDimMid : Palette.pipMid, location: 0.6),
+                                 .init(color: resting ? Palette.pipDimShade : Palette.pipShade, location: 1)]),
                 center: p(-4.4, -32), startRadius: 0, endRadius: 40 * unit))
             context.fill(ellipse(0, -13, 12, 10), with: .color(Palette.pipBelly.opacity(0.9)))
             var shine = SwiftUI.Path()
@@ -73,6 +79,15 @@ private struct PipBody: View {
             context.stroke(shine, with: .color(Palette.card.opacity(0.55)),
                            style: StrokeStyle(lineWidth: 2.4 * unit, lineCap: .round))
 
+            if mood == .resting {
+                // Closed eyes and a small round mouth: asleep until tomorrow.
+                var eyes = SwiftUI.Path()
+                eyes.move(to: p(-10, -18)); eyes.addLine(to: p(-4, -18))
+                eyes.move(to: p(4, -18)); eyes.addLine(to: p(10, -18))
+                context.stroke(eyes, with: .color(Palette.onGold), style: StrokeStyle(lineWidth: 2.2 * unit, lineCap: .round))
+                context.fill(ellipse(0, -10, 2.2, 1.6), with: .color(Palette.onGold))
+                return
+            }
             for x in [-7, 7] as [CGFloat] {
                 context.fill(ellipse(x, -19, 2.7, 3.5), with: .color(Palette.onGold))
                 context.fill(ellipse(x + 0.8, -20.3, 1, 1), with: .color(Palette.card))

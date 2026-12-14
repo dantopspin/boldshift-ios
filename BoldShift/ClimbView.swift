@@ -3,6 +3,8 @@ import SwiftUI
 struct ClimbView: View {
     let model: AppModel
     let profile: Profile
+    /// Opens the Practice tab, from the "next step tomorrow" card.
+    var onPractice: () -> Void = {}
     private enum ViewMode: String, CaseIterable { case trail = "Trail", map = "Map" }
     @State private var mode: ViewMode = .trail
     @State private var showingPro = false
@@ -18,6 +20,12 @@ struct ClimbView: View {
     @State private var showingStep = false
     @State private var showingSteps = false
     @State private var stepSheetHeight: CGFloat = 0
+    @State private var noteTarget: ReflectionTarget?
+    /// Top of the bottom card in window space; the trail keeps Pip above it.
+    @State private var panelTop: CGFloat = .infinity
+    @State private var showingJournal = false
+    /// "path-day" of the completion card the user closed with Done (mockup 17 replaces it).
+    @AppStorage("climb.closedCompletion") private var closedCompletion = ""
     /// +1 each time a step is completed on this path; drives the one celebration (DESIGN.md 8.3).
     @State private var celebration = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -62,6 +70,13 @@ struct ClimbView: View {
                 .presentationDragIndicator(.visible)
             }
         }
+        .sheet(item: $noteTarget) { target in ReflectionEditor(model: model, target: target) }
+        .sheet(isPresented: $showingJournal) {
+            NavigationStack {
+                JournalView(model: model)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingJournal = false } } }
+            }
+        }
         .sheet(isPresented: $showingSteps) {
             NavigationStack {
                 ScrollView { JourneyMap(model: model, profile: profile).padding(Metrics.pageInset) }
@@ -84,7 +99,9 @@ struct ClimbView: View {
             Palette.skyTop.ignoresSafeArea()
             // Full-bleed trail behind the title and the bars, as in the mockup.
             JourneyCamera(progress: progress, path: path, today: today, overview: mode == .map, campNames: campNames,
-                          stepTitles: stepTitles, celebration: celebration)
+                          stepTitles: stepTitles, celebration: celebration,
+                          pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)" } ?? false,
+                          floor: panelTop)
             ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle) { viewToggle }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.top, Metrics.small)
@@ -92,6 +109,7 @@ struct ClimbView: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomPanel(today: today)
                 .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: celebration)
+                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelTop = $0 }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.medium)
         }
@@ -149,8 +167,12 @@ struct ClimbView: View {
         case .clockBehind:
             BarCard { Text("The date is earlier than your last saved step. Your progress is safe.").typography(.body) }
         case .completeToday:
-            completionCard
-                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            if closedCompletion == "\(path.rawValue)-\(today)" {
+                tomorrowCard.transition(.opacity)
+            } else {
+                completionCard
+                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            }
         case .locked:
             BarCard {
                 VStack(alignment: .leading, spacing: 2) {
@@ -189,6 +211,33 @@ struct ClimbView: View {
                 }
             }
         }
+    }
+
+    /// Mockup 17: after Done, the next step waits for tomorrow; practise or open the journal meanwhile.
+    private var tomorrowCard: some View {
+        let next = progress.completedCount < 60 ? stepTitles[safe: progress.completedCount] : nil
+        return VStack(alignment: .leading, spacing: Metrics.small) {
+            HStack(spacing: Metrics.medium) {
+                IconTile(kind: .clock, path: path)
+                VStack(alignment: .leading, spacing: 0) {
+                    Eyebrow("Next step opens tomorrow")
+                    Text(next ?? String(localized: "Your next step")).typography(.cardTitle).lineLimit(1)
+                }
+            }
+            Text("One step a day keeps it light. Want to practise in the meantime?")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: Metrics.small) {
+                Button("Open journal") { showingJournal = true }
+                    .buttonStyle(SecondaryFillStyle())
+                Button("Practise now", action: onPractice)
+                    .buttonStyle(PrimaryFillStyle(path: path))
+            }
+        }
+        .padding(Metrics.cardPadding - 2)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
     }
 
     /// What the rating changes, in plain words. Mirrors `PathProgress.recommendation`.
@@ -250,6 +299,19 @@ struct ClimbView: View {
                     }
                 }
                 .haptic(.selection, trigger: last.rating)
+                HStack(spacing: Metrics.small) {
+                    Button(last.reflection == nil ? "Add a note" : "Edit note") {
+                        noteTarget = ReflectionTarget(path: path, completion: last)
+                    }
+                    .buttonStyle(SecondaryFillStyle())
+                    Button("Done") {
+                        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) {
+                            closedCompletion = "\(path.rawValue)-\(last.dayOrdinal)"
+                        }
+                    }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+                }
+                .padding(.top, Metrics.tight)
                 if let rating = last.rating {
                     Text(ratingReply(rating, after: last.variant))
                         .typography(.caption)
@@ -439,11 +501,13 @@ private struct JourneyCamera: View {
     var campNames: [String] = []
     var stepTitles: [String] = []
     var celebration = 0
+    var pipResting = false
+    var floor: CGFloat = .infinity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            TrailScene(progress: progress, path: path, celebration: celebration,
+            TrailScene(progress: progress, path: path, celebration: celebration, pipResting: pipResting, floor: floor,
                        doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
                        stepTitles: stepTitles, pipLine: pipMessage)
                 .ignoresSafeArea()
@@ -574,6 +638,11 @@ struct TrailScene: View {
     let path: Path
     var showsPip = true
     var celebration = 0
+    /// Pip sleeps on the next stop until tomorrow (mockup 17).
+    var pipResting = false
+    /// Window y of the top of the bottom card. When the card is taller than the mockup's,
+    /// the camera lifts the scene so Pip and today's stop are never covered (DESIGN.md 5).
+    var floor: CGFloat = .infinity
     /// Today's step is already done: the front platform shows it finished.
     var doneToday = false
     /// Step titles in order, for the "Next" chip.
@@ -601,8 +670,13 @@ struct TrailScene: View {
         GeometryReader { geometry in
             let s = geometry.size.width / 390
             let oy = geometry.size.height - 844 * s
+            let ahead = showsPip && frontDone && front < 60
+            let feet = geometry.frame(in: .global).minY + oy + (ahead ? (pipResting ? 504 : 472) : 612) * s
+            let lift = floor.isFinite ? max(0, feet + Metrics.medium - floor) : 0
             ZStack(alignment: .topLeading) {
+                // Drawn taller than the screen so a lifted scene never shows an edge.
                 Canvas { context, size in draw(context, size: size, s: s, oy: oy) }
+                    .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
                 if !frontDone, let camp = nextCamp, let slot = campSlot {
                     let anchor: (CGFloat, CGFloat) = switch slot {
                     case .near: (196, 488)
@@ -635,10 +709,10 @@ struct TrailScene: View {
                 if showsPip {
                     // Once today's step is done, Pip hops forward to the next stop, above the
                     // completion card (mockup 3), and stays a little smaller with the distance.
-                    let ahead = frontDone && front < 60
-                    let k = (ahead ? 1.1 : 1.5) * CGFloat(progress.pipScale)
-                    let stand: (CGFloat, CGFloat) = ahead ? (162, 498) : (220, 598)
-                    PipView(size: 68 * k * s)
+                    // Leaping toward the next stop after Done's card (mockup 3), resting on it after (mockup 17).
+                    let k = (ahead ? (pipResting ? 1.0 : 1.25) : 1.5) * CGFloat(progress.pipScale)
+                    let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : (220, 598)
+                    PipView(size: 68 * k * s, mood: pipResting ? .resting : .happy)
                         .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
                             pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
                                 .offset(y: hop.lift * 40 * k * s)
@@ -678,6 +752,8 @@ struct TrailScene: View {
                     }
                 }
             }
+            .offset(y: -lift)
+            .animation(reduceMotion ? nil : Motion.camera, value: lift)
         }
     }
 
@@ -744,13 +820,13 @@ struct TrailScene: View {
                      with: .color(white))
         let haze = [Gradient.Stop(color: white.opacity(0), location: 0), .init(color: white.opacity(0.75), location: 1)]
         context.fill(rect(0, 230, 390, 170), with: vertical(230, 400, haze))
-        context.fill(svg("M-20 392 L60 338 L140 366 L200 330 L262 356 L332 326 L410 366 L410 900 L-20 900Z"),
+        context.fill(svg("M-20 392 L60 338 L140 366 L200 330 L262 356 L332 326 L410 366 L410 1300 L-20 1300Z"),
                      with: .color(Palette.ridgeNear))
         var hazy = context
         hazy.opacity = 0.6
         hazy.fill(rect(0, 330, 390, 120), with: vertical(330, 450, haze))
-        context.fill(svg("M-20 900 L-20 438 C40 428 100 452 140 488 C118 600 92 720 50 900Z"), with: .color(Palette.slope))
-        context.fill(svg("M410 900 L410 446 C350 436 290 462 252 490 C300 590 340 720 370 900Z"), with: .color(Palette.slope))
+        context.fill(svg("M-20 1300 L-20 438 C40 428 100 452 140 488 C118 600 92 720 50 900 L40 1300Z"), with: .color(Palette.slope))
+        context.fill(svg("M410 1300 L410 446 C350 436 290 462 252 490 C300 590 340 720 370 900 L380 1300Z"), with: .color(Palette.slope))
         for (x, y, rx, ry) in [(70, 300, 38, 8), (90, 292, 18, 8), (338, 320, 30, 7), (352, 314, 14, 6)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             context.fill(ellipse(x, y, rx, ry), with: .color(white.opacity(0.85)))
         }
@@ -762,14 +838,14 @@ struct TrailScene: View {
         context.fill(svg("M200 144 L212 148.5 L200 153Z"), with: .color(Palette.gold))
 
         // The road: curb, surface, the walked part and today's warm light.
-        let road = "M80 900 C92.5 825.0 142.0 741.7 155 700 C168.0 658.3 163.8 633.3 158 600 C152.2 566.7 125.7 528.3 120 500 C114.3 471.7 117.5 451.7 124 430 C130.5 408.3 148.7 388.3 159 370 C169.3 351.7 180.0 334.2 186 320 C192.0 305.8 193.0 298.3 195 285 C197.0 271.7 197.5 247.5 198 240 L202 240 C202.5 247.5 204.7 271.7 205 285 C205.3 298.3 206.3 305.8 204 320 C201.7 334.2 195.7 351.7 191 370 C186.3 388.3 174.5 408.3 176 430 C177.5 451.7 182.3 471.7 200 500 C217.7 528.3 261.2 566.7 282 600 C302.8 633.3 318.7 658.3 325 700 C331.3 741.7 320.8 825.0 330 900 Z"
+        let road = "M80 1300 L80 900 C92.5 825.0 142.0 741.7 155 700 C168.0 658.3 163.8 633.3 158 600 C152.2 566.7 125.7 528.3 120 500 C114.3 471.7 117.5 451.7 124 430 C130.5 408.3 148.7 388.3 159 370 C169.3 351.7 180.0 334.2 186 320 C192.0 305.8 193.0 298.3 195 285 C197.0 271.7 197.5 247.5 198 240 L202 240 C202.5 247.5 204.7 271.7 205 285 C205.3 298.3 206.3 305.8 204 320 C201.7 334.2 195.7 351.7 191 370 C186.3 388.3 174.5 408.3 176 430 C177.5 451.7 182.3 471.7 200 500 C217.7 528.3 261.2 566.7 282 600 C302.8 633.3 318.7 658.3 325 700 C331.3 741.7 320.8 825.0 330 900 L330 1300 Z"
         context.fill(svg(road, dy: 7), with: .color(Palette.roadCurb))
         let surface = svg(road)
         context.fill(surface, with: vertical(900, 240, [.init(color: white, location: 0), .init(color: Palette.roadMid, location: 0.6),
                                                      .init(color: Palette.roadFar, location: 1)]))
         context.drawLayer { layer in
             layer.clip(to: surface)
-            layer.fill(rect(0, 600, 390, 300), with: .color(Palette.fill(for: path).opacity(0.07)))
+            layer.fill(rect(0, 600, 390, 700), with: .color(Palette.fill(for: path).opacity(0.07)))
             if !frontDone {
                 layer.translateBy(x: 220 * s, y: oy + 606 * s)
                 layer.scaleBy(x: 1, y: 58.0 / 150.0)
@@ -791,7 +867,7 @@ struct TrailScene: View {
 
         // Walked (path colour) behind, the way ahead dotted.
         if progress.completedCount > 0 {
-            context.stroke(svg("M200 900 C206.7 825.0 236.7 741.7 240 700 C243.3 658.3 223.3 616.7 220 600"),
+            context.stroke(svg("M200 1300 L200 900 C206.7 825.0 236.7 741.7 240 700 C243.3 658.3 223.3 616.7 220 600"),
                            with: .color(Palette.fill(for: path)), style: StrokeStyle(lineWidth: 7 * s, lineCap: .round))
         }
         if front < 60 {
@@ -964,3 +1040,4 @@ private struct SparkleShape: Shape {
         return p
     }
 }
+

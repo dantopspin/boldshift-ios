@@ -46,6 +46,10 @@ enum Palette {
     static let pipLimb = color(0xE08A0E)
     static let pipBelly = color(0xFFE29A)
     static let pipCheek = color(0xFF8A65)
+    /// Resting Pip, dimmed until tomorrow.
+    static let pipDimLight = color(0xF4E6C6)
+    static let pipDimMid = color(0xDDBF84)
+    static let pipDimShade = color(0xC49A55)
 
     static func action(for path: Path) -> Color {
         switch path {
