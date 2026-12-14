@@ -84,3 +84,12 @@ HView was the same file as before. Of the ten new ones, only **ShowcaseView** im
 | CustomGlassTabBar | A `UISegmentedControl`-based glass tab bar. Same reason as the other custom tab bars. |
 | PayWall-StoreKit | Built on `SubscriptionStoreView`, which can only sell subscriptions. BoldShift's paywall (Q4) sells the weekly plan **and** the Lifetime non-consumable on one screen, so it is a custom StoreKit 2 view; Money App's `PurchaseManager` is the closer model. |
 | RatingHelper | Shows a custom "Would you like to rate the app?" alert before Apple's prompt. Use Apple's `requestReview` directly instead, at a proud moment (after the first camp poster, at most once per version), without a pre-prompt. The rule is in `BUILD_PLAN.md` phase 11. |
+
+## Fourth batch: Dynamic Island (2026-12-14)
+
+| Sample | Verdict |
+| --- | --- |
+| DynamicIslandToast | Already adopted: the pass-through toast window in `Components.swift` (`toastHost`). |
+| DynamicIslandAnimation | Skip. An in-app banner that grows out of the island; our toast already covers in-app messages, and a fake island breaks on phones without one. |
+| DynamicProgressView | Skip. Draws a fake island over the real one with hard-coded positions; fragile across devices and rotation. Nothing in BoldShift needs a long progress bar. |
+| LiveActivities | **Adopt the idea, with Apple's API.** A real Live Activity (ActivityKit + a widget extension) is the right way to use the island. Use cases in `HANDOFF.md`. Rewrite it fresh; the sample predates interactive buttons (App Intents, iOS 17). |
