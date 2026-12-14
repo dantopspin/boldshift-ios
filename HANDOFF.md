@@ -50,7 +50,7 @@ Findings only; nothing here is fixed yet. P0 first.
 
 **P1 · Accessibility and Dynamic Type.** Climb, Camp 1 reached and welcome back are fixed at the largest size. Practice, Growth, You, the step sheet, rehearsal and the paywall still need the same check. VoiceOver order on the trail overlays hasn't been checked.
 
-**P1 · Onboarding comprehension.** Both questions can be skipped, but the reveal doesn't say what was assumed (path and 5 minutes). One line on the reveal, "You can change this in You", would close that.
+**P0 · Settings gap (found 2026-12-14).** After onboarding there is no way to change the path or the daily time: You has no setting for either, and only the summit screen offers another path. Onboarding promises "You can switch any time". Add Path and Daily time rows to You (the core `select(_:)` already exists). Then add one line on the reveal saying both can be changed in You.
 
 **P1 · Localization and text overflow.** All copy goes through localized strings, but long eyebrows ("CAMP 1 REACHED · 7 STEPS OF COURAGE") already wrap in English; German and French will be about 30% longer. Check chips (Next, camp, sparks) with a pseudo-language.
 
