@@ -17,6 +17,7 @@ struct ClimbView: View {
 
     @State private var showingStep = false
     @State private var showingSteps = false
+    @State private var stepSheetHeight: CGFloat = 0
 
     private var path: Path { profile.selectedPath }
     private var campName: String? { model.curriculum?.campName(path: path, number: progress.currentCamp) }
@@ -39,13 +40,19 @@ struct ClimbView: View {
         .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: path) }
         .sheet(isPresented: $showingStep) {
             if let today = model.day(for: profile), let challenge = model.next(for: profile) {
+                // The sheet fits its content (DynamicHeightSheet pattern): no dead space
+                // under the buttons; it only scrolls when the content is taller than the screen.
                 ScrollView {
                     ChallengeCard(model: model, challenge: challenge, progress: progress,
                                   preference: profile.preference, today: today) { showingStep = false }
-                        .padding(Metrics.pageInset)
+                        .padding(.horizontal, Metrics.pageInset)
+                        .padding(.top, Metrics.large)
+                        .padding(.bottom, Metrics.small)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepSheetHeight = $0 }
                 }
+                .scrollBounceBehavior(.basedOnSize)
                 .background(Palette.card)
-                .presentationDetents([.large])
+                .presentationDetents(stepSheetHeight > 0 ? [.height(stepSheetHeight)] : [.large])
                 .presentationDragIndicator(.visible)
             }
         }
