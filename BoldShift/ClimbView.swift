@@ -745,6 +745,28 @@ struct TrailScene: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var frontDone: Bool { doneToday || progress.reachedSummit }
+
+    /// Path idea 3 (mockups 30–32): the land changes as you climb. Welcome keeps the classic sky.
+    private enum Biome { case classic, foothills, forest, alpine }
+    private var biome: Biome {
+        guard showsPip else { return .classic }
+        switch (front - 1) / 7 + 1 {
+        case ...3: return .foothills
+        case 4...6: return .forest
+        default: return .alpine
+        }
+    }
+    private var ridges: [Color] {
+        switch biome {
+        case .classic: [Palette.ridgeFar, Palette.ridgeMid, Palette.ridgeNear, Palette.slope]
+        case .foothills: [Palette.hillFar, Palette.hillMid, Palette.hillNear, Palette.hillSlope]
+        case .forest: [Palette.forestFar, Palette.forestMid, Palette.forestNear, Palette.forestSlope]
+        case .alpine: [Palette.snowFar, Palette.snowMid, Palette.snowNear, Palette.snowSlope]
+        }
+    }
+    /// One road arrival per new step: the road glides toward you once (path idea 1, mockup 29).
+    @AppStorage("climb.arrivedStep") private var arrivedStep = ""
+    @State private var glide: CGFloat = 0
     /// The step on the front platform: today's, or the one just finished.
     private var front: Int { frontDone ? max(progress.completedCount, 1) : min(progress.completedCount + 1, 60) }
     /// The next camp after the front platform (camp k is step 7k), nil past camp 8.
@@ -783,6 +805,20 @@ struct TrailScene: View {
                         .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
                         .dynamicTypeSize(.large)
                         .offset(x: anchor.0 * s, y: oy + anchor.1 * s)
+                }
+                if showsPip, progress.completedCount > 0 {
+                    HStack(spacing: 6) {
+                        SparkleShape().fill(Palette.gold).frame(width: 13, height: 13)
+                        Text(progress.completedCount == 1 ? "1 spark" : "\(progress.completedCount) sparks")
+                            .typography(.caption).foregroundStyle(Palette.goldText)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                    .shadow(color: Palette.ink.opacity(0.08), radius: 6, y: 4)
+                    .dynamicTypeSize(.large)
+                    // Just above whichever bottom card is showing, never under it.
+                    .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - 44))
+                    .accessibilityLabel("\(progress.completedCount) steps behind you")
                 }
                 if !frontDone, front < 60, stepTitles.indices.contains(front) {
                     let nextTitle = stepTitles[front]
@@ -845,8 +881,55 @@ struct TrailScene: View {
                     }
                 }
             }
-            .offset(y: -lift)
+            .offset(y: -lift - glide * s)
+            .scaleEffect(1 - glide / 1400, anchor: .bottom)
             .animation(reduceMotion ? nil : Motion.camera, value: lift)
+            .onAppear { arrive() }
+            .onChange(of: front) { _, _ in arrive() }
+        }
+    }
+
+    /// The first time a new step is today's, the road starts further back and glides toward
+    /// you, so the new stop comes to the front (path idea 1). Once per step; none under Reduce Motion.
+    private func arrive() {
+        guard showsPip, !frontDone else { return }
+        let key = "\(path.rawValue)-\(front)"
+        guard arrivedStep != key else { return }
+        let firstVisit = arrivedStep.isEmpty || progress.completedCount == 0
+        arrivedStep = key
+        guard !reduceMotion, !firstVisit else { return }
+        glide = -110
+        withAnimation(Motion.glide) { glide = 0 }
+    }
+
+    /// Path idea 3: what grows beside the trail at each altitude.
+    private func drawBiome(_ context: GraphicsContext, ellipse: (CGFloat, CGFloat, CGFloat, CGFloat) -> SwiftUI.Path,
+                           svg: (String) -> SwiftUI.Path, pt: (CGFloat, CGFloat) -> CGPoint, s: CGFloat) {
+        switch biome {
+        case .classic: break
+        case .foothills:
+            for (x, y, r) in [(40, 560, 18), (62, 548, 12), (350, 575, 20), (330, 590, 12), (30, 700, 24), (365, 690, 22)] as [(CGFloat, CGFloat, CGFloat)] {
+                context.fill(ellipse(x, y, r, r * 0.55), with: .color(Palette.hillBush.opacity(0.75)))
+            }
+            for (x, y, warm) in [(52, 640, true), (70, 660, false), (338, 650, true), (352, 630, false), (40, 760, true), (360, 770, false)] as [(CGFloat, CGFloat, Bool)] {
+                context.fill(ellipse(x, y, 2.2, 2.2), with: .color(warm ? Palette.pipGlow : Palette.card))
+            }
+        case .forest:
+            context.fill(ellipse(310, 420, 56, 9), with: .color(Palette.lake))
+            context.fill(ellipse(300, 418, 26, 3), with: .color(Palette.card.opacity(0.7)))
+            for (x, y, h) in [(28, 560, 46), (58, 580, 38), (40, 620, 52), (350, 560, 44), (372, 600, 50), (330, 610, 36),
+                              (20, 720, 64), (370, 720, 60), (300, 470, 22), (90, 470, 20)] as [(CGFloat, CGFloat, CGFloat)] {
+                let w = h * 0.55
+                context.fill(svg("M\(x) \(y - h) L\(x + w / 2) \(y - h * 0.35) L\(x + w * 0.3) \(y - h * 0.35) L\(x + w * 0.6) \(y) L\(x - w * 0.6) \(y) L\(x - w * 0.3) \(y - h * 0.35) L\(x - w / 2) \(y - h * 0.35)Z"),
+                             with: .color(Palette.pine))
+                context.fill(svg("M\(x) \(y - h) L\(x - w / 2) \(y - h * 0.35) L\(x - w * 0.3) \(y - h * 0.35) L\(x - w * 0.6) \(y) L\(x) \(y)Z"),
+                             with: .color(Palette.pineLight.opacity(0.55)))
+            }
+        case .alpine:
+            for (x, y, rx, ry) in [(40, 560, 30, 7), (350, 580, 34, 8), (60, 700, 40, 9), (345, 720, 44, 10), (110, 420, 22, 4), (280, 430, 26, 5)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+                context.fill(ellipse(x, y, rx, ry), with: .color(Palette.card.opacity(0.9)))
+            }
+            context.fill(svg("M150 245 L120 300 L180 300Z M262 250 L240 290 L290 290Z"), with: .color(Palette.card.opacity(0.85)))
         }
     }
 
@@ -906,20 +989,21 @@ struct TrailScene: View {
                              .init(color: Palette.sun.opacity(0), location: 1)]),
             center: pt(292, 200), startRadius: 0, endRadius: 90 * s))
         context.fill(svg("M-20 300 L40 262 L80 278 L130 240 L170 256 L210 226 L262 250 L320 220 L410 262 L410 380 L-20 380Z"),
-                     with: .color(Palette.ridgeFar))
+                     with: .color(ridges[0]))
         context.fill(svg("M-20 340 L40 290 L95 312 L150 245 L200 168 L252 236 L300 262 L352 232 L410 286 L410 400 L-20 400Z"),
-                     with: .color(Palette.ridgeMid))
+                     with: .color(ridges[1]))
         context.fill(svg("M200 168 L184 196 L193 191 L200 202 L208 190 L217 196Z M150 245 L141 260 L147 257 L152 263 L157 256Z"),
                      with: .color(white))
         let haze = [Gradient.Stop(color: white.opacity(0), location: 0), .init(color: white.opacity(0.75), location: 1)]
         context.fill(rect(0, 230, 390, 170), with: vertical(230, 400, haze))
         context.fill(svg("M-20 392 L60 338 L140 366 L200 330 L262 356 L332 326 L410 366 L410 1300 L-20 1300Z"),
-                     with: .color(Palette.ridgeNear))
+                     with: .color(ridges[2]))
         var hazy = context
         hazy.opacity = 0.6
         hazy.fill(rect(0, 330, 390, 120), with: vertical(330, 450, haze))
-        context.fill(svg("M-20 1300 L-20 438 C40 428 100 452 140 488 C118 600 92 720 50 900 L40 1300Z"), with: .color(Palette.slope))
-        context.fill(svg("M410 1300 L410 446 C350 436 290 462 252 490 C300 590 340 720 370 900 L380 1300Z"), with: .color(Palette.slope))
+        context.fill(svg("M-20 1300 L-20 438 C40 428 100 452 140 488 C118 600 92 720 50 900 L40 1300Z"), with: .color(ridges[3]))
+        context.fill(svg("M410 1300 L410 446 C350 436 290 462 252 490 C300 590 340 720 370 900 L380 1300Z"), with: .color(ridges[3]))
+        drawBiome(context, ellipse: ellipse, svg: { svg($0) }, pt: pt, s: s)
         for (x, y, rx, ry) in [(70, 300, 38, 8), (90, 292, 18, 8), (338, 320, 30, 7), (352, 314, 14, 6)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             context.fill(ellipse(x, y, rx, ry), with: .color(white.opacity(0.85)))
         }
@@ -962,6 +1046,21 @@ struct TrailScene: View {
         if progress.completedCount > 0 {
             context.stroke(svg("M200 1300 L200 900 C206.7 825.0 236.7 741.7 240 700 C243.3 658.3 223.3 616.7 220 600"),
                            with: .color(Palette.fill(for: path)), style: StrokeStyle(lineWidth: 7 * s, lineCap: .round))
+            // Path idea 2: a gold spark for each step behind you, nearest first (mockups 28–32).
+            let marks: [(CGFloat, CGFloat)] = [(228, 632), (239, 668), (236, 724), (229, 790), (221, 860)]
+            for (index, mark) in marks.prefix(min(progress.completedCount, marks.count)).enumerated() {
+                let k = (1 - CGFloat(index) * 0.1) * s
+                context.fill(ellipse(mark.0, mark.1, 11 * k / s, 11 * k / s), with: .color(Palette.pipGlow.opacity(0.35)))
+                var spark = SwiftUI.Path()
+                let c = pt(mark.0, mark.1), r = 7 * k, w = 1.4 * k
+                spark.move(to: CGPoint(x: c.x, y: c.y - r))
+                spark.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: CGPoint(x: c.x + w, y: c.y - w))
+                spark.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: CGPoint(x: c.x + w, y: c.y + w))
+                spark.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: CGPoint(x: c.x - w, y: c.y + w))
+                spark.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: CGPoint(x: c.x - w, y: c.y - w))
+                context.fill(spark, with: .color(Palette.gold))
+                context.stroke(spark, with: .color(Palette.goldTint), lineWidth: 1.2 * k)
+            }
         }
         if front < 60 {
             context.stroke(svg("M220 600 C210.0 583.3 171.7 528.3 160 500 C148.3 471.7 147.5 451.7 150 430 C152.5 408.3 167.5 388.3 175 370 C182.5 351.7 190.8 334.2 195 320 C199.2 305.8 199.2 298.3 200 285"),
