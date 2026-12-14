@@ -104,6 +104,10 @@ struct ReminderSettingsView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @Environment(ToastCenter.self) private var toasts
+    private var path: Path {
+        if case .ready(let profile) = model.launch { return profile.selectedPath }
+        return .social
+    }
 
     var body: some View {
         Form {
@@ -118,7 +122,7 @@ struct ReminderSettingsView: View {
                 Text("Choose a time that suits you. Reminders use your device's local time and are optional.")
                     .typography(.body)
                 DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
-                Button(manager.scheduled == nil ? "Enable reminder" : "Update reminder") {
+                Button(manager.scheduled == nil ? "Turn on reminder" : "Update reminder") {
                     let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
                     if let hour = parts.hour, let minute = parts.minute {
                         Task {
@@ -129,10 +133,13 @@ struct ReminderSettingsView: View {
                         }
                     }
                 }
+                .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(manager.busy || model.busy)
-                .frame(minHeight: Metrics.minTapTarget)
+                .listRowSeparator(.hidden)
                 if manager.scheduled != nil {
                     Button("Turn off reminder", role: .destructive) { manager.disable() }
+                        .typography(.label)
+                        .foregroundStyle(Palette.destructive)
                         .disabled(manager.busy || model.busy)
                         .frame(minHeight: Metrics.minTapTarget)
                 }
@@ -174,7 +181,7 @@ private struct ReminderPrimer: View {
             ZStack(alignment: .top) {
                 ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
                     let depth = CGFloat(max(0, shown - 1 - index))
-                    notification(line.0, line.1)
+                    notification(line.0, line.1, behind: depth > 0)
                         .scaleEffect(1 - depth * 0.05, anchor: .bottom)
                         .offset(y: depth * 10)
                         .opacity(index < shown ? 1 - depth * 0.25 : 0)
@@ -199,7 +206,7 @@ private struct ReminderPrimer: View {
         }
     }
 
-    private func notification(_ title: String, _ body: String) -> some View {
+    private func notification(_ title: String, _ body: String, behind: Bool) -> some View {
         HStack(spacing: Metrics.medium) {
             PipView(size: 40, glow: false, idle: false)
                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
@@ -213,6 +220,8 @@ private struct ReminderPrimer: View {
                 Text(body).typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
         }
+        // Cards behind the front one are plain, so no text peeks out under it.
+        .opacity(behind ? 0 : 1)
         .padding(Metrics.medium)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius + 4))
         .shadow(color: Palette.ink.opacity(0.08), radius: 10, y: 6)

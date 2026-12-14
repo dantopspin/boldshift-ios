@@ -115,7 +115,9 @@ final class AppModel {
             }
             store = nil
             reminders.disable()
-            UserDefaults.standard.removeObject(forKey: "hapticsEnabled")
+            for key in ["hapticsEnabled", "climb.closedCompletion", "climb.seenTips"] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
             privacy.resetAfterErase()
             launch = curriculum == nil ? .failed : .onboarding
             message = curriculum == nil

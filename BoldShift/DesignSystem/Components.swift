@@ -42,19 +42,64 @@ private struct TrayContainer<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        content()
-            .padding(Metrics.cardPadding + 4)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.card, in: trayShape())
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-            .padding(.horizontal, Metrics.trayInset)
-            .frame(maxHeight: .infinity, alignment: .bottom)
-            .foregroundStyle(Palette.ink)
-            .presentationDetents(height > 0 ? [.height(height + Metrics.trayInset)] : [.medium])
-            .presentationBackground(.clear)
-            .presentationDragIndicator(.hidden)
-            // DynamicHeightSheet: the tray follows its content when it changes.
-            .animation(reduceMotion ? nil : Motion.smooth, value: height)
+        if #available(iOS 26, *) {
+            // iOS 26+: a short sheet already floats inset with concentric corners, so the
+            // sheet itself is the tray, on the brand white.
+            content()
+                .padding(Metrics.cardPadding + 6)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .foregroundStyle(Palette.ink)
+                .presentationDetents(height > 0 ? [.height(height)] : [.medium])
+                .presentationBackground(Palette.card)
+                .presentationDragIndicator(.hidden)
+                .animation(reduceMotion ? nil : Motion.smooth, value: height)
+        } else {
+            // iOS 18–25: a white card inset from the edges (SystemTray).
+            content()
+                .padding(Metrics.cardPadding + 4)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.card, in: trayShape())
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+                .padding(.horizontal, Metrics.trayInset)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .foregroundStyle(Palette.ink)
+                .presentationDetents(height > 0 ? [.height(height + Metrics.trayInset)] : [.medium])
+                .presentationBackground(.clear)
+                .presentationDragIndicator(.hidden)
+                .background(ClearSheetChrome())
+                .animation(reduceMotion ? nil : Motion.smooth, value: height)
+        }
+    }
+}
+
+/// Removes the system sheet's own background and shadow behind a tray, so only the
+/// floating card shows (SystemTray's RemoveSheetShadow). Uses public UIKit only.
+private struct ClearSheetChrome: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView { ChromeView() }
+    func updateUIView(_ uiView: UIView, context: Context) {}
+
+    final class ChromeView: UIView {
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard window != nil else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                let controller = sequence(first: self as UIResponder) { $0.next }.compactMap { $0 as? UIViewController }.first
+                if #available(iOS 26, *), let container = controller?.sheetPresentationController?.containerView {
+                    container.subviews.forEach { $0.backgroundColor = .clear }
+                }
+                var view: UIView? = superview
+                while let current = view {
+                    if String(describing: type(of: current)) == "UIDropShadowView" {
+                        current.layer.shadowColor = UIColor.clear.cgColor
+                        break
+                    }
+                    view = current.superview
+                }
+            }
+        }
     }
 }
 
@@ -67,6 +112,8 @@ struct Toast: Identifiable, Equatable {
 
 @MainActor @Observable final class ToastCenter {
     private(set) var current: Toast?
+    /// The toast lives in its own pass-through window so it shows above sheets too.
+    @ObservationIgnored fileprivate var window: UIWindow?
     func show(_ message: String) {
         current = Toast(message: message)
         AccessibilityNotification.Announcement(message).post()
@@ -75,10 +122,51 @@ struct Toast: Identifiable, Equatable {
 }
 
 extension View {
-    /// Hosts the app's one toast at the top, over the Dynamic Island (DynamicIslandToast).
+    /// Hosts the app's one toast at the top, over the Dynamic Island and above any sheet
+    /// (DynamicIslandToast: a pass-through window that only takes touches on the toast).
     func toastHost(_ center: ToastCenter) -> some View {
-        overlay(alignment: .top) { ToastView(center: center) }
+        background(ToastWindowInstaller(center: center))
             .environment(center)
+    }
+}
+
+private struct ToastWindowInstaller: UIViewRepresentable {
+    let center: ToastCenter
+    func makeUIView(context: Context) -> UIView {
+        let view = InstallerView()
+        view.toasts = center
+        return view
+    }
+    func updateUIView(_ uiView: UIView, context: Context) {}
+
+    final class InstallerView: UIView {
+        weak var toasts: ToastCenter?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            guard let center = toasts, center.window == nil, let scene = window?.windowScene else { return }
+            let overlay = PassThroughWindow(windowScene: scene)
+            overlay.windowLevel = .statusBar + 1
+            overlay.backgroundColor = .clear
+            let host = UIHostingController(rootView: ToastView(center: center))
+            host.view.backgroundColor = .clear
+            overlay.rootViewController = host
+            overlay.isHidden = false
+            center.window = overlay
+        }
+    }
+}
+
+/// Touches go through everywhere except on the toast itself.
+private final class PassThroughWindow: UIWindow {
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event), let root = rootViewController?.view else { return nil }
+        if #available(iOS 26, *) {
+            return root.layer.hitTest(point)?.name == nil ? root : nil
+        }
+        for subview in root.subviews.reversed() {
+            if subview.hitTest(subview.convert(point, from: root), with: event) != nil { return hit }
+        }
+        return nil
     }
 }
 
@@ -111,7 +199,8 @@ private struct ToastView: View {
             }
         }
         .padding(.top, 11)
-        .ignoresSafeArea(edges: .top)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .ignoresSafeArea()
         .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: center.current)
     }
 }

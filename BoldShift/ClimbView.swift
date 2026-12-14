@@ -134,7 +134,8 @@ struct ClimbView: View {
             // Full-bleed trail behind the title and the bars, as in the mockup.
             JourneyCamera(progress: progress, path: path, today: today, overview: mode == .map, campNames: campNames,
                           stepTitles: stepTitles, celebration: celebration,
-                          pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)" } ?? false,
+                          pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)"
+                              && progress.completions.last?.dayOrdinal == $0 } ?? false,
                           floor: panelTop)
             ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle) { viewToggle }
                 .padding(.horizontal, Metrics.pageInset)
@@ -741,7 +742,7 @@ struct TrailScene: View {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
                 Canvas { context, size in draw(context, size: size, s: s, oy: oy) }
                     .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
-                if !frontDone, let camp = nextCamp, let slot = campSlot {
+                if showsPip, !frontDone, let camp = nextCamp, let slot = campSlot {
                     let anchor: (CGFloat, CGFloat) = switch slot {
                     case .near: (196, 488)
                     case .middle: (176, 418)

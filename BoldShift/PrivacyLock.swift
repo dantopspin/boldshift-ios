@@ -111,18 +111,31 @@ struct PrivacyGate: View {
 
 struct PrivacySettings: View {
     @Environment(PrivacyLock.self) private var privacy
+    private var lockTitle: String {
+        let context = LAContext()
+        _ = context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil)
+        switch context.biometryType {
+        case .faceID: return String(localized: "Lock with Face ID")
+        case .touchID: return String(localized: "Lock with Touch ID")
+        default: return String(localized: "Lock with passcode")
+        }
+    }
 
     var body: some View {
         Section {
-            Button(privacy.enabled ? "Turn off app lock" : "Protect with device authentication") {
-                Task { await privacy.authenticate(privacy.enabled ? .disable : .enable) }
+            // Mockup 6: a lock tile and a switch; changing it still asks for authentication first.
+            Toggle(isOn: Binding(get: { privacy.enabled }, set: { on in
+                guard on != privacy.enabled else { return }
+                Task { await privacy.authenticate(on ? .enable : .disable) }
+            })) {
+                RowLabel(kind: .lock, path: .social, title: LocalizedStringKey(lockTitle))
             }
-            .frame(minHeight: Metrics.minTapTarget)
             .disabled(privacy.authenticating)
             Text(privacy.enabled
                  ? "App lock is on. Use Face ID, Touch ID or your device passcode when returning to BoldShift."
                  : "Require device authentication when opening BoldShift or returning from the background.")
                 .typography(.caption)
+                .foregroundStyle(Palette.inkSecondary)
             if let error = privacy.error {
                 Text(error).typography(.caption)
             }

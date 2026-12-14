@@ -84,12 +84,9 @@ struct OnboardingView: View {
 
     private var welcome: some View {
         ZStack(alignment: .top) {
-            // The scene at its own proportions, summit behind Pip, as in the mockup.
-            Palette.skyTop.ignoresSafeArea()
+            // The Climb scene, full screen, as mockup 8 draws it.
             TrailScene(progress: PathProgress(path: .social), path: .social, showsPip: false)
-                .aspectRatio(Metrics.trailAspect, contentMode: .fit)
-                .frame(maxHeight: .infinity, alignment: .top)
-                .padding(.top, Metrics.sceneTop)
+                .ignoresSafeArea()
             LinearGradient(stops: [.init(color: Palette.ground.opacity(0), location: 0.30),
                                    .init(color: Palette.ground.opacity(0.96), location: 0.62)],
                            startPoint: .top, endPoint: .bottom)

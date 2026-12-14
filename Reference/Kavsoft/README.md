@@ -33,6 +33,10 @@ The owner explicitly directed that this repository remain public and retain thes
 | **OrderLatte** | App Intents with interactive snippets: choices, confirmations and buttons inside Siri / Shortcuts / Spotlight results | "What's my BoldShift challenge?" → a snippet with today's challenge, "Start" and "I did it"; "Use a streak freeze" from Shortcuts | 9 | Snippet intents need iOS 26: on iOS 18–25 ship a plain `AppIntent` that opens the app on today's challenge. Same `Progress` store as the widgets. Copy in BoldShift's voice. |
 | **CDialog** | Hold-to-confirm dialog for destructive actions | "Reset progress" only; switching paths is non-destructive in You | 8 | Tint `ember` is wrong here (streak only): use system red for destructive. Hold duration 1.6 s via `Motion`. Money App's `HoldToConfirmSheet` phases are a good model. |
 
+## Status in the app (2026-12-15)
+
+All twelve adopted samples are now adapted into the app (`DesignSystem/Components.swift`, `DesignSystem/Dictation.swift`, `Intents.swift`): tray (SystemTray + DynamicHeightSheet + concentric corners; the system sheet is the tray on iOS 26+), floating sheets before iOS 26 (SheetsPort), Pip-spark toast in its own pass-through window (DynamicIslandToast), typewriter Pip lines (TWTextEffect), hold to erase (CDialog), one-shot camp fireworks (BFireworks), one-time Climb tips with ShowcaseView-style anchors (HView), reminder primer (CompactNotificationView), on-device hold-to-dictate (RecorderUI) and an "Open today's step" App Shortcut (OrderLatte; interactive snippets wait for iOS 26). Not used: the private device-corner-radius lookup in BPConcentricRectangle.
+
 ## Third batch (2026-12-14): 11 samples, 1 kept
 
 HView was the same file as before. Of the ten new ones, only **ShowcaseView** improves something we already have; it is kept as a companion to HView, not a replacement.

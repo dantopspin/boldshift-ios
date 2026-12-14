@@ -245,7 +245,7 @@ private struct YouView: View {
                 EraseDataControl(model: model)
             } header: { Eyebrow("Your data") }
             Section {
-                Button { showingSupport = true } label: { RowLabel(kind: .lock, path: path, title: "Need more support?") }
+                Button { showingSupport = true } label: { RowLabel(kind: .practice, path: path, title: "Need more support?") }
                     .foregroundStyle(Palette.ink)
                 Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
