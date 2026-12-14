@@ -191,7 +191,7 @@ struct ProView: View {
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     feature(.climb, "All 60 steps on every path")
-                    feature(.practice, "Every rehearsal in Practice")
+                    feature(.tent, "Every camp, through to the summit")
                     feature(.lock, "Your progress stays yours, always")
                 }
                 if !purchases.checked {

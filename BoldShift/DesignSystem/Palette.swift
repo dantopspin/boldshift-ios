@@ -19,6 +19,7 @@ enum Palette {
     static let goldText = color(0x8A5A00)
     static let goldTint = color(0xFFF4DE)
     static let goldLine = color(0xF5D28F)
+    static let sunrise = color(0xFFE9C7)
     static let emberText = color(0xB93A20)
     /// Destructive actions only (erase data).
     static let destructive = color(0xC8321E)

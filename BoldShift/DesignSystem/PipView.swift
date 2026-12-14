@@ -4,7 +4,8 @@ import SwiftUI
 /// a face and an optional glow. Geometry is the mockup's, on a 68 × 68 unit box
 /// centred on x = 0 and spanning y −58…10, so every surface draws the same Pip.
 struct PipView: View {
-    enum Mood { case happy, celebrating, resting }
+    /// Mockup 33: the six faces the rehearsal engine names, plus the everyday happy one.
+    enum Mood { case happy, welcoming, curious, listening, encouraging, celebrating, resting }
     /// Width and height of the whole box, glow included.
     var size: CGFloat
     var mood: Mood = .happy
@@ -30,6 +31,7 @@ struct PipView: View {
                         .opacity(0.75 + 0.25 * pulse)
                 }
                 PipBody(mood: mood)
+                    .rotationEffect(.degrees(mood == .curious ? -9 : mood == .listening ? 6 : 0), anchor: .bottom)
                     .offset(y: -size * 0.04 * bob)
             }
         }
@@ -63,10 +65,26 @@ private struct PipBody: View {
 
             let limb = StrokeStyle(lineWidth: 4 * unit, lineCap: .round)
             var arms = SwiftUI.Path()
-            arms.move(to: p(-20, -14)); arms.addLine(to: p(-28, -21))
-            arms.move(to: p(20, -14)); arms.addLine(to: p(28, -23))
+            func arm(_ points: [(CGFloat, CGFloat)]) {
+                arms.move(to: p(points[0].0, points[0].1))
+                for point in points.dropFirst() { arms.addLine(to: p(point.0, point.1)) }
+            }
+            switch mood {
+            case .happy: arm([(-20, -14), (-28, -21)]); arm([(20, -14), (28, -23)])
+            case .welcoming: arm([(-20, -14), (-28, -21)]); arm([(19, -20), (25, -38)])
+            case .curious: arm([(-20, -12), (-27, -14)]); arm([(20, -16), (29, -27), (24, -35)])
+            case .listening: arm([(-20, -12), (-27, -14)]); arm([(19, -22), (26, -32)])
+            case .encouraging: arm([(-20, -14), (-28, -21)]); arm([(19, -18), (28, -30)])
+            case .celebrating: arm([(-19, -20), (-29, -34)]); arm([(19, -20), (29, -34)])
+            case .resting: arm([(-20, -10), (-26, -6)]); arm([(20, -10), (26, -6)])
+            }
             let limbColor = mood == .resting ? Palette.pipDimShade : Palette.pipLimb
-            context.stroke(arms, with: .color(limbColor), style: limb)
+            context.stroke(arms, with: .color(limbColor), style: StrokeStyle(lineWidth: 4 * unit, lineCap: .round, lineJoin: .round))
+            if mood == .welcoming { context.fill(ellipse(25, -38, 3.2, 3.2), with: .color(limbColor)) }
+            if mood == .curious { context.fill(ellipse(24, -35, 3, 3), with: .color(limbColor)) }
+            if mood == .listening { context.fill(ellipse(26, -32, 3, 3), with: .color(limbColor)) }
+            if mood == .encouraging { context.fill(ellipse(28, -30, 3.4, 3.4), with: .color(limbColor)) }
+            _ = limb
             context.fill(ellipse(-7, 1, 5, 2.6), with: .color(limbColor))
             context.fill(ellipse(7, 1, 5, 2.6), with: .color(limbColor))
 
@@ -92,26 +110,48 @@ private struct PipBody: View {
                 context.fill(ellipse(0, -10, 2.2, 1.6), with: .color(Palette.onGold))
                 return
             }
-            if mood == .celebrating {
-                // Happy closed eyes, as in the celebration mockups.
-                var eyes = SwiftUI.Path()
+            let ink = Palette.onGold
+            let line = StrokeStyle(lineWidth: 2.2 * unit, lineCap: .round)
+            func openEyes(_ dx: CGFloat = 0) {
                 for x in [-7, 7] as [CGFloat] {
-                    eyes.move(to: p(x - 3.5, -18)); eyes.addQuadCurve(to: p(x + 3.5, -18), control: p(x, -23))
-                }
-                context.stroke(eyes, with: .color(Palette.onGold), style: StrokeStyle(lineWidth: 2.2 * unit, lineCap: .round))
-            } else {
-                for x in [-7, 7] as [CGFloat] {
-                    context.fill(ellipse(x, -19, 2.7, 3.5), with: .color(Palette.onGold))
-                    context.fill(ellipse(x + 0.8, -20.3, 1, 1), with: .color(Palette.card))
+                    context.fill(ellipse(x + dx, -19, 2.7, 3.5), with: .color(ink))
+                    context.fill(ellipse(x + dx + 0.8, -20.3, 1, 1), with: .color(Palette.card))
                 }
             }
+            func arcs(_ y: CGFloat, up: Bool, width: CGFloat = 2.2) {
+                var path = SwiftUI.Path()
+                for x in [-7, 7] as [CGFloat] {
+                    path.move(to: p(x - 3.5, y)); path.addQuadCurve(to: p(x + 3.5, y), control: p(x, up ? y - 5 : y + 4))
+                }
+                context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: width * unit, lineCap: .round))
+            }
+            func openMouth() {
+                var mouth = SwiftUI.Path()
+                mouth.move(to: p(-5, -11)); mouth.addQuadCurve(to: p(5, -11), control: p(0, -3)); mouth.closeSubpath()
+                context.fill(mouth, with: .color(ink))
+            }
+            func smile(_ depth: CGFloat = -7, half: CGFloat = 4) {
+                var path = SwiftUI.Path()
+                path.move(to: p(-half, -11)); path.addQuadCurve(to: p(half, -11), control: p(0, depth))
+                context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.9 * unit, lineCap: .round))
+            }
+            switch mood {
+            case .happy: openEyes(); smile()
+            case .welcoming: openEyes(); openMouth()
+            case .curious:
+                openEyes(1.5)
+                var brow = SwiftUI.Path(); brow.move(to: p(3, -25)); brow.addLine(to: p(9, -27))
+                context.stroke(brow, with: .color(ink), style: StrokeStyle(lineWidth: 1.6 * unit, lineCap: .round))
+                context.fill(ellipse(1, -10, 2, 2.4), with: .color(ink))
+            case .listening: arcs(-19, up: false); smile(-8, half: 3)
+            case .encouraging: openEyes(); arcs(-25, up: true, width: 1.6); smile(-6, half: 5)
+            case .celebrating: arcs(-18, up: true); openMouth()
+            case .resting: break
+            }
+            _ = line
             for x in [-12, 12] as [CGFloat] {
                 context.fill(ellipse(x, -13, 2.2, 2.2), with: .color(Palette.pipCheek.opacity(0.45)))
             }
-            var smile = SwiftUI.Path()
-            smile.move(to: p(-4, -11))
-            smile.addQuadCurve(to: p(4, -11), control: p(0, -7))
-            context.stroke(smile, with: .color(Palette.onGold), style: StrokeStyle(lineWidth: 1.8 * unit, lineCap: .round))
         }
     }
 }

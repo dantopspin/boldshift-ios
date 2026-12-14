@@ -407,11 +407,12 @@ struct SegmentBar: View {
 /// Pip beside a speech bubble with a tail at the bottom left (mockups 20, 21).
 struct PipBubble: View {
     let text: String
+    var mood: PipView.Mood = .happy
     init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
-    init(text: String) { self.text = text }
+    init(text: String, mood: PipView.Mood = .happy) { self.text = text; self.mood = mood }
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
-            PipView(size: 56, glow: false, idle: false)
+            PipView(size: 56, mood: mood, glow: false, idle: false)
             TypewriterText(text: text)
                 .typography(.button)
                 .fixedSize(horizontal: false, vertical: true)

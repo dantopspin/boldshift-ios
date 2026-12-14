@@ -53,6 +53,8 @@ struct ClimbView: View {
     @State private var celebration = 0
     /// The one-time "Light your first spark" moment after the very first step (mockup 25).
     @State private var showingFirstSpark = false
+    /// Mockup 36: the summit, once when it's reached and from the summit card after.
+    @State private var showingSummit = false
     @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
     /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
     @State private var campCelebration = 0
@@ -82,6 +84,12 @@ struct ClimbView: View {
             if old.path == new.path && new.count == old.count + 1 {
                 celebration += 1
                 if new.count % 7 == 0 && new.count <= 56 { campCelebration += 1 }
+                if new.count == 60 {
+                    Task {
+                        do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
+                        showingSummit = true
+                    }
+                }
                 let total = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
                 if total == 1 && !firstSparkShown {
                     firstSparkShown = true
@@ -157,7 +165,8 @@ struct ClimbView: View {
                           stepTitles: stepTitles, celebration: celebration,
                           pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)"
                               && progress.completions.last?.dayOrdinal == $0 } ?? false,
-                          floor: panelTop)
+                          floor: panelTop,
+                          campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false)
             ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle) { viewToggle }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.top, Metrics.small)
@@ -178,6 +187,9 @@ struct ClimbView: View {
                     && !celebrationShowing(today: today), seen: $seenTips)
         .fullScreenCover(isPresented: $showingFirstSpark) {
             FirstSparkView(path: path, completed: progress.completedCount)
+        }
+        .fullScreenCover(isPresented: $showingSummit) {
+            SummitView(model: model, profile: profile, onPractice: onPractice)
         }
     }
 
@@ -232,8 +244,15 @@ struct ClimbView: View {
     @ViewBuilder private func challengeSection(today: Int) -> some View {
         switch progress.availability(today: today, entitled: model.purchases.hasPro) {
         case .summit:
-            if progress.completions.last?.dayOrdinal == today { completionCard } else {
-                BarCard { Text("You reached the summit. Keep practising whenever you like.").typography(.body) }
+            if progress.completions.last?.dayOrdinal == today && !closedCompletion.hasSuffix("-\(today)") { completionCard } else {
+                BarCard {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Summit reached").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
+                        Text("60 steps of courage").typography(.cardTitle).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    BarButton(title: String(localized: "Celebrate"), path: path) { showingSummit = true }
+                }
             }
         case .clockBehind:
             BarCard { Text("The date is earlier than your last saved step. Your progress is safe.").typography(.body) }
@@ -245,20 +264,49 @@ struct ClimbView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         case .locked:
-            BarCard {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Camp 1 reached").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
-                    Text("Your free steps are done").typography(.cardTitle).lineLimit(1)
+            // Mockup 34: the free limit as an arrival at Camp 1, not a wall.
+            momentCard {
+                Text("Camp 1 reached · \(progress.completedCount) steps of courage")
+                    .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                Text("You made it to Camp 1.").typography(.title)
+                Text("The trail goes on to the summit: \(60 - progress.completedCount) more steps, on every path, with BoldShift Pro. Your sparks and journal stay yours either way.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Metrics.small) {
+                    Button("Practise for free", action: onPractice).buttonStyle(SecondaryFillStyle())
+                    Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
                 }
-                Spacer(minLength: 0)
-                if model.purchases.checked {
-                    BarButton(title: String(localized: "See plans"), path: path) { showingPro = true }
-                } else {
-                    ProgressView()
-                }
+                .padding(.top, Metrics.tight)
             }
         case .ready:
-            if let challenge = model.next(for: profile) {
+            if let challenge = model.next(for: profile),
+               progress.pipState(today: today) == .returning, progress.attempt?.dayOrdinal != today {
+                // Mockup 35: back after a break. No missed-days count; the gentle version first.
+                let gentle = challenge.supports(.gentle)
+                momentCard {
+                    HStack {
+                        Text("Step \(challenge.day) · Whenever you're ready").typography(.caption).textCase(.uppercase)
+                            .foregroundStyle(Palette.inkSecondary)
+                        Spacer(minLength: Metrics.small)
+                        if gentle {
+                            Text("Gentle first").typography(.caption).foregroundStyle(Palette.goldText)
+                                .padding(.horizontal, Metrics.small).padding(.vertical, 3)
+                                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                        }
+                    }
+                    Text(challenge.title).typography(.cardTitle)
+                    Text(gentle ? "After a break, Pip suggests the gentle version. Nothing was lost, and there's no catching up to do."
+                                : "Nothing was lost, and there's no catching up to do. Pick it up whenever it suits you.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+                    HStack(spacing: Metrics.small) {
+                        Button("See versions") { showingStep = true }.buttonStyle(SecondaryFillStyle())
+                        Button(gentle ? "Start gently" : "Start") {
+                            if gentle { Task { await model.begin(challenge, variant: .gentle) } } else { showingStep = true }
+                        }
+                        .buttonStyle(PrimaryFillStyle(path: path))
+                    }
+                    .padding(.top, Metrics.tight)
+                }
+            } else if let challenge = model.next(for: profile) {
                 let active = progress.attempt.flatMap { $0.challengeID == challenge.id && $0.dayOrdinal == today ? $0 : nil }
                 BarCard {
                     VStack(alignment: .leading, spacing: 2) {
@@ -322,6 +370,15 @@ struct ClimbView: View {
             ? "Noted. If the next one feels easy too, we'll suggest the full version."
             : "Noted. You're ready for the full version."
         }
+    }
+
+    /// The taller bottom card used by moments (Camp 1 reached, welcome back).
+    private func momentCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.small + 2) { content() }
+            .padding(Metrics.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
     }
 
     /// "Step 2 · Camp 1 in 5", as on the mockup's bottom bar.
@@ -596,13 +653,21 @@ private struct JourneyCamera: View {
     var celebration = 0
     var pipResting = false
     var floor: CGFloat = .infinity
+    /// The free steps are done: the front platform is Camp 1 (mockup 34).
+    var campLimit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pipMood: PipView.Mood {
+        if campLimit || progress.reachedSummit { return .celebrating }
+        guard let today else { return .happy }
+        return progress.pipState(today: today) == .returning ? .welcoming : .happy
+    }
 
     var body: some View {
         ZStack {
             TrailScene(progress: progress, path: path, celebration: celebration, pipResting: pipResting, floor: floor,
                        doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
-                       stepTitles: stepTitles, pipLine: pipMessage)
+                       stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit)
                 .ignoresSafeArea()
                 .scaleEffect(overview && !reduceMotion ? Metrics.cameraFarScale : 1)
                 .opacity(overview ? 0 : 1)
@@ -625,7 +690,10 @@ private struct JourneyCamera: View {
         switch progress.pipState(today: today) {
         case .firstStep: return "Every climb starts somewhere."
         case .ready: return "Ready when you are."
-        case .returning: return "Welcome back. Your progress is still here."
+        case .returning:
+            let sparks = progress.completedCount
+            return sparks == 1 ? String(localized: "Welcome back! Your spark is right where you left it.")
+                : String(localized: "Welcome back! Your \(sparks) sparks are right where you left them.")
         case .completed: return "One more step. Nice work."
         case .summit: return "Look how far you've come."
         }
@@ -742,9 +810,11 @@ struct TrailScene: View {
     var stepTitles: [String] = []
     /// Pip's line beside it, for example "Ready when you are."
     var pipLine: String?
+    var pipMood: PipView.Mood = .happy
+    var campLimit = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var frontDone: Bool { doneToday || progress.reachedSummit }
+    private var frontDone: Bool { doneToday || progress.reachedSummit || campLimit }
 
     /// Path idea 3 (mockups 30–32): the land changes as you climb. Welcome keeps the classic sky.
     private enum Biome { case classic, foothills, forest, alpine }
@@ -785,7 +855,7 @@ struct TrailScene: View {
         GeometryReader { geometry in
             let s = geometry.size.width / 390
             let oy = geometry.size.height - 844 * s
-            let ahead = showsPip && frontDone && front < 60
+            let ahead = showsPip && frontDone && front < 60 && !campLimit
             let feet = geometry.frame(in: .global).minY + oy + (ahead ? (pipResting ? 504 : 472) : 612) * s
             let lift = floor.isFinite ? max(0, feet + Metrics.medium - floor) : 0
             ZStack(alignment: .topLeading) {
@@ -839,9 +909,9 @@ struct TrailScene: View {
                     // Once today's step is done, Pip hops forward to the next stop, above the
                     // completion card (mockup 3), and stays a little smaller with the distance.
                     // Leaping toward the next stop after Done's card (mockup 3), resting on it after (mockup 17).
-                    let k = (ahead ? (pipResting ? 1.0 : 1.25) : 1.5) * CGFloat(progress.pipScale)
-                    let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : (220, 598)
-                    PipView(size: 68 * k * s, mood: pipResting ? .resting : .happy)
+                    let k = (ahead ? (pipResting ? 1.0 : 1.25) : campLimit ? 1.35 : 1.5) * CGFloat(progress.pipScale)
+                    let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : campLimit ? (196, 598) : (220, 598)
+                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood)
                         .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
                             pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
                                 .offset(y: hop.lift * 40 * k * s)
@@ -1110,6 +1180,15 @@ struct TrailScene: View {
             var rim = SwiftUI.Path(); rim.move(to: pt(180, 595)); rim.addQuadCurve(to: pt(250, 590), control: pt(210, 584))
             context.stroke(rim, with: .color(Palette.pipLight.opacity(0.8)), lineWidth: 2 * s)
             context.fill(ellipse(220, 600, 22, 5), with: .color(Palette.platformShadow.opacity(0.28)))
+        }
+        if campLimit {
+            // Camp 1's tent on the front platform (mockup 34).
+            let tent = svg("M232 598 L250 564 L268 598Z")
+            context.fill(tent, with: .color(Palette.gold))
+            context.stroke(tent, with: .color(Palette.tentLine), style: StrokeStyle(lineWidth: 2 * s, lineJoin: .round))
+            var flagPole = SwiftUI.Path(); flagPole.move(to: pt(250, 564)); flagPole.addLine(to: pt(250, 546))
+            context.stroke(flagPole, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
+            context.fill(svg("M250 546 L261 550 L250 554Z"), with: .color(Palette.ember))
         }
     }
 }
@@ -1426,6 +1505,105 @@ private struct FirstSparkView: View {
     }
 
     private func stat(_ value: LocalizedStringKey, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).typography(.title)
+            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+    }
+}
+
+/// Mockup 36: the biggest celebration. Pip on the peak at sunrise, the climb in numbers,
+/// then share it, start another path or keep practising.
+private struct SummitView: View {
+    let model: AppModel
+    let profile: Profile
+    let onPractice: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var burst = 0
+    private var path: Path { profile.selectedPath }
+    private var progress: PathProgress { profile.progress(for: path) }
+    private var days: Int { Set(progress.completions.map(\.dayOrdinal)).count }
+    private var nextPath: Path? { Path.allCases.first { $0 != path && profile.progress(for: $0).completedCount < 60 } }
+
+    var body: some View {
+        VStack(spacing: Metrics.medium) {
+            VStack(spacing: Metrics.tight) {
+                Text("\(path.title) · Step 60").typography(.caption).textCase(.uppercase).tracking(0.5)
+                    .foregroundStyle(Palette.goldText)
+                Text("Summit reached.").typography(.display).accessibilityAddTraits(.isHeader)
+            }
+            .padding(.top, Metrics.large)
+            GeometryReader { geometry in
+                let w = geometry.size.width, h = geometry.size.height
+                let peak = CGPoint(x: w / 2, y: h * 0.42)
+                let pip = min(150, h * 0.42)
+                ZStack {
+                    Canvas { context, _ in
+                        var far = SwiftUI.Path()
+                        far.move(to: CGPoint(x: 0, y: h * 0.86)); far.addLine(to: CGPoint(x: w * 0.22, y: h * 0.7))
+                        far.addLine(to: peak); far.addLine(to: CGPoint(x: w * 0.8, y: h * 0.68))
+                        far.addLine(to: CGPoint(x: w, y: h * 0.78)); far.addLine(to: CGPoint(x: w, y: h)); far.addLine(to: CGPoint(x: 0, y: h))
+                        context.fill(far, with: .color(Palette.snowMid))
+                        var snow = SwiftUI.Path()
+                        snow.move(to: peak); snow.addLine(to: CGPoint(x: peak.x - w * 0.12, y: peak.y + h * 0.13))
+                        snow.addLine(to: CGPoint(x: peak.x - w * 0.04, y: peak.y + h * 0.09)); snow.addLine(to: CGPoint(x: peak.x + w * 0.02, y: peak.y + h * 0.13))
+                        snow.addLine(to: CGPoint(x: peak.x + w * 0.1, y: peak.y + h * 0.1)); snow.closeSubpath()
+                        context.fill(snow, with: .color(Palette.card))
+                        var near = SwiftUI.Path()
+                        near.move(to: CGPoint(x: 0, y: h * 0.9)); near.addLine(to: CGPoint(x: w * 0.3, y: h * 0.8))
+                        near.addLine(to: CGPoint(x: w * 0.65, y: h * 0.88)); near.addLine(to: CGPoint(x: w, y: h * 0.8))
+                        near.addLine(to: CGPoint(x: w, y: h)); near.addLine(to: CGPoint(x: 0, y: h))
+                        context.fill(near, with: .color(Palette.snowNear))
+                    }
+                    PipView(size: pip, mood: .celebrating)
+                        .background { SparkBurst(trigger: burst, size: pip * 1.6) }
+                        .position(x: peak.x, y: peak.y - pip * 0.37)
+                }
+            }
+            .mask(LinearGradient(stops: [.init(color: Palette.ink, location: 0.75), .init(color: Palette.ink.opacity(0), location: 1)],
+                                 startPoint: .top, endPoint: .bottom))
+            .padding(.horizontal, -22)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .accessibilityHidden(true)
+            Text("Sixty steps of courage, one at a time. Look how far you've come.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
+            HStack(spacing: Metrics.small) {
+                stat("60", "sparks")
+                stat("8", "camps")
+                stat("\(days)", days == 1 ? "day" : "days")
+            }
+            ShareLink(item: String(localized: "I reached the summit of \(path.title) on BoldShift: 60 steps of courage.")) {
+                Text("Share your summit")
+            }
+            .buttonStyle(PrimaryFillStyle(path: path))
+            if let nextPath {
+                Button("Start \(nextPath.title)") {
+                    Task { await model.select(nextPath) }
+                    dismiss()
+                }
+                .buttonStyle(SecondaryFillStyle())
+            }
+            Button("Keep practising this path") { dismiss(); onPractice() }
+                .typography(.button).foregroundStyle(Palette.inkSecondary)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, Metrics.small)
+        .foregroundStyle(Palette.ink)
+        .background(LinearGradient(colors: [Palette.sunrise, Palette.goldTint, Palette.ground], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .haptic(.success, trigger: burst) { _, new in new > 0 }
+        .task {
+            guard !reduceMotion else { return }
+            do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
+            burst += 1
+        }
+    }
+
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text(value).typography(.title)
             Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)

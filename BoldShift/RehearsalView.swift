@@ -77,7 +77,7 @@ struct RehearsalView: View {
                         .typography(.caption).textCase(.uppercase).tracking(0.5)
                         .foregroundStyle(Palette.inkSecondary)
                     if let step {
-                        PipBubble(text: Self.spoken(step.prompt)).id(step.prompt)
+                        PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id(step.prompt)
                         content(step, session: session, locked: inFeedback)
                     }
                 }
@@ -157,7 +157,7 @@ struct RehearsalView: View {
         let lines = session.perspective.map { [$0] } ?? session.compositionPerspectives
         return VStack(alignment: .leading, spacing: Metrics.medium) {
             HStack(spacing: Metrics.medium) {
-                PipView(size: 46, glow: false)
+                PipView(size: 46, mood: .encouraging, glow: false)
                 Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
             }
             ForEach(lines, id: \.self) { line in
@@ -253,6 +253,18 @@ struct RehearsalView: View {
             }
             .typography(.button).foregroundStyle(Palette.inkSecondary)
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        }
+    }
+
+    /// The engine's expression, drawn as Pip's face (mockup 33).
+    static func mood(_ expression: PipExpression) -> PipView.Mood {
+        switch expression {
+        case .welcoming: .welcoming
+        case .curious: .curious
+        case .listening: .listening
+        case .encouraging: .encouraging
+        case .celebrating: .celebrating
+        case .resting: .resting
         }
     }
 
