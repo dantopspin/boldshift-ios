@@ -10,18 +10,23 @@ import AVFoundation
     private(set) var status: Status = .idle
     private(set) var transcript = ""
     private(set) var seconds = 0
-    private let recognizer = SFSpeechRecognizer()
+    /// Created only when listening starts: building it stalls the main thread for ~1 s.
+    private var recognizer: SFSpeechRecognizer?
     private let engine = AVAudioEngine()
     private var task: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var timer: Task<Void, Never>?
 
     static let limit = 30
-    /// Only offered where recognition can run on the device itself.
-    var available: Bool { recognizer?.supportsOnDeviceRecognition == true }
+    /// Only offered where recognition can run on the device itself. Checked off the main thread.
+    static func checkAvailable() async -> Bool {
+        await Task.detached(priority: .utility) { SFSpeechRecognizer()?.supportsOnDeviceRecognition == true }.value
+    }
 
     func start() async {
-        guard status == .idle, available else { return }
+        guard status == .idle else { return }
+        if recognizer == nil { recognizer = SFSpeechRecognizer() }
+        guard recognizer?.supportsOnDeviceRecognition == true else { return }
         let speech = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
@@ -85,13 +90,19 @@ struct DictationButton: View {
     let path: Path
     let onText: (String) -> Void
     @State private var dictation = Dictation()
+    @State private var available = false
     @State private var slide: CGFloat = 0
     @State private var pressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var cancelling: Bool { slide < -80 }
 
     var body: some View {
-        if dictation.available {
+        Group { if available { control } }
+            .task { available = await Dictation.checkAvailable() }
+    }
+
+    @ViewBuilder private var control: some View {
+        if available {
             VStack(alignment: .leading, spacing: Metrics.small) {
                 HStack(spacing: Metrics.medium) {
                     Image(systemName: "mic.fill")

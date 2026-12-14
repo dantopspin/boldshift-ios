@@ -18,9 +18,10 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, journal, note(ReflectionTarget)
+        case step, steps, pro, journal, note(ReflectionTarget), camp(Int)
         var id: String {
             switch self {
+            case .camp(let number): "camp-\(number)"
             case .step: "step"
             case .steps: "steps"
             case .pro: "pro"
@@ -50,6 +51,9 @@ struct ClimbView: View {
     @AppStorage("climb.closedCompletion") private var closedCompletion = ""
     /// +1 each time a step is completed on this path; drives the one celebration (DESIGN.md 8.3).
     @State private var celebration = 0
+    /// The one-time "Light your first spark" moment after the very first step (mockup 25).
+    @State private var showingFirstSpark = false
+    @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
     /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
     @State private var campCelebration = 0
     /// Ids of the one-time Climb tips already seen (HView / ShowcaseView).
@@ -78,11 +82,23 @@ struct ClimbView: View {
             if old.path == new.path && new.count == old.count + 1 {
                 celebration += 1
                 if new.count % 7 == 0 && new.count <= 56 { campCelebration += 1 }
+                let total = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+                if total == 1 && !firstSparkShown {
+                    firstSparkShown = true
+                    Task {
+                        do { try await Task.sleep(for: .seconds(1.1)) } catch { return }
+                        showingFirstSpark = true
+                    }
+                }
             }
         }
         .sheet(item: $sheet) { current in
             switch current {
             case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
+            case .camp(let number):
+                CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles) {
+                    sheet = .steps
+                }
             case .step: stepSheet
             case .note(let target): ReflectionEditor(model: model, target: target)
             case .journal:
@@ -124,6 +140,11 @@ struct ClimbView: View {
 
     private var stepTitles: [String] { model.curriculum?.ordered(path).map(\.title) ?? [] }
 
+    private func celebrationShowing(today: Int?) -> Bool {
+        guard let today, progress.completions.last?.dayOrdinal == today else { return false }
+        return closedCompletion != "\(path.rawValue)-\(today)"
+    }
+
     private var campNames: [String] {
         (1...8).map { model.curriculum?.campName(path: path, number: $0) ?? "" }
     }
@@ -152,8 +173,12 @@ struct ClimbView: View {
                 .padding(.bottom, Metrics.medium)
         }
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
-        .coachMarks(active: progress.completedCount >= 1 && mode == .trail && !showingStep && !showingSteps
-                    && noteTarget == nil && !showingJournal && !showingPro, seen: $seenTips)
+        // Tips wait until today's completion card is closed: they never interrupt a celebration.
+        .coachMarks(active: progress.completedCount >= 1 && mode == .trail && sheet == nil && !showingFirstSpark
+                    && !celebrationShowing(today: today), seen: $seenTips)
+        .fullScreenCover(isPresented: $showingFirstSpark) {
+            FirstSparkView(path: path, completed: progress.completedCount)
+        }
     }
 
     /// Two icon segments in one pill (DESIGN.md 6.3).
@@ -184,14 +209,17 @@ struct ClimbView: View {
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
         if let today {
             if mode == .map {
+                // Mockup 27: the map's banner opens the current camp's guide.
+                let camp = min(progress.completedCount / 7 + 1, 8)
                 BarCard {
+                    IconTile(kind: .tent, path: path)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps").typography(.caption)
+                        Text("Camp \(camp) · Steps \(camp * 7 - 6)–\(camp * 7)").typography(.caption)
                             .textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
                         Text(campName ?? path.title).typography(.cardTitle).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    BarButton(title: String(localized: "All steps"), path: path) { showingSteps = true }
+                    BarButton(title: String(localized: "Guide"), path: path) { sheet = .camp(camp) }
                 }
             } else {
                 challengeSection(today: today)
@@ -1106,3 +1134,205 @@ struct SparkleShape: Shape {
     }
 }
 
+
+/// Camp guide and preview (mockups 18 and 27): pick a camp, see its seven steps (done,
+/// today, still to come) and what helps. Upcoming steps are a preview; they open as you climb.
+private struct CampGuide: View {
+    let progress: PathProgress
+    let path: Path
+    let initial: Int
+    let names: [String]
+    let titles: [String]
+    let onAllSteps: () -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var camp = 1
+
+    private let tips: [(String, String)] = [
+        (String(localized: "Small counts"), String(localized: "A nod or a glance is a real step. You don't have to talk to finish one.")),
+        (String(localized: "Pick the moment"), String(localized: "Choose a setting that feels safe and ordinary, like a shop or a queue.")),
+        (String(localized: "Notice, don't judge"), String(localized: "Afterwards, note one thing you noticed, not how well you did.")),
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.medium + 2) {
+                ScrollView(.horizontal) {
+                    HStack(spacing: Metrics.small) {
+                        ForEach(1...8, id: \.self) { number in
+                            let reached = progress.completedCount >= number * 7
+                            Button { camp = number } label: {
+                                HStack(spacing: 4) {
+                                    if reached { Image(systemName: "checkmark").font(.caption2.weight(.black)) }
+                                    Text("Camp \(number)")
+                                }
+                                .typography(.label)
+                                .padding(.horizontal, Metrics.medium).frame(minHeight: 36)
+                                .foregroundStyle(camp == number ? Palette.onAction : Palette.ink)
+                                .background(camp == number ? Palette.action(for: path) : Palette.cardMuted, in: Capsule())
+                            }
+                            .buttonStyle(PressableButtonStyle())
+                            .accessibilityAddTraits(camp == number ? .isSelected : [])
+                        }
+                    }
+                }
+                .scrollIndicators(.hidden)
+                HStack(spacing: Metrics.medium) {
+                    IconTile(kind: .tent, path: path)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(status).typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                        Text(names[safe: camp - 1] ?? "").typography(.title)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+                VStack(spacing: 0) {
+                    ForEach(camp * 7 - 6...camp * 7, id: \.self) { number in
+                        stepRow(number)
+                        if number < camp * 7 { Divider().padding(.leading, 44) }
+                    }
+                }
+                .padding(.horizontal, Metrics.medium + 2)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: 1))
+                Eyebrow("What helps")
+                ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
+                    HStack(alignment: .top, spacing: Metrics.medium) {
+                        Text("\(index + 1)").typography(.caption).foregroundStyle(Palette.action(for: path))
+                            .frame(width: 26, height: 26).background(Palette.tint(for: path), in: Circle())
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(tip.0).typography(.label)
+                            Text(tip.1).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                }
+                Button("Got it") { dismiss() }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+                    .padding(.top, Metrics.small)
+                Button("All 60 steps", action: onAllSteps)
+                    .typography(.button).foregroundStyle(Palette.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+            }
+            .padding(.horizontal, 22)
+            .padding(.top, Metrics.large)
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.card.ignoresSafeArea())
+        .presentationDetents([.large])
+        .presentationDragIndicator(.visible)
+        .onAppear { camp = initial }
+    }
+
+    private var status: String {
+        let first = camp * 7 - 6, last = camp * 7
+        if progress.completedCount >= last { return String(localized: "Camp \(camp) · Reached") }
+        if progress.completedCount >= first - 1 { return String(localized: "Camp \(camp) · Steps \(first)–\(last) · Now") }
+        return String(localized: "Camp \(camp) · Steps \(first)–\(last) · Preview")
+    }
+
+    private func stepRow(_ number: Int) -> some View {
+        let done = number <= progress.completedCount
+        let current = number == progress.completedCount + 1
+        return HStack(spacing: Metrics.medium) {
+            ZStack {
+                if done {
+                    Circle().fill(Palette.fill(for: path))
+                    Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
+                } else {
+                    Circle().strokeBorder(current ? Palette.gold : Palette.hairline, lineWidth: current ? 2.5 : 1.5)
+                    Text("\(number)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+            }
+            .frame(width: 30, height: 30)
+            Text(titles[safe: number - 1] ?? "").typography(.label)
+                .foregroundStyle(done || current ? Palette.ink : Palette.inkSecondary)
+            Spacer(minLength: 0)
+            if current { Text("Today").typography(.caption).foregroundStyle(Palette.goldText) }
+        }
+        .frame(minHeight: 50)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(done ? "Done" : current ? "Today" : "Coming up")
+    }
+}
+
+/// Mockup 25, once: after the very first step, hold Pip to light the first spark (or just
+/// continue). The ring fills while held; Reduce Motion lights it at once.
+private struct FirstSparkView: View {
+    let path: Path
+    let completed: Int
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var holding = false
+    @State private var lit = false
+
+    var body: some View {
+        VStack(spacing: 14) {
+            Text("Step 1 done").typography(.caption).textCase(.uppercase).tracking(0.5)
+                .foregroundStyle(Palette.goldText)
+                .padding(.top, Metrics.large * 2)
+            Text(lit ? "Your first spark is lit" : "Light your first spark")
+                .typography(.display).multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            Text("Every step you take makes Pip a little brighter. This one's the first.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
+            ZStack {
+                Circle().stroke(Palette.pipLight, lineWidth: 5)
+                Circle().trim(from: 0, to: lit || holding ? 1 : 0)
+                    .stroke(Palette.gold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                PipView(size: 170, mood: lit ? .celebrating : .happy)
+                    .scaleEffect(lit && !reduceMotion ? 1.08 : 1)
+                SparkBurst(trigger: lit ? 1 : 0, size: 230)
+            }
+            .frame(width: 220, height: 220)
+            .padding(.top, Metrics.small)
+            .onLongPressGesture(minimumDuration: Motion.holdDuration) {
+                light()
+            } onPressingChanged: { pressing in
+                guard !lit else { return }
+                withAnimation(pressing ? Motion.hold : Motion.release) { holding = pressing }
+            }
+            .accessibilityElement()
+            .accessibilityLabel(lit ? "Pip, lit" : "Pip")
+            .accessibilityHint(lit ? "" : "Touch and hold to light your first spark")
+            .accessibilityAction(named: "Light the spark") { light() }
+            .haptic(.success, trigger: lit) { _, new in new }
+            Text(lit ? "That counts. See you on the trail." : "Hold Pip to light it · or just tap Continue")
+                .typography(.caption).foregroundStyle(Palette.goldText)
+            Spacer(minLength: 0)
+            HStack(spacing: Metrics.small) {
+                stat("1 step", "of courage")
+                stat("\(max(0, 7 - completed)) to go", "until Camp 1")
+            }
+            HStack(spacing: Metrics.small) {
+                ShareLink(item: String(localized: "I took my first step on BoldShift.")) {
+                    BrandIcon(kind: .backup, size: 22, showsAccent: false)
+                        .foregroundStyle(Palette.action(for: path))
+                        .frame(width: 54, height: 54)
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+                }
+                .accessibilityLabel("Share")
+                Button("Continue") { dismiss() }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+            }
+        }
+        .padding(.horizontal, 22)
+        .padding(.bottom, Metrics.small)
+        .foregroundStyle(Palette.ink)
+        .background(LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+    }
+
+    private func light() {
+        guard !lit else { return }
+        withAnimation(reduceMotion ? Motion.crossFade : Motion.celebrate) { lit = true; holding = false }
+    }
+
+    private func stat(_ value: LocalizedStringKey, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).typography(.title)
+            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+    }
+}

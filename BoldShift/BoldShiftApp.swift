@@ -115,7 +115,7 @@ final class AppModel {
             }
             store = nil
             reminders.disable()
-            for key in ["hapticsEnabled", "climb.closedCompletion", "climb.seenTips"] {
+            for key in ["hapticsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown"] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()

@@ -7,6 +7,8 @@ import SwiftUI
 struct RehearsalView: View {
     let situation: PracticeSituation
     let path: Path
+    /// A specific script (for example a gentle revisit); otherwise the situation's own.
+    var script: RehearsalScript?
     /// Today's step, for the hand-off on the done screen.
     var today: (number: Int, title: String)?
     var onGoToStep: () -> Void = {}
@@ -31,7 +33,7 @@ struct RehearsalView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .task {
-            if session == nil, let script = try? RehearsalLibrary.script(for: situation) {
+            if session == nil, let script = script ?? (try? RehearsalLibrary.script(for: situation)) {
                 session = RehearsalSession(script: script)
             }
         }
@@ -140,7 +142,7 @@ struct RehearsalView: View {
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(!session.canSubmit)
                 .opacity(session.canSubmit ? 1 : 0.5)
-            if guided {
+            if guided && session.script.steps.count > 1 {
                 Button("Skip this part") { act { try $0.submit(expected: $0.token) } }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)

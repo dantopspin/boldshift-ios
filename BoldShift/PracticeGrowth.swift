@@ -388,123 +388,153 @@ private struct JournalCard: View {
     }
 }
 
+/// Journal as in mockup 19: filter chips, entries grouped by camp as cards, and optional
+/// "worth another try" revisits for steps rated too hard. Revisiting never changes progress.
 struct JournalView: View {
     let model: AppModel
     private var profile: Profile? {
         if case .ready(let profile) = model.launch { return profile }
         return nil
     }
+    private enum Filter: CaseIterable { case all, notes, hard, right, easy }
+    @State private var filter: Filter = .all
     @State private var reflection: ReflectionTarget?
-    @State private var pathFilter: Path?
-    @State private var moodFilter: ReflectionMood?
-    @State private var notesOnly = false
 
-    private struct Month: Identifiable {
-        let date: Date
+    private struct Group: Identifiable {
+        let id: String
+        let title: String
         let entries: [ReflectionTarget]
-        var id: Date { date }
     }
-    private var civilCalendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        return calendar
+
+    private func step(_ target: ReflectionTarget) -> Int {
+        (model.curriculum?.ordered(target.path).firstIndex { $0.id == target.completion.challengeID } ?? 0) + 1
     }
-    private func date(_ completion: Completion) -> Date {
-        Date(timeIntervalSince1970: Double(completion.dayOrdinal) * 86_400)
-    }
-    private var months: [Month] {
+
+    private var groups: [Group] {
         guard let profile else { return [] }
-        let paths: [Path] = pathFilter.map { [$0] } ?? Path.allCases
-        var entries: [ReflectionTarget] = []
-        for path in paths {
+        var all: [ReflectionTarget] = []
+        for path in Path.allCases {
             for completion in profile.progress(for: path).completions {
-                if notesOnly && completion.reflection == nil && completion.mood == nil { continue }
-                if let moodFilter, completion.mood != moodFilter { continue }
-                entries.append(ReflectionTarget(path: path, completion: completion))
+                let keep: Bool = switch filter {
+                case .all: true
+                case .notes: completion.reflection != nil || completion.mood != nil
+                case .hard: completion.rating == .hard
+                case .right: completion.rating == .right
+                case .easy: completion.rating == .easy
+                }
+                if keep { all.append(ReflectionTarget(path: path, completion: completion)) }
             }
         }
-        let calendar = civilCalendar
-        var groups: [Date: [ReflectionTarget]] = [:]
-        for item in entries {
-            let day = date(item.completion)
-            let month = calendar.dateInterval(of: .month, for: day)?.start ?? day
-            groups[month, default: []].append(item)
+        let manyPaths = Set(all.map(\.path)).count > 1
+        let grouped = Dictionary(grouping: all) { "\($0.path.rawValue)-\((step($0) - 1) / 7 + 1)" }
+        return grouped.map { key, entries in
+            let first = entries[0]
+            let camp = (step(first) - 1) / 7 + 1
+            let name = model.curriculum?.campName(path: first.path, number: camp) ?? ""
+            let title = (manyPaths ? first.path.title + " · " : "") + String(localized: "Camp \(camp) · \(name)")
+            return Group(id: key, title: title, entries: entries.sorted { $0.completion.dayOrdinal > $1.completion.dayOrdinal })
         }
-        return groups.keys.sorted(by: >).map { key in
-            let sorted = (groups[key] ?? []).sorted(by: newestFirst)
-            return Month(date: key, entries: sorted)
-        }
+        .sorted { ($0.entries.first?.completion.dayOrdinal ?? 0) > ($1.entries.first?.completion.dayOrdinal ?? 0) }
     }
 
-    private func newestFirst(_ lhs: ReflectionTarget, _ rhs: ReflectionTarget) -> Bool {
-        let left = lhs.completion.dayOrdinal, right = rhs.completion.dayOrdinal
-        return left == right ? lhs.id < rhs.id : left > right
+    private var revisits: [RevisitSuggestion] {
+        guard let profile else { return [] }
+        return Path.allCases.flatMap { profile.progress(for: $0).suggestedRevisits }
     }
+
     var body: some View {
-        let visibleMonths = months
-        List {
-            journalFilters(isEmpty: visibleMonths.isEmpty)
-            ForEach(visibleMonths) { month in
-                Section(monthTitle(month.date)) {
-                    ForEach(month.entries) { item in
-                        Button { reflection = item } label: { entryRow(item) }
+        let visible = groups
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.medium + 2) {
+                Text("Your steps and reflections · private")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                ScrollView(.horizontal) {
+                    HStack(spacing: Metrics.small) {
+                        ForEach(Filter.allCases, id: \.self) { item in
+                            Button { filter = item } label: {
+                                Text(label(item)).typography(.label)
+                                    .padding(.horizontal, 14).frame(minHeight: 38)
+                                    .foregroundStyle(filter == item ? Palette.onAction : Palette.ink)
+                                    .background(filter == item ? Palette.action(for: profile?.selectedPath ?? .social) : Palette.card, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(filter == item ? Color.clear : Palette.hairline, lineWidth: 1))
+                            }
                             .buttonStyle(PressableButtonStyle())
+                            .accessibilityAddTraits(filter == item ? .isSelected : [])
+                        }
                     }
                 }
+                .scrollIndicators(.hidden)
+                if visible.isEmpty {
+                    Text("No entries here yet. Completed steps appear in the journal; notes are always optional.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                        .padding(.top, Metrics.small)
+                }
+                ForEach(visible) { group in
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        Eyebrow(LocalizedStringKey(group.title)).padding(.leading, Metrics.tight)
+                        ForEach(group.entries) { entry in
+                            Button { reflection = entry } label: {
+                                if let profile { JournalCard(model: model, profile: profile, target: entry) }
+                            }
+                            .buttonStyle(PressableButtonStyle())
+                        }
+                    }
+                }
+                if !revisits.isEmpty, filter == .all || filter == .hard {
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        Eyebrow("Worth another try · Optional").padding(.leading, Metrics.tight)
+                        ForEach(revisits) { revisit in revisitRow(revisit) }
+                        Text("No pressure. Revisiting never changes your progress.")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    .padding(.top, Metrics.small)
+                }
             }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.bottom, Metrics.large)
         }
         .navigationTitle("Journal")
         .brandPage()
-        .sheet(item: $reflection) { target in
-            ReflectionEditor(model: model, target: target)
+        .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
+    }
+
+    private func label(_ filter: Filter) -> LocalizedStringKey {
+        switch filter {
+        case .all: "All"
+        case .notes: "Notes"
+        case .hard: "Too hard"
+        case .right: "Just right"
+        case .easy: "Too easy"
         }
     }
 
-    private func journalFilters(isEmpty: Bool) -> some View {
-    Section("Filters") {
-        Picker("Path", selection: $pathFilter) {
-            Text("All paths").tag(nil as Path?)
-            ForEach(Path.allCases, id: \.self) { path in
-                Text(path.title).tag(Optional(path))
+    @ViewBuilder private func revisitRow(_ revisit: RevisitSuggestion) -> some View {
+        if let profile, let curriculum = model.curriculum,
+           let script = try? RehearsalLibrary.revisit(challengeID: revisit.challengeID, path: revisit.path,
+                                                      profile: profile, curriculum: curriculum) {
+            let target = ReflectionTarget(path: revisit.path,
+                                          completion: profile.progress(for: revisit.path).completions.first { $0.challengeID == revisit.challengeID }!)
+            let date = Date(timeIntervalSince1970: Double(revisit.dayOrdinal) * 86_400)
+            NavigationLink {
+                RehearsalView(situation: script.situation, path: revisit.path, script: script)
+            } label: {
+                HStack(spacing: Metrics.medium) {
+                    Text("\(step(target))").typography(.label).foregroundStyle(Palette.goldText)
+                        .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(script.title).typography(.label).foregroundStyle(Palette.ink)
+                        Text("Rated too hard · \(date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()))")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    Text("Try gently").typography(.label).foregroundStyle(Palette.action(for: revisit.path))
+                }
+                .padding(Metrics.medium + 2)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
             }
+            .buttonStyle(PressableButtonStyle())
         }
-        Picker("Mood", selection: $moodFilter) {
-            Text("All moods").tag(nil as ReflectionMood?)
-            ForEach(ReflectionMood.allCases, id: \.self) { mood in
-                Text(mood.title).tag(Optional(mood))
-            }
-        }
-        Toggle("Reflections only", isOn: $notesOnly)
-        if isEmpty {
-            Text("No matching entries. Completed steps appear here, and reflections are always optional.")
-                .foregroundStyle(Palette.inkSecondary)
-        }
-    }
-
-    }
-
-    private func monthTitle(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = civilCalendar
-        formatter.timeZone = .gmt
-        formatter.setLocalizedDateFormatFromTemplate("MMMM yyyy")
-        return formatter.string(from: date)
-    }
-
-    private func entryRow(_ item: ReflectionTarget) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.small) {
-            Text(model.curriculum?.ordered(item.path).first(where: { $0.id == item.id })?.title ?? "Completed step")
-                .typography(.cardTitle)
-            Text(item.path.title + " · " + item.completion.variant.title)
-                .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if let mood = item.completion.mood {
-                Text(mood.title).typography(.caption).foregroundStyle(Palette.inkSecondary)
-            }
-            Text(item.completion.reflection == nil ? "Add reflection" : "View or edit reflection")
-                .typography(.caption)
-        }
-        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
-        .foregroundStyle(Palette.ink)
     }
 }
 
