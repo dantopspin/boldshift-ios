@@ -44,7 +44,7 @@ extension Variant {
         switch self {
         case .standard: String(localized: "Standard")
         case .gentle: String(localized: "Gentle")
-        case .alternative: String(localized: "Alternative")
+        case .alternative: String(localized: "Practise privately")
         }
     }
 }

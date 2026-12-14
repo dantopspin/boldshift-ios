@@ -15,19 +15,23 @@ struct PipView: View {
 
     var body: some View {
         let moving = idle && !reduceMotion && mood == .happy
-        ZStack {
-            if glow && mood == .happy {
-                Circle()
-                    .fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.75), Palette.pipGlow.opacity(0)],
-                                         center: .center, startRadius: 0, endRadius: size / 2))
-                    .phaseAnimator(moving ? [false, true] : [false]) { glow, on in
-                        glow.scaleEffect(on ? 1.08 : 1).opacity(on ? 1 : 0.75)
-                    } animation: { _ in Motion.pipPulse }
+        // Time-driven idle motion: it never animates layout, so Pip stays put in
+        // scroll views and sheets. Paused (static) when it shouldn't move.
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { context in
+            let t = moving ? context.date.timeIntervalSinceReferenceDate : 0
+            let pulse = (1 - cos(t * 2 * .pi / 2.2)) / 2
+            let bob = (1 - cos(t * 2 * .pi / 2.6)) / 2
+            ZStack {
+                if glow && mood == .happy {
+                    Circle()
+                        .fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.75), Palette.pipGlow.opacity(0)],
+                                             center: .center, startRadius: 0, endRadius: size / 2))
+                        .scaleEffect(1 + 0.08 * pulse)
+                        .opacity(0.75 + 0.25 * pulse)
+                }
+                PipBody(mood: mood)
+                    .offset(y: -size * 0.04 * bob)
             }
-            PipBody(mood: mood)
-                .phaseAnimator(moving ? [0, 1] : [0]) { body, phase in
-                    body.offset(y: phase == 1 ? -size * 0.04 : 0)
-                } animation: { _ in Motion.pipHop }
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)

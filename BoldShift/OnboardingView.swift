@@ -43,9 +43,10 @@ struct OnboardingView: View {
     var body: some View {
         ZStack {
             switch step {
-            case .welcome: welcome.transition(.opacity)
-            case .reveal: reveal.transition(.opacity)
-            default: questionScreen.transition(.opacity)
+            // A screen fading out takes no taps, so a quick second tap can't land on it.
+            case .welcome: welcome.transition(.opacity).allowsHitTesting(step == .welcome)
+            case .reveal: reveal.transition(.opacity).allowsHitTesting(step == .reveal)
+            default: questionScreen.transition(.opacity).allowsHitTesting(step != .welcome && step != .reveal)
             }
         }
         .foregroundStyle(Palette.ink)

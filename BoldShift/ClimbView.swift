@@ -374,7 +374,7 @@ private struct ChallengeCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var available: [Variant] {
-        [Variant.standard, .gentle, .alternative].filter { challenge.supports($0) }
+        [Variant.gentle, .standard, .alternative].filter { challenge.supports($0) }
     }
     private var recommended: Variant {
         let value = progress.recommendation(today: today, preference: preference)
@@ -388,14 +388,14 @@ private struct ChallengeCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("Step \(challenge.day) of 60").typography(.caption)
+            Text(active.map { "Step \(challenge.day) of 60 · \($0.variant.title) version" } ?? "Step \(challenge.day) of 60")
+                .typography(.caption)
                 .textCase(.uppercase)
                 .foregroundStyle(Palette.inkSecondary)
             Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
             if let active {
-                Text(active.variant.title + " version").typography(.caption)
                 Text(challenge.text(for: active.variant) ?? challenge.description).typography(.body)
-                Text("Only practice in a safe, appropriate setting. Stop whenever you need to.")
+                Text("Only practise in a safe, appropriate setting. Stop whenever you need to.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
                     onClose()
@@ -408,14 +408,28 @@ private struct ChallengeCard: View {
                 .foregroundStyle(Palette.inkSecondary)
                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             } else {
-                Text(challenge.text(for: selection) ?? challenge.description).typography(.body)
-                    .id(selection)
-                    .transition(.opacity)
+                Text(challenge.description).typography(.body).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !challenge.proTip.isEmpty {
+                    // Mockup 2: Pip's tip in a gold card.
+                    HStack(alignment: .top, spacing: 10) {
+                        PipView(size: 34, glow: false, idle: false)
+                        (Text("Pip's tip: ").foregroundStyle(Palette.goldText) + Text(challenge.proTip))
+                            .typography(.caption)
+                            .foregroundStyle(Palette.onGold)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                }
                 if available.count > 1 {
                     Eyebrow("Choose your version")
                     VStack(spacing: Metrics.small) {
                         ForEach(available, id: \.self) { variant in
-                            VersionOption(variant: variant, path: challenge.path, selected: variant == selection,
+                            VersionOption(variant: variant, path: challenge.path,
+                                          detail: variant == .standard ? nil : challenge.text(for: variant),
+                                          selected: variant == selection,
                                           suggested: variant == recommended) {
                                 withAnimation(reduceMotion ? nil : Motion.snappy) { chosen = variant }
                             }
@@ -443,15 +457,18 @@ private struct ChallengeCard: View {
 private struct VersionOption: View {
     let variant: Variant
     let path: Path
+    /// The version's own instruction from the curriculum, when it has one.
+    var detail: String?
     let selected: Bool
     let suggested: Bool
     let action: () -> Void
 
-    private var detail: String {
+    private var summary: String {
+        if let detail, !detail.isEmpty { return detail }
         switch variant {
-        case .standard: String(localized: "The full step")
-        case .gentle: String(localized: "A smaller, softer version")
-        case .alternative: String(localized: "Practise privately first")
+        case .standard: return String(localized: "The full step, as described above")
+        case .gentle: return String(localized: "A smaller, softer version")
+        case .alternative: return String(localized: "Rehearse it on your own first")
         }
     }
 
@@ -468,7 +485,7 @@ private struct VersionOption: View {
                 .frame(width: 22, height: 22)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(variant.title).typography(.body).fontWeight(.heavy)
+                        Text(variant.title).typography(.button)
                         if suggested {
                             Text("Suggested").typography(.caption)
                                 .foregroundStyle(Palette.goldText)
@@ -476,7 +493,8 @@ private struct VersionOption: View {
                                 .background(Palette.goldTint, in: Capsule())
                         }
                     }
-                    Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    Text(summary).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }

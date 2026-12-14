@@ -7,46 +7,42 @@ struct PracticeView: View {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
         return .social
     }
-    private var others: [PracticeSituation] {
-        PracticeSituation.allCases.filter { $0 != preferred }
+    /// The situation chosen in onboarding, or the one that fits the current path.
+    private var suggestion: PracticeSituation {
+        if let preferred { return preferred }
+        switch selectedPath {
+        case .social: return .conversation
+        case .speaking: return .presentation
+        case .assertiveness: return .boundary
+        }
     }
+    private var others: [PracticeSituation] {
+        PracticeSituation.allCases.filter { $0 != suggestion }
+    }
+    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
+                VStack(alignment: .leading, spacing: 18) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
-                    if let preferred {
-                        suggested(preferred)
-                    }
+                    suggested(suggestion)
                     VStack(alignment: .leading, spacing: Metrics.small) {
-                        Text(preferred == nil ? "Choose a situation" : "Other situations")
-                            .typography(.title)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(others, id: \.self) { situation in
-                            situationLink(situation)
-                        }
-                    }
-                    NavigationLink {
-                        PersonalPracticeView(model: model)
-                    } label: {
-                        HStack(spacing: Metrics.medium) {
-                            BrandGlyph(kind: .practice)
-                            VStack(alignment: .leading, spacing: Metrics.small) {
-                                Text("Personal exercises").typography(.cardTitle)
-                                Text("Create your own small, safe practice.")
-                                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        Eyebrow("Situations").padding(.leading, Metrics.tight)
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(others, id: \.self) { situation in
+                                tile(situation.title, detail: String(localized: "3 short parts"), icon: situation.icon) {
+                                    RehearsalView(situation: situation, path: selectedPath)
+                                }
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                            tile(String(localized: "Your own situation"), detail: String(localized: "Write it yourself"), icon: .write) {
+                                PersonalPracticeView(model: model)
+                            }
                         }
-                        .padding(Metrics.cardPadding)
-                        .frame(minHeight: Metrics.minTapTarget)
-                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     }
-                    .buttonStyle(PressableButtonStyle())
                 }
-                .padding(Metrics.pageInset)
+                .padding(.horizontal, Metrics.pageInset)
+                .padding(.bottom, Metrics.large)
             }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
@@ -54,49 +50,64 @@ struct PracticeView: View {
         }
     }
 
+    /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
     private func suggested(_ situation: PracticeSituation) -> some View {
-        NavigationLink {
-            RehearsalView(situation: situation, path: selectedPath)
-        } label: {
-            VStack(alignment: .leading, spacing: Metrics.medium) {
-                HStack {
-                    BrandGlyph(kind: .spark, size: Metrics.practicePip)
-                    Spacer()
-                    Text("Suggested for you").typography(.caption)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: Metrics.medium) {
+                PipView(size: 60, glow: false)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Suggested for you")
+                        .typography(.caption).textCase(.uppercase).tracking(0.5)
+                        .foregroundStyle(Palette.goldText)
+                    Text(situation.title).typography(.title)
                 }
-                Text(situation.title).typography(.title)
-                Text("A short, scripted rehearsal with Pip. No recording.")
-                    .typography(.body)
-                Label("Start rehearsal", systemImage: "arrow.right")
-                    .typography(.button)
             }
-            .padding(Metrics.cardPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            Text("Pip plays the other person. Choose your replies; nothing is recorded or saved.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            NavigationLink("Start rehearsal") {
+                RehearsalView(situation: situation, path: selectedPath)
+            }
+            .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
-        .buttonStyle(PressableButtonStyle())
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
-    private func situationLink(_ situation: PracticeSituation) -> some View {
-        NavigationLink {
-            RehearsalView(situation: situation, path: selectedPath)
-        } label: {
-            HStack {
-                Image(systemName: situation.symbol).accessibilityHidden(true)
-                    .frame(minWidth: Metrics.brandGlyph)
-                Text(situation.title).typography(.body)
-                Spacer()
-                Image(systemName: "chevron.right").accessibilityHidden(true)
+    private func tile<Destination: View>(_ title: String, detail: String, icon: BrandIcon.Kind,
+                                         @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink(destination: destination) {
+            VStack(alignment: .leading, spacing: 10) {
+                IconTile(kind: icon, path: selectedPath)
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).typography(.label).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
             }
-            .padding(Metrics.medium)
-            .frame(minHeight: Metrics.minTapTarget)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+            .foregroundStyle(Palette.ink)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            .shadow(color: Palette.ink.opacity(0.05), radius: 12, y: 8)
         }
         .buttonStyle(PressableButtonStyle())
     }
 }
 
 private extension PracticeSituation {
+    var icon: BrandIcon.Kind {
+        switch self {
+        case .conversation: .practice
+        case .group: .group
+        case .call: .phone
+        case .presentation: .present
+        case .boundary: .boundary
+        case .interview: .interview
+        }
+    }
     var symbol: String {
         switch self {
         case .conversation: "bubble.left.and.bubble.right"
