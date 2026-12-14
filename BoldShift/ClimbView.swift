@@ -660,7 +660,7 @@ private struct JourneyCamera: View {
     private var pipMood: PipView.Mood {
         if campLimit || progress.reachedSummit { return .celebrating }
         guard let today else { return .happy }
-        return progress.pipState(today: today) == .returning ? .welcoming : .happy
+        return progress.pipState(today: today) == .returning && !startedToday ? .welcoming : .happy
     }
 
     var body: some View {
@@ -685,11 +685,15 @@ private struct JourneyCamera: View {
             : "Step \(progress.completedCount + 1) of 60. \(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached. \(pipMessage)")
     }
 
+    /// A step begun today: the welcome is over once you've started.
+    private var startedToday: Bool { today != nil && progress.attempt?.dayOrdinal == today }
+
     private var pipMessage: String {
         guard let today else { return "One step at a time." }
         switch progress.pipState(today: today) {
         case .firstStep: return "Every climb starts somewhere."
         case .ready: return "Ready when you are."
+        case .returning where startedToday: return "Ready when you are."
         case .returning:
             let sparks = progress.completedCount
             return sparks == 1 ? String(localized: "Welcome back! Your spark is right where you left it.")
