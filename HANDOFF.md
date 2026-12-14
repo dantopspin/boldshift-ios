@@ -35,3 +35,25 @@ Needs one widget extension target, which also hosts the Home Screen widget (26).
 3. **Timed steps.** Steps with a duration ("stay in the conversation for 2 minutes") show a countdown in the compact island (`Text(timerInterval:)`), with Pip resting at the end, never a failure state.
 
 Compact: Pip's flame glyph left, a short label or timer right. Minimal: the flame. Colours from `Palette`; it must read in both light and dark Lock Screens.
+
+## Product experience audit (Batch B areas), from what was seen on the simulator
+
+Findings only; nothing here is fixed yet. P0 first.
+
+**P0 · Error and recovery states.** "Unable to open progress" (shown when `progress.json` can't be read) is plain system text on white: no Pip, no brand type, no card. It's the most worrying moment in the app and looks like a crash. Restyle it with the brand: Pip resting, "Your progress is safe" first, then Try again (primary), Choose backup (secondary), Erase as a quiet destructive link behind the hold-to-confirm tray. Same pass for the paywall's "Plans are currently unavailable" state.
+
+**P0 · Visual hierarchy and cognitive load on Climb.** On welcome back the trail showed four overlays at once: the camp chip, the Next chip, Pip's bubble and the sparks chip, plus the card. Rule to add: at most two overlays on the trail; Pip's bubble wins, then Next; the camp chip only when the next stop is a camp.
+
+**P0 · Presentation consistency.** Tapping "Start gently" opened a coach mark ("A gentler version, any day") over the step the user had just chosen. Tips should never appear right after an action; show them on the next quiet visit. Check that the summit and first spark (full-screen covers), the paywall and the step sheet each enter the same way.
+
+**P0 · Safe areas and keyboard.** At the largest text size the Climb title sits close to the status bar. The note editor with the keyboard and the dictation button up hasn't been checked on a small phone (iPhone SE size).
+
+**P1 · Accessibility and Dynamic Type.** Climb, Camp 1 reached and welcome back are fixed at the largest size. Practice, Growth, You, the step sheet, rehearsal and the paywall still need the same check. VoiceOver order on the trail overlays hasn't been checked.
+
+**P1 · Onboarding comprehension.** Both questions can be skipped, but the reveal doesn't say what was assumed (path and 5 minutes). One line on the reveal, "You can change this in You", would close that.
+
+**P1 · Localization and text overflow.** All copy goes through localized strings, but long eyebrows ("CAMP 1 REACHED · 7 STEPS OF COURAGE") already wrap in English; German and French will be about 30% longer. Check chips (Next, camp, sparks) with a pseudo-language.
+
+**P1 · Redundant UI.** At the summit the card says "Summit reached · 60 steps of courage" and the header says "Summit reached" too; drop one.
+
+**Fine as is:** choice load (welcome back offers one recommended action plus "See versions"), motion (every new transition has a Reduce Motion branch), component consistency (one button and card system).
