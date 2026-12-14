@@ -2,7 +2,7 @@
 
 Source: the 49 Kavsoft SwiftUI samples in `~/Documents/SwiftUI (BoldShift x Kavsoft)` plus a second batch of 18 from `~/Downloads`, reviewed 2026-12-14 against `DESIGN.md` and `BUILD_PLAN.md`. Ten of the second batch were byte-for-byte the same as the first (AlertDrawer, AnimatedKeyPad, AnimatedTabBar, CustomMenu, GlassMenuEffect, GlassMorhpingEffects, iOSStyleOnBoarding, MailSwipeActions, MorphingTabBarEffect, SystemTray), so their verdicts stand. Eight were new.
 
-The twelve adopted samples are copied here unchanged (their `ContentView.swift` renamed `Example.swift`). They are **reference code, not part of the app target**. Each one is adapted into `DesignSystem/` or its feature folder in the build phase listed below, then the copy here can be deleted.
+The adopted samples are copied here unchanged (their `ContentView.swift` renamed `Example.swift`). They are **reference code, not part of the app target**. Each one is adapted into `DesignSystem/` or its feature folder in the build phase listed below, then the copy here can be deleted.
 
 ## Rules for adapting any of these
 
@@ -32,6 +32,21 @@ The owner explicitly directed that this repository remain public and retain thes
 | **DynamicHeightSheet** | Sheet whose height follows its content and animates when the content changes (iOS 16+; only the demo uses glass) | Fold into the `TraySheet` built from SystemTray, so trays fit their content: the gentle-version tray growing into its confirmation, the freeze tray, the support sheet | 1 | Use `DynamicSheet`'s height tracking inside the tray; drop the demo's `TrayView` and its brand logos. Height changes use `Motion.smooth`. |
 | **OrderLatte** | App Intents with interactive snippets: choices, confirmations and buttons inside Siri / Shortcuts / Spotlight results | "What's my BoldShift challenge?" → a snippet with today's challenge, "Start" and "I did it"; "Use a streak freeze" from Shortcuts | 9 | Snippet intents need iOS 26: on iOS 18–25 ship a plain `AppIntent` that opens the app on today's challenge. Same `Progress` store as the widgets. Copy in BoldShift's voice. |
 | **CDialog** | Hold-to-confirm dialog for destructive actions | "Reset progress" only; switching paths is non-destructive in You | 8 | Tint `ember` is wrong here (streak only): use system red for destructive. Hold duration 1.6 s via `Motion`. Money App's `HoldToConfirmSheet` phases are a good model. |
+
+## Third batch (2026-12-14): 11 samples, 1 kept
+
+HView was the same file as before. Of the ten new ones, only **ShowcaseView** improves something we already have; it is kept as a companion to HView, not a replacement.
+
+| Sample | Verdict | Why |
+|---|---|---|
+| **ShowcaseView** (copied) | Improves HView | Places the coach-mark spotlight with `anchorPreference` / `overlayPreferenceValue` instead of HView's global frames, so the cut-out stays aligned inside sheets, scroll views and on rotation, and it dims the tab bar while showing (`TabTintAdjustment`). When the two one-time tips are built (phase 6), keep HView's title + description card and use ShowcaseView's anchor technique for positioning. Add a VoiceOver announcement; neither sample has one. |
+| InAppNotifications | Redundant | Window-overlay notification with swipe to close; DynamicIslandToast (adopted) already does this, including swipe to dismiss and devices without an island. |
+| DynamicIslandAnimation | Redundant, older | iOS 16 version of the same idea as DynamicIslandToast. |
+| SequencedAnimation (RollingText) | Downgrade | Hand-rolled rolling digits; SwiftUI's `.contentTransition(.numericText())`, which `DESIGN.md` already uses, is native and accessible. |
+| 3DGestureCard | Not now | Drag-to-tilt product card. A tilt on the camp poster would be decoration; if ever wanted, Money App's motion-based `DeviceTilt` (Reduce Motion aware) is the better pattern. |
+| ElasticScroll | Skip | Rubber-band spacing between rows (Messages style). Pure decoration, extra motion, no BoldShift list needs it. |
+| ATIndicators | Skip | Animated indicator for swipeable tab pages; BoldShift has no paged tabs, and Journal filters are chips. |
+| BankAppAnimation, CardAnimation, CardCreation | Skip | Banking and payment-card screens with no BoldShift counterpart. |
 
 ## Maybe later (copied for reference; revisit when the screen is designed)
 
