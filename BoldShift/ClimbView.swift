@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 
 struct ClimbView: View {
@@ -60,6 +61,9 @@ struct ClimbView: View {
     @State private var campCelebration = 0
     /// Ids of the one-time Climb tips already seen (HView / ShowcaseView).
     @AppStorage("climb.seenTips") private var seenTips = ""
+    /// The app version Apple's rating prompt was last requested in: at most once per version.
+    @AppStorage("review.askedVersion") private var reviewAskedVersion = ""
+    @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var path: Path { profile.selectedPath }
@@ -84,6 +88,8 @@ struct ClimbView: View {
             if old.path == new.path && new.count == old.count + 1 {
                 celebration += 1
                 if new.count % 7 == 0 && new.count <= 56 { campCelebration += 1 }
+                // A proud moment, never the Camp 1 free limit: Apple decides whether it shows.
+                if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
                 if new.count == 60 {
                     Task {
                         do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
@@ -268,14 +274,15 @@ struct ClimbView: View {
             momentCard {
                 Text("Camp 1 reached · \(progress.completedCount) steps of courage")
                     .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
-                Text("You made it to Camp 1.").typography(.title)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("You made it to Camp 1.").typography(.title).fixedSize(horizontal: false, vertical: true)
                 Text("The trail goes on to the summit: \(60 - progress.completedCount) more steps, on every path, with BoldShift Pro. Your sparks and journal stay yours either way.")
                     .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: Metrics.small) {
+                momentButtons {
                     Button("Practise for free", action: onPractice).buttonStyle(SecondaryFillStyle())
+                } primary: {
                     Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
                 }
-                .padding(.top, Metrics.tight)
             }
         case .ready:
             if let challenge = model.next(for: profile),
@@ -297,14 +304,14 @@ struct ClimbView: View {
                     Text(gentle ? "After a break, Pip suggests the gentle version. Nothing was lost, and there's no catching up to do."
                                 : "Nothing was lost, and there's no catching up to do. Pick it up whenever it suits you.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: Metrics.small) {
+                    momentButtons {
                         Button("See versions") { showingStep = true }.buttonStyle(SecondaryFillStyle())
+                    } primary: {
                         Button(gentle ? "Start gently" : "Start") {
                             if gentle { Task { await model.begin(challenge, variant: .gentle) } } else { showingStep = true }
                         }
                         .buttonStyle(PrimaryFillStyle(path: path))
                     }
-                    .padding(.top, Metrics.tight)
                 }
             } else if let challenge = model.next(for: profile) {
                 let active = progress.attempt.flatMap { $0.challengeID == challenge.id && $0.dayOrdinal == today ? $0 : nil }
@@ -372,9 +379,32 @@ struct ClimbView: View {
         }
     }
 
+    private func askForReview() {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+        guard reviewAskedVersion != version else { return }
+        reviewAskedVersion = version
+        Task {
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            requestReview()
+        }
+    }
+
+    /// Two buttons side by side, stacked when large text needs the width.
+    private func momentButtons<A: View, B: View>(@ViewBuilder _ secondary: () -> A, @ViewBuilder primary: () -> B) -> some View {
+        let secondary = secondary(), primary = primary()
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Metrics.small) { secondary; primary }
+            VStack(spacing: Metrics.small) { primary; secondary }
+        }
+        .padding(.top, Metrics.tight)
+    }
+
     /// The taller bottom card used by moments (Camp 1 reached, welcome back).
     private func momentCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Metrics.small + 2) { content() }
+            .lineLimit(nil)
+            // It shares the screen with the trail and tab bar: past this size the buttons fall off screen.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(Metrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
