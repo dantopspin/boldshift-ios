@@ -134,7 +134,7 @@ struct MainView: View {
         }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
-        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath) }
+        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath, completed: profile.progress(for: profile.selectedPath).completedCount) }
     }
 }
 

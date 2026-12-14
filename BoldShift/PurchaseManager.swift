@@ -154,74 +154,150 @@ final class PurchaseManager {
     }
 }
 
+/// Plans, as in mockup 7: Pip, what Pro adds, Monthly and Lifetime as selectable rows,
+/// one Continue button, the renewal terms, then Restore, Manage and Terms.
 struct ProView: View {
     let purchases: PurchaseManager
     let path: Path
+    /// Steps done on the current path, for the "Camp 1 reached" line.
+    var completed = 0
     @Environment(\.dismiss) private var dismiss
     @State private var managing = false
+    @State private var chosenID: Product.ID?
+
+    private var ordered: [Product] {
+        purchases.products.sorted { a, _ in a.type == .autoRenewable }
+    }
+    private var chosen: Product? { ordered.first { $0.id == chosenID } ?? ordered.first }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
-                    BrandGlyph(kind: .summit, size: Metrics.posterGlyph)
-                    Text("Keep climbing").typography(.display)
-                    Text("Unlock all 60 steps on each of the three paths. Your existing progress, private journal and backups always remain yours.")
-                        .typography(.body)
-                    if !purchases.checked {
-                        ProgressView("Checking access")
-                    } else if purchases.hasPro {
-                        Label("Pro is active", systemImage: "checkmark.circle.fill")
-                    } else {
-                        plans
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack(alignment: .top) {
+                    PipView(size: 76)
+                    Spacer()
+                    Button { dismiss() } label: {
+                        Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
+                            .frame(width: 38, height: 38)
+                            .background(Palette.cardMuted, in: Circle())
                     }
-                    Button("Manage subscriptions") { managing = true }
-                        .frame(minHeight: Metrics.minTapTarget)
-                        .disabled(purchases.operation != .idle)
-                    Button("Restore purchases") { Task { await purchases.restore() } }
-                        .disabled(purchases.operation != .idle)
-                        .frame(minHeight: Metrics.minTapTarget)
-                    if let message = purchases.message { Text(message).typography(.caption) }
-                    Text("Monthly plans renew automatically until cancelled. Manage or cancel in your Apple account settings. Lifetime access is a one-time purchase.")
-                        .typography(.caption)
-                    Link("Apple Terms of Use", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                        .frame(minHeight: Metrics.minTapTarget)
-                    Text("Privacy: progress and reflections stay on this device unless you explicitly export or share them.")
-                        .typography(.caption)
+                    .accessibilityLabel("Not now")
+                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                 }
-                .padding(Metrics.pageInset)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(completed >= 7 ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
+                        .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                    Text("Keep climbing with BoldShift Pro").typography(.display).accessibilityAddTraits(.isHeader)
+                }
+                VStack(alignment: .leading, spacing: 10) {
+                    feature(.climb, "All 60 steps on every path")
+                    feature(.practice, "Every rehearsal in Practice")
+                    feature(.lock, "Your progress stays yours, always")
+                }
+                if !purchases.checked {
+                    ProgressView("Checking access").frame(maxWidth: .infinity)
+                } else if purchases.hasPro {
+                    Label("Pro is active", systemImage: "checkmark.circle.fill")
+                        .typography(.label).foregroundStyle(Palette.action(for: path))
+                } else {
+                    plans
+                }
+                if let message = purchases.message {
+                    Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                HStack(spacing: 18) {
+                    Button("Restore") { Task { await purchases.restore() } }
+                        .disabled(purchases.operation != .idle)
+                    Button("Manage") { managing = true }
+                        .disabled(purchases.operation != .idle)
+                    Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                }
+                .typography(.label)
+                .underline()
+                .foregroundStyle(Palette.action(for: path))
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             }
-            .navigationTitle("BoldShift Pro")
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .manageSubscriptionsSheet(isPresented: $managing)
-            .task {
-                await purchases.refresh()
-                if !purchases.hasPro { await purchases.loadProducts() }
-            }
-            .foregroundStyle(Palette.ink)
-            .background(Palette.ground.ignoresSafeArea())
+            .padding(.horizontal, 22)
+            .padding(.top, Metrics.medium)
+            .padding(.bottom, Metrics.large)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.card.ignoresSafeArea())
+        .manageSubscriptionsSheet(isPresented: $managing)
+        .presentationDragIndicator(.visible)
+        .task {
+            await purchases.refresh()
+            if !purchases.hasPro { await purchases.loadProducts() }
         }
     }
+
+    private func feature(_ kind: BrandIcon.Kind, _ text: LocalizedStringKey) -> some View {
+        HStack(spacing: Metrics.medium) {
+            IconTile(kind: kind, path: path)
+            Text(text).typography(.label)
+        }
+    }
+
     private var plans: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            if purchases.operation == .loading { ProgressView("Loading plans") }
-            ForEach(purchases.products) { product in
-                VStack(alignment: .leading, spacing: Metrics.small) {
-                    Text(product.displayName).typography(.cardTitle)
-                    Text(product.displayPrice + (product.type == .autoRenewable ? " / month" : " one time"))
-                        .typography(.title)
-                    PrimaryButton(title: String(localized: "Choose ") + product.displayName, path: path) {
-                        Task { await purchases.buy(product) }
+        VStack(alignment: .leading, spacing: 10) {
+            if purchases.operation == .loading { ProgressView("Loading plans").frame(maxWidth: .infinity) }
+            ForEach(ordered) { product in
+                let on = product.id == chosen?.id
+                let monthly = product.type == .autoRenewable
+                Button { chosenID = product.id } label: {
+                    HStack(spacing: Metrics.medium) {
+                        ZStack {
+                            if on {
+                                Circle().fill(Palette.fill(for: path))
+                                Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
+                            } else {
+                                Circle().strokeBorder(Palette.disabledMark, lineWidth: 2)
+                            }
+                        }
+                        .frame(width: 22, height: 22)
+                        .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 1) {
+                            HStack(spacing: 6) {
+                                Text(monthly ? "Monthly" : "Lifetime").typography(.label)
+                                if !monthly {
+                                    Text("Best value").typography(.caption).foregroundStyle(Palette.goldText)
+                                        .padding(.horizontal, 7).padding(.vertical, 2)
+                                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                                }
+                            }
+                            Text(monthly ? "Cancel anytime" : "Pay once, keep it for good")
+                                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
+                        Spacer(minLength: 0)
+                        Text(product.displayPrice).typography(.cardTitle)
                     }
-                    .disabled(purchases.operation != .idle)
+                    .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+                    .foregroundStyle(Palette.ink)
+                    .background(on ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.optionCardRadius)
+                        .strokeBorder(on ? Palette.fill(for: path) : Palette.hairline, lineWidth: on ? 2.5 : 1.5))
                 }
-                .padding(Metrics.cardPadding)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityAddTraits(on ? .isSelected : [])
             }
             if purchases.products.isEmpty && purchases.operation == .idle {
                 Button("Reload plans") { Task { await purchases.loadProducts() } }
-                    .frame(minHeight: Metrics.minTapTarget)
+                    .buttonStyle(SecondaryFillStyle())
+            }
+            if let chosen {
+                let monthly = chosen.type == .autoRenewable
+                Button(monthly ? "Continue with Monthly" : "Continue with Lifetime") {
+                    Task { await purchases.buy(chosen) }
+                }
+                .buttonStyle(PrimaryFillStyle(path: path))
+                .disabled(purchases.operation != .idle)
+                .padding(.top, Metrics.small)
+                Text(monthly ? "\(chosen.displayPrice) a month, renews automatically until cancelled. Cancel anytime in your Apple account settings. Your earned steps and journal stay free."
+                     : "\(chosen.displayPrice) once. No subscription. Your earned steps and journal stay free.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             }
         }
     }

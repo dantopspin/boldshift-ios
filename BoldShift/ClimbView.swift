@@ -51,7 +51,7 @@ struct ClimbView: View {
         .onChange(of: completionFeedback) { old, new in
             if old.path == new.path && new.count == old.count + 1 { celebration += 1 }
         }
-        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: path) }
+        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: path, completed: progress.completedCount) }
         .sheet(isPresented: $showingStep) {
             if let today = model.day(for: profile), let challenge = model.next(for: profile) {
                 // The sheet fits its content (DynamicHeightSheet pattern): no dead space
