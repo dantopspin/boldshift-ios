@@ -737,3 +737,18 @@ private func date(_ s: String) throws -> Date {
     #expect(!ProGrant(product: .monthly, expiration: past, upgraded: true, gracePeriodExpiration: future).allowsAccess(at: now))
     #expect(!ProGrant(product: .lifetime, expiration: nil, gracePeriodExpiration: future).allowsAccess(at: now))
 }
+
+@Test func curriculumIndexIsBoundedAndStable() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+        .deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    for path in Path.allCases {
+        #expect(curriculum.challenge(path: path, day: Int.min) == nil)
+        #expect(curriculum.challenge(path: path, day: 0) == nil)
+        #expect(curriculum.challenge(path: path, day: 61) == nil)
+        #expect(curriculum.challenge(path: path, day: Int.max) == nil)
+        for day in 1...60 {
+            #expect(curriculum.challenge(path: path, day: day) == curriculum.ordered(path)[day - 1])
+        }
+    }
+}

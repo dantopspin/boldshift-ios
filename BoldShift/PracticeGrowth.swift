@@ -141,7 +141,7 @@ private struct RehearsalView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: Metrics.small) {
-                PrimaryButton(title: step == .prepare ? "Try a response" : step == .respond ? "Review my response" : "Done practicing",
+                PrimaryButton(title: step == .prepare ? String(localized: "Try a response") : step == .respond ? String(localized: "Review my response") : String(localized: "Done practicing"),
                               path: path) {
                     switch step {
                     case .prepare: move(.respond)
@@ -230,10 +230,10 @@ private struct ReflectionTarget: Identifiable {
 private extension ReflectionMood {
     var title: String {
         switch self {
-        case .positive: "Positive"
-        case .calm: "Calm"
-        case .mixed: "Mixed"
-        case .difficult: "Difficult"
+        case .positive: String(localized: "Positive")
+        case .calm: String(localized: "Calm")
+        case .mixed: String(localized: "Mixed")
+        case .difficult: String(localized: "Difficult")
         }
     }
 }
@@ -257,7 +257,7 @@ struct GrowthView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     NavigationLink {
-                        JournalView(model: model, initialProfile: profile)
+                        JournalView(model: model)
                     } label: {
                         destination("Journal", detail: "Reflections and completed steps across all paths.",
                                     symbol: "book.closed")
@@ -298,10 +298,9 @@ struct GrowthView: View {
 
 private struct JournalView: View {
     let model: AppModel
-    let initialProfile: Profile
-    private var profile: Profile {
+    private var profile: Profile? {
         if case .ready(let profile) = model.launch { return profile }
-        return initialProfile
+        return nil
     }
     @State private var reflection: ReflectionTarget?
     @State private var pathFilter: Path?
@@ -322,6 +321,7 @@ private struct JournalView: View {
         Date(timeIntervalSince1970: Double(completion.dayOrdinal) * 86_400)
     }
     private var months: [Month] {
+        guard let profile else { return [] }
         let paths: [Path] = pathFilter.map { [$0] } ?? Path.allCases
         var entries: [ReflectionTarget] = []
         for path in paths {
@@ -349,9 +349,10 @@ private struct JournalView: View {
         return left == right ? lhs.id < rhs.id : left > right
     }
     var body: some View {
+        let visibleMonths = months
         List {
-            journalFilters
-            ForEach(months) { month in
+            journalFilters(isEmpty: visibleMonths.isEmpty)
+            ForEach(visibleMonths) { month in
                 Section(monthTitle(month.date)) {
                     ForEach(month.entries) { item in
                         Button { reflection = item } label: { entryRow(item) }
@@ -366,7 +367,7 @@ private struct JournalView: View {
         }
     }
 
-    private var journalFilters: some View {
+    private func journalFilters(isEmpty: Bool) -> some View {
     Section("Filters") {
         Picker("Path", selection: $pathFilter) {
             Text("All paths").tag(nil as Path?)
@@ -381,7 +382,7 @@ private struct JournalView: View {
             }
         }
         Toggle("Reflections only", isOn: $notesOnly)
-        if months.isEmpty {
+        if isEmpty {
             Text("No matching entries. Completed steps appear here, and reflections are always optional.")
                 .foregroundStyle(Palette.inkSecondary)
         }
@@ -656,9 +657,9 @@ private struct PersonalPracticeView: View {
 private extension SkillEase {
     var title: String {
         switch self {
-        case .difficult: "Difficult right now"
-        case .manageable: "Manageable"
-        case .comfortable: "Comfortable"
+        case .difficult: String(localized: "Difficult right now")
+        case .manageable: String(localized: "Manageable")
+        case .comfortable: String(localized: "Comfortable")
         }
     }
 }

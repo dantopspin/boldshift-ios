@@ -99,9 +99,9 @@ final class PurchaseManager {
                         : product.type == .nonConsumable
                 }
             }
-            if products.isEmpty { message = "Plans are currently unavailable. You can continue using free features." }
+            if products.isEmpty { message = String(localized: "Plans are currently unavailable. You can continue using free features.") }
         } catch {
-            message = "Plans could not be loaded. Please try again."
+            message = String(localized: "Plans could not be loaded. Please try again.")
         }
     }
 
@@ -113,26 +113,26 @@ final class PurchaseManager {
         do {
             let current = await verifiedGrants()
             guard !Task.isCancelled else { return }
-            if current.contains(where: { $0.allowsAccess(at: .now) }) { message = "You already have active BoldShift Pro access."; return }
+            if current.contains(where: { $0.allowsAccess(at: .now) }) { message = String(localized: "You already have active BoldShift Pro access."); return }
             switch try await product.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification,
                       transaction.productID == product.id,
                       Self.grant(transaction) != nil else {
-                    message = "The purchase could not be verified. No access has been granted."
+                    message = String(localized: "The purchase could not be verified. No access has been granted.")
                     return
                 }
                 await refresh()
                 await transaction.finish()
-                if !hasPro { message = "Access is not active yet. You can try restoring purchases." }
+                if !hasPro { message = String(localized: "Access is not active yet. You can try restoring purchases.") }
             case .pending:
-                message = "The purchase is awaiting approval. Access will update when it is confirmed."
+                message = String(localized: "The purchase is awaiting approval. Access will update when it is confirmed.")
             case .userCancelled: break
             @unknown default:
-                message = "The purchase did not complete."
+                message = String(localized: "The purchase did not complete.")
             }
         } catch {
-            message = "The purchase could not be completed. Please try again."
+            message = String(localized: "The purchase could not be completed. Please try again.")
         }
     }
 
@@ -146,7 +146,7 @@ final class PurchaseManager {
             await refresh()
             message = hasPro ? "Your access has been restored." : "No active BoldShift Pro purchase was found."
         } catch {
-            message = "Purchases could not be restored. Please try again."
+            message = String(localized: "Purchases could not be restored. Please try again.")
         }
     }
 }
@@ -207,7 +207,7 @@ struct ProView: View {
                     Text(product.displayName).typography(.cardTitle)
                     Text(product.displayPrice + (product.type == .autoRenewable ? " / month" : " one time"))
                         .typography(.title)
-                    PrimaryButton(title: "Choose " + product.displayName, path: path) {
+                    PrimaryButton(title: String(localized: "Choose ") + product.displayName, path: path) {
                         Task { await purchases.buy(product) }
                     }
                     .disabled(purchases.operation != .idle)

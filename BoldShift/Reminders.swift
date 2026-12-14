@@ -32,7 +32,7 @@ final class ReminderManager {
         let status = await authorizationStatus(center)
         guard !Task.isCancelled else { return }
         if status == UNAuthorizationStatus.denied.rawValue {
-            message = "Notifications are off. You can enable them in Settings."
+            message = String(localized: "Notifications are off. You can enable them in Settings.")
         } else { message = nil }
     }
 
@@ -52,11 +52,11 @@ final class ReminderManager {
                     }
                 }
                 guard granted else {
-                    message = "Notifications are off. You can enable them in Settings."
+                    message = String(localized: "Notifications are off. You can enable them in Settings.")
                     return
                 }
             } else if status == UNAuthorizationStatus.denied.rawValue {
-                message = "Notifications are off. You can enable them in Settings."
+                message = String(localized: "Notifications are off. You can enable them in Settings.")
                 return
             }
             let content = UNMutableNotificationContent()
@@ -75,7 +75,7 @@ final class ReminderManager {
             }
             scheduled = time
         } catch {
-            message = "The reminder could not be saved. Your previous reminder has not been intentionally removed."
+            message = String(localized: "The reminder could not be saved. Your previous reminder has not been intentionally removed.")
         }
     }
 

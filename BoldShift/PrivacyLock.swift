@@ -23,7 +23,7 @@ final class PrivacyLock {
         var reason: NSError?
         guard auth.canEvaluatePolicy(.deviceOwnerAuthentication, error: &reason) else {
             if session.resolve(token: token, success: false) {
-                error = "Set up a device passcode or biometrics in Settings to use app lock."
+                error = String(localized: "Set up a device passcode or biometrics in Settings to use app lock.")
             }
             context = nil
             return
@@ -38,7 +38,7 @@ final class PrivacyLock {
         guard session.resolve(token: token, success: accepted) else { return }
         context = nil
         UserDefaults.standard.set(session.enabled, forKey: Self.key)
-        if !accepted { error = "Authentication did not complete. You can try again." }
+        if !accepted { error = String(localized: "Authentication did not complete. You can try again.") }
     }
 
     /// Only after confirmed successful local erasure.
@@ -93,7 +93,7 @@ struct PrivacyGate: View {
             Text("BoldShift").typography(.display)
             if scenePhase == .active {
                 Text("Your progress is private.").typography(.body)
-                PrimaryButton(title: privacy.authenticating ? "Authenticating" : "Unlock", path: .social) {
+                PrimaryButton(title: privacy.authenticating ? String(localized: "Authenticating") : String(localized: "Unlock"), path: .social) {
                     Task { await privacy.authenticate(.unlock) }
                 }
                 .disabled(privacy.authenticating)

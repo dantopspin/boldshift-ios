@@ -76,7 +76,7 @@ final class AppModel {
             let snapshot = await opened.snapshot()
             launch = .ready(snapshot)
         } catch {
-            message = "Your setup could not be saved. Please try again."
+            message = String(localized: "Your setup could not be saved. Please try again.")
         }
     }
 
@@ -92,7 +92,7 @@ final class AppModel {
             launch = .ready(await opened.snapshot())
             return true
         } catch {
-            message = "The backup could not be installed. Existing progress has not been replaced."
+            message = String(localized: "The backup could not be installed. Existing progress has not been replaced.")
             return false
         }
     }
@@ -121,7 +121,7 @@ final class AppModel {
                 ? "Local data was erased. Try opening BoldShift again."
                 : nil
         } catch {
-            message = "Erasure did not finish. Some recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again."
+            message = String(localized: "Erasure did not finish. Some recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again.")
         }
     }
 
@@ -137,7 +137,7 @@ final class AppModel {
             launch = .ready(await opened.snapshot())
             return true
         } catch {
-            message = "Recovery could not complete. The original file has not been silently reset."
+            message = String(localized: "Recovery could not complete. The original file has not been silently reset.")
             return false
         }
     }
@@ -148,9 +148,7 @@ final class AppModel {
 
     func next(for profile: Profile) -> Challenge? {
         let path = profile.selectedPath
-        let index = profile.progress(for: path).completedCount
-        guard let list = curriculum?.ordered(path), list.indices.contains(index) else { return nil }
-        return list[index]
+        return curriculum?.challenge(path: path, day: profile.progress(for: path).completedCount + 1)
     }
 
     @discardableResult
@@ -167,17 +165,17 @@ final class AppModel {
             launch = .ready(await store.snapshot())
             return true
         } catch JourneyError.alreadyCompletedToday {
-            message = "You have already completed a step today."
+            message = String(localized: "You have already completed a step today.")
         } catch JourneyError.invalidCompletion {
-            message = "This attempt is no longer current. Choose a version and start again."
+            message = String(localized: "This attempt is no longer current. Choose a version and start again.")
         } catch JourneyError.locked {
-            message = "You have completed the free journey steps."
+            message = String(localized: "You have completed the free journey steps.")
         } catch JourneyError.checkInTooSoon {
-            message = "You can check in again seven days after your last check-in."
+            message = String(localized: "You can check in again seven days after your last check-in.")
         } catch JourneyError.practiceLimit {
-            message = "Your saved practice history is full. Remove an entry before adding another."
+            message = String(localized: "Your saved practice history is full. Remove an entry before adding another.")
         } catch {
-            message = "Your change could not be saved. Your previous progress is safe."
+            message = String(localized: "Your change could not be saved. Your previous progress is safe.")
         }
         return false
     }
@@ -258,9 +256,9 @@ final class AppModel {
             launch = .ready(await store.snapshot())
             return true
         } catch JourneyError.reflectionTooLong {
-            message = "This reflection is too long. Shorten it and try again."
+            message = String(localized: "This reflection is too long. Shorten it and try again.")
         } catch {
-            message = "Your reflection could not be saved. Your previous progress is safe."
+            message = String(localized: "Your reflection could not be saved. Your previous progress is safe.")
         }
         return false
     }
@@ -291,7 +289,7 @@ final class AppModel {
             launch = .ready(await store.snapshot())
             return true
         } catch {
-            message = "This backup could not be restored. Your previous progress is safe."
+            message = String(localized: "This backup could not be restored. Your previous progress is safe.")
             return false
         }
     }

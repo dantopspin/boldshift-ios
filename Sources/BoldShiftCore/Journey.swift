@@ -56,8 +56,20 @@ public struct Curriculum: Decodable, Sendable {
     public func contains(_ challenge: Challenge) -> Bool {
         ordered(challenge.path).contains(challenge)
     }
+    private enum CodingKeys: String, CodingKey { case challenges, pathWeekNames }
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decoded = try container.decode([String: [Challenge]].self, forKey: .challenges)
+        challenges = decoded.mapValues { $0.sorted { $0.day < $1.day } }
+        pathWeekNames = try container.decodeIfPresent([String: [String: String]].self, forKey: .pathWeekNames)
+    }
     public func ordered(_ path: Path) -> [Challenge] {
-        (challenges[path.rawValue] ?? []).sorted { $0.day < $1.day }
+        challenges[path.rawValue] ?? []
+    }
+    public func challenge(path: Path, day: Int) -> Challenge? {
+        let items = ordered(path)
+        guard day > 0, day <= items.count else { return nil }
+        return items[day - 1]
     }
     /// Validate historical identity, not current award values or difficulty copy:
     /// content can be revised without rewriting a user's earned history.

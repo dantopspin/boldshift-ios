@@ -1,0 +1,786 @@
+{
+  "locale": "en",
+  "bonusChallenges": [
+    {
+      "id": "bc_1",
+      "title": "Offer a kind word",
+      "description": "Give a brief, appropriate compliment to someone familiar if you mean it.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_2",
+      "title": "Choose your communication method",
+      "description": "Make a short request using the method that works for you.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_3",
+      "title": "A welcome conversation",
+      "description": "Greet someone receptive in a suitable shared setting.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_4",
+      "title": "Ask a practical question",
+      "description": "Ask an available person for directions or a recommendation.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_5",
+      "title": "Recommend something",
+      "description": "Share a recommendation with someone who is interested.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_6",
+      "title": "Reconnect respectfully",
+      "description": "Send a low-pressure greeting to someone you know, if appropriate.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_7",
+      "title": "Express thanks",
+      "description": "Thank someone for a specific helpful action.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_8",
+      "title": "Share light humor",
+      "description": "Share a suitable lighthearted observation with a willing listener.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_9",
+      "title": "Introduce yourself",
+      "description": "Introduce yourself in an appropriate setting when invited or welcomed.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_10",
+      "title": "Offer assistance",
+      "description": "Ask whether someone wants help and respect their answer.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_11",
+      "title": "Join a welcome discussion",
+      "description": "Contribute one thought to an open group conversation.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_12",
+      "title": "Write a thoughtful message",
+      "description": "Draft a friendly message; sending is optional.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_13",
+      "title": "Choose a gathering",
+      "description": "Consider an accessible, suitable gathering and attend only if you want.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_14",
+      "title": "Appreciate a familiar person",
+      "description": "Offer a sincere, appropriate compliment to someone you know.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_15",
+      "title": "Ask about a day",
+      "description": "Ask a receptive person about their day and listen.",
+      "category": "social",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_16",
+      "title": "Find a comfortable position",
+      "description": "Choose a posture or position that supports your communication.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_17",
+      "title": "A useful reminder",
+      "description": "Write one realistic reminder you would like to remember.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_18",
+      "title": "Plan a small exchange",
+      "description": "Imagine an ordinary conversation and one possible opening.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_19",
+      "title": "Choose a manageable action",
+      "description": "Select a safe low-stakes practice, or rehearse privately.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_20",
+      "title": "Notice your limits",
+      "description": "Consider one activity and decide whether it suits you today.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_21",
+      "title": "Take a comfortable pause",
+      "description": "Pause briefly in a comfortable setting. Breathe normally.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_22",
+      "title": "Consider another interpretation",
+      "description": "Write another plausible explanation for a minor misunderstanding.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_23",
+      "title": "Choose a practice goal",
+      "description": "Choose one manageable skill to practice.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_24",
+      "title": "Reflect on a reminder",
+      "description": "Read a BoldShift reminder and decide if it is useful.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_25",
+      "title": "Quiet reflection",
+      "description": "Take a brief optional quiet moment in a comfortable setting.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_26",
+      "title": "Notice a strength",
+      "description": "Identify one ability or support that helps you communicate.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_27",
+      "title": "Rehearse an ordinary scenario",
+      "description": "Imagine a low-stakes conversation and a way to pause.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_28",
+      "title": "Learn from a minor mistake",
+      "description": "Reflect on a harmless mistake without requiring self-criticism.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_29",
+      "title": "Recognize your needs",
+      "description": "Write one need or preference that matters to you.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_30",
+      "title": "Consider a belief",
+      "description": "Consider whether a thought about your skills has exceptions.",
+      "category": "mindset",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_31",
+      "title": "A comfortable greeting",
+      "description": "Greet a receptive person using your usual communication method.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_32",
+      "title": "Choose comfortable attention",
+      "description": "Listen in a way that works for you; eye contact is optional.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_33",
+      "title": "Communicate clearly",
+      "description": "Try a phrase at a comfortable volume or in writing.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_34",
+      "title": "Choose useful supports",
+      "description": "Use a position, note or communication aid that suits you.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_35",
+      "title": "Initiate one greeting",
+      "description": "Offer a greeting in a suitable setting if you wish.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_36",
+      "title": "Choose where to focus",
+      "description": "Put aside a nonessential distraction briefly if safe and useful.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_37",
+      "title": "Move comfortably",
+      "description": "Choose an accessible familiar route and move at your pace.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_38",
+      "title": "Use a communication cue",
+      "description": "Try an optional gesture or verbal signpost.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_39",
+      "title": "Private rehearsal",
+      "description": "Practice one sentence silently, aloud or in writing.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_40",
+      "title": "Allow a pause",
+      "description": "Use a natural pause rather than forcing a response.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_41",
+      "title": "Make a small request",
+      "description": "State a reasonable request and respect a refusal.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_42",
+      "title": "Offer a small courtesy",
+      "description": "Offer an appropriate courtesy without expecting a response.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_43",
+      "title": "A friendly acknowledgment",
+      "description": "Acknowledge a receptive person with a comfortable greeting or gesture.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_44",
+      "title": "Choose comfortable clothing",
+      "description": "Choose clothing suitable for your needs and circumstances.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_45",
+      "title": "Try a small change",
+      "description": "If convenient, try a safe, accessible variation of a familiar activity.",
+      "category": "action",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_46",
+      "title": "Notice a useful moment",
+      "description": "Write one practice moment you found useful.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_47",
+      "title": "Identify helpful conditions",
+      "description": "Consider which settings or supports make communication easier.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_48",
+      "title": "Review your own progress",
+      "description": "Notice one thing you have practiced, without requiring improvement.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_49",
+      "title": "Plan one optional action",
+      "description": "Choose a small practice for another day.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_50",
+      "title": "Consider appreciation",
+      "description": "Think of a person or resource you appreciate, if you wish.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_51",
+      "title": "Reflect on a small setback",
+      "description": "Consider one minor difficulty and a possible next step.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_52",
+      "title": "Review one exchange",
+      "description": "Reflect briefly on an ordinary interaction, then move on.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_53",
+      "title": "Notice what worked",
+      "description": "Name one detail that worked adequately in an interaction.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_54",
+      "title": "Choose one adjustment",
+      "description": "Plan one small change to try if useful.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_55",
+      "title": "Notice your experience",
+      "description": "Describe how a recent practice felt in your own words, without rating yourself.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_56",
+      "title": "Identify a useful example",
+      "description": "Think of a communication approach you appreciate.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_57",
+      "title": "Consider available support",
+      "description": "Identify a trusted person or resource you might ask for help.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_58",
+      "title": "Review a useful exchange",
+      "description": "Notice one communication strategy that helped in a low-stakes situation.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_59",
+      "title": "Record a milestone",
+      "description": "Note one completed exercise or meaningful observation.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    },
+    {
+      "id": "bc_60",
+      "title": "Plan at your pace",
+      "description": "Choose one optional practice for the coming week.",
+      "category": "reflection",
+      "alternative": "Rehearse or reflect privately instead. You can also skip this optional activity."
+    }
+  ],
+  "reminders": [
+    {
+      "text": "A small practice is enough for today."
+    },
+    {
+      "text": "You can change your mind about an exercise."
+    },
+    {
+      "text": "Your pace belongs to you."
+    },
+    {
+      "text": "You do not have to share private experiences."
+    },
+    {
+      "text": "A pause can be useful."
+    },
+    {
+      "text": "There is no deadline for this journey."
+    },
+    {
+      "text": "You can practice with the supports you need."
+    },
+    {
+      "text": "Some days are better for rest."
+    },
+    {
+      "text": "You can return without losing your progress."
+    },
+    {
+      "text": "A written rehearsal is practice too."
+    },
+    {
+      "text": "Choose a situation that fits your circumstances."
+    },
+    {
+      "text": "You are allowed to ask for clarification."
+    },
+    {
+      "text": "One completed step is worth noticing."
+    },
+    {
+      "text": "You can repeat an exercise you found useful."
+    },
+    {
+      "text": "Practice does not require a perfect result."
+    },
+    {
+      "text": "Quiet communication counts.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "A greeting does not require a long conversation.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "Listen in a way that works for you.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "Respect another person's wish for privacy.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "A neutral reply can have many meanings.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "A familiar person is a valid practice partner.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "You can choose how much to share.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "Different tastes can coexist.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "A brief exchange can be enough.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "A thoughtful question can invite conversation.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "You can close a conversation politely.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "You need not seek out strangers.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "A request may be declined.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "A kind word needs no return.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "Your communication style is welcome here.",
+      "paths": [
+        "introvert"
+      ]
+    },
+    {
+      "text": "Notes are a useful support.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "A clear point can be short.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "Pauses are part of communication.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "You can ask for time to think.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "You can acknowledge uncertainty.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "A written outline can help.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "Recording is optional.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "Choose a willing listener.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "A useful example can clarify an idea.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "Correcting an error is part of explaining.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "Use the pace that fits you.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "You may stop or restart.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "Practice can be private.",
+      "paths": [
+        "speaking"
+      ]
+    },
+    {
+      "text": "A request is not a demand.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "You can ask for more time.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "Safety comes before practice.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "Shared decisions can require discussion.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "Respect a clear refusal.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "You can explain a limit with kindness.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "You can reconsider a preference.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "Leaving an unsafe situation is an option.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "A disagreement need not continue.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "You may ask for help.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "Context matters when setting limits.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "A compromise can be a choice.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "Clear feedback can be considerate.",
+      "paths": [
+        "assertiveness"
+      ]
+    },
+    {
+      "text": "You can choose what to disclose.",
+      "paths": [
+        "assertiveness"
+      ]
+    }
+  ],
+  "practiceNotes": {
+    "1": "Choose a manageable action and notice what works.",
+    "2": "A short, voluntary rehearsal lets you try a communication choice.",
+    "3": "Consider the setting and other people's willingness before practicing.",
+    "4": "You can use supports, take time or choose a private version.",
+    "5": "Reflect on one useful detail rather than judging the whole experience.",
+    "6": "Practice a specific skill without requiring a particular outcome.",
+    "7": "Choose a manageable action and notice what works.",
+    "8": "A short, voluntary rehearsal lets you try a communication choice.",
+    "9": "Consider the setting and other people's willingness before practicing.",
+    "10": "You can use supports, take time or choose a private version.",
+    "11": "Reflect on one useful detail rather than judging the whole experience.",
+    "12": "Practice a specific skill without requiring a particular outcome.",
+    "13": "Choose a manageable action and notice what works.",
+    "14": "A short, voluntary rehearsal lets you try a communication choice.",
+    "15": "Consider the setting and other people's willingness before practicing.",
+    "16": "You can use supports, take time or choose a private version.",
+    "17": "Reflect on one useful detail rather than judging the whole experience.",
+    "18": "Practice a specific skill without requiring a particular outcome.",
+    "19": "Choose a manageable action and notice what works.",
+    "20": "A short, voluntary rehearsal lets you try a communication choice.",
+    "21": "Consider the setting and other people's willingness before practicing.",
+    "22": "You can use supports, take time or choose a private version.",
+    "23": "Reflect on one useful detail rather than judging the whole experience.",
+    "24": "Practice a specific skill without requiring a particular outcome.",
+    "25": "Choose a manageable action and notice what works.",
+    "26": "A short, voluntary rehearsal lets you try a communication choice.",
+    "27": "Consider the setting and other people's willingness before practicing.",
+    "28": "You can use supports, take time or choose a private version.",
+    "29": "Reflect on one useful detail rather than judging the whole experience.",
+    "30": "Practice a specific skill without requiring a particular outcome.",
+    "31": "Choose a manageable action and notice what works.",
+    "32": "A short, voluntary rehearsal lets you try a communication choice.",
+    "33": "Consider the setting and other people's willingness before practicing.",
+    "34": "You can use supports, take time or choose a private version.",
+    "35": "Reflect on one useful detail rather than judging the whole experience.",
+    "36": "Practice a specific skill without requiring a particular outcome.",
+    "37": "Choose a manageable action and notice what works.",
+    "38": "A short, voluntary rehearsal lets you try a communication choice.",
+    "39": "Consider the setting and other people's willingness before practicing.",
+    "40": "You can use supports, take time or choose a private version.",
+    "41": "Reflect on one useful detail rather than judging the whole experience.",
+    "42": "Practice a specific skill without requiring a particular outcome.",
+    "43": "Choose a manageable action and notice what works.",
+    "44": "A short, voluntary rehearsal lets you try a communication choice.",
+    "45": "Consider the setting and other people's willingness before practicing.",
+    "46": "You can use supports, take time or choose a private version.",
+    "47": "Reflect on one useful detail rather than judging the whole experience.",
+    "48": "Practice a specific skill without requiring a particular outcome.",
+    "49": "Choose a manageable action and notice what works.",
+    "50": "A short, voluntary rehearsal lets you try a communication choice.",
+    "51": "Consider the setting and other people's willingness before practicing.",
+    "52": "You can use supports, take time or choose a private version.",
+    "53": "Reflect on one useful detail rather than judging the whole experience.",
+    "54": "Practice a specific skill without requiring a particular outcome.",
+    "55": "Choose a manageable action and notice what works.",
+    "56": "A short, voluntary rehearsal lets you try a communication choice.",
+    "57": "Consider the setting and other people's willingness before practicing.",
+    "58": "You can use supports, take time or choose a private version.",
+    "59": "Reflect on one useful detail rather than judging the whole experience.",
+    "60": "Practice a specific skill without requiring a particular outcome."
+  }
+}

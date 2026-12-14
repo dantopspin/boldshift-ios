@@ -68,7 +68,7 @@ struct ClimbView: View {
             if model.purchases.checked {
                 Text("Your free steps are complete.").typography(.title)
                 Text("You can keep practicing and review your progress.")
-                PrimaryButton(title: "Explore Pro", path: profile.selectedPath) { showingPro = true }
+                PrimaryButton(title: String(localized: "Explore Pro"), path: profile.selectedPath) { showingPro = true }
             } else {
                 ProgressView("Checking access")
             }
@@ -147,7 +147,7 @@ private struct ChallengeCard: View {
                 Text(challenge.text(for: active.variant) ?? challenge.description).typography(.body)
                 Text("Only practice in a safe, appropriate setting. Stop whenever you need to.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                PrimaryButton(title: "I did it", path: challenge.path) {
+                PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
                     Task { await model.complete(challenge) }
                 }
                 Button("Choose a different version or stop") {
@@ -170,7 +170,7 @@ private struct ChallengeCard: View {
                          : "Your chosen version. You can change it before starting.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
-                PrimaryButton(title: "Start this step", path: challenge.path) {
+                PrimaryButton(title: String(localized: "Start this step"), path: challenge.path) {
                     let variant = selection
                     Task { await model.begin(challenge, variant: variant) }
                 }
@@ -434,7 +434,7 @@ private struct JourneyMap: View {
     private func stepRow(_ step: Int) -> some View {
         let done = step <= progress.completedCount
         let current = step == progress.completedCount + 1
-        let title = model.curriculum?.ordered(profile.selectedPath).first(where: { $0.day == step })?.title ?? "Step \(step)"
+        let title = model.curriculum?.challenge(path: profile.selectedPath, day: step)?.title ?? "Step \(step)"
         return HStack(alignment: .top, spacing: Metrics.medium) {
             Image(systemName: done ? "checkmark.circle.fill" : current ? "circle.inset.filled" : "circle")
                 .foregroundStyle(done ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)

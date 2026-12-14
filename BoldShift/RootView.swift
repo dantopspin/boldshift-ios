@@ -4,47 +4,47 @@ import UniformTypeIdentifiers
 extension Path {
     var summary: String {
         switch self {
-        case .social: "Practice everyday conversations and connecting with other people."
-        case .speaking: "Practice expressing ideas clearly in your own communication style."
-        case .assertiveness: "Practice respectful requests, preferences and boundaries."
+        case .social: String(localized: "Practice everyday conversations and connecting with other people.")
+        case .speaking: String(localized: "Practice expressing ideas clearly in your own communication style.")
+        case .assertiveness: String(localized: "Practice respectful requests, preferences and boundaries.")
         }
     }
 
     var title: String {
         switch self {
-        case .social: "Social confidence"
-        case .speaking: "Public speaking"
-        case .assertiveness: "Assertiveness"
+        case .social: String(localized: "Social confidence")
+        case .speaking: String(localized: "Public speaking")
+        case .assertiveness: String(localized: "Assertiveness")
         }
     }
 }
 extension PracticeSituation {
     var title: String {
         switch self {
-        case .conversation: "Starting a conversation"
-        case .group: "Speaking in a group"
-        case .call: "Making a phone call"
-        case .presentation: "Giving a presentation"
-        case .boundary: "Setting a boundary"
-        case .interview: "Preparing for an interview"
+        case .conversation: String(localized: "Starting a conversation")
+        case .group: String(localized: "Speaking in a group")
+        case .call: String(localized: "Making a phone call")
+        case .presentation: String(localized: "Giving a presentation")
+        case .boundary: String(localized: "Setting a boundary")
+        case .interview: String(localized: "Preparing for an interview")
         }
     }
 }
 extension StartingPreference {
     var title: String {
         switch self {
-        case .gentle: "Tiny and gentle"
-        case .standard: "Small but real"
-        case .stretch: "A little stretch"
+        case .gentle: String(localized: "Tiny and gentle")
+        case .standard: String(localized: "Small but real")
+        case .stretch: String(localized: "A little stretch")
         }
     }
 }
 extension Variant {
     var title: String {
         switch self {
-        case .standard: "Standard"
-        case .gentle: "Gentle"
-        case .alternative: "Alternative"
+        case .standard: String(localized: "Standard")
+        case .gentle: String(localized: "Gentle")
+        case .alternative: String(localized: "Alternative")
         }
     }
 }
@@ -81,9 +81,11 @@ struct OnboardingView: View {
     let model: AppModel
     @State private var step: SetupStep = .welcome
     @State private var importingBackup = false
-    @State private var setupBackup: Data?
-    @State private var confirmBackup = false
-    @State private var backupCount = 0
+    private struct BackupCandidate {
+        let data: Data
+        let completed: Int
+    }
+    @State private var setupBackup: BackupCandidate?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var questionFocused: Bool
     @State private var path: Path = .social
@@ -128,28 +130,26 @@ struct OnboardingView: View {
             do {
                 let data = try ProgressStore.readBackup(at: url)
                 let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                backupCount = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                setupBackup = data
-                confirmBackup = true
+                let count = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+                setupBackup = BackupCandidate(data: data, completed: count)
             } catch {
-                model.message = "This file is not a valid supported BoldShift backup."
+                model.message = String(localized: "This file is not a valid supported BoldShift backup.")
             }
         }
-        .confirmationDialog("Restore your backup?", isPresented: $confirmBackup, titleVisibility: .visible) {
+        .confirmationDialog("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), titleVisibility: .visible, presenting: setupBackup) { candidate in
             Button("Restore progress") {
-                guard let data = setupBackup else { return }
                 setupBackup = nil
-                Task { _ = await model.importOnboardingBackup(data) }
+                Task { _ = await model.importOnboardingBackup(candidate.data) }
             }
             Button("Cancel", role: .cancel) { setupBackup = nil }
-        } message: {
-            Text("This backup contains \(backupCount) completed steps. Restore it instead of starting a new climb.")
+        } message: { candidate in
+            Text("This backup contains \(candidate.completed) completed steps. Restore it instead of starting a new climb.")
         }
     }
 
     private var footer: some View {
         VStack(spacing: Metrics.small) {
-            PrimaryButton(title: step == .welcome ? "Get started" : step == .difficulty ? "Start my climb" : "Continue",
+            PrimaryButton(title: step == .welcome ? String(localized: "Get started") : step == .difficulty ? String(localized: "Start my climb") : String(localized: "Continue"),
                           path: path, action: advance)
             if step == .welcome {
                 Button("Restore a backup") { importingBackup = true }
@@ -507,7 +507,7 @@ private struct RecoveryView: View {
                 candidate = data
                 confirm = true
             } catch {
-                model.message = "This is not a valid supported BoldShift backup."
+                model.message = String(localized: "This is not a valid supported BoldShift backup.")
             }
         }
         .confirmationDialog("Recover from this backup?", isPresented: $confirm, titleVisibility: .visible) {
@@ -584,7 +584,7 @@ private struct RecoveryCopiesView: View {
                         try await model.removeRetainedRecoveryFile(id: id)
                         await refresh()
                     } catch {
-                        model.message = "Could not delete the recovery copy."
+                        model.message = String(localized: "Could not delete the recovery copy.")
                     }
                 }
             }
