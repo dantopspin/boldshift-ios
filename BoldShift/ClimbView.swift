@@ -73,6 +73,8 @@ struct ClimbView: View {
         }
     }
 
+    private var stepTitles: [String] { model.curriculum?.ordered(path).map(\.title) ?? [] }
+
     private var campNames: [String] {
         (1...8).map { model.curriculum?.campName(path: path, number: $0) ?? "" }
     }
@@ -80,15 +82,9 @@ struct ClimbView: View {
     private func screen(today: Int?) -> some View {
         ZStack(alignment: .top) {
             Palette.skyTop.ignoresSafeArea()
-            VStack(spacing: 0) {
-                Spacer(minLength: 0)
-                // Keep the artwork's own proportions; it sits between the
-                // title and the bottom card so the summit and Pip stay visible.
-                JourneyCamera(progress: progress, path: path, today: today, overview: mode == .map, campNames: campNames,
-                              celebration: celebration)
-                    .aspectRatio(mode == .map ? Metrics.mapAspect : Metrics.trailAspect, contentMode: .fit)
-            }
-            .padding(.top, Metrics.sceneTop)
+            // Full-bleed trail behind the title and the bars, as in the mockup.
+            JourneyCamera(progress: progress, path: path, today: today, overview: mode == .map, campNames: campNames,
+                          stepTitles: stepTitles, celebration: celebration)
             ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle) { viewToggle }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.top, Metrics.small)
@@ -173,7 +169,7 @@ struct ClimbView: View {
                 let active = progress.attempt.flatMap { $0.challengeID == challenge.id && $0.dayOrdinal == today ? $0 : nil }
                 BarCard {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(active == nil ? "Step \(challenge.day) · Today" : "Step \(challenge.day) · \(active!.variant.title) version")
+                        Text(active == nil ? stepEyebrow(challenge.day) : String(localized: "Step \(challenge.day) · \(active!.variant.title) version"))
                             .typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
                         Text(challenge.title).typography(.cardTitle).lineLimit(1).minimumScaleFactor(0.85)
                         Button(active == nil ? (challenge.supports(.gentle) ? "Gentle version available" : "See details") : "Change or stop") {
@@ -204,6 +200,15 @@ struct ClimbView: View {
             ? "Noted. If the next one feels easy too, we'll suggest the full version."
             : "Noted. You're ready for the full version."
         }
+    }
+
+    /// "Step 2 · Camp 1 in 5", as on the mockup's bottom bar.
+    private func stepEyebrow(_ step: Int) -> String {
+        let camp = (step - 1) / 7 + 1
+        guard camp <= 8 else { return String(localized: "Step \(step) · Final stretch") }
+        let away = camp * 7 - step
+        return away == 0 ? String(localized: "Step \(step) · Camp \(camp) today")
+            : String(localized: "Step \(step) · Camp \(camp) in \(away)")
     }
 
     private var completionCard: some View {
@@ -286,6 +291,11 @@ private struct BarButton: View {
                 .padding(.horizontal, 20)
                 .frame(minHeight: 48)
                 .background(Palette.action(for: path), in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+                .background(alignment: .bottom) {
+                    RoundedRectangle(cornerRadius: Metrics.buttonRadius)
+                        .fill(Palette.actionDeep(for: path)).offset(y: Metrics.buttonLip)
+                }
+                .padding(.bottom, Metrics.buttonLip)
         }
         .buttonStyle(PressableButtonStyle())
     }
@@ -427,15 +437,22 @@ private struct JourneyCamera: View {
     let today: Int?
     let overview: Bool
     var campNames: [String] = []
+    var stepTitles: [String] = []
     var celebration = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            TrailScene(progress: progress, path: path, celebration: celebration)
+            TrailScene(progress: progress, path: path, celebration: celebration,
+                       doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
+                       stepTitles: stepTitles, pipLine: pipMessage)
+                .ignoresSafeArea()
                 .scaleEffect(overview && !reduceMotion ? Metrics.cameraFarScale : 1)
                 .opacity(overview ? 0 : 1)
             CampOverview(progress: progress, path: path, names: campNames)
+                .aspectRatio(Metrics.mapAspect, contentMode: .fit)
+                .frame(maxHeight: .infinity, alignment: .bottom)
+                .padding(.top, Metrics.sceneTop)
                 .scaleEffect(!overview && !reduceMotion ? Metrics.cameraNearScale : 1)
                 .opacity(overview ? 1 : 0)
         }
@@ -549,129 +566,284 @@ private struct CampOverview: View {
     }
 }
 
-/// Static Canvas artwork and a single moving mascot.
-private struct TrailScene: View {
+/// The trail as the final Climb mockup draws it (mockup 1), on its 390 × 844 design
+/// canvas, scaled to the width and anchored to the bottom, so today's platform keeps
+/// its place above the bottom bar on every iPhone. Taller screens get more sky.
+struct TrailScene: View {
     let progress: PathProgress
     let path: Path
+    var showsPip = true
     var celebration = 0
+    /// Today's step is already done: the front platform shows it finished.
+    var doneToday = false
+    /// Step titles in order, for the "Next" chip.
+    var stepTitles: [String] = []
+    /// Pip's line beside it, for example "Ready when you are."
+    var pipLine: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var frontDone: Bool { doneToday || progress.reachedSummit }
+    /// The step on the front platform: today's, or the one just finished.
+    private var front: Int { frontDone ? max(progress.completedCount, 1) : min(progress.completedCount + 1, 60) }
+    /// The next camp after the front platform (camp k is step 7k), nil past camp 8.
+    private var nextCamp: Int? { front / 7 + 1 <= 8 ? front / 7 + 1 : nil }
+    private enum Slot { case near, middle, far }
+    private var campSlot: Slot? {
+        guard let camp = nextCamp else { return nil }
+        switch camp * 7 - front {
+        case 1: return .near
+        case 2: return .middle
+        default: return .far
+        }
+    }
+
     var body: some View {
-        Canvas { context, size in
-            drawScene(context, size: size)
-        }
-        .overlay {
-            GeometryReader { geometry in
-                pip(in: geometry.size)
+        GeometryReader { geometry in
+            let s = geometry.size.width / 390
+            let oy = geometry.size.height - 844 * s
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in draw(context, size: size, s: s, oy: oy) }
+                if !frontDone, let camp = nextCamp, let slot = campSlot {
+                    let anchor: (CGFloat, CGFloat) = switch slot {
+                    case .near: (196, 488)
+                    case .middle: (176, 418)
+                    case .far: (198, 356)
+                    }
+                    Text("Camp \(camp) · Step \(camp * 7)")
+                        .typography(.caption)
+                        .foregroundStyle(Palette.goldText)
+                        .padding(.horizontal, Metrics.small).padding(.vertical, Metrics.tight)
+                        .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                        .dynamicTypeSize(.large)
+                        .offset(x: anchor.0 * s, y: oy + anchor.1 * s)
+                }
+                if !frontDone, front < 60, stepTitles.indices.contains(front) {
+                    let nextTitle = stepTitles[front]
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(frontDone ? "Tomorrow · Step \(front + 1)" : "Next · Step \(front + 1)")
+                            .typography(.caption).textCase(.uppercase)
+                            .foregroundStyle(Palette.inkSecondary)
+                        Text(nextTitle).typography(.caption).foregroundStyle(Palette.ink).lineLimit(1)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .frame(maxWidth: 134 * s, alignment: .leading)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                    .shadow(color: Palette.ink.opacity(0.08), radius: 6, y: 4)
+                    .dynamicTypeSize(.large)
+                    .offset(x: 18 * s, y: oy + 474 * s)
+                }
+                if showsPip {
+                    // Once today's step is done, Pip hops forward to the next stop, above the
+                    // completion card (mockup 3), and stays a little smaller with the distance.
+                    let ahead = frontDone && front < 60
+                    let k = (ahead ? 1.1 : 1.5) * CGFloat(progress.pipScale)
+                    let stand: (CGFloat, CGFloat) = ahead ? (162, 498) : (220, 598)
+                    PipView(size: 68 * k * s)
+                        .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
+                            pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
+                                .offset(y: hop.lift * 40 * k * s)
+                        } keyframes: { _ in
+                            KeyframeTrack(\.lift) {
+                                SpringKeyframe(0, duration: 0.12)
+                                SpringKeyframe(-0.55, duration: 0.28)
+                                SpringKeyframe(0, duration: 0.26)
+                            }
+                            KeyframeTrack(\.stretch) {
+                                SpringKeyframe(1.12, duration: 0.12)
+                                SpringKeyframe(0.94, duration: 0.28)
+                                SpringKeyframe(1.08, duration: 0.10)
+                                SpringKeyframe(1, duration: 0.20)
+                            }
+                        }
+                        .background { SparkBurst(trigger: reduceMotion ? 0 : celebration, size: 120 * s) }
+                        .position(x: stand.0 * s, y: oy + (stand.1 - 24 * k) * s)
+                        .animation(reduceMotion ? nil : Motion.celebrate, value: ahead)
+                        .allowsHitTesting(false)
+                    if let pipLine, !frontDone {
+                        Text(pipLine)
+                            .typography(.caption)
+                            .foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 11).padding(.vertical, 9)
+                            .frame(width: 100 * s, alignment: .leading)
+                            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                            .overlay(alignment: .topLeading) {
+                                Rectangle().fill(Palette.card).frame(width: 12, height: 12)
+                                    .rotationEffect(.degrees(45)).offset(x: -5, y: 22)
+                            }
+                            .shadow(color: Palette.ink.opacity(0.10), radius: 9, y: 6)
+                            .dynamicTypeSize(.large)
+                            .offset(x: 280 * s, y: oy + 486 * s)
+                            .accessibilityHidden(true)
+                    }
+                }
             }
         }
     }
 
-    private func pip(in size: CGSize) -> some View {
-        let steps = progress.trailSteps
-        let next = min(progress.completedCount + 1, 60)
-        let index = steps.firstIndex(of: next) ?? 0
-        let depth = CGFloat(index) / CGFloat(max(steps.count - 1, 1))
-        let x = size.width * (0.50 + 0.13 * sin(depth * .pi * 1.4))
-        let markerY = size.height * (0.90 - 0.70 * depth)
-        let glyphSize = size.width * 0.12 * CGFloat(progress.pipScale)
-        return BrandGlyph(kind: .spark, size: glyphSize)
-            .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
-                pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
-                    .offset(y: hop.lift * glyphSize)
-            } keyframes: { _ in
-                KeyframeTrack(\.lift) {
-                    SpringKeyframe(0, duration: 0.12)
-                    SpringKeyframe(-0.55, duration: 0.28)
-                    SpringKeyframe(0, duration: 0.26)
-                }
-                KeyframeTrack(\.stretch) {
-                    SpringKeyframe(1.12, duration: 0.12)
-                    SpringKeyframe(0.94, duration: 0.28)
-                    SpringKeyframe(1.08, duration: 0.10)
-                    SpringKeyframe(1, duration: 0.20)
-                }
-            }
-            .background { SparkBurst(trigger: reduceMotion ? 0 : celebration, size: glyphSize * 2.6) }
-            .position(x: x, y: max(glyphSize / 2, markerY - glyphSize * 0.48))
-            .animation(reduceMotion ? nil : Motion.celebrate, value: progress.completedCount)
-            .allowsHitTesting(false)
-    }
+    // MARK: Drawing
 
-    private func drawScene(_ context: GraphicsContext, size: CGSize) {
-        let w = size.width, h = size.height
-        let bounds = CGRect(origin: .zero, size: size)
-        context.fill(SwiftUI.Path(bounds), with: .linearGradient(
-            Gradient(colors: [Palette.skyTop, Palette.skyBottom]), startPoint: .zero,
-            endPoint: CGPoint(x: 0, y: h)))
-        let sunRadius = w * 0.075
-        context.fill(SwiftUI.Path(ellipseIn: CGRect(x: w * 0.80 - sunRadius, y: h * 0.16 - sunRadius,
-                                                   width: sunRadius * 2, height: sunRadius * 2)), with: .color(Palette.sun))
-        func ridge(_ coordinates: [(CGFloat, CGFloat)], color: Color) {
+    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat) {
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: oy + y * s) }
+        func svg(_ d: String, dy: CGFloat = 0) -> SwiftUI.Path {
             var shape = SwiftUI.Path()
-            shape.move(to: CGPoint(x: 0, y: h))
-            for (x, y) in coordinates { shape.addLine(to: CGPoint(x: w * x, y: h * y)) }
-            shape.addLine(to: CGPoint(x: w, y: h))
-            shape.closeSubpath()
-            context.fill(shape, with: .color(color))
+            var numbers: [CGFloat] = []
+            var command: Character = "M"
+            var token = ""
+            func flush() { if let v = Double(token) { numbers.append(CGFloat(v)) }; token = "" }
+            func apply() {
+                switch command {
+                case "M": if numbers.count >= 2 { shape.move(to: pt(numbers[0], numbers[1] + dy)) }
+                case "L": if numbers.count >= 2 { shape.addLine(to: pt(numbers[0], numbers[1] + dy)) }
+                case "C":
+                    var i = 0
+                    while i + 5 < numbers.count {
+                        shape.addCurve(to: pt(numbers[i + 4], numbers[i + 5] + dy),
+                                       control1: pt(numbers[i], numbers[i + 1] + dy),
+                                       control2: pt(numbers[i + 2], numbers[i + 3] + dy))
+                        i += 6
+                    }
+                case "Z", "z": shape.closeSubpath()
+                default: break
+                }
+                numbers = []
+            }
+            for character in d {
+                if "MLCZz".contains(character) { flush(); apply(); command = character }
+                else if character == " " || character == "," { flush() }
+                else if character == "-" && !token.isEmpty { flush(); token = "-" }
+                else { token.append(character) }
+            }
+            flush(); apply()
+            return shape
         }
-        ridge([(0,0.48),(0.22,0.24),(0.39,0.47),(0.62,0.12),(0.83,0.46),(1,0.33)], color: Palette.ridgeFar)
-        ridge([(0,0.64),(0.18,0.40),(0.39,0.65),(0.69,0.38),(1,0.62)], color: Palette.ridgeNear)
-        ridge([(0,0.77),(0.23,0.56),(0.52,0.72),(0.81,0.55),(1,0.70)], color: Palette.slope)
+        func ellipse(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> SwiftUI.Path {
+            SwiftUI.Path(ellipseIn: CGRect(x: (x - rx) * s, y: oy + (y - ry) * s, width: rx * 2 * s, height: ry * 2 * s))
+        }
+        func rect(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> SwiftUI.Path {
+            SwiftUI.Path(CGRect(x: x * s, y: oy + y * s, width: w * s, height: h * s))
+        }
+        func vertical(_ y0: CGFloat, _ y1: CGFloat, _ stops: [Gradient.Stop]) -> GraphicsContext.Shading {
+            .linearGradient(Gradient(stops: stops), startPoint: pt(0, y0), endPoint: pt(0, y1))
+        }
+        let full = SwiftUI.Path(CGRect(origin: .zero, size: size))
+        let white = Palette.card
 
-        // Perspective road: wider near the viewer, narrowing towards the summit.
-        func center(_ depth: CGFloat) -> CGFloat {
-            w * (0.50 + 0.13 * sin(depth * .pi * 1.4))
+        // Sky, sun and three ridges with haze between them.
+        context.fill(full, with: .linearGradient(Gradient(colors: [Palette.skyTop, Palette.skyBottom]),
+                                                 startPoint: .zero, endPoint: pt(0, 844)))
+        context.fill(ellipse(292, 200, 90, 90), with: .radialGradient(
+            Gradient(stops: [.init(color: Palette.sun, location: 0), .init(color: Palette.sun.opacity(0.7), location: 0.45),
+                             .init(color: Palette.sun.opacity(0), location: 1)]),
+            center: pt(292, 200), startRadius: 0, endRadius: 90 * s))
+        context.fill(svg("M-20 300 L40 262 L80 278 L130 240 L170 256 L210 226 L262 250 L320 220 L410 262 L410 380 L-20 380Z"),
+                     with: .color(Palette.ridgeFar))
+        context.fill(svg("M-20 340 L40 290 L95 312 L150 245 L200 168 L252 236 L300 262 L352 232 L410 286 L410 400 L-20 400Z"),
+                     with: .color(Palette.ridgeMid))
+        context.fill(svg("M200 168 L184 196 L193 191 L200 202 L208 190 L217 196Z M150 245 L141 260 L147 257 L152 263 L157 256Z"),
+                     with: .color(white))
+        let haze = [Gradient.Stop(color: white.opacity(0), location: 0), .init(color: white.opacity(0.75), location: 1)]
+        context.fill(rect(0, 230, 390, 170), with: vertical(230, 400, haze))
+        context.fill(svg("M-20 392 L60 338 L140 366 L200 330 L262 356 L332 326 L410 366 L410 900 L-20 900Z"),
+                     with: .color(Palette.ridgeNear))
+        var hazy = context
+        hazy.opacity = 0.6
+        hazy.fill(rect(0, 330, 390, 120), with: vertical(330, 450, haze))
+        context.fill(svg("M-20 900 L-20 438 C40 428 100 452 140 488 C118 600 92 720 50 900Z"), with: .color(Palette.slope))
+        context.fill(svg("M410 900 L410 446 C350 436 290 462 252 490 C300 590 340 720 370 900Z"), with: .color(Palette.slope))
+        for (x, y, rx, ry) in [(70, 300, 38, 8), (90, 292, 18, 8), (338, 320, 30, 7), (352, 314, 14, 6)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
+            context.fill(ellipse(x, y, rx, ry), with: .color(white.opacity(0.85)))
         }
-        func y(_ depth: CGFloat) -> CGFloat { h * (0.90 - 0.70 * depth) }
-        func halfWidth(_ depth: CGFloat) -> CGFloat { w * (0.22 * (1 - depth) + 0.022) }
-        var road = SwiftUI.Path()
-        // Start below the frame so the road runs off the bottom edge and the
-        // nearest stop sits on the road instead of on its cut-off end.
-        for i in -4...24 {
-            let d = CGFloat(i) / 24
-            let point = CGPoint(x: center(d) - halfWidth(d), y: y(d))
-            if i == -4 { road.move(to: point) } else { road.addLine(to: point) }
-        }
-        for i in (-4...24).reversed() {
-            let d = CGFloat(i) / 24
-            road.addLine(to: CGPoint(x: center(d) + halfWidth(d), y: y(d)))
-        }
-        road.closeSubpath()
-        context.fill(road, with: .linearGradient(Gradient(colors: [Palette.cardMuted, Palette.card]),
-                     startPoint: CGPoint(x: 0, y: h * 0.2), endPoint: CGPoint(x: 0, y: h)))
-        context.stroke(road, with: .color(Palette.roadCurb), lineWidth: 1)
 
-        let steps = progress.trailSteps
-        let next = min(progress.completedCount + 1, 60)
-        // Paint far to near, preserving the spatial order of the stops.
-        for (index, step) in Array(steps.enumerated()).reversed() {
-            let depth = CGFloat(index) / CGFloat(max(steps.count - 1, 1))
-            let point = CGPoint(x: center(depth), y: y(depth))
-            let radius = w * (0.050 - 0.027 * depth)
-            let done = step <= progress.completedCount
-            let current = step == next
-            let marker = CGRect(x: point.x - radius, y: point.y - radius * 0.40,
-                                width: radius * 2, height: radius * 0.80)
-            context.fill(SwiftUI.Path(ellipseIn: marker), with: .color(done ? Palette.fill(for: path) : current ? Palette.gold : Palette.hairline))
-            if done {
-                var check = SwiftUI.Path()
-                check.move(to: CGPoint(x: point.x - radius * 0.4, y: point.y))
-                check.addLine(to: CGPoint(x: point.x - radius * 0.1, y: point.y + radius * 0.18))
-                check.addLine(to: CGPoint(x: point.x + radius * 0.4, y: point.y - radius * 0.18))
-                context.stroke(check, with: .color(Palette.onAction), style: StrokeStyle(lineWidth: max(1, radius * 0.12), lineCap: .round, lineJoin: .round))
+        // The summit flag, always there.
+        context.fill(ellipse(200, 156, 18, 18), with: .color(Palette.pipGlow.opacity(0.5)))
+        var pole = SwiftUI.Path(); pole.move(to: pt(200, 168)); pole.addLine(to: pt(200, 144))
+        context.stroke(pole, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
+        context.fill(svg("M200 144 L212 148.5 L200 153Z"), with: .color(Palette.gold))
+
+        // The road: curb, surface, the walked part and today's warm light.
+        let road = "M80 900 C92.5 825.0 142.0 741.7 155 700 C168.0 658.3 163.8 633.3 158 600 C152.2 566.7 125.7 528.3 120 500 C114.3 471.7 117.5 451.7 124 430 C130.5 408.3 148.7 388.3 159 370 C169.3 351.7 180.0 334.2 186 320 C192.0 305.8 193.0 298.3 195 285 C197.0 271.7 197.5 247.5 198 240 L202 240 C202.5 247.5 204.7 271.7 205 285 C205.3 298.3 206.3 305.8 204 320 C201.7 334.2 195.7 351.7 191 370 C186.3 388.3 174.5 408.3 176 430 C177.5 451.7 182.3 471.7 200 500 C217.7 528.3 261.2 566.7 282 600 C302.8 633.3 318.7 658.3 325 700 C331.3 741.7 320.8 825.0 330 900 Z"
+        context.fill(svg(road, dy: 7), with: .color(Palette.roadCurb))
+        let surface = svg(road)
+        context.fill(surface, with: vertical(900, 240, [.init(color: white, location: 0), .init(color: Palette.roadMid, location: 0.6),
+                                                     .init(color: Palette.roadFar, location: 1)]))
+        context.drawLayer { layer in
+            layer.clip(to: surface)
+            layer.fill(rect(0, 600, 390, 300), with: .color(Palette.fill(for: path).opacity(0.07)))
+            if !frontDone {
+                layer.translateBy(x: 220 * s, y: oy + 606 * s)
+                layer.scaleBy(x: 1, y: 58.0 / 150.0)
+                layer.fill(SwiftUI.Path(ellipseIn: CGRect(x: -150 * s, y: -150 * s, width: 300 * s, height: 300 * s)),
+                           with: .radialGradient(Gradient(colors: [Palette.pipGlow.opacity(0.55), Palette.pipGlow.opacity(0)]),
+                                                 center: .zero, startRadius: 0, endRadius: 150 * s))
             }
         }
-        // Permanent summit marker at the horizon.
-        var flag = SwiftUI.Path()
-        let x = w * 0.62, top = h * 0.05, bottom = h * 0.15
-        flag.move(to: CGPoint(x: x, y: bottom))
-        flag.addLine(to: CGPoint(x: x, y: top))
-        flag.addLine(to: CGPoint(x: x + w * 0.06, y: top + h * 0.02))
-        flag.addLine(to: CGPoint(x: x, y: top + h * 0.04))
-        context.stroke(flag, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2, lineCap: .round, lineJoin: .round))
+
+        // Marker posts in perspective along both edges.
+        let posts: [(CGFloat, CGFloat, CGFloat)] = [(147, 700, 24), (333, 700, 24), (150, 600, 18), (290, 600, 18), (113, 500, 12),
+            (207, 500, 12), (118, 430, 9), (182, 430, 9), (155, 370, 6), (195, 370, 6), (183, 320, 4), (207, 320, 4)]
+        for (x, y, h) in posts {
+            let width = max(1.4, h / 7)
+            var post = SwiftUI.Path(); post.move(to: pt(x, y)); post.addLine(to: pt(x, y - h))
+            context.stroke(post, with: .color(Palette.trailPost), style: StrokeStyle(lineWidth: width * s, lineCap: .round))
+            context.fill(ellipse(x, y - h, width * 0.9, width * 0.9), with: .color(Palette.gold))
+        }
+
+        // Walked (path colour) behind, the way ahead dotted.
+        if progress.completedCount > 0 {
+            context.stroke(svg("M200 900 C206.7 825.0 236.7 741.7 240 700 C243.3 658.3 223.3 616.7 220 600"),
+                           with: .color(Palette.fill(for: path)), style: StrokeStyle(lineWidth: 7 * s, lineCap: .round))
+        }
+        if front < 60 {
+            context.stroke(svg("M220 600 C210.0 583.3 171.7 528.3 160 500 C148.3 471.7 147.5 451.7 150 430 C152.5 408.3 167.5 388.3 175 370 C182.5 351.7 190.8 334.2 195 320 C199.2 305.8 199.2 298.3 200 285"),
+                           with: .color(Palette.disabledMark), style: StrokeStyle(lineWidth: 2.5 * s, lineCap: .round, dash: [1 * s, 8 * s]))
+            context.fill(svg("M196 285 L200 277 L204 285Z"), with: .color(Palette.gold))
+            context.fill(ellipse(195, 320, 6, 2), with: .color(Palette.stopSide))
+        }
+
+        // Stops ahead, far to near: the next camp's tent, then two numbered stops.
+        func stop(_ x: CGFloat, _ y: CGFloat, rx: CGFloat, ry: CGFloat, side: CGFloat, number: Int, font: CGFloat) {
+            guard number <= 60 else { return }
+            let camp = number % 7 == 0 && number <= 56
+            context.fill(rect(x - rx, y, rx * 2, side), with: .color(camp ? Palette.tentSide : Palette.stopSide))
+            context.fill(ellipse(x, y + side, rx, ry), with: .color(camp ? Palette.tentSide : Palette.stopSide))
+            let top = ellipse(x, y, rx, ry)
+            context.fill(top, with: .color(camp ? Palette.goldTint : white))
+            context.stroke(top, with: .color(Palette.hairline), lineWidth: s)
+            context.draw(Text("\(number)").font(Typography.font(.cardTitle, size: font * s))
+                            .foregroundStyle(camp ? Palette.goldText : Palette.inkSecondary), at: pt(x, y + 0.5))
+        }
+        if campSlot == .far {
+            context.fill(rect(165, 370, 20, 3), with: .color(Palette.tentSide))
+            context.fill(ellipse(175, 373, 10, 3.5), with: .color(Palette.tentSide))
+            context.fill(ellipse(175, 370, 10, 3.5), with: .color(Palette.goldTint))
+            let tent = svg("M169 370 L175 359 L181 370Z")
+            context.fill(tent, with: .color(Palette.gold))
+            context.stroke(tent, with: .color(Palette.tentLine), style: StrokeStyle(lineWidth: 1.2 * s, lineJoin: .round))
+            context.fill(ellipse(186, 367, 2.4, 2.4), with: .color(Palette.ember.opacity(0.9)))
+        } else if front + 3 <= 60 {
+            stop(175, 370, rx: 10, ry: 3.5, side: 3, number: front + 3, font: 5)
+        }
+        stop(150, 430, rx: 19, ry: 5.5, side: 4, number: front + 2, font: 8)
+        stop(160, 500, rx: 30, ry: 8, side: 6, number: front + 1, font: 11)
+
+        // Today's platform: gold and glowing, or in the path colour with a check once done.
+        if frontDone {
+            context.fill(rect(162, 600, 116, 12), with: .color(Palette.actionDeep(for: path)))
+            context.fill(ellipse(220, 612, 58, 16), with: .color(Palette.actionDeep(for: path)))
+            context.fill(ellipse(220, 600, 58, 16), with: .color(Palette.fill(for: path)))
+            context.fill(ellipse(220, 598, 44, 11), with: .color(white.opacity(0.18)))
+        } else {
+            context.fill(ellipse(220, 604, 74, 21), with: .color(Palette.pipGlow.opacity(0.5)))
+            context.fill(rect(162, 600, 116, 12), with: .color(Palette.platformSide))
+            context.fill(ellipse(220, 612, 58, 16), with: .color(Palette.platformSide))
+            context.fill(ellipse(220, 600, 58, 16), with: .color(Palette.gold))
+            context.fill(ellipse(220, 598, 44, 11), with: .color(Palette.pipGlow))
+            var rim = SwiftUI.Path(); rim.move(to: pt(180, 595)); rim.addQuadCurve(to: pt(250, 590), control: pt(210, 584))
+            context.stroke(rim, with: .color(Palette.pipLight.opacity(0.8)), lineWidth: 2 * s)
+            context.fill(ellipse(220, 600, 22, 5), with: .color(Palette.platformShadow.opacity(0.28)))
+        }
     }
-
-
 }
 
 private struct JourneyMap: View {

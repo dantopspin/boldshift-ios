@@ -4,9 +4,9 @@ import UniformTypeIdentifiers
 extension Path {
     var summary: String {
         switch self {
-        case .social: String(localized: "Practice everyday conversations and connecting with other people.")
-        case .speaking: String(localized: "Practice expressing ideas clearly in your own communication style.")
-        case .assertiveness: String(localized: "Practice respectful requests, preferences and boundaries.")
+        case .social: String(localized: "Everyday conversations and connecting with people.")
+        case .speaking: String(localized: "Sharing ideas clearly, in your own style.")
+        case .assertiveness: String(localized: "Respectful requests, preferences and boundaries.")
         }
     }
 
@@ -75,200 +75,6 @@ struct RootView: View {
     }
 }
 
-private enum SetupStep: Int { case welcome, goal, situation, difficulty }
-
-struct OnboardingView: View {
-    let model: AppModel
-    @State private var step: SetupStep = .welcome
-    @State private var importingBackup = false
-    private struct BackupCandidate {
-        let data: Data
-        let completed: Int
-    }
-    @State private var setupBackup: BackupCandidate?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @AccessibilityFocusState private var questionFocused: Bool
-    @State private var path: Path = .social
-    @State private var situation: PracticeSituation?
-    @State private var preference: StartingPreference = .standard
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
-                    Text("BoldShift").typography(.cardTitle)
-                        .id("setup-top")
-                    if step != .welcome {
-                        ProgressView(value: Double(step.rawValue), total: 3)
-                            .accessibilityLabel("Setup progress")
-                            .accessibilityValue("Question \(step.rawValue) of 3")
-                    }
-                    question
-                        .id(step)
-                        .transition(.opacity)
-                }
-                .padding(Metrics.pageInset)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .onChange(of: step) { _, _ in
-                // One navigation transaction, no delayed callbacks or page-controller overlap.
-                proxy.scrollTo("setup-top", anchor: .top)
-                questionFocused = true
-            }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            footer
-        }
-        .foregroundStyle(Palette.ink)
-        .background(Palette.ground.ignoresSafeArea())
-        .tint(Palette.action(for: path))
-        .disabled(model.busy)
-        .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
-            guard case .success(let url) = result, let curriculum = model.curriculum else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try ProgressStore.readBackup(at: url)
-                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                let count = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                setupBackup = BackupCandidate(data: data, completed: count)
-            } catch {
-                model.message = String(localized: "This file is not a valid supported BoldShift backup.")
-            }
-        }
-        .confirmationDialog("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), titleVisibility: .visible, presenting: setupBackup) { candidate in
-            Button("Restore progress") {
-                setupBackup = nil
-                Task { _ = await model.importOnboardingBackup(candidate.data) }
-            }
-            Button("Cancel", role: .cancel) { setupBackup = nil }
-        } message: { candidate in
-            Text("This backup contains \(candidate.completed) completed steps. Restore it instead of starting a new climb.")
-        }
-    }
-
-    private var footer: some View {
-        VStack(spacing: Metrics.small) {
-            PrimaryButton(title: step == .welcome ? String(localized: "Get started") : step == .difficulty ? String(localized: "Start my climb") : String(localized: "Continue"),
-                          path: path, action: advance)
-            if step == .welcome {
-                Button("Restore a backup") { importingBackup = true }
-                    .frame(minHeight: Metrics.minTapTarget)
-            } else {
-                Button("Back") {
-                    guard let previous = SetupStep(rawValue: step.rawValue - 1) else { return }
-                    move(to: previous)
-                }
-                .frame(minHeight: Metrics.minTapTarget)
-            }
-        }
-        .padding(Metrics.pageInset)
-        .background(.regularMaterial)
-    }
-
-    private var welcomeQuestion: some View {
-        VStack(alignment: .leading, spacing: Metrics.large) {
-            BrandGlyph(kind: .spark, size: Metrics.posterGlyph)
-            Text("Confidence is a skill. Train it.")
-                .typography(.display)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($questionFocused)
-            Text("Small, real-world exercises to help you practice communication at your own pace.")
-                .typography(.body)
-            Label("Three paths. 60 steps each.", systemImage: "mountain.2")
-                .typography(.body)
-            Label("No streak punishment. No deadline.", systemImage: "calendar")
-                .typography(.body)
-            Label("Private progress, saved on this device.", systemImage: "lock.shield")
-                .typography(.body)
-            Text("Skills practice, not therapy. You can always choose a gentler version or stop.")
-                .typography(.caption)
-                .foregroundStyle(Palette.inkSecondary)
-        }
-    }
-
-    @ViewBuilder private var question: some View {
-        switch step {
-        case .welcome: welcomeQuestion
-        case .goal: goalQuestion
-        case .situation: situationQuestion
-        case .difficulty: difficultyQuestion
-        }
-    }
-
-    private var goalQuestion: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("What would you like to practice?").typography(.display)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($questionFocused)
-            Text("Choose the skill you want to practice. Small real-world steps, at your pace.").typography(.body)
-            ForEach(Path.allCases, id: \.self) { item in
-                option(item.title, detail: item.summary, selected: path == item) { path = item }
-            }
-            PathPreview(path: path, curriculum: model.curriculum)
-        }
-    }
-
-    private var situationQuestion: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("Which situation would you like to prepare for?").typography(.display)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($questionFocused)
-            ForEach(PracticeSituation.allCases, id: \.self) { item in
-                option(item.title, selected: situation == item) { situation = item }
-            }
-            option("Prefer not to answer", selected: situation == nil) { situation = nil }
-        }
-    }
-
-    private var difficultyQuestion: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("How should your first steps feel?").typography(.display)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityFocused($questionFocused)
-            Text("You can change the version of any step before starting.").typography(.body)
-            ForEach(StartingPreference.allCases, id: \.self) { item in
-                option(item.title, selected: preference == item) { preference = item }
-            }
-        }
-    }
-
-    private func advance() {
-        guard !model.busy else { return }
-        switch step {
-        case .welcome: move(to: .goal)
-        case .goal: move(to: .situation)
-        case .situation: move(to: .difficulty)
-        case .difficulty:
-            Task { await model.finishOnboarding(path: path, situation: situation, preference: preference) }
-        }
-    }
-
-    private func move(to next: SetupStep) {
-        guard next != step else { return }
-        withAnimation(reduceMotion ? nil : Motion.smooth) { step = next }
-    }
-
-    private func option(_ title: String, detail: String? = nil, selected: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack {
-                VStack(alignment: .leading, spacing: Metrics.small) {
-                    Text(title).typography(.cardTitle)
-                    if let detail { Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary) }
-                }
-                Spacer()
-                Image(systemName: selected ? "checkmark.circle.fill" : "circle").accessibilityHidden(true)
-            }
-            .padding(Metrics.medium)
-            .frame(minHeight: Metrics.minTapTarget)
-            .foregroundStyle(Palette.ink)
-            .background(selected ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityAddTraits(selected ? AccessibilityTraits.isSelected : [])
-    }
-}
-
 struct PrimaryButton: View {
     let title: String
     let path: Path
@@ -284,6 +90,13 @@ struct PrimaryButton: View {
                 .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
                 .background(enabled ? Palette.action(for: path) : Palette.cardMuted,
                             in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+                .background(alignment: .bottom) {
+                    // The 4 pt lip under every primary button (mockups: "buttons look like buttons").
+                    RoundedRectangle(cornerRadius: Metrics.buttonRadius)
+                        .fill(enabled ? Palette.actionDeep(for: path) : Palette.hairline)
+                        .offset(y: Metrics.buttonLip)
+                }
+                .padding(.bottom, Metrics.buttonLip)
         }
         .buttonStyle(PressableButtonStyle())
     }
@@ -526,26 +339,6 @@ private struct BackupView: View {
         } message: {
             Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections.")
         }
-    }
-}
-
-private struct PathPreview: View {
-    let path: Path
-    let curriculum: Curriculum?
-    var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text("Your first steps").typography(.cardTitle)
-            ForEach(Array((curriculum?.ordered(path) ?? []).prefix(3)), id: \.id) { item in
-                Label(item.title, systemImage: "circle")
-                    .typography(.body)
-            }
-            Text("60 steps · 8 camps · 1 summit. Go at your own pace; seven steps are free.")
-                .typography(.caption)
-                .foregroundStyle(Palette.inkSecondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(Metrics.cardPadding)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 }
 

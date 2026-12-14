@@ -1,0 +1,579 @@
+import SwiftUI
+
+/// Onboarding as in the final mockups 8, 9, 10, 20 and 21: welcome, three skippable
+/// questions with one Pip reply, then the climb reveal that starts Step 1.
+private enum SetupStep: Int, Comparable {
+    case welcome, path, pipReply, situation, time, reveal
+    static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
+    /// Segments filled and the one in progress, for the three-part bar.
+    var progress: (done: Int, current: Int) {
+        switch self {
+        case .welcome, .path: (0, 0)
+        case .pipReply: (1, 1)
+        case .situation: (1, 1)
+        case .time: (2, 2)
+        case .reveal: (3, 3)
+        }
+    }
+    var question: Int? {
+        switch self {
+        case .path: 1
+        case .situation: 2
+        case .time: 3
+        default: nil
+        }
+    }
+}
+
+struct OnboardingView: View {
+    let model: AppModel
+    @State private var step: SetupStep = .welcome
+    @State private var importingBackup = false
+    private struct BackupCandidate {
+        let data: Data
+        let completed: Int
+    }
+    @State private var setupBackup: BackupCandidate?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AccessibilityFocusState private var questionFocused: Bool
+    @State private var path: Path = .social
+    @State private var situation: PracticeSituation?
+    @State private var preference: StartingPreference = .standard
+
+    var body: some View {
+        ZStack {
+            switch step {
+            case .welcome: welcome.transition(.opacity)
+            case .reveal: reveal.transition(.opacity)
+            default: questionScreen.transition(.opacity)
+            }
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+        .tint(Palette.action(for: path))
+        .disabled(model.busy)
+        .onChange(of: step) { _, _ in questionFocused = true }
+        .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
+            guard case .success(let url) = result, let curriculum = model.curriculum else { return }
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let data = try ProgressStore.readBackup(at: url)
+                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
+                let count = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+                setupBackup = BackupCandidate(data: data, completed: count)
+            } catch {
+                model.message = String(localized: "This file is not a valid supported BoldShift backup.")
+            }
+        }
+        .confirmationDialog("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), titleVisibility: .visible, presenting: setupBackup) { candidate in
+            Button("Restore progress") {
+                setupBackup = nil
+                Task { _ = await model.importOnboardingBackup(candidate.data) }
+            }
+            Button("Cancel", role: .cancel) { setupBackup = nil }
+        } message: { candidate in
+            Text("This backup contains \(candidate.completed) completed steps. Restore it instead of starting a new climb.")
+        }
+    }
+
+    // MARK: Welcome (mockup 8)
+
+    private var welcome: some View {
+        ZStack(alignment: .top) {
+            // The scene at its own proportions, summit behind Pip, as in the mockup.
+            Palette.skyTop.ignoresSafeArea()
+            TrailScene(progress: PathProgress(path: .social), path: .social, showsPip: false)
+                .aspectRatio(Metrics.trailAspect, contentMode: .fit)
+                .frame(maxHeight: .infinity, alignment: .top)
+                .padding(.top, Metrics.sceneTop)
+            LinearGradient(stops: [.init(color: Palette.ground.opacity(0), location: 0.30),
+                                   .init(color: Palette.ground.opacity(0.96), location: 0.62)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+            PipView(size: 150)
+                .padding(.top, Metrics.large * 2)
+            VStack(alignment: .leading, spacing: 14) {
+                Spacer(minLength: 0)
+                Text("BoldShift").typography(.cardTitle)
+                Text("Confidence is a skill.\nTrain it.")
+                    .typography(.display)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($questionFocused)
+                Text("Small real-world steps for speaking up, connecting and setting boundaries, at your own pace.")
+                    .typography(.body)
+                    .foregroundStyle(Palette.inkSecondary)
+                VStack(alignment: .leading, spacing: 10) {
+                    promise(.climb, "60 steps, eight camps, one summit")
+                    promise(.tent, "No deadlines, no streak punishment")
+                    promise(.lock, "Private, saved on this iPhone")
+                }
+                .padding(.top, Metrics.tight)
+                PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
+                    .padding(.top, Metrics.small)
+                Button("Restore a backup") { importingBackup = true }
+                    .typography(.button)
+                    .foregroundStyle(Palette.action(for: path))
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                footnote
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, Metrics.small)
+        }
+    }
+
+    private func promise(_ kind: BrandIcon.Kind, _ text: LocalizedStringKey) -> some View {
+        HStack(spacing: Metrics.medium) {
+            IconTile(kind: kind, path: path)
+            Text(text).typography(.button)
+        }
+    }
+
+    private var footnote: some View {
+        Text("Skills practice, not therapy.")
+            .typography(.caption)
+            .foregroundStyle(Palette.inkSecondary)
+            .frame(maxWidth: .infinity)
+    }
+
+    // MARK: Questions (mockups 9, 20, 21)
+
+    private var questionScreen: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            topBar
+                .padding(.horizontal, Metrics.pageInset)
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                        switch step {
+                        case .path: pathQuestion
+                        case .pipReply: pipReply
+                        case .situation: situationQuestion
+                        default: timeQuestion
+                        }
+                    }
+                    .padding(.horizontal, Metrics.pageInset)
+                    .padding(.top, Metrics.small)
+                    .frame(maxWidth: .infinity, minHeight: step == .pipReply ? geometry.size.height : nil,
+                           alignment: .leading)
+                    .id(step)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+            }
+            VStack(spacing: Metrics.small) {
+                PrimaryButton(title: String(localized: "Continue"), path: path, action: advance)
+                if step == .path { footnote }
+            }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.top, Metrics.small)
+            .padding(.bottom, Metrics.small)
+        }
+    }
+
+    private var topBar: some View {
+        HStack(spacing: Metrics.medium) {
+            Button {
+                back()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.body.weight(.bold))
+                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, -10)
+            .accessibilityLabel("Back")
+            SegmentBar(done: step.progress.done, current: step.progress.current, path: path)
+            Button("Skip", action: skip)
+                .typography(.button)
+                .foregroundStyle(Palette.inkSecondary)
+                .frame(minHeight: Metrics.minTapTarget)
+                .opacity(step == .pipReply ? 0 : 1)
+                .disabled(step == .pipReply)
+        }
+        .frame(height: Metrics.minTapTarget + 8)
+    }
+
+    private var pathQuestion: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Eyebrow("Question 1 of 3")
+            Text("What would you like to get better at?")
+                .typography(.display)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityFocused($questionFocused)
+            Text("Pick one path to start. You can switch any time.")
+                .typography(.body)
+                .foregroundStyle(Palette.inkSecondary)
+                .padding(.bottom, Metrics.tight)
+            ForEach(Path.allCases, id: \.self) { item in
+                PathCard(path: item, selected: path == item) { path = item }
+            }
+        }
+    }
+
+    private var pipReply: some View {
+        VStack(spacing: 18) {
+            Text(reply)
+                .typography(.button)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 18).padding(.vertical, Metrics.medium + 4)
+                .frame(maxWidth: 300)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.bubbleRadius))
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Palette.card).frame(width: 12, height: 12)
+                        .rotationEffect(.degrees(45)).offset(y: 6)
+                }
+                .shadow(color: Palette.ink.opacity(0.08), radius: 12, y: 8)
+                .accessibilityFocused($questionFocused)
+            PipView(size: 150, glow: false)
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private var reply: LocalizedStringKey {
+        switch path {
+        case .social: "Got it. We'll start with small, low-pressure conversations, and go at your pace."
+        case .speaking: "Got it. We'll start with short, low-stakes moments of speaking up, and build from there."
+        case .assertiveness: "Got it. We'll start with small, polite requests, and go at your pace."
+        }
+    }
+
+    private var situationQuestion: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PipBubble("Which situation would you like to prepare for first?")
+                .accessibilityFocused($questionFocused)
+                .padding(.bottom, Metrics.tight)
+            ForEach(PracticeSituation.allCases, id: \.self) { item in
+                ChoiceRow(title: item.title, selected: situation == item, path: path) {
+                    situation = situation == item ? nil : item
+                }
+            }
+            Text("Optional. It shapes the practice ideas you see first.")
+                .typography(.caption)
+                .foregroundStyle(Palette.inkSecondary)
+        }
+    }
+
+    private var timeQuestion: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            PipBubble("How much time do you have on most days?")
+                .accessibilityFocused($questionFocused)
+                .padding(.bottom, Metrics.tight)
+            TimeOption(bars: 1, title: "2 minutes", detail: "Gentle versions to start",
+                       selected: preference == .gentle, path: path) { preference = .gentle }
+            TimeOption(bars: 2, title: "5 minutes", detail: "Standard steps",
+                       selected: preference == .standard, path: path) { preference = .standard }
+            TimeOption(bars: 3, title: "10 minutes", detail: "Standard steps, with time to practise",
+                       selected: preference == .stretch, path: path) { preference = .stretch }
+            Text("A preference, not a target. You can change any step's version before you start.")
+                .typography(.caption)
+                .foregroundStyle(Palette.inkSecondary)
+        }
+    }
+
+    // MARK: Reveal (mockup 10)
+
+    private var reveal: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                    Text("Your climb is ready")
+                        .typography(.caption).textCase(.uppercase).tracking(0.5)
+                        .foregroundStyle(Palette.action(for: path))
+                    Text("\(path.title), one step at a time")
+                        .typography(.display)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($questionFocused)
+                    RevealMountain(path: path)
+                        .aspectRatio(354 / 250, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                        .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: 12)
+                    HStack(spacing: Metrics.small) {
+                        stat("60", "steps")
+                        stat("8", "camps")
+                        stat("1", "step a day")
+                    }
+                    Text("Meet Pip, your courage made visible. Pip grows with every step you take.")
+                        .typography(.body)
+                        .foregroundStyle(Palette.inkSecondary)
+                }
+                .padding(.horizontal, Metrics.pageInset)
+                .padding(.top, Metrics.large)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: Metrics.tight) {
+                PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(variant: .standard) }
+                if firstStep?.supports(.gentle) == true {
+                    Button("Start with the gentle version") { finish(variant: .gentle) }
+                        .typography(.button)
+                        .foregroundStyle(Palette.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                }
+            }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.bottom, Metrics.small)
+        }
+    }
+
+    private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(value).typography(.title)
+            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+    }
+
+    private var firstStep: Challenge? { model.curriculum?.ordered(path).first }
+
+    // MARK: Navigation
+
+    private func advance() {
+        guard !model.busy else { return }
+        switch step {
+        case .welcome: move(to: .path)
+        case .path: move(to: .pipReply)
+        case .pipReply: move(to: .situation)
+        case .situation: move(to: .time)
+        case .time: move(to: .reveal)
+        case .reveal: finish(variant: .standard)
+        }
+    }
+
+    private func skip() {
+        switch step {
+        case .path: move(to: .situation)
+        case .situation: situation = nil; move(to: .time)
+        case .time: preference = .standard; move(to: .reveal)
+        default: advance()
+        }
+    }
+
+    private func back() {
+        switch step {
+        case .path: move(to: .welcome)
+        case .pipReply, .situation: move(to: .path)
+        case .time: move(to: .situation)
+        default: break
+        }
+    }
+
+    private func move(to next: SetupStep) {
+        guard next != step else { return }
+        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { step = next }
+    }
+
+    /// Saves the plan, then begins Step 1 in the chosen version, so Climb opens ready for "I did it".
+    private func finish(variant: Variant) {
+        guard !model.busy else { return }
+        let chosen = variant == .standard && preference == .gentle ? Variant.gentle : variant
+        Task {
+            await model.finishOnboarding(path: path, situation: situation, preference: preference)
+            guard case .ready(let profile) = model.launch, let challenge = model.next(for: profile),
+                  challenge.supports(chosen) else { return }
+            await model.begin(challenge, variant: chosen)
+        }
+    }
+}
+
+// MARK: - Parts
+
+/// Three rounded segments: filled, in progress, still to come (mockup 9).
+private struct SegmentBar: View {
+    let done: Int
+    let current: Int
+    let path: Path
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(0..<3, id: \.self) { index in
+                Capsule()
+                    .fill(index < done ? Palette.fill(for: path)
+                          : index == current ? Palette.fill(for: path).opacity(0.4) : Palette.hairline)
+                    .frame(height: 8)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Setup progress")
+        .accessibilityValue("Question \(min(done + 1, 3)) of 3")
+    }
+}
+
+/// Pip beside a speech bubble with a tail at the bottom left (mockups 20, 21).
+struct PipBubble: View {
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
+    var body: some View {
+        HStack(alignment: .bottom, spacing: 10) {
+            PipView(size: 56, glow: false, idle: false)
+            Text(text)
+                .typography(.button)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 14).padding(.vertical, Metrics.medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.card, in: UnevenRoundedRectangle(
+                    topLeadingRadius: Metrics.bubbleRadius, bottomLeadingRadius: Metrics.bubbleTailRadius,
+                    bottomTrailingRadius: Metrics.bubbleRadius, topTrailingRadius: Metrics.bubbleRadius))
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// Selected means: path ring + tint + filled check (DESIGN.md one system).
+private struct SelectionMark: View {
+    let selected: Bool
+    let path: Path
+    var body: some View {
+        ZStack {
+            if selected {
+                Circle().fill(Palette.fill(for: path))
+                Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
+            } else {
+                Circle().strokeBorder(Palette.disabledMark, lineWidth: 2)
+            }
+        }
+        .frame(width: 22, height: 22)
+        .accessibilityHidden(true)
+    }
+}
+
+private struct SelectableCard<Content: View>: View {
+    let selected: Bool
+    let path: Path
+    let action: () -> Void
+    @ViewBuilder var content: Content
+    var body: some View {
+        Button(action: action) {
+            content
+                .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .foregroundStyle(Palette.ink)
+                .background(selected ? Palette.tint(for: path) : Palette.card,
+                            in: RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
+                .overlay(RoundedRectangle(cornerRadius: Metrics.optionCardRadius)
+                    .strokeBorder(selected ? Palette.fill(for: path) : Palette.hairline, lineWidth: selected ? 2.5 : 1.5))
+                .contentShape(RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct PathCard: View {
+    let path: Path
+    let selected: Bool
+    let action: () -> Void
+    var body: some View {
+        SelectableCard(selected: selected, path: path, action: action) {
+            HStack(spacing: 14) {
+                Circle().fill(Palette.fill(for: path)).frame(width: 14, height: 14)
+                    .frame(width: 44, height: 44)
+                    .background(selected ? Palette.card : Palette.tint(for: path),
+                                in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius + 2))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(path.title).typography(.cardTitle)
+                    Text(path.summary).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                SelectionMark(selected: selected, path: path)
+            }
+        }
+    }
+}
+
+private struct ChoiceRow: View {
+    let title: String
+    let selected: Bool
+    let path: Path
+    let action: () -> Void
+    var body: some View {
+        SelectableCard(selected: selected, path: path, action: action) {
+            HStack(spacing: Metrics.medium) {
+                SelectionMark(selected: selected, path: path)
+                Text(title).typography(.button)
+                Spacer(minLength: 0)
+            }
+        }
+    }
+}
+
+private struct TimeOption: View {
+    let bars: Int
+    let title: LocalizedStringKey
+    let detail: LocalizedStringKey
+    let selected: Bool
+    let path: Path
+    let action: () -> Void
+    var body: some View {
+        SelectableCard(selected: selected, path: path, action: action) {
+            HStack(spacing: Metrics.medium) {
+                HStack(alignment: .bottom, spacing: 2) {
+                    ForEach(0..<4, id: \.self) { index in
+                        Capsule().fill(index < bars ? Palette.fill(for: path) : Palette.hairline)
+                            .frame(width: 4, height: CGFloat(6 + index * 4))
+                    }
+                }
+                .frame(width: 22, height: 18, alignment: .bottom)
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).typography(.button)
+                    Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                Spacer(minLength: 0)
+                SelectionMark(selected: selected, path: path)
+            }
+        }
+    }
+}
+
+/// The reveal card: one mountain, a switchback trail with seven stops, a flag and Pip at the start.
+private struct RevealMountain: View {
+    let path: Path
+    var body: some View {
+        GeometryReader { geometry in
+            let s = geometry.size.width / 354
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: y * s) }
+                    context.fill(SwiftUI.Path(CGRect(origin: .zero, size: size)), with: .color(Palette.skyTop))
+                    context.fill(SwiftUI.Path(ellipseIn: CGRect(x: 262 * s, y: 18 * s, width: 68 * s, height: 68 * s)),
+                                 with: .color(Palette.sun))
+                    func tri(_ a: CGPoint, _ b: CGPoint, _ c: CGPoint, _ color: Color) {
+                        var shape = SwiftUI.Path(); shape.move(to: a); shape.addLine(to: b); shape.addLine(to: c); shape.closeSubpath()
+                        context.fill(shape, with: .color(color))
+                    }
+                    tri(p(177, 34), p(-20, 250), p(177, 250), Palette.ridgeNear)
+                    tri(p(177, 34), p(374, 250), p(177, 250), Palette.ridgeFar)
+                    let turns: [(CGFloat, CGFloat)] = [(60, 232), (262, 212), (96, 190), (246, 168), (116, 146),
+                                                       (226, 124), (140, 104), (204, 84), (177, 56)]
+                    var trail = SwiftUI.Path()
+                    trail.move(to: p(turns[0].0, turns[0].1))
+                    for t in turns.dropFirst() { trail.addLine(to: p(t.0, t.1)) }
+                    let road = StrokeStyle(lineWidth: 13 * s, lineCap: .round, lineJoin: .round)
+                    context.stroke(trail.offsetBy(dx: 0, dy: 3 * s), with: .color(Palette.roadCurb), style: road)
+                    context.stroke(trail, with: .color(Palette.card), style: road)
+                    for t in turns.dropFirst().dropLast() {
+                        let stop = SwiftUI.Path(ellipseIn: CGRect(x: (t.0 - 9) * s, y: (t.1 - 4) * s, width: 18 * s, height: 8 * s))
+                        context.fill(stop, with: .color(Palette.card))
+                        context.stroke(stop, with: .color(Palette.hairline), lineWidth: 1)
+                    }
+                    var pole = SwiftUI.Path(); pole.move(to: p(177, 56)); pole.addLine(to: p(177, 36))
+                    context.stroke(pole, with: .color(Palette.goldText), lineWidth: 2 * s)
+                    tri(p(177, 36), p(188, 40), p(177, 44), Palette.gold)
+                    context.fill(SwiftUI.Path(ellipseIn: CGRect(x: 46 * s, y: 227 * s, width: 28 * s, height: 10 * s)),
+                                 with: .color(Palette.gold))
+                }
+                PipView(size: 58 * s, glow: false)
+                    .position(x: 60 * s, y: 212 * s)
+                Text("You start here")
+                    .typography(.caption)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .dynamicTypeSize(.large)
+                    .position(x: 128 * s, y: 238 * s)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Your climb: 60 steps over eight camps to the summit. You start at the bottom.")
+    }
+}

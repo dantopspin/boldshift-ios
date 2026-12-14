@@ -17,6 +17,10 @@ enum Metrics {
     static let optionRadius: CGFloat = 14
     static let chipCardRadius: CGFloat = 16
     static let labelRadius: CGFloat = 8
+    static let bubbleRadius: CGFloat = 18
+    static let bubbleTailRadius: CGFloat = 6
+    static let optionCardRadius: CGFloat = 18
+    static let buttonLip: CGFloat = 4
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
     static let practicePip: CGFloat = 64

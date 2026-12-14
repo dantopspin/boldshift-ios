@@ -31,12 +31,35 @@ enum Palette {
     static let pipShade = color(0xE8890C)
     static let pipHighlight = color(0xFFF4D2)
     static let pipBlush = color(0xE9963A)
+    static let pipGlow = color(0xFFC453)
+    // Trail scene (mockup 1)
+    static let ridgeMid = color(0xDCE6F4)
+    static let roadMid = color(0xFAFCFF)
+    static let roadFar = color(0xEDF2F9)
+    static let trailPost = color(0xB89B72)
+    static let stopSide = color(0xC9D4E3)
+    static let tentSide = color(0xE3C27A)
+    static let tentLine = color(0xB87A10)
+    static let ember = color(0xFB5436)
+    static let platformSide = color(0xC27F0E)
+    static let platformShadow = color(0x784600)
+    static let pipLimb = color(0xE08A0E)
+    static let pipBelly = color(0xFFE29A)
+    static let pipCheek = color(0xFF8A65)
 
     static func action(for path: Path) -> Color {
         switch path {
         case .social: color(0x0A66CC)
         case .speaking: color(0xB4530C)
         case .assertiveness: color(0x7A28C9)
+        }
+    }
+    /// The darker lip under primary buttons.
+    static func actionDeep(for path: Path) -> Color {
+        switch path {
+        case .social: color(0x084F9E)
+        case .speaking: color(0x8A3F08)
+        case .assertiveness: color(0x5C1E99)
         }
     }
     static func fill(for path: Path) -> Color {
