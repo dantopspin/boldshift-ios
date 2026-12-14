@@ -34,7 +34,7 @@ struct ClimbView: View {
                     if let today = model.day(for: profile, date: context.date) {
                         challengeSection(today: today)
                     } else {
-                        Text("The daily boundary is unavailable. Your progress is safe.")
+                        Text("Today's date couldn't be worked out. Your progress is safe.")
                     }
                     if mode == .map {
                         JourneyMap(model: model, profile: profile)
@@ -42,6 +42,9 @@ struct ClimbView: View {
                     }
                 }
                 .padding(Metrics.pageInset)
+            }
+            .safeAreaInset(edge: .top, spacing: 0) {
+                Color.clear.frame(height: 0).background(Palette.ground, ignoresSafeAreaEdges: .top)
             }
         }
         .foregroundStyle(Palette.ink)
@@ -274,6 +277,9 @@ private struct CampOverview: View {
                 context.draw(resolved, at: center)
             }
         }
+        // Decorative artwork: its labels must fit their markers at every text size.
+        // The accessible camp list below carries the same information and scales.
+        .dynamicTypeSize(.large)
     }
 }
 
@@ -335,12 +341,14 @@ private struct TrailScene: View {
         func y(_ depth: CGFloat) -> CGFloat { h * (0.90 - 0.70 * depth) }
         func halfWidth(_ depth: CGFloat) -> CGFloat { w * (0.22 * (1 - depth) + 0.022) }
         var road = SwiftUI.Path()
-        for i in 0...24 {
+        // Start below the frame so the road runs off the bottom edge and the
+        // nearest stop sits on the road instead of on its cut-off end.
+        for i in -4...24 {
             let d = CGFloat(i) / 24
             let point = CGPoint(x: center(d) - halfWidth(d), y: y(d))
-            if i == 0 { road.move(to: point) } else { road.addLine(to: point) }
+            if i == -4 { road.move(to: point) } else { road.addLine(to: point) }
         }
-        for i in (0...24).reversed() {
+        for i in (-4...24).reversed() {
             let d = CGFloat(i) / 24
             road.addLine(to: CGPoint(x: center(d) + halfWidth(d), y: y(d)))
         }
@@ -366,7 +374,7 @@ private struct TrailScene: View {
                 check.move(to: CGPoint(x: point.x - radius * 0.4, y: point.y))
                 check.addLine(to: CGPoint(x: point.x - radius * 0.1, y: point.y + radius * 0.18))
                 check.addLine(to: CGPoint(x: point.x + radius * 0.4, y: point.y - radius * 0.18))
-                context.stroke(check, with: .color(Palette.ink), style: StrokeStyle(lineWidth: max(1, radius * 0.12), lineCap: .round, lineJoin: .round))
+                context.stroke(check, with: .color(Palette.onAction), style: StrokeStyle(lineWidth: max(1, radius * 0.12), lineCap: .round, lineJoin: .round))
             }
         }
         // Permanent summit marker at the horizon.
