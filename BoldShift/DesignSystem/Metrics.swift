@@ -8,6 +8,10 @@ enum Metrics {
     static let cardRadius: CGFloat = 24
     static let buttonRadius: CGFloat = 15
     static let minTapTarget: CGFloat = 44
+    static let tight: CGFloat = 4
+    static let iconTile: CGFloat = 36
+    static let iconTileRadius: CGFloat = 12
+    static let rowHeight: CGFloat = 60
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
     static let practicePip: CGFloat = 64

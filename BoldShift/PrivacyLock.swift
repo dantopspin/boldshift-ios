@@ -113,7 +113,7 @@ struct PrivacySettings: View {
     @Environment(PrivacyLock.self) private var privacy
 
     var body: some View {
-        Section("Privacy") {
+        Section {
             Button(privacy.enabled ? "Turn off app lock" : "Protect with device authentication") {
                 Task { await privacy.authenticate(privacy.enabled ? .disable : .enable) }
             }
@@ -126,6 +126,6 @@ struct PrivacySettings: View {
             if let error = privacy.error {
                 Text(error).typography(.caption)
             }
-        }
+        } header: { Eyebrow("Privacy") }
     }
 }

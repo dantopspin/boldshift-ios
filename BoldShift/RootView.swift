@@ -306,59 +306,129 @@ struct MainView: View {
 
     var body: some View {
         TabView(selection: $tab) {
-            Tab("Climb", systemImage: "mountain.2", value: MainTab.climb) {
+            Tab(value: MainTab.climb) {
                 ClimbView(model: model, profile: profile)
-            }
-            Tab("Practice", systemImage: "bolt", value: MainTab.practice) {
+            } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
+            Tab(value: MainTab.practice) {
                 PracticeView(model: model, preferred: profile.preferredSituation)
-            }
-            Tab("Growth", systemImage: "chart.bar", value: MainTab.growth) {
+            } label: { Label { Text("Practice") } icon: { BrandIcon.tabImage(.practice) } }
+            Tab(value: MainTab.growth) {
                 GrowthView(model: model, profile: profile)
-            }
-            Tab("You", systemImage: "person.crop.circle", value: MainTab.you) {
-                NavigationStack {
-                Form {
-                    Section("Your paths") {
-                        ForEach(Path.allCases, id: \.self) { path in
-                            Button {
-                                Task { await model.select(path) }
-                            } label: {
-                                HStack {
-                                    Text(path.title)
-                                    Spacer()
-                                    Text("\(profile.progress(for: path).completedCount) of 60")
-                                    if path == profile.selectedPath {
-                                        Image(systemName: "checkmark").accessibilityLabel("Selected")
-                                    }
-                                }
-                            }
-                            .disabled(model.busy)
-                        }
-                    }
-                    Section("BoldShift Pro") {
-                        Button("Plans and purchases") { showingPro = true }
-                            .frame(minHeight: Metrics.minTapTarget)
-                    }
-                    Section("Preferences") {
-                        Toggle("Haptics", isOn: $hapticsEnabled)
-                        NavigationLink("Reminders") { ReminderSettingsView(manager: model.reminders, model: model) }
-                        LabeledContent("New day starts", value: Self.dayStart(for: profile.timezoneID))
-                    }
-                    PrivacySettings()
-                    Section("Your data") {
-                        NavigationLink("Backup and restore") { BackupView(model: model) }
-                        NavigationLink("Recovery copies") { RecoveryCopiesView(model: model) }
-                        EraseDataControl(model: model)
-                    }
-                    Section("About") { Text("BoldShift is communication skills practice, not therapy.") }
-                }
-                .navigationTitle("You")
-                }
-            }
+            } label: { Label { Text("Growth") } icon: { BrandIcon.tabImage(.growth) } }
+            Tab(value: MainTab.you) {
+                NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro) }
+            } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
         .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath) }
+    }
+}
+
+/// The You tab: the same title, cards and rows as every other tab
+/// (see the "Final screens" mockups), keeping native navigation and toggles.
+private struct YouView: View {
+    let model: AppModel
+    let profile: Profile
+    @Binding var showingPro: Bool
+    @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+
+    private var path: Path { profile.selectedPath }
+    private var courage: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
+
+    var body: some View {
+        Form {
+            Section {
+                VStack(alignment: .leading, spacing: Metrics.medium) {
+                    ScreenTitle("You")
+                    HStack(spacing: Metrics.medium) {
+                        BrandGlyph(kind: .spark, size: Metrics.practicePip * 0.8)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
+                            Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(Metrics.cardPadding)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    .accessibilityElement(children: .combine)
+                    if !model.purchases.hasPro {
+                        HStack(spacing: Metrics.medium) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("BoldShift Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
+                                Text("All 60 steps, every path").typography(.cardTitle)
+                                Text("Free plan: the first 7 steps of each path.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            }
+                            Spacer(minLength: 0)
+                            Button("See plans") { showingPro = true }
+                                .buttonStyle(.borderedProminent)
+                                .foregroundStyle(Palette.onAction)
+                                .tint(Palette.action(for: path))
+                                .frame(minHeight: Metrics.minTapTarget)
+                        }
+                        .padding(Metrics.cardPadding)
+                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    }
+                }
+                .listRowInsets(EdgeInsets())
+                .listRowBackground(Color.clear)
+            }
+            Section {
+                ForEach(Path.allCases, id: \.self) { item in
+                    Button {
+                        Task { await model.select(item) }
+                    } label: {
+                        HStack(spacing: Metrics.medium) {
+                            Circle().fill(Palette.fill(for: item)).frame(width: 12, height: 12)
+                                .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+                                .background(Palette.tint(for: item), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                            Text(item.title).typography(.body).foregroundStyle(Palette.ink)
+                            if item == path {
+                                Text("Current").typography(.caption)
+                                    .foregroundStyle(Palette.action(for: item))
+                                    .padding(.horizontal, 7).padding(.vertical, 2)
+                                    .background(Palette.tint(for: item), in: Capsule())
+                            }
+                            Spacer(minLength: 0)
+                            Text("\(profile.progress(for: item).completedCount)/60").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
+                        .frame(minHeight: Metrics.minTapTarget)
+                    }
+                    .accessibilityValue(item == path ? "Current path" : "")
+                    .disabled(model.busy)
+                }
+            } header: { Eyebrow("Paths") }
+            Section {
+                NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
+                    RowLabel(kind: .bell, path: path, title: "Daily reminder")
+                }
+                Toggle(isOn: $hapticsEnabled) {
+                    RowLabel(kind: .haptic, path: path, title: "Haptics")
+                }
+                LabeledContent {
+                    Text(MainView.dayStart(for: profile.timezoneID)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                } label: {
+                    RowLabel(kind: .clock, path: path, title: "New day starts")
+                }
+            } header: { Eyebrow("Preferences") }
+            PrivacySettings()
+            Section {
+                NavigationLink { BackupView(model: model) } label: {
+                    RowLabel(kind: .backup, path: path, title: "Backup and restore")
+                }
+                NavigationLink { RecoveryCopiesView(model: model) } label: {
+                    RowLabel(kind: .lock, path: path, title: "Recovery copies")
+                }
+                EraseDataControl(model: model)
+            } header: { Eyebrow("Your data") }
+            Section {
+                Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .background(Palette.ground.ignoresSafeArea())
+        .foregroundStyle(Palette.ink)
+        .toolbar(.hidden, for: .navigationBar)
     }
 }
 
