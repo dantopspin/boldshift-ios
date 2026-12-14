@@ -73,9 +73,12 @@ final class PurchaseManager {
             group.addTask { [weak self] in await self?.refresh() }
             for await update in StoreKit.Transaction.updates {
                 guard !Task.isCancelled else { break }
-                if case .verified(let transaction) = update,
-                   Self.grant(transaction) != nil {
-                    await refresh()
+                switch update {
+                case .verified(let transaction):
+                    if Self.grant(transaction) != nil { await refresh() }
+                    await transaction.finish()
+                case .unverified(let transaction, _):
+                    // Never grants access, but finishing stops StoreKit re-delivering it on every launch.
                     await transaction.finish()
                 }
             }

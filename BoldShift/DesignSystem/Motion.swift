@@ -6,4 +6,6 @@ enum Motion {
     static let smooth = Animation.spring(duration: 0.30, bounce: 0)
     static let camera = Animation.spring(duration: 0.60, bounce: 0)
     static let celebrate = Animation.spring(duration: 0.50, bounce: 0.15)
+    /// Reduce Motion replacement for camera moves: opacity only, 0.2 s (DESIGN.md §8.4).
+    static let crossFade = Animation.spring(duration: 0.20, bounce: 0)
 }
