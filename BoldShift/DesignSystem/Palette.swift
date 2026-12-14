@@ -47,6 +47,9 @@ enum Palette {
     static let pipBelly = color(0xFFE29A)
     static let pipCheek = color(0xFF8A65)
     /// Resting Pip, dimmed until tomorrow.
+    static let track = color(0xE6ECF4)
+    static let journal = color(0xFFFBF2)
+    static let journalLine = color(0xF3E3C3)
     static let pipDimLight = color(0xF4E6C6)
     static let pipDimMid = color(0xDDBF84)
     static let pipDimShade = color(0xC49A55)

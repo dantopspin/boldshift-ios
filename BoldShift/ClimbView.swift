@@ -1046,7 +1046,7 @@ private struct SparkBurst: View {
 }
 
 /// A four-point sparkle, the spark mark without Pip's face.
-private struct SparkleShape: Shape {
+struct SparkleShape: Shape {
     func path(in rect: CGRect) -> SwiftUI.Path {
         let c = CGPoint(x: rect.midX, y: rect.midY), r = min(rect.width, rect.height) / 2, w = r * 0.28
         var p = SwiftUI.Path()

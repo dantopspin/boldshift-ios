@@ -247,62 +247,245 @@ private extension ReflectionMood {
     }
 }
 
+/// Growth as in mockup 5: one stats card with the camp bar, this month with a spark
+/// for each practised day, and the latest journal entry.
 struct GrowthView: View {
     let model: AppModel
     let profile: Profile
+    @State private var reflection: ReflectionTarget?
+    private var path: Path { profile.selectedPath }
+    private var progress: PathProgress { profile.progress(for: path) }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
-                    ScreenTitle("Growth", subtitle: profile.selectedPath.title)
-                    MilestoneSummary(profile: profile)
-                        .padding(Metrics.cardPadding)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                    VStack(alignment: .leading, spacing: Metrics.medium) {
-                        Text("Practice calendar").typography(.title).accessibilityAddTraits(.isHeader)
-                        PracticeCalendar(model: model, profile: profile)
+                VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                    ScreenTitle("Growth", subtitle: path.title)
+                    statsCard
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        MonthCalendar(model: model, profile: profile, now: context.date)
                     }
-                    .padding(Metrics.cardPadding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                    NavigationLink {
-                        JournalView(model: model)
-                    } label: {
-                        destination("Journal", detail: "Reflections and completed steps across all paths.",
-                                    symbol: "book.closed")
-                    }
-                    .buttonStyle(PressableButtonStyle())
-                    NavigationLink {
-                        SkillCheckInView(model: model)
-                    } label: {
-                        destination("Skill check-in", detail: "Notice how practice feels. No score.",
-                                    symbol: "waveform.path")
-                    }
-                    .buttonStyle(PressableButtonStyle())
+                    journal
                 }
-                .padding(Metrics.pageInset)
+                .padding(.horizontal, Metrics.pageInset)
+                .padding(.bottom, Metrics.large)
             }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
         }
     }
 
-    private func destination(_ title: String, detail: String, symbol: String) -> some View {
-        HStack(spacing: Metrics.medium) {
-            Image(systemName: symbol).accessibilityHidden(true)
-                .frame(minWidth: Metrics.brandGlyph)
-            VStack(alignment: .leading, spacing: Metrics.small) {
-                Text(title).typography(.cardTitle)
-                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+    private var campsReached: Int { progress.camps.filter { $0.reached && !$0.isSummit }.count }
+    private var daysPractised: Int { Set(progress.completions.map(\.dayOrdinal)).count }
+
+    private var statsCard: some View {
+        let next = min(campsReached + 1, 8)
+        let away = next * 7 - progress.completedCount
+        let name = model.curriculum?.campName(path: path, number: next) ?? ""
+        return VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: Metrics.small) {
+                stat("\(progress.completedCount)", of: "/ 60", label: "steps done")
+                stat("\(campsReached)", of: "/ 8", label: "camps reached")
+                stat("\(daysPractised)", of: nil, label: "days practised")
             }
-            Spacer()
-            Image(systemName: "chevron.right").accessibilityHidden(true)
+            CampBar(done: progress.completedCount, path: path)
+            Text(progress.reachedSummit ? String(localized: "Summit reached. Look how far you've come.")
+                 : campsReached >= 8 ? String(localized: "\(60 - progress.completedCount) steps to the summit")
+                 : String(localized: "\(away) steps to Camp \(next) · \(name)"))
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
-        .padding(Metrics.cardPadding)
-        .frame(minHeight: Metrics.minTapTarget)
+        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .accessibilityElement(children: .combine)
+    }
+
+    private func stat(_ value: String, of total: String?, label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).typography(.title)
+                if let total { Text(total).typography(.label).foregroundStyle(Palette.inkSecondary) }
+            }
+            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var latest: ReflectionTarget? {
+        let all = Path.allCases.flatMap { item in profile.progress(for: item).completions.map { ReflectionTarget(path: item, completion: $0) } }
+        return all.max { $0.completion.dayOrdinal < $1.completion.dayOrdinal }
+    }
+
+    private var journal: some View {
+        VStack(alignment: .leading, spacing: Metrics.small) {
+            Eyebrow("Journal").padding(.leading, Metrics.tight)
+            if let latest {
+                Button { reflection = latest } label: { JournalCard(model: model, profile: profile, target: latest) }
+                    .buttonStyle(PressableButtonStyle())
+            }
+            VStack(spacing: 0) {
+                NavigationLink { JournalView(model: model) } label: { row(.write, "All entries") }
+                Divider().padding(.leading, 60)
+                NavigationLink { SkillCheckInView(model: model) } label: { row(.haptic, "Skill check-in") }
+                if progress.completedCount > 0 {
+                    Divider().padding(.leading, 60)
+                    NavigationLink { CampPosterView(completedCount: progress.completedCount) } label: { row(.backup, "Progress poster") }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        }
+    }
+
+    private func row(_ kind: BrandIcon.Kind, _ title: LocalizedStringKey) -> some View {
+        HStack {
+            RowLabel(kind: kind, path: path, title: title)
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: Metrics.rowHeight)
+        .contentShape(Rectangle())
+        .foregroundStyle(Palette.ink)
+    }
+}
+
+/// The bar under the stats: filled to the steps done, with a tick at each camp.
+private struct CampBar: View {
+    let done: Int
+    let path: Path
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.track)
+                ForEach(1..<8, id: \.self) { camp in
+                    Capsule().fill(Palette.hairline).frame(width: 2, height: 14)
+                        .offset(x: geometry.size.width * CGFloat(camp) / 8 - 1)
+                }
+                Capsule().fill(Palette.fill(for: path))
+                    .frame(width: max(8, geometry.size.width * CGFloat(done) / 60))
+            }
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+    }
+}
+
+/// This month, weeks in the user's order; a practised day gets a gold spark, today a ring.
+private struct MonthCalendar: View {
+    let model: AppModel
+    let profile: Profile
+    let now: Date
+    private var calendar: Calendar {
+        var value = Calendar.current
+        value.timeZone = TimeZone(identifier: profile.timezoneID) ?? .current
+        return value
+    }
+    private var practised: Set<Int> { Set(profile.progress(for: profile.selectedPath).completions.map(\.dayOrdinal)) }
+
+    var body: some View {
+        let month = calendar.dateInterval(of: .month, for: now)!
+        let days = calendar.range(of: .day, in: .month, for: now)!.count
+        let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let ordered = Array(symbols[(calendar.firstWeekday - 1)...] + symbols[..<(calendar.firstWeekday - 1)])
+        let today = calendar.component(.day, from: now)
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(now.formatted(.dateTime.month(.wide))).typography(.cardTitle)
+                Spacer()
+                Text("Each practised day gets a spark").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            LazyVGrid(columns: columns, spacing: 2) {
+                // Each cell needs its own identity: header, blanks and days share one grid.
+                ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
+                    Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
+                }
+                ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in Color.clear.frame(height: 40) }
+                ForEach(1...days, id: \.self) { day in
+                    let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
+                    let ordinal = model.day(for: profile, date: date.addingTimeInterval(12 * 3600))
+                    cell(day: day, today: day == today, future: day > today,
+                         done: ordinal.map { practised.contains($0) } ?? false, date: date)
+                }
+            }
+        }
+        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private func cell(day: Int, today: Bool, future: Bool, done: Bool, date: Date) -> some View {
+        VStack(spacing: 1) {
+            Text("\(day)").typography(.caption)
+                .fontWeight(today || done ? .heavy : .semibold)
+                .foregroundStyle(today ? Palette.action(for: profile.selectedPath) : future ? Palette.disabledMark : Palette.inkSecondary)
+            if done {
+                SparkleShape().fill(Palette.gold).frame(width: 9, height: 9)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 40)
+        .background {
+            if today || done {
+                RoundedRectangle(cornerRadius: Metrics.optionRadius)
+                    .fill(Palette.tint(for: profile.selectedPath))
+                    .overlay {
+                        if today {
+                            RoundedRectangle(cornerRadius: Metrics.optionRadius)
+                                .strokeBorder(Palette.fill(for: profile.selectedPath), lineWidth: 2)
+                        }
+                    }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(date, format: .dateTime.month(.wide).day()))
+        .accessibilityValue(done ? "Practised" : today ? "Today" : "")
+    }
+}
+
+/// The latest step with its rating and note, as on mockup 5.
+private struct JournalCard: View {
+    let model: AppModel
+    let profile: Profile
+    let target: ReflectionTarget
+    private var title: String {
+        model.curriculum?.ordered(target.path).first { $0.id == target.completion.challengeID }?.title ?? ""
+    }
+    private var step: Int {
+        (model.curriculum?.ordered(target.path).firstIndex { $0.id == target.completion.challengeID } ?? 0) + 1
+    }
+    private var when: String {
+        let today = model.day(for: profile)
+        return today == target.completion.dayOrdinal ? String(localized: "Today · Step \(step)") : String(localized: "Step \(step)")
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(when).typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
+                Spacer()
+                if let rating = target.completion.rating {
+                    Text(rating == .easy ? "Too easy" : rating == .right ? "Just right" : "Too hard")
+                        .typography(.caption)
+                        .foregroundStyle(Palette.action(for: target.path))
+                        .padding(.horizontal, Metrics.small).padding(.vertical, 3)
+                        .background(Palette.tint(for: target.path), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                }
+            }
+            Text(title).typography(.label)
+            Text(target.completion.reflection.map { "\u{201C}\($0)\u{201D}" } ?? String(localized: "Add a note about how it went"))
+                .typography(.label).fontWeight(.semibold).italic(target.completion.reflection != nil)
+                .foregroundStyle(target.completion.reflection == nil ? Palette.action(for: target.path) : Palette.inkSecondary)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+        }
+        .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.journal, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.journalLine, lineWidth: 1.5))
+        .foregroundStyle(Palette.ink)
     }
 }
 
@@ -425,31 +608,6 @@ struct JournalView: View {
     }
 }
 
-private struct MilestoneSummary: View {
-    let profile: Profile
-    private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
-    var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(profile.selectedPath.title).typography(.cardTitle)
-            Label("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached", systemImage: "tent")
-            ProgressView(value: Double(progress.completedCount), total: 60)
-            Text("\(progress.completedCount) of 60 steps completed")
-                .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if progress.reachedHalfway { Label("Halfway reached", systemImage: "star.fill") }
-            if progress.reachedSummit { Label("Summit reached", systemImage: "flag.checkered") }
-            if progress.completedCount > 0 {
-                NavigationLink {
-                    CampPosterView(completedCount: progress.completedCount)
-                } label: {
-                    Label("Preview progress poster", systemImage: "square.and.arrow.up")
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-            }
-        }
-        .foregroundStyle(Palette.ink)
-    }
-}
-
 struct ReflectionEditor: View {
     let model: AppModel
     let target: ReflectionTarget
@@ -508,110 +666,6 @@ struct ReflectionEditor: View {
                 Button("Keep editing", role: .cancel) {}
             }
         }
-    }
-}
-
-private struct PracticeCalendar: View {
-    let model: AppModel
-    let profile: Profile
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            if let today = model.day(for: profile, date: context.date) {
-                let days = profile.progress(for: profile.selectedPath).recentActivity(endingAt: today)
-                if !days.isEmpty {
-                    calendar(days, today: today)
-                }
-            }
-        }
-    }
-
-    private func calendar(_ days: [PracticeDay], today: Int) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(days.filter(\.completed).count == 1 ? "1 day practised in the last 4 weeks · each one gets a spark"
-                 : "\(days.filter(\.completed).count) days practised in the last 4 weeks · each one gets a spark")
-                .typography(.caption)
-                .foregroundStyle(Palette.inkSecondary)
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Metrics.small) {
-                    ForEach(days.reversed()) { day in
-                        Label(dayLabel(day, today: today), systemImage: day.completed ? "checkmark.circle.fill" : "circle")
-                    }
-                }
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7), spacing: Metrics.tight) {
-                    ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, symbol in
-                        Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                            .frame(maxWidth: .infinity).accessibilityHidden(true)
-                    }
-                    ForEach(0..<leadingBlanks(days), id: \.self) { _ in Color.clear.frame(height: 1) }
-                    ForEach(days) { day in
-                        cell(day, today: today)
-                    }
-                }
-            }
-        }
-        .padding(.vertical, Metrics.small)
-        .foregroundStyle(Palette.ink)
-    }
-
-    /// Weekday initials starting on the user's first weekday, so columns line up with real weeks.
-    private var weekdaySymbols: [String] {
-        let calendar = Calendar.current
-        let symbols = calendar.veryShortStandaloneWeekdaySymbols
-        let first = calendar.firstWeekday - 1
-        return Array(symbols[first...] + symbols[..<first])
-    }
-
-    private func leadingBlanks(_ days: [PracticeDay]) -> Int {
-        guard let first = days.first else { return 0 }
-        var gmt = Calendar(identifier: .gregorian)
-        gmt.timeZone = .gmt
-        let weekday = gmt.component(.weekday, from: calendarDate(first))
-        return (weekday - Calendar.current.firstWeekday + 7) % 7
-    }
-
-    private func cell(_ day: PracticeDay, today: Int) -> some View {
-        let path = profile.selectedPath
-        let isToday = day.ordinal == today
-        return VStack(spacing: 1) {
-            Text(dayNumber(day)).typography(.caption)
-            BrandGlyph(kind: .spark, size: 11)
-                .opacity(day.completed ? 1 : 0)
-        }
-        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-        .foregroundStyle(day.completed || isToday ? Palette.action(for: path) : Palette.inkSecondary)
-        .background(day.completed ? Palette.tint(for: path) : .clear, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-        .overlay {
-            if isToday {
-                RoundedRectangle(cornerRadius: Metrics.iconTileRadius)
-                    .strokeBorder(Palette.fill(for: path), lineWidth: 2)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(dayLabel(day, today: today))
-    }
-
-    private func calendarDate(_ day: PracticeDay) -> Date {
-        // The ordinal is a civil date, not the actual completion instant.
-        Date(timeIntervalSince1970: Double(day.ordinal) * 86_400)
-    }
-
-    private func dayNumber(_ day: PracticeDay) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        return String(calendar.component(.day, from: calendarDate(day)))
-    }
-
-    private func dayLabel(_ day: PracticeDay, today: Int) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .gmt
-        formatter.dateStyle = .medium
-        let date = formatter.string(from: calendarDate(day))
-        let status = day.completed ? "Practice completed" : "No completed step"
-        return day.ordinal == today ? "Today, \(date), \(status)" : "\(date), \(status)"
     }
 }
 
