@@ -103,9 +103,17 @@ struct ReminderSettingsView: View {
     @State private var time = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: .now) ?? .now
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
+    @Environment(ToastCenter.self) private var toasts
 
     var body: some View {
         Form {
+            if manager.scheduled == nil {
+                Section {
+                    ReminderPrimer()
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             Section("Daily reminder") {
                 Text("Choose a time that suits you. Reminders use your device's local time and are optional.")
                     .typography(.body)
@@ -113,7 +121,12 @@ struct ReminderSettingsView: View {
                 Button(manager.scheduled == nil ? "Enable reminder" : "Update reminder") {
                     let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
                     if let hour = parts.hour, let minute = parts.minute {
-                        Task { await manager.schedule(hour: hour, minute: minute) }
+                        Task {
+                            await manager.schedule(hour: hour, minute: minute)
+                            if manager.scheduled != nil && manager.message == nil {
+                                toasts.show(String(localized: "Reminder set for \(time.formatted(date: .omitted, time: .shortened))"))
+                            }
+                        }
                     }
                 }
                 .disabled(manager.busy || model.busy)
@@ -132,6 +145,7 @@ struct ReminderSettingsView: View {
             }
         }
         .navigationTitle("Reminders")
+        .brandPage()
         .task(id: phase) {
             guard phase == .active, !model.busy else { return }
             await manager.refresh()
@@ -140,5 +154,67 @@ struct ReminderSettingsView: View {
                 time = date
             }
         }
+    }
+}
+
+
+/// Notification priming (adapted from CompactNotificationView): three of Pip's reminders drop
+/// in once, so people see what they're agreeing to before iOS asks. Static under Reduce Motion.
+private struct ReminderPrimer: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = 0
+    private let lines: [(String, String)] = [
+        (String(localized: "Pip is ready when you are"), String(localized: "Today's step takes about a minute.")),
+        (String(localized: "Your next step is open"), String(localized: "One small step, at your pace.")),
+        (String(localized: "Camp 1 is close"), String(localized: "Three steps to go. No rush.")),
+    ]
+
+    var body: some View {
+        VStack(spacing: Metrics.small) {
+            ZStack(alignment: .top) {
+                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
+                    let depth = CGFloat(max(0, shown - 1 - index))
+                    notification(line.0, line.1)
+                        .scaleEffect(1 - depth * 0.05, anchor: .bottom)
+                        .offset(y: depth * 10)
+                        .opacity(index < shown ? 1 - depth * 0.25 : 0)
+                        .offset(y: index < shown ? 0 : -40)
+                        .zIndex(Double(index))
+                }
+            }
+            .frame(height: 100, alignment: .top)
+            Text("A gentle nudge at the time you choose. Never more than one a day.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .padding(.vertical, Metrics.small)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Example reminder: Pip is ready when you are. Today's step takes about a minute.")
+        .task {
+            guard !reduceMotion else { shown = lines.count; return }
+            for index in 1...lines.count {
+                do { try await Task.sleep(for: .seconds(index == 1 ? 0.3 : 0.7)) } catch { return }
+                withAnimation(Motion.celebrate) { shown = index }
+            }
+        }
+    }
+
+    private func notification(_ title: String, _ body: String) -> some View {
+        HStack(spacing: Metrics.medium) {
+            PipView(size: 40, glow: false, idle: false)
+                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+            VStack(alignment: .leading, spacing: 1) {
+                HStack {
+                    Text("BoldShift").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    Spacer()
+                    Text("now").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                Text(title).typography(.label)
+                Text(body).typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+        }
+        .padding(Metrics.medium)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius + 4))
+        .shadow(color: Palette.ink.opacity(0.08), radius: 10, y: 6)
     }
 }

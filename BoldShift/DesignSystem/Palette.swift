@@ -20,6 +20,8 @@ enum Palette {
     static let goldTint = color(0xFFF4DE)
     static let goldLine = color(0xF5D28F)
     static let emberText = color(0xB93A20)
+    /// Destructive actions only (erase data).
+    static let destructive = color(0xC8321E)
     static let skyTop = color(0xE3EEFC)
     static let skyBottom = color(0xF5F9FE)
     static let sun = color(0xFFE7B3)

@@ -7,7 +7,6 @@ struct ClimbView: View {
     var onPractice: () -> Void = {}
     private enum ViewMode: String, CaseIterable { case trail = "Trail", map = "Map" }
     @State private var mode: ViewMode = .trail
-    @State private var showingPro = false
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
     private struct CompletionFeedback: Equatable {
         let path: Path
@@ -17,17 +16,44 @@ struct ClimbView: View {
         CompletionFeedback(path: profile.selectedPath, count: progress.completedCount)
     }
 
-    @State private var showingStep = false
-    @State private var showingSteps = false
+    /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
+    private enum ClimbSheet: Identifiable {
+        case step, steps, pro, journal, note(ReflectionTarget)
+        var id: String {
+            switch self {
+            case .step: "step"
+            case .steps: "steps"
+            case .pro: "pro"
+            case .journal: "journal"
+            case .note(let target): "note-\(target.id)"
+            }
+        }
+    }
+    @State private var sheet: ClimbSheet?
+    private func flag(_ value: ClimbSheet) -> Binding<Bool> {
+        Binding(get: { sheet?.id == value.id }, set: { shown in
+            if shown { sheet = value } else if sheet?.id == value.id { sheet = nil }
+        })
+    }
+    private var showingStep: Bool { get { sheet?.id == "step" } nonmutating set { flag(.step).wrappedValue = newValue } }
+    private var showingSteps: Bool { get { sheet?.id == "steps" } nonmutating set { flag(.steps).wrappedValue = newValue } }
+    private var showingPro: Bool { get { sheet?.id == "pro" } nonmutating set { flag(.pro).wrappedValue = newValue } }
+    private var showingJournal: Bool { get { sheet?.id == "journal" } nonmutating set { flag(.journal).wrappedValue = newValue } }
+    private var noteTarget: ReflectionTarget? {
+        get { if case .note(let target) = sheet { target } else { nil } }
+        nonmutating set { sheet = newValue.map { .note($0) } }
+    }
     @State private var stepSheetHeight: CGFloat = 0
-    @State private var noteTarget: ReflectionTarget?
     /// Top of the bottom card in window space; the trail keeps Pip above it.
     @State private var panelTop: CGFloat = .infinity
-    @State private var showingJournal = false
     /// "path-day" of the completion card the user closed with Done (mockup 17 replaces it).
     @AppStorage("climb.closedCompletion") private var closedCompletion = ""
     /// +1 each time a step is completed on this path; drives the one celebration (DESIGN.md 8.3).
     @State private var celebration = 0
+    /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
+    @State private var campCelebration = 0
+    /// Ids of the one-time Climb tips already seen (HView / ShowcaseView).
+    @AppStorage("climb.seenTips") private var seenTips = ""
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var path: Path { profile.selectedPath }
@@ -49,42 +75,50 @@ struct ClimbView: View {
             old.path == new.path && new.count == old.count + 1
         }
         .onChange(of: completionFeedback) { old, new in
-            if old.path == new.path && new.count == old.count + 1 { celebration += 1 }
+            if old.path == new.path && new.count == old.count + 1 {
+                celebration += 1
+                if new.count % 7 == 0 && new.count <= 56 { campCelebration += 1 }
+            }
         }
-        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: path, completed: progress.completedCount) }
-        .sheet(isPresented: $showingStep) {
-            if let today = model.day(for: profile), let challenge = model.next(for: profile) {
-                // The sheet fits its content (DynamicHeightSheet pattern): no dead space
-                // under the buttons; it only scrolls when the content is taller than the screen.
-                ScrollView {
-                    ChallengeCard(model: model, challenge: challenge, progress: progress,
-                                  preference: profile.preference, today: today) { showingStep = false }
-                        .padding(.horizontal, Metrics.pageInset)
-                        .padding(.top, Metrics.large)
-                        .padding(.bottom, Metrics.small)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepSheetHeight = $0 }
+        .sheet(item: $sheet) { current in
+            switch current {
+            case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
+            case .step: stepSheet
+            case .note(let target): ReflectionEditor(model: model, target: target)
+            case .journal:
+                NavigationStack {
+                    JournalView(model: model)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
                 }
-                .scrollBounceBehavior(.basedOnSize)
-                .background(Palette.card)
-                .presentationDetents(stepSheetHeight > 0 ? [.height(stepSheetHeight)] : [.large])
-                .presentationDragIndicator(.visible)
+            case .steps:
+                NavigationStack {
+                    ScrollView { JourneyMap(model: model, profile: profile).padding(Metrics.pageInset) }
+                        .brandPage()
+                        .navigationTitle("All steps")
+                        .navigationBarTitleDisplayMode(.inline)
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
+                }
             }
         }
-        .sheet(item: $noteTarget) { target in ReflectionEditor(model: model, target: target) }
-        .sheet(isPresented: $showingJournal) {
-            NavigationStack {
-                JournalView(model: model)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingJournal = false } } }
+    }
+
+    @ViewBuilder private var stepSheet: some View {
+        if let today = model.day(for: profile), let challenge = model.next(for: profile) {
+            // The sheet fits its content (DynamicHeightSheet pattern): no dead space
+            // under the buttons; it only scrolls when the content is taller than the screen.
+            ScrollView {
+                ChallengeCard(model: model, challenge: challenge, progress: progress,
+                              preference: profile.preference, today: today) { sheet = nil }
+                    .padding(.horizontal, Metrics.pageInset)
+                    .padding(.top, Metrics.large)
+                    .padding(.bottom, Metrics.small)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepSheetHeight = $0 }
             }
-        }
-        .sheet(isPresented: $showingSteps) {
-            NavigationStack {
-                ScrollView { JourneyMap(model: model, profile: profile).padding(Metrics.pageInset) }
-                    .background(Palette.ground)
-                    .navigationTitle("All steps")
-                    .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingSteps = false } } }
-            }
+            .scrollBounceBehavior(.basedOnSize)
+            .background(Palette.card)
+            .floatingSheetStyle()
+            .presentationDetents(stepSheetHeight > 0 ? [.height(stepSheetHeight)] : [.large])
+            .presentationDragIndicator(.visible)
         }
     }
 
@@ -105,6 +139,9 @@ struct ClimbView: View {
             ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle) { viewToggle }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.top, Metrics.small)
+            if !reduceMotion {
+                CampFireworks(path: path, trigger: campCelebration).ignoresSafeArea()
+            }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomPanel(today: today)
@@ -113,6 +150,9 @@ struct ClimbView: View {
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.medium)
         }
+        // After the bottom card, so the dimming covers it and the Gentle link can be a target.
+        .coachMarks(active: progress.completedCount >= 1 && mode == .trail && !showingStep && !showingSteps
+                    && noteTarget == nil && !showingJournal && !showingPro, seen: $seenTips)
     }
 
     /// Two icon segments in one pill (DESIGN.md 6.3).
@@ -136,6 +176,8 @@ struct ClimbView: View {
         .padding(3)
         .background(Palette.card.opacity(0.94), in: Capsule())
         .shadow(color: Palette.ink.opacity(0.08), radius: 5, y: 2)
+        .coachMark(CoachMark(id: "toggle", order: 1, title: String(localized: "Two ways to see your climb"),
+                             message: String(localized: "Trail shows today's step up close. Map shows all eight camps and the summit.")))
     }
 
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
@@ -201,6 +243,8 @@ struct ClimbView: View {
                         .foregroundStyle(Palette.action(for: path))
                         .underline()
                         .frame(minHeight: Metrics.minTapTarget - 14, alignment: .leading)
+                        .coachMark(CoachMark(id: "gentle", order: 2, title: String(localized: "A gentler version, any day"),
+                                             message: String(localized: "Every step has a smaller version. Pick it whenever today calls for it. It still counts.")))
                     }
                     Spacer(minLength: 0)
                     if active != nil {
@@ -270,7 +314,9 @@ struct ClimbView: View {
                     .background(Palette.fill(for: path), in: Circle())
                     .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? 0 : celebration)
                     .accessibilityHidden(true)
-                Text(progress.reachedSummit ? "Summit reached." : "Step \(progress.completedCount), done.")
+                Text(progress.reachedSummit ? "Summit reached."
+                     : progress.completedCount % 7 == 0 ? "Camp \(progress.completedCount / 7) reached."
+                     : "Step \(progress.completedCount), done.")
                     .typography(.title)
                     .accessibilityAddTraits(.isHeader)
             }
@@ -642,7 +688,7 @@ private struct CampOverview: View {
                 context.draw(pip, at: CGPoint(x: center.x, y: center.y - 18))
             }
         } symbols: {
-            BrandGlyph(kind: .spark, size: 34).tag(0)
+            PipView(size: 46, glow: false, idle: false).tag(0)
         }
         .dynamicTypeSize(.large)
     }
@@ -752,7 +798,7 @@ struct TrailScene: View {
                         .animation(reduceMotion ? nil : Motion.celebrate, value: ahead)
                         .allowsHitTesting(false)
                     if let pipLine, !frontDone {
-                        Text(pipLine)
+                        TypewriterText(text: pipLine)
                             .typography(.caption)
                             .foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)

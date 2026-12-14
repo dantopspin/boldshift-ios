@@ -51,11 +51,18 @@ extension Variant {
 
 struct RootView: View {
     @Bindable var model: AppModel
+    @State private var toasts = ToastCenter()
     var body: some View {
         Group {
             switch model.launch {
             case .loading:
-                ProgressView("Opening BoldShift")
+                // On brand while the climb opens: Pip on the ground colour, never a white screen.
+                VStack(spacing: Metrics.medium) {
+                    PipView(size: 110)
+                    Text("Opening BoldShift").typography(.label).foregroundStyle(Palette.inkSecondary)
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Palette.ground.ignoresSafeArea())
             case .onboarding:
                 OnboardingView(model: model)
             case .ready(let profile):
@@ -64,6 +71,7 @@ struct RootView: View {
                 RecoveryView(model: model)
             }
         }
+        .toastHost(toasts)
         .task {
             if case .loading = model.launch { await model.load() }
         }
@@ -145,6 +153,7 @@ private struct YouView: View {
     let profile: Profile
     @Binding var showingPro: Bool
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @State private var showingSupport = false
 
     private var path: Path { profile.selectedPath }
     private var courage: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
@@ -236,10 +245,13 @@ private struct YouView: View {
                 EraseDataControl(model: model)
             } header: { Eyebrow("Your data") }
             Section {
+                Button { showingSupport = true } label: { RowLabel(kind: .lock, path: path, title: "Need more support?") }
+                    .foregroundStyle(Palette.ink)
                 Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
         }
         .scrollContentBackground(.hidden)
+        .supportTray(isPresented: $showingSupport)
         .listSectionSpacing(Metrics.medium + 4)
         .contentMargins(.top, Metrics.small, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, Metrics.rowHeight - 8)
@@ -264,6 +276,7 @@ private struct BackupDocument: FileDocument {
 
 private struct BackupView: View {
     let model: AppModel
+    @Environment(ToastCenter.self) private var toasts
     private enum Flow { case idle, preparing, exporting, importing, confirming, restoring }
     @State private var flow: Flow = .idle
     @State private var document: BackupDocument?
@@ -304,11 +317,14 @@ private struct BackupView: View {
         }
         .disabled(flow != .idle || model.busy)
         .navigationTitle("Backup and restore")
+        .brandPage()
         .fileExporter(isPresented: binding(.exporting), document: document, contentType: .json, defaultFilename: "BoldShift-backup") { result in
             document = nil
             flow = .idle
             switch result {
-            case .success: status = "Backup exported."
+            case .success:
+                status = nil
+                toasts.show(String(localized: "Backup saved"))
             case .failure: status = "Backup export did not complete."
             }
         }
@@ -448,6 +464,7 @@ private struct RecoveryCopiesView: View {
             }
         }
         .navigationTitle("Recovery copies")
+        .brandPage()
         .task { await refresh() }
         .confirmationDialog("Permanently delete this recovery copy?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete copy", role: .destructive) {
@@ -487,15 +504,24 @@ private struct EraseDataControl: View {
 
     var body: some View {
         Button("Erase local data", role: .destructive) { confirming = true }
+            .typography(.label)
+            .foregroundStyle(Palette.destructive)
             .frame(minHeight: Metrics.minTapTarget)
             .disabled(model.busy || model.reminders.busy || privacy.authenticating || model.purchases.operation != .idle)
-            .alert("Erase all BoldShift data on this device?", isPresented: $confirming) {
-                Button("Cancel", role: .cancel) {}
-                Button("Erase data", role: .destructive) {
-                    Task { await model.eraseLocalData(privacy: privacy) }
+            // CDialog: destructive actions confirm with a hold, in a tray.
+            .traySheet(isPresented: $confirming) {
+                VStack(alignment: .leading, spacing: Metrics.medium) {
+                    Text("Erase all BoldShift data on this device?").typography(.title)
+                    Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HoldToConfirmButton(title: "Hold to erase") {
+                        confirming = false
+                        Task { await model.eraseLocalData(privacy: privacy) }
+                    }
+                    Button("Keep my data") { confirming = false }
+                        .buttonStyle(SecondaryFillStyle())
                 }
-            } message: {
-                Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
             }
     }
 }

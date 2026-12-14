@@ -224,6 +224,7 @@ struct ProView: View {
         .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(Palette.ink)
         .background(Palette.card.ignoresSafeArea())
+        .floatingSheetStyle()
         .manageSubscriptionsSheet(isPresented: $managing)
         .presentationDragIndicator(.visible)
         .task {

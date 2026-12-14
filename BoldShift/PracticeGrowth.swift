@@ -132,11 +132,11 @@ private struct RehearsalView: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.large) {
-                    ProgressView(value: Double(step.rawValue + 1), total: 3)
+                    SegmentBar(done: step.rawValue, current: step.rawValue, path: path)
                         .accessibilityLabel("Rehearsal progress")
                         .accessibilityValue("Part \(step.rawValue + 1) of 3")
                         .id("rehearsal-top")
-                    BrandGlyph(kind: .spark, size: Metrics.practicePip)
+                    PipView(size: Metrics.practicePip)
                     exercise
                         .id(step)
                         .transition(.opacity)
@@ -158,10 +158,12 @@ private struct RehearsalView: View {
                     case .reflect: dismiss()
                     }
                 }
-                Button(step == .reflect ? "Practice again" : "End practice") {
+                Button(step == .reflect ? "Practise again" : "End practice") {
                     if step == .reflect { move(.prepare) } else { dismiss() }
                 }
-                .frame(minHeight: Metrics.minTapTarget)
+                .typography(.button)
+                .foregroundStyle(Palette.inkSecondary)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             }
             .padding(Metrics.pageInset)
             .background(.regularMaterial)
@@ -353,7 +355,7 @@ struct GrowthView: View {
 }
 
 /// The bar under the stats: filled to the steps done, with a tick at each camp.
-private struct CampBar: View {
+struct CampBar: View {
     let done: Int
     let path: Path
     var body: some View {
@@ -555,6 +557,7 @@ struct JournalView: View {
             }
         }
         .navigationTitle("Journal")
+        .brandPage()
         .sheet(item: $reflection) { target in
             ReflectionEditor(model: model, target: target)
         }
@@ -612,6 +615,7 @@ struct ReflectionEditor: View {
     let model: AppModel
     let target: ReflectionTarget
     @Environment(\.dismiss) private var dismiss
+    @Environment(ToastCenter.self) private var toasts
     @State private var note: String
     @State private var mood: ReflectionMood?
     @State private var saving = false
@@ -638,12 +642,17 @@ struct ReflectionEditor: View {
                     TextEditor(text: $note)
                         .frame(minHeight: Metrics.primaryHeight * 3)
                         .accessibilityLabel("Private reflection")
+                    DictationButton(path: target.path) { words in
+                        note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
+                    }
+                    .padding(.vertical, Metrics.tight)
                     Text("Optional. Saved on this device. Leave blank to remove the reflection.")
                         .typography(.caption)
                 }
             }
             .disabled(saving)
             .navigationTitle("Reflection")
+            .brandPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { if hasChanges { discarding = true } else { dismiss() } }.disabled(saving)
@@ -654,7 +663,10 @@ struct ReflectionEditor: View {
                         Task {
                             let saved = await model.reflect(path: target.path, id: target.completion.challengeID, note: note, mood: mood)
                             saving = false
-                            if saved { dismiss() }
+                            if saved {
+                                toasts.show(String(localized: "Note saved"))
+                                dismiss()
+                            }
                         }
                     }
                     .disabled(saving || note.utf8.count > 16_384)
@@ -726,6 +738,7 @@ private struct PersonalPracticeView: View {
             }
         }
         .navigationTitle("Personal exercises")
+        .brandPage()
         .confirmationDialog("Remove this exercise?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 if let id = pendingDelete?.id {
@@ -811,6 +824,7 @@ private struct SkillCheckInView: View {
             }
         }
         .navigationTitle("Skill check-in")
+        .brandPage()
         .confirmationDialog("Remove this check-in?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 if let id = deleting?.id {

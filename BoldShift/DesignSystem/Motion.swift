@@ -8,4 +8,7 @@ enum Motion {
     static let celebrate = Animation.spring(duration: 0.50, bounce: 0.15)
     /// Reduce Motion replacement for camera moves: opacity only, 0.2 s (DESIGN.md §8.4).
     static let crossFade = Animation.spring(duration: 0.20, bounce: 0)
+    /// Hold-to-confirm: the fill runs linearly for the whole hold.
+    static let holdDuration: Double = 1.6
+    static let hold = Animation.linear(duration: holdDuration)
 }

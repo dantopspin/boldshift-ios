@@ -39,6 +39,7 @@ struct OnboardingView: View {
     @State private var path: Path = .social
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
+    @State private var showingSupport = false
 
     var body: some View {
         ZStack {
@@ -54,6 +55,7 @@ struct OnboardingView: View {
         .tint(Palette.action(for: path))
         .disabled(model.busy)
         .onChange(of: step) { _, _ in questionFocused = true }
+        .supportTray(isPresented: $showingSupport)
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
             let scoped = url.startAccessingSecurityScopedResource()
@@ -131,10 +133,15 @@ struct OnboardingView: View {
     }
 
     private var footnote: some View {
-        Text("Skills practice, not therapy.")
-            .typography(.caption)
-            .foregroundStyle(Palette.inkSecondary)
-            .frame(maxWidth: .infinity)
+        HStack(spacing: 4) {
+            Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
+            Button("Need more support?") { showingSupport = true }
+                .fontWeight(.heavy)
+                .underline()
+                .foregroundStyle(Palette.action(for: path))
+        }
+        .typography(.caption)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
     }
 
     // MARK: Questions (mockups 9, 20, 21)
@@ -213,7 +220,7 @@ struct OnboardingView: View {
 
     private var pipReply: some View {
         VStack(spacing: 18) {
-            Text(reply)
+            TypewriterText(text: reply)
                 .typography(.button)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, 18).padding(.vertical, Metrics.medium + 4)
@@ -230,11 +237,11 @@ struct OnboardingView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private var reply: LocalizedStringKey {
+    private var reply: String {
         switch path {
-        case .social: "Got it. We'll start with small, low-pressure conversations, and go at your pace."
-        case .speaking: "Got it. We'll start with short, low-stakes moments of speaking up, and build from there."
-        case .assertiveness: "Got it. We'll start with small, polite requests, and go at your pace."
+        case .social: String(localized: "Got it. We'll start with small, low-pressure conversations, and go at your pace.")
+        case .speaking: String(localized: "Got it. We'll start with short, low-stakes moments of speaking up, and build from there.")
+        case .assertiveness: String(localized: "Got it. We'll start with small, polite requests, and go at your pace.")
         }
     }
 
@@ -380,7 +387,7 @@ struct OnboardingView: View {
 // MARK: - Parts
 
 /// Three rounded segments: filled, in progress, still to come (mockup 9).
-private struct SegmentBar: View {
+struct SegmentBar: View {
     let done: Int
     let current: Int
     let path: Path
@@ -401,12 +408,12 @@ private struct SegmentBar: View {
 
 /// Pip beside a speech bubble with a tail at the bottom left (mockups 20, 21).
 struct PipBubble: View {
-    let text: LocalizedStringKey
-    init(_ text: LocalizedStringKey) { self.text = text }
+    let text: String
+    init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
     var body: some View {
         HStack(alignment: .bottom, spacing: 10) {
             PipView(size: 56, glow: false, idle: false)
-            Text(text)
+            TypewriterText(text: text)
                 .typography(.button)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 14).padding(.vertical, Metrics.medium)
