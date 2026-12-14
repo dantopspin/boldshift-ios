@@ -203,7 +203,7 @@ private struct JourneyCamera: View {
             }
             .aspectRatio(Metrics.trailAspect, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
-            .animation(reduceMotion ? nil : Motion.camera, value: overview)
+            .animation(reduceMotion ? Motion.crossFade : Motion.camera, value: overview)
             .accessibilityHidden(true)
             Text(overview ? "Eight camps. One summit." : pipMessage)
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
