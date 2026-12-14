@@ -155,18 +155,33 @@ struct ScreenTitle<Trailing: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.tight) {
-            Text(title).typography(.display).accessibilityAddTraits(.isHeader)
+            // Large text: the title shrinks a little, then wraps, instead of being cut off.
+            Text(title).typography(.display).lineLimit(2).minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
             if subtitle != nil || Trailing.self != EmptyView.self {
-                HStack(spacing: Metrics.medium) {
-                    if let subtitle {
-                        Text(subtitle).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                // The subtitle keeps the full width and wraps; the trailing control drops below it when there's no room.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Metrics.medium) {
+                        subtitleText.lineLimit(1)
+                        Spacer(minLength: 0)
+                        trailing
                     }
-                    Spacer(minLength: 0)
-                    trailing
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        subtitleText.fixedSize(horizontal: false, vertical: true)
+                        trailing
+                    }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        // The header sits above the trail and its card; beyond this it pushes their buttons off screen.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    @ViewBuilder private var subtitleText: some View {
+        if let subtitle {
+            Text(subtitle).typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
     }
 }
 
