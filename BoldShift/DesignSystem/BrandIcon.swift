@@ -201,7 +201,7 @@ struct RowLabel: View {
     var body: some View {
         HStack(spacing: Metrics.medium) {
             IconTile(kind: kind, path: path)
-            Text(title).typography(.body)
+            Text(title).typography(.label)
         }
         .frame(minHeight: Metrics.minTapTarget)
     }

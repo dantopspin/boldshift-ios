@@ -155,7 +155,7 @@ private struct YouView: View {
                 VStack(alignment: .leading, spacing: Metrics.medium) {
                     ScreenTitle("You")
                     HStack(spacing: Metrics.medium) {
-                        BrandGlyph(kind: .spark, size: Metrics.practicePip * 0.8)
+                        PipView(size: 60, glow: false)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
                             Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -174,13 +174,12 @@ private struct YouView: View {
                             }
                             Spacer(minLength: 0)
                             Button("See plans") { showingPro = true }
-                                .buttonStyle(.borderedProminent)
-                                .foregroundStyle(Palette.onAction)
-                                .tint(Palette.action(for: path))
-                                .frame(minHeight: Metrics.minTapTarget)
+                                .buttonStyle(PrimaryFillStyle(path: path))
+                                .fixedSize()
                         }
                         .padding(Metrics.cardPadding)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: 1.5))
                     }
                 }
                 .listRowInsets(EdgeInsets())
@@ -195,7 +194,7 @@ private struct YouView: View {
                             Circle().fill(Palette.fill(for: item)).frame(width: 12, height: 12)
                                 .frame(width: Metrics.iconTile, height: Metrics.iconTile)
                                 .background(Palette.tint(for: item), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                            Text(item.title).typography(.body).foregroundStyle(Palette.ink)
+                            Text(item.title).typography(.label).foregroundStyle(Palette.ink)
                             if item == path {
                                 Text("Current").typography(.caption)
                                     .foregroundStyle(Palette.action(for: item))
@@ -203,7 +202,9 @@ private struct YouView: View {
                                     .background(Palette.tint(for: item), in: Capsule())
                             }
                             Spacer(minLength: 0)
-                            Text("\(profile.progress(for: item).completedCount)/60").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            Text("\(profile.progress(for: item).completedCount)/60").typography(.label).foregroundStyle(Palette.inkSecondary)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                                .accessibilityHidden(true)
                         }
                         .frame(minHeight: Metrics.minTapTarget)
                     }
@@ -239,6 +240,9 @@ private struct YouView: View {
             }
         }
         .scrollContentBackground(.hidden)
+        .listSectionSpacing(Metrics.medium + 4)
+        .contentMargins(.top, Metrics.small, for: .scrollContent)
+        .environment(\.defaultMinListRowHeight, Metrics.rowHeight - 8)
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
         .toolbar(.hidden, for: .navigationBar)
