@@ -18,6 +18,9 @@ struct ClimbView: View {
     @State private var showingStep = false
     @State private var showingSteps = false
     @State private var stepSheetHeight: CGFloat = 0
+    /// +1 each time a step is completed on this path; drives the one celebration (DESIGN.md 8.3).
+    @State private var celebration = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var path: Path { profile.selectedPath }
     private var campName: String? { model.curriculum?.campName(path: path, number: progress.currentCamp) }
@@ -36,6 +39,9 @@ struct ClimbView: View {
         .disabled(model.busy)
         .haptic(.success, trigger: completionFeedback) { old, new in
             old.path == new.path && new.count == old.count + 1
+        }
+        .onChange(of: completionFeedback) { old, new in
+            if old.path == new.path && new.count == old.count + 1 { celebration += 1 }
         }
         .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: path) }
         .sheet(isPresented: $showingStep) {
@@ -78,7 +84,8 @@ struct ClimbView: View {
                 Spacer(minLength: 0)
                 // Keep the artwork's own proportions; it sits between the
                 // title and the bottom card so the summit and Pip stay visible.
-                JourneyCamera(progress: progress, path: path, today: today, overview: mode == .map, campNames: campNames)
+                JourneyCamera(progress: progress, path: path, today: today, overview: mode == .map, campNames: campNames,
+                              celebration: celebration)
                     .aspectRatio(mode == .map ? Metrics.mapAspect : Metrics.trailAspect, contentMode: .fit)
             }
             .padding(.top, Metrics.sceneTop)
@@ -88,6 +95,7 @@ struct ClimbView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomPanel(today: today)
+                .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: celebration)
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.medium)
         }
@@ -146,6 +154,7 @@ struct ClimbView: View {
             BarCard { Text("The date is earlier than your last saved step. Your progress is safe.").typography(.body) }
         case .completeToday:
             completionCard
+                .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
         case .locked:
             BarCard {
                 VStack(alignment: .leading, spacing: 2) {
@@ -186,6 +195,17 @@ struct ClimbView: View {
         }
     }
 
+    /// What the rating changes, in plain words. Mirrors `PathProgress.recommendation`.
+    private func ratingReply(_ rating: DifficultyRating, after variant: Variant) -> LocalizedStringKey {
+        switch rating {
+        case .hard: "Thanks for telling us. Your next step will suggest the gentle version."
+        case .right: "Good. Your next step stays at this pace."
+        case .easy: variant == .gentle
+            ? "Noted. If the next one feels easy too, we'll suggest the full version."
+            : "Noted. You're ready for the full version."
+        }
+    }
+
     private var completionCard: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
             HStack(spacing: Metrics.small) {
@@ -194,6 +214,7 @@ struct ClimbView: View {
                     .foregroundStyle(Palette.onAction)
                     .frame(width: 30, height: 30)
                     .background(Palette.fill(for: path), in: Circle())
+                    .symbolEffect(.bounce, options: .nonRepeating, value: reduceMotion ? 0 : celebration)
                     .accessibilityHidden(true)
                 Text(progress.reachedSummit ? "Summit reached." : "Step \(progress.completedCount), done.")
                     .typography(.title)
@@ -223,12 +244,22 @@ struct ClimbView: View {
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
+                .haptic(.selection, trigger: last.rating)
+                if let rating = last.rating {
+                    Text(ratingReply(rating, after: last.variant))
+                        .typography(.caption)
+                        .foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .id(rating)
+                        .transition(.opacity)
+                }
             }
         }
         .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+        .animation(Motion.crossFade, value: progress.completions.last?.rating)
     }
 }
 
@@ -396,11 +427,12 @@ private struct JourneyCamera: View {
     let today: Int?
     let overview: Bool
     var campNames: [String] = []
+    var celebration = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            TrailScene(progress: progress, path: path)
+            TrailScene(progress: progress, path: path, celebration: celebration)
                 .scaleEffect(overview && !reduceMotion ? Metrics.cameraFarScale : 1)
                 .opacity(overview ? 0 : 1)
             CampOverview(progress: progress, path: path, names: campNames)
@@ -521,6 +553,7 @@ private struct CampOverview: View {
 private struct TrailScene: View {
     let progress: PathProgress
     let path: Path
+    var celebration = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         Canvas { context, size in
@@ -542,6 +575,23 @@ private struct TrailScene: View {
         let markerY = size.height * (0.90 - 0.70 * depth)
         let glyphSize = size.width * 0.12 * CGFloat(progress.pipScale)
         return BrandGlyph(kind: .spark, size: glyphSize)
+            .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
+                pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
+                    .offset(y: hop.lift * glyphSize)
+            } keyframes: { _ in
+                KeyframeTrack(\.lift) {
+                    SpringKeyframe(0, duration: 0.12)
+                    SpringKeyframe(-0.55, duration: 0.28)
+                    SpringKeyframe(0, duration: 0.26)
+                }
+                KeyframeTrack(\.stretch) {
+                    SpringKeyframe(1.12, duration: 0.12)
+                    SpringKeyframe(0.94, duration: 0.28)
+                    SpringKeyframe(1.08, duration: 0.10)
+                    SpringKeyframe(1, duration: 0.20)
+                }
+            }
+            .background { SparkBurst(trigger: reduceMotion ? 0 : celebration, size: glyphSize * 2.6) }
             .position(x: x, y: max(glyphSize / 2, markerY - glyphSize * 0.48))
             .animation(reduceMotion ? nil : Motion.celebrate, value: progress.completedCount)
             .allowsHitTesting(false)
@@ -689,5 +739,56 @@ private struct JourneyMap: View {
             Spacer()
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Pip's hop when a step is done: a squash, a jump, a settle.
+private struct Hop {
+    var lift: CGFloat = 0
+    var stretch: CGFloat = 1
+}
+
+/// Eight small gold sparks that fly out from Pip once, then fade (DESIGN.md 8.3).
+/// Camps get the bigger fireworks; a daily step gets only this.
+private struct SparkBurst: View {
+    let trigger: Int
+    let size: CGFloat
+    var body: some View {
+        ZStack {
+            ForEach(0..<8, id: \.self) { index in
+                let angle = Angle.degrees(Double(index) * 45 - 90)
+                SparkleShape()
+                    .fill(Palette.gold)
+                    .frame(width: size * (index.isMultiple(of: 2) ? 0.14 : 0.09),
+                           height: size * (index.isMultiple(of: 2) ? 0.14 : 0.09))
+                    .keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { spark, t in
+                        spark
+                            .offset(x: cos(angle.radians) * size * 0.5 * t, y: sin(angle.radians) * size * 0.5 * t)
+                            .scaleEffect(t == 0 ? 0 : 1.2 - t * 0.6)
+                            .opacity(t == 0 || t >= 1 ? 0 : 1 - t * t)
+                    } keyframes: { _ in
+                        KeyframeTrack {
+                            LinearKeyframe(0, duration: 0.24)
+                            SpringKeyframe(1, duration: 0.70)
+                        }
+                    }
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A four-point sparkle, the spark mark without Pip's face.
+private struct SparkleShape: Shape {
+    func path(in rect: CGRect) -> SwiftUI.Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY), r = min(rect.width, rect.height) / 2, w = r * 0.28
+        var p = SwiftUI.Path()
+        p.move(to: CGPoint(x: c.x, y: c.y - r))
+        p.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: CGPoint(x: c.x + w, y: c.y - w))
+        p.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: CGPoint(x: c.x + w, y: c.y + w))
+        p.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: CGPoint(x: c.x - w, y: c.y + w))
+        p.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: CGPoint(x: c.x - w, y: c.y - w))
+        return p
     }
 }
