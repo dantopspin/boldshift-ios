@@ -24,3 +24,6 @@ Baseline 6156f2d: both automatic CI jobs passed. This was a source-level review 
 - Current check-in view uses date on render rather than an independent midnight timer. Practice scripts are intentionally local/ephemeral. No widgets, app icon, production signing or TestFlight verification yet.
 - Architecture remains single app-process writer. No extensions should write the primary. AppModel still initializes/reads store on main actor; profile size bounded, profile I/O performance needs profiling. No automatic clock tamper prevention for offline practice history; no purchase entitlement in exported progress.
 - Final CI/release gate unchanged; latest batch unverified until automated run completes. No claim of exhaustive bug freedom.
+
+## CI follow-up
+Automatic CI on 39f9a0a exposed a regression from the bounded reader: FileHandle returned Cocoa code 4 instead of 260 for missing files, causing 12 first-creation-dependent tests to fail. Normalize only missing-file open errors, preserving permission/corruption failures; add a direct regression test. Native build also rejected passing a reused notification-center object to async authorization/add methods. Use completion callbacks and transfer only the result through continuations, retaining strict concurrency. These fixes are submitted together; do not treat them as verified until the new automatic checks pass.

@@ -54,9 +54,19 @@ public actor ProgressStore {
         return data
     }
 
+    /// FileHandle and Data(contentsOf:) report ENOENT with different Cocoa
+    /// codes. Normalize at open only; permission and read errors stay distinct.
+    private static func openForReading(at url: URL) throws -> FileHandle {
+        do {
+            return try FileHandle(forReadingFrom: url)
+        } catch let error as CocoaError where error.code == .fileNoSuchFile || error.code == .fileReadNoSuchFile {
+            throw CocoaError(.fileReadNoSuchFile, userInfo: [NSURLErrorKey: url])
+        }
+    }
+
     /// A bounded read, even if the source changes after metadata inspection.
     public static func readBackup(at url: URL) throws -> Data {
-        let handle = try FileHandle(forReadingFrom: url)
+        let handle = try openForReading(at: url)
         defer { try? handle.close() }
         var result = Data()
         while result.count <= maximumBackupBytes {
@@ -73,7 +83,7 @@ public actor ProgressStore {
     public static func installBackup(at url: URL, from data: Data, curriculum: Curriculum) throws {
         let candidate = try validateBackup(data, curriculum: curriculum)
         do {
-            try FileHandle(forReadingFrom: url).close()
+            try openForReading(at: url).close()
             throw JourneyError.invalidState
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
             try save(candidate, to: url)

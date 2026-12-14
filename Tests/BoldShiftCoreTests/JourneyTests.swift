@@ -679,3 +679,15 @@ private func date(_ s: String) throws -> Date {
     let reopened = try ProgressStore(url: url)
     #expect(await reopened.snapshot() == committed)
 }
+
+@Test func boundedReaderNormalizesMissingFileWithoutCreatingIt() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let url = folder.appendingPathComponent("progress.json")
+    do {
+        _ = try ProgressStore.readBackup(at: url)
+        Issue.record("Missing file unexpectedly opened")
+    } catch let error as CocoaError {
+        #expect(error.code == .fileReadNoSuchFile)
+    }
+    #expect(!FileManager.default.fileExists(atPath: folder.path))
+}

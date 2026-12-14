@@ -45,7 +45,13 @@ final class ReminderManager {
         do {
             let status = await authorizationStatus(center)
             if status == UNAuthorizationStatus.notDetermined.rawValue {
-                guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+                let granted: Bool = try await withCheckedThrowingContinuation { continuation in
+                    center.requestAuthorization(options: [.alert, .sound]) { granted, error in
+                        if let error { continuation.resume(throwing: error) }
+                        else { continuation.resume(returning: granted) }
+                    }
+                }
+                guard granted else {
                     message = "Notifications are off. You can enable them in Settings."
                     return
                 }
@@ -61,7 +67,12 @@ final class ReminderManager {
             // One stable identifier replaces a prior pending reminder.
             let components = DateComponents(hour: time.hour, minute: time.minute)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
-            try await center.add(UNNotificationRequest(identifier: ReminderTime.requestID, content: content, trigger: trigger))
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                center.add(UNNotificationRequest(identifier: ReminderTime.requestID, content: content, trigger: trigger)) { error in
+                    if let error { continuation.resume(throwing: error) }
+                    else { continuation.resume(returning: ()) }
+                }
+            }
             scheduled = time
         } catch {
             message = "The reminder could not be saved. Your previous reminder has not been intentionally removed."
