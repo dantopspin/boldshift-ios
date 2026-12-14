@@ -48,11 +48,23 @@ struct BrandGlyph: View {
                 shape.closeSubpath()
                 context.fill(shape, with: .linearGradient(Gradient(colors: [Palette.pipLight, Palette.pipMid, Palette.pipShade]),
                     startPoint: point(18,4), endPoint: point(5,21)))
+                // A soft upper-right highlight, small cheek marks and smile
+                // use the same normalized geometry in every Pip surface.
+                let highlight = CGRect(origin: point(13,6), size: CGSize(width: unit * 3.4, height: unit * 5))
+                context.fill(SwiftUI.Path(ellipseIn: highlight), with: .color(Palette.pipHighlight.opacity(0.65)))
                 for x in [9.5,14.5] as [CGFloat] {
                     let origin = point(x - 0.8, 13)
                     context.fill(SwiftUI.Path(ellipseIn: CGRect(origin: origin,
                         size: CGSize(width: unit * 1.6, height: unit * 2.1))), with: .color(Palette.onGold))
                 }
+                for x in [7.2,16.8] as [CGFloat] {
+                    let cheek = CGRect(origin: point(x - 0.9, 16), size: CGSize(width: unit * 1.8, height: unit))
+                    context.fill(SwiftUI.Path(ellipseIn: cheek), with: .color(Palette.pipBlush))
+                }
+                var smile = SwiftUI.Path()
+                smile.move(to: point(10.8,16.4))
+                smile.addQuadCurve(to: point(13.2,16.4), control: point(12,17.8))
+                context.stroke(smile, with: .color(Palette.onGold), style: StrokeStyle(lineWidth: unit * 0.65, lineCap: .round))
             }
         }
         .frame(width: size, height: size)

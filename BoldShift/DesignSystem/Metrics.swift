@@ -10,6 +10,10 @@ enum Metrics {
     static let minTapTarget: CGFloat = 44
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
+    static let practicePip: CGFloat = 64
+    static let trailAspect: CGFloat = 1.22
+    static let cameraNearScale: CGFloat = 1.06
+    static let cameraFarScale: CGFloat = 0.94
     static let posterWidth: CGFloat = 360
     static let posterHeight: CGFloat = 640
     static let posterGlyph: CGFloat = 116

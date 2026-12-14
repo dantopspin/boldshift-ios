@@ -3,80 +3,213 @@ import SwiftUI
 struct PracticeView: View {
     let model: AppModel
     let preferred: PracticeSituation?
-    @State private var selected: PracticeSituation?
-    @State private var rehearsalStep: RehearsalStep = .prepare
-    private enum RehearsalStep { case prepare, respond, reflect }
-    private var ordered: [PracticeSituation] {
-        PracticeSituation.allCases.sorted { lhs, rhs in lhs == preferred && rhs != preferred }
+    private var selectedPath: Path {
+        if case .ready(let profile) = model.launch { return profile.selectedPath }
+        return .social
     }
+    private var others: [PracticeSituation] {
+        PracticeSituation.allCases.filter { $0 != preferred }
+    }
+
     var body: some View {
         NavigationStack {
-            List {
-                Section("Your practice") {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.large) {
+                    Text("Practice in private before trying it in real life.")
+                        .typography(.body)
+                        .foregroundStyle(Palette.inkSecondary)
+                    if let preferred {
+                        suggested(preferred)
+                    }
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        Text(preferred == nil ? "Choose a situation" : "Other situations")
+                            .typography(.title)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(others, id: \.self) { situation in
+                            situationLink(situation)
+                        }
+                    }
                     NavigationLink {
                         PersonalPracticeView(model: model)
                     } label: {
-                        HStack {
+                        HStack(spacing: Metrics.medium) {
                             BrandGlyph(kind: .practice)
-                            Text("Personal exercises")
+                            VStack(alignment: .leading, spacing: Metrics.small) {
+                                Text("Personal exercises").typography(.cardTitle)
+                                Text("Create your own small, safe practice.")
+                                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").accessibilityHidden(true)
                         }
+                        .padding(Metrics.cardPadding)
+                        .frame(minHeight: Metrics.minTapTarget)
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     }
-                    Text("Create small, safe exercises that fit your own circumstances. These do not affect your climb.")
-                        .typography(.caption)
+                    .buttonStyle(PressableButtonStyle())
                 }
-                Section("Prepare for a real situation") {
-                    ForEach(ordered, id: \.self) { item in
-                        Button(item.title) { selected = item; rehearsalStep = .prepare }
-                            .frame(minHeight: Metrics.minTapTarget)
-                    }
-                }
-                if let situation = selected {
-                    Section("Try this") {
-                        rehearsal(situation)
-                    }
-                }
+                .padding(Metrics.pageInset)
             }
+            .foregroundStyle(Palette.ink)
+            .background(Palette.ground.ignoresSafeArea())
             .navigationTitle("Practice")
         }
     }
-    @ViewBuilder private func rehearsal(_ situation: PracticeSituation) -> some View {
-        switch rehearsalStep {
+
+    private func suggested(_ situation: PracticeSituation) -> some View {
+        NavigationLink {
+            RehearsalView(situation: situation, path: selectedPath)
+        } label: {
+            VStack(alignment: .leading, spacing: Metrics.medium) {
+                HStack {
+                    BrandGlyph(kind: .spark, size: Metrics.practicePip)
+                    Spacer()
+                    Text("Suggested for you").typography(.caption)
+                }
+                Text(situation.title).typography(.title)
+                Text("A short, scripted rehearsal with Pip. No recording.")
+                    .typography(.body)
+                Label("Start rehearsal", systemImage: "arrow.right")
+                    .typography(.button)
+            }
+            .padding(Metrics.cardPadding)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+
+    private func situationLink(_ situation: PracticeSituation) -> some View {
+        NavigationLink {
+            RehearsalView(situation: situation, path: selectedPath)
+        } label: {
+            HStack {
+                Image(systemName: situation.symbol).accessibilityHidden(true)
+                    .frame(minWidth: Metrics.brandGlyph)
+                Text(situation.title).typography(.body)
+                Spacer()
+                Image(systemName: "chevron.right").accessibilityHidden(true)
+            }
+            .padding(Metrics.medium)
+            .frame(minHeight: Metrics.minTapTarget)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+}
+
+private extension PracticeSituation {
+    var symbol: String {
+        switch self {
+        case .conversation: "bubble.left.and.bubble.right"
+        case .group: "person.3"
+        case .call: "phone"
+        case .presentation: "person.wave.2"
+        case .boundary: "hand.raised"
+        case .interview: "person.crop.rectangle"
+        }
+    }
+}
+
+private struct RehearsalView: View {
+    let situation: PracticeSituation
+    let path: Path
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var step: Step = .prepare
+    private enum Step: Int { case prepare, respond, reflect }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.large) {
+                    ProgressView(value: Double(step.rawValue + 1), total: 3)
+                        .accessibilityLabel("Rehearsal progress")
+                        .accessibilityValue("Part \(step.rawValue + 1) of 3")
+                        .id("rehearsal-top")
+                    BrandGlyph(kind: .spark, size: Metrics.practicePip)
+                    exercise
+                        .id(step)
+                        .transition(.opacity)
+                    Text("Scripted practice. Nothing is recorded, analyzed or saved.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                .padding(Metrics.pageInset)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .onChange(of: step) { _, _ in proxy.scrollTo("rehearsal-top", anchor: .top) }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: Metrics.small) {
+                PrimaryButton(title: step == .prepare ? "Try a response" : step == .respond ? "Review my response" : "Done practicing",
+                              path: path) {
+                    switch step {
+                    case .prepare: move(.respond)
+                    case .respond: move(.reflect)
+                    case .reflect: dismiss()
+                    }
+                }
+                Button(step == .reflect ? "Practice again" : "End practice") {
+                    if step == .reflect { move(.prepare) } else { dismiss() }
+                }
+                .frame(minHeight: Metrics.minTapTarget)
+            }
+            .padding(Metrics.pageInset)
+            .background(.regularMaterial)
+        }
+        .navigationTitle(situation.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+    }
+
+    private func move(_ next: Step) {
+        withAnimation(reduceMotion ? nil : Motion.smooth) { step = next }
+    }
+
+    @ViewBuilder private var exercise: some View {
+        switch step {
         case .prepare:
-            Text(opening(situation)).typography(.body)
-            Text("Practice privately, in your own words. You do not have to act until it is safe and appropriate.")
-                .typography(.caption)
-            Button("Try a response") { rehearsalStep = .respond }
-                .frame(minHeight: Metrics.minTapTarget)
+            Text("Prepare").typography(.display).accessibilityAddTraits(.isHeader)
+            promptCard("Try opening with", message: opening)
+            Text("Practice privately in your own words. You do not have to act until it is safe and appropriate.")
+                .typography(.body)
         case .respond:
-            Text(prompt(situation)).typography(.cardTitle)
-            Text("Take a moment to respond out loud, silently or in your usual communication method.")
-            Button("Review my response") { rehearsalStep = .reflect }
-                .frame(minHeight: Metrics.minTapTarget)
+            Text("Your turn").typography(.display).accessibilityAddTraits(.isHeader)
+            promptCard("Pip · scripted response", message: prompt)
+            Text("Respond out loud, silently or in your usual communication method. Take as much time as you need.")
+                .typography(.body)
         case .reflect:
+            Text("What did you notice?").typography(.display).accessibilityAddTraits(.isHeader)
             Text("Did you express your main point clearly? It is fine to pause, ask for time or stop.")
-            Button("Practice again") { rehearsalStep = .prepare }
-                .frame(minHeight: Metrics.minTapTarget)
-            Button("Done practicing") { selected = nil }
-                .frame(minHeight: Metrics.minTapTarget)
-        }
-        if rehearsalStep != .reflect {
-            Button("End practice") { selected = nil }
-                .frame(minHeight: Metrics.minTapTarget)
+                .typography(.body)
+            Text("You can try again, or return to your day. There is no score.")
+                .typography(.body)
         }
     }
 
-    private func prompt(_ situation: PracticeSituation) -> String {
+    private func promptCard(_ label: String, message: String) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
+            Text(message).typography(.title)
+        }
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private var prompt: String {
         switch situation {
-        case .conversation: "Pip: Pretty good, thanks. What about you?"
-        case .group: "Pip: What do you think we should do?"
-        case .call: "Pip: Hello, how can I help?"
-        case .presentation: "Pip: What is the one thing you want us to remember?"
-        case .boundary: "Pip: Could you do it another day instead?"
-        case .interview: "Pip: Can you give me an example?"
+        case .conversation: "Pretty good, thanks. What about you?"
+        case .group: "What do you think we should do?"
+        case .call: "Hello, how can I help?"
+        case .presentation: "What is the one thing you want us to remember?"
+        case .boundary: "Could you do it another day instead?"
+        case .interview: "Can you give me an example?"
         }
     }
 
-    private func opening(_ situation: PracticeSituation) -> String {
+    private var opening: String {
         switch situation {
         case .conversation: "Hi, how has your day been?"
         case .group: "I'd like to add one thought."
@@ -87,6 +220,7 @@ struct PracticeView: View {
         }
     }
 }
+
 private struct ReflectionTarget: Identifiable {
     let path: Path
     let completion: Completion
@@ -107,6 +241,68 @@ private extension ReflectionMood {
 struct GrowthView: View {
     let model: AppModel
     let profile: Profile
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.large) {
+                    MilestoneSummary(profile: profile)
+                        .padding(Metrics.cardPadding)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    VStack(alignment: .leading, spacing: Metrics.medium) {
+                        Text("Practice calendar").typography(.title).accessibilityAddTraits(.isHeader)
+                        PracticeCalendar(model: model, profile: profile)
+                    }
+                    .padding(Metrics.cardPadding)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    NavigationLink {
+                        JournalView(model: model, initialProfile: profile)
+                    } label: {
+                        destination("Journal", detail: "Reflections and completed steps across all paths.",
+                                    symbol: "book.closed")
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    NavigationLink {
+                        SkillCheckInView(model: model)
+                    } label: {
+                        destination("Skill check-in", detail: "Notice how practice feels. No score.",
+                                    symbol: "waveform.path")
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                }
+                .padding(Metrics.pageInset)
+            }
+            .foregroundStyle(Palette.ink)
+            .background(Palette.ground.ignoresSafeArea())
+            .navigationTitle("Growth")
+        }
+    }
+
+    private func destination(_ title: String, detail: String, symbol: String) -> some View {
+        HStack(spacing: Metrics.medium) {
+            Image(systemName: symbol).accessibilityHidden(true)
+                .frame(minWidth: Metrics.brandGlyph)
+            VStack(alignment: .leading, spacing: Metrics.small) {
+                Text(title).typography(.cardTitle)
+                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right").accessibilityHidden(true)
+        }
+        .padding(Metrics.cardPadding)
+        .frame(minHeight: Metrics.minTapTarget)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+}
+
+private struct JournalView: View {
+    let model: AppModel
+    let initialProfile: Profile
+    private var profile: Profile {
+        if case .ready(let profile) = model.launch { return profile }
+        return initialProfile
+    }
     @State private var reflection: ReflectionTarget?
     @State private var pathFilter: Path?
     @State private var moodFilter: ReflectionMood?
@@ -153,40 +349,25 @@ struct GrowthView: View {
         return left == right ? lhs.id < rhs.id : left > right
     }
     var body: some View {
-        NavigationStack {
-            List {
-                Section("Practice calendar") {
-                    PracticeCalendar(model: model, profile: profile)
-                }
-                Section("Milestones") {
-                    MilestoneSummary(profile: profile)
-                }
-                Section("Skill check-in") {
-                    NavigationLink("How does this skill feel?") {
-                        SkillCheckInView(model: model)
-                    }
-                    Text("Optional self-report, not a confidence score. Check in at your own pace.")
-                        .typography(.caption)
-                }
-                journalFilters
-                ForEach(months) { month in
-                    Section(monthTitle(month.date)) {
-                        ForEach(month.entries) { item in
-                            Button { reflection = item } label: { entryRow(item) }
-                                .buttonStyle(PressableButtonStyle())
-                        }
+        List {
+            journalFilters
+            ForEach(months) { month in
+                Section(monthTitle(month.date)) {
+                    ForEach(month.entries) { item in
+                        Button { reflection = item } label: { entryRow(item) }
+                            .buttonStyle(PressableButtonStyle())
                     }
                 }
             }
-            .navigationTitle("Growth")
-            .sheet(item: $reflection) { target in
-                ReflectionEditor(model: model, target: target)
-            }
+        }
+        .navigationTitle("Journal")
+        .sheet(item: $reflection) { target in
+            ReflectionEditor(model: model, target: target)
         }
     }
 
     private var journalFilters: some View {
-    Section("Journal") {
+    Section("Filters") {
         Picker("Path", selection: $pathFilter) {
             Text("All paths").tag(nil as Path?)
             ForEach(Path.allCases, id: \.self) { path in
@@ -265,6 +446,8 @@ private struct ReflectionEditor: View {
     @State private var note: String
     @State private var mood: ReflectionMood?
     @State private var saving = false
+    @State private var discarding = false
+    private var hasChanges: Bool { note != (target.completion.reflection ?? "") || mood != target.completion.mood }
     init(model: AppModel, target: ReflectionTarget) {
         self.model = model
         self.target = target
@@ -290,10 +473,11 @@ private struct ReflectionEditor: View {
                         .typography(.caption)
                 }
             }
+            .disabled(saving)
             .navigationTitle("Reflection")
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }.disabled(saving)
+                    Button("Cancel") { if hasChanges { discarding = true } else { dismiss() } }.disabled(saving)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -307,7 +491,11 @@ private struct ReflectionEditor: View {
                     .disabled(saving || note.utf8.count > 16_384)
                 }
             }
-            .interactiveDismissDisabled(saving)
+            .interactiveDismissDisabled(saving || hasChanges)
+            .confirmationDialog("Discard unsaved changes?", isPresented: $discarding, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            }
         }
     }
 }

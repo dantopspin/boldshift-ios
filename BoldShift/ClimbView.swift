@@ -5,7 +5,6 @@ struct ClimbView: View {
     let profile: Profile
     private enum ViewMode: String, CaseIterable { case trail = "Trail", map = "Map" }
     @State private var mode: ViewMode = .trail
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingPro = false
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
     private struct CompletionFeedback: Equatable {
@@ -24,19 +23,16 @@ struct ClimbView: View {
                     Text("\(progress.completedCount) of 60 steps completed")
                         .typography(.body)
                     Picker("Journey view", selection: Binding(get: { mode }, set: { value in
-                        withAnimation(reduceMotion ? nil : Motion.camera) { mode = value }
+                        mode = value
                     })) {
                         ForEach(ViewMode.allCases, id: \.self) { value in
                             Text(value.rawValue).tag(value)
                         }
                     }
                     .pickerStyle(.segmented)
-                    if mode == .trail {
-                        TrailScene(progress: progress, path: profile.selectedPath,
-                                   today: model.day(for: profile, date: context.date))
-                            .id(profile.selectedPath)
-                            .transition(.opacity)
-                    }
+                    JourneyCamera(progress: progress, path: profile.selectedPath,
+                                  today: model.day(for: profile, date: context.date), overview: mode == .map)
+                        .id(profile.selectedPath)
                     if let today = model.day(for: profile, date: context.date) {
                         challengeSection(today: today)
                     } else {
@@ -45,7 +41,6 @@ struct ClimbView: View {
                     if mode == .map {
                         JourneyMap(model: model, profile: profile)
                             .id(profile.selectedPath)
-                            .transition(.opacity)
                     }
                 }
                 .padding(Metrics.pageInset)
@@ -188,39 +183,48 @@ private struct ChallengeCard: View {
     }
 }
 
-/// Lightweight, static Canvas artwork. No timers, motion sensors or animated loops.
-/// The accessible summary and actual challenge controls are outside the scene.
-private struct TrailScene: View {
+/// Stable-size camera surface: only the artwork transitions. The challenge
+/// controls do not move when the user switches between Trail and Map.
+private struct JourneyCamera: View {
     let progress: PathProgress
     let path: Path
     let today: Int?
+    let overview: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.small) {
-            Canvas { context, size in
-                drawScene(context, size: size)
+            ZStack {
+                TrailScene(progress: progress, path: path)
+                    .scaleEffect(overview && !reduceMotion ? Metrics.cameraFarScale : 1)
+                    .opacity(overview ? 0 : 1)
+                CampOverview(progress: progress, path: path)
+                    .scaleEffect(!overview && !reduceMotion ? Metrics.cameraNearScale : 1)
+                    .opacity(overview ? 1 : 0)
             }
-            .overlay {
-                GeometryReader { geometry in
-                    pip(in: geometry.size)
-                }
-            }
-            .aspectRatio(1.22, contentMode: .fit)
+            .aspectRatio(Metrics.trailAspect, contentMode: .fit)
             .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            .animation(reduceMotion ? nil : Motion.camera, value: overview)
             .accessibilityHidden(true)
-            Text(pipMessage).typography(.caption)
-                .foregroundStyle(Palette.inkSecondary)
-            HStack {
-                Label(progress.reachedSummit ? "Summit reached" : "Step \(progress.completedCount + 1) of 60",
-                      systemImage: progress.reachedSummit ? "flag.checkered" : "location.fill")
-                Spacer()
-                Text("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) / 8 camps")
+            Text(overview ? "Eight camps. One summit." : pipMessage)
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            ViewThatFits(in: .horizontal) {
+                HStack { stepLabel; Spacer(); campLabel }
+                VStack(alignment: .leading, spacing: Metrics.small) { stepLabel; campLabel }
             }
             .typography(.caption)
             .foregroundStyle(Palette.inkSecondary)
             .accessibilityElement(children: .combine)
         }
+    }
+
+    private var stepLabel: some View {
+        Label(progress.reachedSummit ? "Summit reached" : "Step \(progress.completedCount + 1) of 60",
+              systemImage: progress.reachedSummit ? "flag.checkered" : "location.fill")
+    }
+
+    private var campLabel: some View {
+        Text("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) / 8 camps")
     }
 
     private var pipMessage: String {
@@ -231,6 +235,62 @@ private struct TrailScene: View {
         case .returning: return "Welcome back. Your progress is still here."
         case .completed: return "One more step. Nice work."
         case .summit: return "Look how far you've come."
+        }
+    }
+}
+
+private struct CampOverview: View {
+    let progress: PathProgress
+    let path: Path
+
+    var body: some View {
+        Canvas { context, size in
+            let w = size.width, h = size.height
+            let bounds = CGRect(origin: .zero, size: size)
+            context.fill(SwiftUI.Path(bounds), with: .linearGradient(Gradient(colors: [Palette.skyTop, Palette.skyBottom]),
+                startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
+            let positions: [(CGFloat, CGFloat)] = [(0.16,0.84),(0.38,0.78),(0.69,0.73),
+                (0.82,0.57),(0.52,0.53),(0.25,0.46),(0.35,0.30),(0.61,0.25),(0.78,0.12)]
+            let points = positions.map { CGPoint(x: $0.0 * w, y: $0.1 * h) }
+            var route = SwiftUI.Path()
+            route.move(to: points[0])
+            for point in points.dropFirst() { route.addLine(to: point) }
+            context.stroke(route, with: .color(Palette.roadCurb), style: StrokeStyle(lineWidth: w * 0.025, lineCap: .round, lineJoin: .round))
+            var completed = SwiftUI.Path()
+            completed.move(to: points[0])
+            for camp in progress.camps.dropFirst() where camp.reached { completed.addLine(to: points[camp.number - 1]) }
+            context.stroke(completed, with: .color(Palette.action(for: path)), style: StrokeStyle(lineWidth: w * 0.025, lineCap: .round, lineJoin: .round))
+            for camp in progress.camps {
+                let center = points[camp.number - 1]
+                let radius = w * 0.043
+                let marker = SwiftUI.Path(ellipseIn: CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2))
+                let current = camp.number == progress.currentCamp && !progress.reachedSummit
+                context.fill(marker, with: .color(camp.reached ? Palette.gold : current ? Palette.action(for: path) : Palette.card))
+                context.stroke(marker, with: .color(current ? Palette.action(for: path) : Palette.roadCurb), lineWidth: 1)
+                let label = camp.isSummit ? "★" : String(camp.number)
+                // Decorative labels are fixed in the artwork only. The full
+                // accessible map list below exposes all names and statuses.
+                var resolved = context.resolve(Text(label).font(.caption2.weight(.bold)))
+                resolved.shading = .color(current ? Palette.onAction : Palette.ink)
+                context.draw(resolved, at: center)
+            }
+        }
+    }
+}
+
+/// Static Canvas artwork and a single moving mascot.
+private struct TrailScene: View {
+    let progress: PathProgress
+    let path: Path
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    var body: some View {
+        Canvas { context, size in
+            drawScene(context, size: size)
+        }
+        .overlay {
+            GeometryReader { geometry in
+                pip(in: geometry.size)
+            }
         }
     }
 
@@ -347,7 +407,7 @@ private struct JourneyMap: View {
                                     .typography(.cardTitle)
                                 Text(model.curriculum?.campName(path: profile.selectedPath, number: camp.number) ?? "Steps \(camp.firstStep)–\(camp.lastStep)")
                                     .typography(.caption)
-                                Text(camp.reached ? "Reached" : camp.number == progress.currentCamp ? "Current section" : "Ahead")
+                                Text(camp.reached ? "Reached" : camp.number == progress.currentCamp ? "Current section · \(camp.completedSteps) of \(camp.lastStep - camp.firstStep + 1) steps" : "Ahead")
                                     .typography(.caption)
                             }
                             Spacer()
