@@ -159,6 +159,13 @@ public actor ProgressStore {
         }.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }
     }
 
+    /// The bytes of one retained copy, so it can be restored (through `restoreBackup`, which
+    /// validates it and keeps the current progress as a copy first).
+    public func retainedRecoveryData(id: UUID) throws -> Data {
+        guard try retainedRecoveryFiles().contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        return try Self.readBackup(at: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id)))
+    }
+
     public func removeRetainedRecoveryFile(id: UUID) throws {
         guard try retainedRecoveryFiles().contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
         let file = url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id))

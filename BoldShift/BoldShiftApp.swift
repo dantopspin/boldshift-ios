@@ -295,6 +295,16 @@ final class AppModel {
         return try await store.retainedRecoveryFiles()
     }
 
+    /// Restores a kept copy through the normal restore, so the current progress is kept too.
+    func restoreRetainedCopy(id: UUID) async -> Bool {
+        guard let store, !busy else { return false }
+        guard let data = try? await store.retainedRecoveryData(id: id) else {
+            message = String(localized: "This copy couldn't be read. Your progress is unchanged.")
+            return false
+        }
+        return await restoreBackup(data)
+    }
+
     func removeRetainedRecoveryFile(id: UUID) async throws {
         guard !busy, let store else { throw JourneyError.unavailable }
         busy = true

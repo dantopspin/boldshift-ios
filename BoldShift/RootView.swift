@@ -346,6 +346,10 @@ private struct BackupView: View {
     /// When a backup was last exported (seconds since 1970; 0 = never). Device backups skip
     /// BoldShift, so this is the only copy that moves to a new phone.
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
+    private var backupPath: Path {
+        if case .ready(let profile) = model.launch { return profile.selectedPath }
+        return .social
+    }
     private enum Flow { case idle, preparing, exporting, importing, confirming, restoring }
     @State private var flow: Flow = .idle
     @State private var document: BackupDocument?
@@ -380,13 +384,16 @@ private struct BackupView: View {
                             status = "Could not prepare a backup."
                         }
                     }
-                }.frame(minHeight: Metrics.minTapTarget)
+                }
+                .buttonStyle(PrimaryFillStyle(path: backupPath))
+                .listRowSeparator(.hidden)
             }
             Section("Restore") {
-                Text("Restoring replaces current progress. Export a copy first if you want to keep it.")
+                Text("Restoring replaces current progress. Your current progress is kept in Recovery copies, so a restore can be undone.")
                     .typography(.body)
                 Button("Choose backup file") { flow = .importing }
-                    .frame(minHeight: Metrics.minTapTarget)
+                    .buttonStyle(SecondaryFillStyle())
+                    .listRowSeparator(.hidden)
             }
             if let status { Text(status).typography(.caption) }
         }
@@ -517,13 +524,15 @@ private struct RecoveryCopiesView: View {
     @State private var files: [RetainedRecoveryFile] = []
     @State private var pending: RetainedRecoveryFile?
     @State private var confirming = false
+    @State private var toRestore: RetainedRecoveryFile?
+    @Environment(ToastCenter.self) private var toasts
     @State private var loading = true
     @State private var failed = false
 
     var body: some View {
         List {
             Section {
-                Text("Unreadable originals are retained during recovery. They may contain personal information. Removing a copy does not affect your current progress.")
+                Text("A copy is kept whenever progress is replaced: by restoring a backup, or by recovering an unreadable file. Restoring a copy keeps your current progress as another copy, so it can be undone too. Copies may contain personal information.")
                     .typography(.body)
             }
             Section("Retained copies") {
@@ -547,6 +556,9 @@ private struct RecoveryCopiesView: View {
                                     .typography(.caption)
                             }
                             Spacer()
+                            Button("Restore") { toRestore = file }
+                                .buttonStyle(.bordered)
+                                .disabled(model.busy)
                             Button(role: .destructive) {
                                 pending = file
                                 confirming = true
@@ -565,6 +577,21 @@ private struct RecoveryCopiesView: View {
         .navigationTitle("Recovery copies")
         .brandPage()
         .task { await refresh() }
+        .confirmationDialog("Restore this copy?", isPresented: Binding(get: { toRestore != nil }, set: { if !$0 { toRestore = nil } }),
+                            titleVisibility: .visible, presenting: toRestore) { file in
+            Button("Restore copy") {
+                toRestore = nil
+                Task {
+                    if await model.restoreRetainedCopy(id: file.id) {
+                        toasts.show(String(localized: "Copy restored"))
+                        await refresh()
+                    }
+                }
+            }
+            Button("Cancel", role: .cancel) { toRestore = nil }
+        } message: { _ in
+            Text("It replaces your current progress, which is kept as a new copy.")
+        }
         .confirmationDialog("Permanently delete this recovery copy?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete copy", role: .destructive) {
                 guard let id = pending?.id else { return }

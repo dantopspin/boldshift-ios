@@ -778,7 +778,11 @@ private func date(_ s: String) throws -> Date {
     // The progress that was replaced survives as a copy, so a wrong restore can be undone.
     let copies = try await store.retainedRecoveryFiles()
     #expect(copies.count == 1)
-    let kept = try ProgressStore.validateBackup(Data(contentsOf: folder.appendingPathComponent("progress-damaged-\(copies[0].id.uuidString).json")))
+    let kept = try ProgressStore.validateBackup(try await store.retainedRecoveryData(id: copies[0].id))
     #expect(kept == replaced)
     #expect(await store.snapshot() == initial)
+    // Undo: restoring the copy brings the replaced progress back, and keeps another copy.
+    try await store.restoreBackup(try await store.retainedRecoveryData(id: copies[0].id))
+    #expect(await store.snapshot() == replaced)
+    #expect(try await store.retainedRecoveryFiles().count == 2)
 }
