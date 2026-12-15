@@ -61,6 +61,18 @@ struct ClimbView: View {
     @State private var rehearseAfterSheet = false
     @State private var showingRehearsal = false
     @State private var stepAfterRehearsal = false
+    /// The opening line chosen in that rehearsal, shown on the step until it's done. Memory only.
+    @State private var practisedLine: String?
+    private var rehearsalCover: some View {
+        let next = model.next(for: profile)
+        let today: (number: Int, title: String)? = next.map { (number: $0.day, title: $0.title) }
+        return NavigationStack {
+            RehearsalView(situation: rehearsalSituation, path: path, today: today,
+                          onGoToStep: { stepAfterRehearsal = true },
+                          backTitle: "Back to Climb",
+                          onPractisedLine: { practisedLine = $0 })
+        }
+    }
     private var rehearsalSituation: PracticeSituation {
         if let preferred = profile.preferredSituation { return preferred }
         switch path {
@@ -106,6 +118,7 @@ struct ClimbView: View {
         .onChange(of: completionFeedback) { old, new in
             if old.path == new.path && new.count == old.count + 1 {
                 celebration += 1
+                practisedLine = nil
                 if new.count % 7 == 0 && new.count <= 56 { campCelebration += 1 }
                 // A proud moment, never the Camp 1 free limit: Apple decides whether it shows.
                 if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
@@ -127,14 +140,7 @@ struct ClimbView: View {
         }
         .fullScreenCover(isPresented: $showingRehearsal, onDismiss: {
             if stepAfterRehearsal { stepAfterRehearsal = false; showingStep = true }
-        }) {
-            NavigationStack {
-                RehearsalView(situation: rehearsalSituation, path: path,
-                              today: model.next(for: profile).map { ($0.day, $0.title) },
-                              onGoToStep: { stepAfterRehearsal = true },
-                              backTitle: "Back to Climb")
-            }
-        }
+        }) { rehearsalCover }
         .sheet(item: $sheet, onDismiss: {
             if rehearseAfterSheet { rehearseAfterSheet = false; showingRehearsal = true }
         }) { current in
@@ -170,6 +176,7 @@ struct ClimbView: View {
             ScrollView {
                 ChallengeCard(model: model, challenge: challenge, progress: progress,
                               preference: profile.preference, today: today,
+                              practisedLine: practisedLine,
                               onClose: { sheet = nil },
                               onRehearse: {
                                   rehearseAfterSheet = true
@@ -584,6 +591,7 @@ private struct ChallengeCard: View {
     let progress: PathProgress
     let preference: StartingPreference
     let today: Int
+    var practisedLine: String?
     var onClose: () -> Void = {}
     /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
     var onRehearse: (() -> Void)?
@@ -640,6 +648,19 @@ private struct ChallengeCard: View {
                     .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                }
+                if let practisedLine {
+                    // Pocket-ready: the line you rehearsed, right where you'll need it.
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("The line you practised").typography(.caption).textCase(.uppercase).tracking(0.5)
+                            .foregroundStyle(Palette.goldText)
+                        Text("\u{201C}\(practisedLine)\u{201D}").typography(.cardTitle).foregroundStyle(Palette.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(Metrics.medium)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                    .accessibilityElement(children: .combine)
                 }
                 if available.count > 1 {
                     Eyebrow("Choose your version")

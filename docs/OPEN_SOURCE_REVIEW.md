@@ -317,3 +317,31 @@ Found while testing: the journal grouped steps 57–60 under "Camp 9 · Your nex
 | --- | --- |
 | Practice search (MeditationMindfulnessApp) | Practice has 7 situations, so search isn't needed. |
 | Widget video | Apple's documentation covers it; read it when the widget target starts. |
+
+# Tenth list (2026-12-15): the step task flow, plus references
+
+The flow review's claims, checked against the app:
+
+| Claim | Reality |
+| --- | --- |
+| "A step goes straight from unstarted to completed"; suggests a "Trying it now" state | It already exists: "Start step" puts the step in progress, and Climb's card shows "I did it" and "Change or stop" when you come back, even after locking the phone. |
+| Completion shows a rating, a journal box and a revisit toggle at once | The card shows three rating pills (optional), then "Add a note" and "Done" as separate buttons. Revisits appear only in the journal, never on completion. |
+| Haptic and double-tap lock on "I did it" | Already: a success haptic on completion, and `AppModel`'s busy guard stops a second completion. |
+| Choreograph the return: sheet → path → Pip hop → sparks | Already sequenced: the card closes, the walked line grows (`Motion.walk`) while the camera settles, and the sparks count rolls over. The next step opens tomorrow, so no tap can double-trigger it. |
+| One version at a time instead of three stacked | Each version is one line under a selectable card with the suggestion marked. That's a deliberate choice (mockups 2 and 27); swapping copy in place would hide the alternatives. Kept. |
+| Primary action in the same bottom slot | Already: the bottom card's trailing button, and the pinned primary button on sheets and in rehearsal. |
+
+## Built
+
+| What | Result |
+| --- | --- |
+| The line you practised, carried into the step | After "Rehearse it with Pip first", the opening line you chose ("Have you been here before?") appears at the top of the step sheet as "The line you practised". It's held in memory only and cleared when the step is done, so "Nothing is recorded" stays true. Checked on the simulator through the full loop. It's also the in-app half of the "your line before the moment" Live Activity idea. |
+
+## References
+
+| Project | Verdict |
+| --- | --- |
+| SwiftUIFlow, KVKFlowCoordinators, task-flow-ios | The step → rehearsal → step loop is two flags and `onDismiss`; a coordinator framework would be heavier than the problem. |
+| StayFocused (widget / shared UI target split) | For the Live Activity work: keep Live Activity views in a shared folder compiled into both targets. |
+| moodbound-free | Non-clinical language and a support sheet already match "Need more support?". Nothing to add. |
+| swiftui-animation skill, SwiftAnimPlayground, PhaseAnimator video | `withAnimation(_:completionCriteria:_:)` is available if a sequence ever needs strict chaining. Today each beat has its own trigger. |

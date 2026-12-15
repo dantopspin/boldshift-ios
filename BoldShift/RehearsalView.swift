@@ -14,6 +14,10 @@ struct RehearsalView: View {
     var onGoToStep: () -> Void = {}
     /// The quiet way out at the end: back to wherever the rehearsal was opened from.
     var backTitle: LocalizedStringKey = "Back to Practice"
+    /// Given the opening line you chose, when you go on to today's step. Held in memory by the
+    /// caller, never saved: rehearsals record nothing.
+    var onPractisedLine: ((String) -> Void)?
+    @State private var openingLine: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var session: RehearsalSession?
@@ -172,7 +176,10 @@ struct RehearsalView: View {
             HStack(spacing: Metrics.small) {
                 Button("Try another") { act { try $0.exploreAnotherResponse(expected: $0.token) } }
                     .buttonStyle(SecondaryFillStyle(fill: Palette.card))
-                Button("Continue") { act { try $0.continueAfterFeedback(expected: $0.token) } }
+                Button("Continue") {
+                    if openingLine == nil { openingLine = session.selectedChoice?.text }
+                    act { try $0.continueAfterFeedback(expected: $0.token) }
+                }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
             .padding(.top, Metrics.tight)
@@ -228,7 +235,10 @@ struct RehearsalView: View {
             }
             Spacer()
             if today != nil {
-                Button("Go to today's step") { dismiss(); onGoToStep() }
+                Button("Go to today's step") {
+                    if let openingLine { onPractisedLine?(openingLine) }
+                    dismiss(); onGoToStep()
+                }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
             Button(backTitle) { dismiss() }
