@@ -1,16 +1,16 @@
 import SwiftUI
 
-/// Onboarding as in the final mockups 8, 9, 10, 20 and 21: welcome, three skippable
-/// questions with one Pip reply, then the climb reveal that starts Step 1.
+/// Three optional setup questions, a private one-response rehearsal before the
+/// time preference, and the climb reveal. The rehearsal never awards progress.
 private enum SetupStep: Int, Comparable {
-    case welcome, path, pipReply, situation, time, reveal
+    case welcome, path, situation, practice, time, reveal
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     /// Segments filled and the one in progress, for the three-part bar.
     var progress: (done: Int, current: Int) {
         switch self {
         case .welcome, .path: (0, 0)
-        case .pipReply: (1, 1)
         case .situation: (1, 1)
+        case .practice: (2, 2)
         case .time: (2, 2)
         case .reveal: (3, 3)
         }
@@ -40,6 +40,7 @@ struct OnboardingView: View {
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
     @State private var showingSupport = false
+    @State private var introSession: RehearsalSession?
 
     var body: some View {
         ZStack {
@@ -47,7 +48,8 @@ struct OnboardingView: View {
             // A screen fading out takes no taps, so a quick second tap can't land on it.
             case .welcome: welcome.transition(.opacity).allowsHitTesting(step == .welcome)
             case .reveal: reveal.transition(.opacity).allowsHitTesting(step == .reveal)
-            default: questionScreen.transition(.opacity).allowsHitTesting(step != .welcome && step != .reveal)
+            case .practice: practiceScreen.transition(.opacity).allowsHitTesting(step == .practice)
+            default: questionScreen.transition(.opacity).allowsHitTesting(step == .path || step == .situation || step == .time)
             }
         }
         .foregroundStyle(Palette.ink)
@@ -105,7 +107,7 @@ struct OnboardingView: View {
                     .typography(.display)
                     .accessibilityAddTraits(.isHeader)
                     .accessibilityFocused($questionFocused)
-                Text("Small real-world steps for speaking up, connecting and setting boundaries, at your own pace.")
+                Text("Practise what to say with Pip, then build confidence through small real-world steps.")
                     .typography(.body)
                     .foregroundStyle(Palette.inkSecondary)
                 VStack(alignment: .leading, spacing: 10) {
@@ -156,26 +158,26 @@ struct OnboardingView: View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
                 .padding(.horizontal, Metrics.pageInset)
-            GeometryReader { geometry in
-                ScrollView {
+            ScrollView {
                     VStack(alignment: .leading, spacing: Metrics.medium + 4) {
                         switch step {
                         case .path: pathQuestion
-                        case .pipReply: pipReply
                         case .situation: situationQuestion
                         default: timeQuestion
                         }
                     }
                     .padding(.horizontal, Metrics.pageInset)
                     .padding(.top, Metrics.small)
-                    .frame(maxWidth: .infinity, minHeight: step == .pipReply ? geometry.size.height : nil,
-                           alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .id(step)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-            }
             VStack(spacing: Metrics.small) {
-                PrimaryButton(title: String(localized: "Continue"), path: path, action: advance)
+                let renderedStep = step
+                PrimaryButton(title: String(localized: "Continue"), path: path) {
+                    guard step == renderedStep else { return }
+                    advance()
+                }
                 if step == .path { footnote }
             }
             .padding(.horizontal, Metrics.pageInset)
@@ -185,8 +187,10 @@ struct OnboardingView: View {
     }
 
     private var topBar: some View {
-        HStack(spacing: Metrics.medium) {
+        let renderedStep = step
+        return HStack(spacing: Metrics.medium) {
             Button {
+                guard step == renderedStep else { return }
                 back()
             } label: {
                 Image(systemName: "chevron.left")
@@ -197,12 +201,13 @@ struct OnboardingView: View {
             .padding(.leading, -10)
             .accessibilityLabel("Back")
             SegmentBar(done: step.progress.done, current: step.progress.current, path: path)
-            Button("Skip", action: skip)
+            Button("Skip") {
+                guard step == renderedStep else { return }
+                skip()
+            }
                 .typography(.button)
                 .foregroundStyle(Palette.inkSecondary)
                 .frame(minHeight: Metrics.minTapTarget)
-                .opacity(step == .pipReply ? 0 : 1)
-                .disabled(step == .pipReply)
         }
         .frame(height: Metrics.minTapTarget + 8)
     }
@@ -224,31 +229,103 @@ struct OnboardingView: View {
         }
     }
 
-    private var pipReply: some View {
-        VStack(spacing: 18) {
-            TypewriterText(text: reply)
-                .typography(.button)
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, 18).padding(.vertical, Metrics.medium + 4)
-                .frame(maxWidth: 300)
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.bubbleRadius))
-                .overlay(alignment: .bottom) {
-                    Rectangle().fill(Palette.card).frame(width: 12, height: 12)
-                        .rotationEffect(.degrees(45)).offset(y: 6)
+    /// The first useful interaction is the same validated engine used in Practice,
+    /// not a tutorial imitation. A user can leave without recording a response.
+    private var practiceScreen: some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            topBar.padding(.horizontal, Metrics.pageInset)
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.medium) {
+                    Eyebrow("Try it with Pip")
+                    Text("Find the words first").typography(.display)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($questionFocused)
+                    Text("Choose a response. See how it might land. Nothing is recorded or scored.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                    if let session = introSession, let current = session.currentStep {
+                        PipBubble(text: current.prompt, mood: RehearsalView.mood(session.expression))
+                        switch session.phase {
+                        case .responding:
+                            ForEach(current.format.choices) { choice in
+                                ChoiceRow(title: choice.text, selected: session.selectedChoice?.id == choice.id, path: path) {
+                                    introAction(expected: session.token) { try $0.select(choice.id, expected: session.token) }
+                                }
+                            }
+                        case .feedback:
+                            if let choice = session.selectedChoice {
+                                Text(choice.text).typography(.label)
+                            }
+                            if let perspective = session.perspective {
+                                VStack(alignment: .leading, spacing: Metrics.small) {
+                                    Eyebrow("How it might land")
+                                    Text(perspective).typography(.body)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .padding(Metrics.cardPadding)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                            }
+                        default: EmptyView()
+                        }
+                    } else {
+                        Text("You can try a rehearsal later in Practice.")
+                            .typography(.body).foregroundStyle(Palette.inkSecondary)
+                    }
                 }
-                .shadow(color: Palette.ink.opacity(0.08), radius: 12, y: 8)
-                .accessibilityFocused($questionFocused)
-            PipView(size: 150, glow: false)
+                .padding(.horizontal, Metrics.pageInset)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: Metrics.small) {
+                if let session = introSession {
+                    switch session.phase {
+                    case .responding:
+                        PrimaryButton(title: String(localized: "See how it might land"), path: path) {
+                            introAction(expected: session.token) { try $0.submit(expected: session.token) }
+                        }
+                        .disabled(!session.canSubmit)
+                        .opacity(session.canSubmit ? 1 : 0.5)
+                    case .feedback:
+                        PrimaryButton(title: String(localized: "Continue"), path: path) {
+                            introAction(expected: session.token) { try $0.continueAfterFeedback(expected: session.token) }
+                            if introSession?.phase == .completed { leavePractice() }
+                        }
+                        Button("Try another response") {
+                            introAction(expected: session.token) { try $0.exploreAnotherResponse(expected: session.token) }
+                        }
+                        .buttonStyle(SecondaryFillStyle())
+                    default:
+                        PrimaryButton(title: String(localized: "Continue"), path: path, action: leavePractice)
+                    }
+                } else {
+                    PrimaryButton(title: String(localized: "Continue"), path: path, action: leavePractice)
+                }
+            }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.bottom, Metrics.small)
         }
-        .frame(maxWidth: .infinity)
     }
 
-    private var reply: String {
-        switch path {
-        case .social: String(localized: "Got it. We'll start with small, low-pressure conversations, and go at your pace.")
-        case .speaking: String(localized: "Got it. We'll start with short, low-stakes moments of speaking up, and build from there.")
-        case .assertiveness: String(localized: "Got it. We'll start with small, polite requests, and go at your pace.")
+    private func introAction(expected: RehearsalSession.Token, _ change: (inout RehearsalSession) throws -> Void) {
+        guard step == .practice, var session = introSession, session.token == expected else { return }
+        do {
+            try change(&session)
+            introSession = session
+        } catch {
+            // Invalid or stale input leaves the current screen unchanged.
         }
+    }
+
+    private func enterPractice() {
+        guard step == .situation else { return }
+        introSession = (try? RehearsalLibrary.activationScript(path: path, preferred: situation))
+            .map { RehearsalSession(script: $0) }
+        move(to: .practice)
+    }
+
+    private func leavePractice() {
+        guard step == .practice else { return }
+        introSession = nil
+        move(to: .time)
     }
 
     private var situationQuestion: some View {
@@ -346,9 +423,9 @@ struct OnboardingView: View {
         guard !model.busy else { return }
         switch step {
         case .welcome: move(to: .path)
-        case .path: move(to: .pipReply)
-        case .pipReply: move(to: .situation)
-        case .situation: move(to: .time)
+        case .path: move(to: .situation)
+        case .situation: enterPractice()
+        case .practice: leavePractice()
         case .time: move(to: .reveal)
         case .reveal: finish(variant: .standard)
         }
@@ -357,7 +434,8 @@ struct OnboardingView: View {
     private func skip() {
         switch step {
         case .path: move(to: .situation)
-        case .situation: situation = nil; move(to: .time)
+        case .situation: situation = nil; enterPractice()
+        case .practice: leavePractice()
         case .time: preference = .standard; move(to: .reveal)
         default: advance()
         }
@@ -366,7 +444,8 @@ struct OnboardingView: View {
     private func back() {
         switch step {
         case .path: move(to: .welcome)
-        case .pipReply, .situation: move(to: .path)
+        case .situation: move(to: .path)
+        case .practice: introSession = nil; move(to: .situation)
         case .time: move(to: .situation)
         default: break
         }

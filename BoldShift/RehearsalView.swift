@@ -22,6 +22,7 @@ struct RehearsalView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var session: RehearsalSession?
     @State private var leaving = false
+    @State private var unavailable = false
 
     var body: some View {
         Group {
@@ -30,6 +31,16 @@ struct RehearsalView: View {
                 case .completed: done(session)
                 default: shell(session)
                 }
+            } else if unavailable {
+                VStack(spacing: Metrics.medium) {
+                    Text("Rehearsal unavailable").typography(.title)
+                    Text("Try another situation in Practice.").typography(.body)
+                        .foregroundStyle(Palette.inkSecondary)
+                    Button("Go back") { dismiss() }
+                        .buttonStyle(PrimaryFillStyle(path: path))
+                }
+                .padding(Metrics.pageInset)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -39,8 +50,11 @@ struct RehearsalView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .task {
-            if session == nil, let script = script ?? (try? RehearsalLibrary.script(for: situation)) {
+            guard session == nil else { return }
+            if let script = script ?? (try? RehearsalLibrary.script(for: situation)) {
                 session = RehearsalSession(script: script)
+            } else {
+                unavailable = true
             }
         }
         .traySheet(isPresented: $leaving) { leaveTray }
@@ -114,7 +128,7 @@ struct RehearsalView: View {
                     let selected = session.selectedChoice?.id == choice.id
                     // In feedback, only the chosen reply stays, as on mockup 24.
                     if !locked || selected {
-                        ChoiceRow(title: choice.text, selected: selected, path: path) { act { try $0.select(choice.id, expected: $0.token) } }
+                        ChoiceRow(title: choice.text, selected: selected, path: path) { act(expected: session.token) { try $0.select(choice.id, expected: session.token) } }
                             .disabled(locked)
                     }
                 }
@@ -127,7 +141,7 @@ struct RehearsalView: View {
                         ForEach(part.options) { option in
                             let selected = session.compositionSelections[safe: index]??.id == option.id
                             ChoiceRow(title: option.text, selected: selected, path: path) {
-                                act { try $0.selectPart(part.id, choiceID: option.id, expected: $0.token) }
+                                act(expected: session.token) { try $0.selectPart(part.id, choiceID: option.id, expected: session.token) }
                             }
                             .disabled(locked)
                         }
@@ -146,12 +160,12 @@ struct RehearsalView: View {
                 Text("No scores. Every option is allowed.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
-            Button(guided ? "I tried it" : "See how it might land") { act { try $0.submit(expected: $0.token) } }
+            Button(guided ? "I tried it" : "See how it might land") { act(expected: session.token) { try $0.submit(expected: session.token) } }
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(!session.canSubmit)
                 .opacity(session.canSubmit ? 1 : 0.5)
             if guided && session.script.steps.count > 1 {
-                Button("Skip this part") { act { try $0.submit(expected: $0.token) } }
+                Button("Skip this part") { act(expected: session.token) { try $0.submit(expected: session.token) } }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             }
@@ -174,11 +188,12 @@ struct RehearsalView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: Metrics.small) {
-                Button("Try another") { act { try $0.exploreAnotherResponse(expected: $0.token) } }
+                Button("Try another") { act(expected: session.token) { try $0.exploreAnotherResponse(expected: session.token) } }
                     .buttonStyle(SecondaryFillStyle(fill: Palette.card))
                 Button("Continue") {
+                    guard self.session?.token == session.token else { return }
                     if openingLine == nil { openingLine = session.selectedChoice?.text }
-                    act { try $0.continueAfterFeedback(expected: $0.token) }
+                    act(expected: session.token) { try $0.continueAfterFeedback(expected: session.token) }
                 }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
@@ -214,7 +229,7 @@ struct RehearsalView: View {
                 .padding(.top, Metrics.large)
             Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
             Text(session.script.steps.count == 1
-                 ? String(localized: "You practised one useful response. That counts.")
+                 ? String(localized: "You finished one private practice part. That counts.")
                  : String(localized: "You finished all \(session.script.steps.count) parts. That counts."))
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
@@ -265,7 +280,9 @@ struct RehearsalView: View {
                 .buttonStyle(PrimaryFillStyle(path: path))
             Button("Leave") {
                 leaving = false
-                act { try $0.end(expected: $0.token) }
+                if let token = session?.token {
+                    act(expected: token) { try $0.end(expected: token) }
+                }
             }
             .typography(.button).foregroundStyle(Palette.inkSecondary)
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
@@ -291,8 +308,8 @@ struct RehearsalView: View {
     }
 
     /// Every action carries the session's token, so a late or repeated tap can't apply twice.
-    private func act(_ change: (inout RehearsalSession) throws -> Void) {
-        guard var current = session else { return }
+    private func act(expected: RehearsalSession.Token, _ change: (inout RehearsalSession) throws -> Void) {
+        guard var current = session, current.token == expected else { return }
         do {
             try change(&current)
             withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { session = current }

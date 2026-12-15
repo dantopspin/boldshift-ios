@@ -17,8 +17,13 @@ struct PracticeView: View {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
         return .social
     }
+    private var recommendation: PracticeRecommendation? {
+        guard case .ready(let profile) = model.launch else { return nil }
+        return try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile))
+    }
     /// The situation chosen in onboarding, or the one that fits the current path.
     private var suggestion: PracticeSituation {
+        if let recommendation { return recommendation.script.situation }
         if let preferred { return preferred }
         switch selectedPath {
         case .social: return .conversation
@@ -41,7 +46,7 @@ struct PracticeView: View {
                 VStack(alignment: .leading, spacing: 18) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
                     prepareCard
-                    suggested(suggestion)
+                    suggestedCard(suggestion, recommendation: recommendation)
                     VStack(alignment: .leading, spacing: Metrics.small) {
                         Eyebrow("Situations").padding(.leading, Metrics.tight)
                         LazyVGrid(columns: columns, spacing: 10) {
@@ -82,20 +87,13 @@ struct PracticeView: View {
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
-    /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
-    private func suggested(_ situation: PracticeSituation) -> some View {
-        suggestedCard(situation)
-            // Caps as one card, like Climb's: "conversation" fits and the title stays above the body.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-    }
-
-    private func suggestedCard(_ situation: PracticeSituation) -> some View {
+    private func suggestedCard(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             let heading = VStack(alignment: .leading, spacing: 2) {
                 Text("Suggested for you")
                     .typography(.caption).textCase(.uppercase).tracking(0.5)
                     .foregroundStyle(Palette.goldText)
-                Text(situation.title).typography(.title).fixedSize(horizontal: false, vertical: true)
+                Text(recommendation?.script.title ?? situation.title).typography(.title).fixedSize(horizontal: false, vertical: true)
             }
 
             // Pip beside the title, or above it at accessibility sizes.
@@ -108,17 +106,31 @@ struct PracticeView: View {
                     heading
                 }
             }
-            Text("Pip plays the other person. Choose your replies; nothing is recorded or saved.")
+            Text(recommendationDetail(recommendation))
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             NavigationLink("Start rehearsal") {
-                RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script,
+                              today: today, onGoToStep: onClimb)
             }
             .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
         .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private func recommendationDetail(_ recommendation: PracticeRecommendation?) -> String {
+        switch recommendation?.reason {
+        case .returning:
+            return String(localized: "Welcome back. Try one private part, with no need to catch up.")
+        case .gentlerPractice:
+            return String(localized: "A shorter private practice is available. Take it at your own pace.")
+        case .preferredSituation:
+            return String(localized: "Based on the situation you chose. Practise privately with Pip.")
+        case .pathDefault, nil:
+            return String(localized: "A rehearsal for your current path. Nothing is recorded or saved.")
+        }
     }
 
     private func tile<Destination: View>(_ title: String, detail: String, icon: BrandIcon.Kind,

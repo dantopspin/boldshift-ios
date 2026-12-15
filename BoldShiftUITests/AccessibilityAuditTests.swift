@@ -41,6 +41,22 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    func testOnboardingCanSkipPrivatePractice() throws {
+        let app = launch("fresh")
+        wait(for: app.buttons["Get started"])
+        app.buttons["Get started"].tap()
+        wait(for: app.buttons["Continue"])
+        app.buttons["Skip"].tap()
+        wait(for: app.staticTexts["Which situation would you like to prepare for first?"])
+        app.buttons["Skip"].tap()
+        wait(for: app.staticTexts["Find the words first"])
+        XCTAssertFalse(app.buttons["See how it might land"].isEnabled)
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Continue"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Start step 1"])
+    }
+
     func testClimbReady() throws {
         let app = launch("ready")
         wait(for: app.buttons["Start"])

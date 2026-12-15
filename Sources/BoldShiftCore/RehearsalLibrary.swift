@@ -219,6 +219,15 @@ public enum RehearsalLibrary {
         ])
     }
 
+    /// One authored response for onboarding, independent of journey rewards.
+    /// Explicit situational preference takes precedence over the selected path.
+    public static func activationScript(path: Path, preferred: PracticeSituation?) throws -> RehearsalScript {
+        let situation = preferred ?? defaultSituation(for: path)
+        let source = try script(for: situation)
+        return try RehearsalScript(id: "activation." + situation.rawValue + ".v1", situation: situation,
+                                   title: source.title, steps: Array(source.steps.prefix(1)))
+    }
+
     public static func introduction(for path: Path) throws -> RehearsalScript {
         let situation = defaultSituation(for: path)
         let source = try script(for: situation)
@@ -229,7 +238,7 @@ public enum RehearsalLibrary {
 
 public struct PracticeRecommendation: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
-        case preferredSituation, pathDefault, gentlerPractice
+        case preferredSituation, pathDefault, gentlerPractice, returning
     }
     public let script: RehearsalScript
     public let reason: Reason
@@ -238,14 +247,19 @@ public extension RehearsalLibrary {
     /// Explicit situation preference wins over a path default. A gentle
     /// starting preference or last hard rating suggests a shorter rehearsal,
     /// never a mandatory change to difficulty or a journey award.
-    static func recommendation(for profile: Profile) throws -> PracticeRecommendation {
+    static func recommendation(for profile: Profile, today: Int? = nil) throws -> PracticeRecommendation {
         let situation = profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
         let progress = profile.progress(for: profile.selectedPath)
         let source = try script(for: situation)
-        if profile.preference == .gentle || progress.completions.last?.rating == .hard {
+        let returning = today.map { day in
+            (-3_000_000...3_000_000).contains(day) &&
+            (progress.completions.last.map { day - $0.dayOrdinal > 1 } ?? false)
+        } ?? false
+        let recentRating = progress.completions.reversed().compactMap(\.rating).first
+        if returning || profile.preference == .gentle || recentRating == .hard {
             let guided = try RehearsalScript(id: "short." + situation.rawValue + ".v1",
                 situation: situation, title: source.title, steps: Array(source.steps.suffix(1)))
-            return PracticeRecommendation(script: guided, reason: .gentlerPractice)
+            return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice)
         }
         return PracticeRecommendation(script: source, reason: profile.preferredSituation == nil ? .pathDefault : .preferredSituation)
     }

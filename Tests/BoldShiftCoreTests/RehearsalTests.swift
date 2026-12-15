@@ -458,3 +458,48 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
         }
     }
 }
+
+
+@Test func activationRehearsalUsesSelectedSituationAndCompletesInOnePart() throws {
+    for path in Path.allCases {
+        let fallback = try RehearsalLibrary.activationScript(path: path, preferred: nil)
+        #expect(fallback.situation == RehearsalLibrary.defaultSituation(for: path))
+        for situation in PracticeSituation.allCases {
+            let script = try RehearsalLibrary.activationScript(path: path, preferred: situation)
+            #expect(script.situation == situation)
+            #expect(script.steps.count == 1)
+            for choice in script.steps[0].format.choices {
+                var session = RehearsalSession(script: script)
+                let start = session.token
+                try session.select(choice.id, expected: start)
+                #expect(throws: RehearsalError.staleAction) { try session.submit(expected: start) }
+                try session.submit(expected: session.token)
+                #expect(session.perspective == choice.perspective)
+                try session.continueAfterFeedback(expected: session.token)
+                #expect(session.phase == .completed)
+            }
+        }
+    }
+}
+
+@Test func recommendationsRespectRecentExplicitRatingAndReturnAfterGap() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let first = try rehearsalTestChallenge(1)
+    let second = try rehearsalTestChallenge(2)
+    try profile.mutate(.social) {
+        try $0.begin(first, variant: .standard, today: 10, entitled: false)
+        _ = try $0.complete(first, today: 10, entitled: false)
+        try $0.rate(challengeID: first.id, rating: .hard)
+        try $0.begin(second, variant: .standard, today: 11, entitled: false)
+        _ = try $0.complete(second, today: 11, entitled: false)
+    }
+    let before = profile
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 12).reason == .gentlerPractice)
+    let returning = try RehearsalLibrary.recommendation(for: profile, today: 13)
+    #expect(returning.reason == .returning)
+    #expect(returning.script.steps.count == 1)
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: Int.max).reason == .gentlerPractice)
+    #expect(profile == before)
+    try profile.mutate(.social) { try $0.rate(challengeID: second.id, rating: .right) }
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 12).reason == .pathDefault)
+}
