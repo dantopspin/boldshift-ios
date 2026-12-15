@@ -144,3 +144,28 @@ The first passes judged whole projects. This pass looked for small details worth
 | Replace a reminder by ID | NotificationManager | Already done: one fixed request ID, replaced on change | Nothing to do |
 | Grace period before the lock asks again | BiometricAuthentication (`allowableReuseDuration`) | The lock asks again the moment the app goes to the background, for example after a quick trip to Settings to allow notifications | **Your decision.** It trades some security, and `PrivacySession` is core code. |
 | Siri answers "What's my step?" without opening the app | open-habit | `OpenTodayIntent` always opens the app | **Later, with the widget work.** It needs the store readable from an intent, which is the same work. |
+
+# Fourth batch (2026-12-15): four Kavsoft samples and a list
+
+Several items look aimed at a finance app (bank cards, card input, a stablecoin island). They may suit Koppi, not BoldShift.
+
+## Kavsoft samples (code read)
+
+| Sample | What it is | Verdict |
+| --- | --- | --- |
+| BoomerangCards | A swipe-up stack of image cards that flips the top card to the back; timing done with chained `DispatchQueue` delays, no Reduce Motion | Skip. BoldShift has no card deck, and the timing chain would break the motion rules. |
+| Card Animation | A bank-card wallet: tap a card, it rotates and expands (`matchedGeometryEffect`); "Total Amount Spent" | Skip. Finance UI. |
+| GlassMorphismNew | Glass card made by changing a `UIVisualEffectView`'s internal blur radius and saturation | Skip. It relies on private internals. iOS 26 Liquid Glass replaces it, and the rules keep glass on controls, not content. |
+| LiquidTransition | A flashcard that expands with a liquid wave; needs Lottie | Skip. It needs Lottie (declined earlier), and BoldShift has no flashcards. |
+
+## The list
+
+| Project | Verdict |
+| --- | --- |
+| FlowStack, MatchedGeometryExamples, FromMatchedGeometry, Card-Expansion-Animation, appstore-card-transition | iOS 18 has the zoom push built in (`.navigationTransition(.zoom)`). **Not used for Practice → rehearsal on purpose:** the zoom adds a swipe-down dismiss that would skip the "Leave rehearsal?" tray (mockup 15), and iOS 18 can't turn that gesture off. Reconsider at an iOS 26 minimum, if that gesture can be disabled there. |
+| tigi44/LiveActivitiesExample, barisozgenn/DynamicIsland | Reference for the widget / Live Activity work (compact, minimal and expanded layouts). Read, don't copy. |
+| Dynamic-Island-Toast, IslandAlertsForSwiftUI, Dynamic-Island-SwiftUI-Demo, RN stablecoin island | Skip. The toast already uses a pass-through window above sheets. Fake islands break on phones without one, and the React Native one is the wrong stack. |
+| CardMotion-SwiftUI, AnimatedCardInput, SwiftUI-Animations (bank card) | Skip. Finance UI. |
+| StreamiOSChatSDKPrototyping, Glasskit, SwiftMotion, SwiftUI-Motion-Library, CoolSwiftUIAnimations, open-swiftui-animations, motionary | Skip. The system gives Liquid Glass to controls; the motion tokens and the existing celebrations cover the rest. |
+| surface-forge, Sticker, ButterKit, Shiny, SwiftUIShaders, Inferno | Skip. Holographic foil and tilt need collectibles, and BoldShift has none (sparks are courage, not prizes). Constant gyroscope motion goes against a calm screen. |
+| SwiftUI-Shimmer, swiftui-very-lazy, ShimmerFX | Skip. Progress is local and loads instantly. The one network wait (plans) can use SwiftUI's own `.redacted(reason: .placeholder)` if a skeleton is ever wanted. |
