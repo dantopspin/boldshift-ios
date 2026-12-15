@@ -13,7 +13,13 @@ final class PurchaseManager {
 
     private var refreshGeneration = 0
 
-    var hasPro: Bool { grants.contains { $0.allowsAccess(at: .now) } }
+    var hasPro: Bool {
+        #if DEBUG
+        // UI tests launch with -freeTier so a leftover test purchase can't hide the free states.
+        if ProcessInfo.processInfo.arguments.contains("-freeTier") { return false }
+        #endif
+        return grants.contains { $0.allowsAccess(at: .now) }
+    }
 
     private static func grant(_ transaction: StoreKit.Transaction, graceUntil: Date? = nil) -> ProGrant? {
         guard let product = ProProduct(rawValue: transaction.productID) else { return nil }

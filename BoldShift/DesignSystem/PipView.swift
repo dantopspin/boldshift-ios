@@ -38,6 +38,7 @@ struct PipView: View {
             }
         }
         .frame(width: size, height: size)
+        // Pip is the brand's companion, drawn beside text that carries the meaning.
         .accessibilityHidden(true)
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled

@@ -218,6 +218,8 @@ struct ClimbView: View {
                         .foregroundStyle(on ? Palette.onAction : Palette.inkSecondary)
                         .frame(width: Metrics.minTapTarget, height: 34)
                         .background(on ? Palette.action(for: path) : .clear, in: Capsule())
+                        // The whole capsule is tappable even when it isn't filled.
+                        .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(value == .trail ? "Trail view" : "Map view")
@@ -344,7 +346,10 @@ struct ClimbView: View {
                         .typography(.caption)
                         .foregroundStyle(Palette.action(for: path))
                         .underline()
-                        .frame(minHeight: Metrics.minTapTarget - 14, alignment: .leading)
+                        // A 44 pt tap area that takes only 30 pt of the card's height.
+                        .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, -7)
                         .coachMark(CoachMark(id: "gentle", order: 2, title: String(localized: "A gentler version, any day"),
                                              message: String(localized: "Every step has a smaller version. Pick it whenever today calls for it. It still counts.")))
                     }
@@ -729,6 +734,7 @@ private struct JourneyCamera: View {
         .animation(reduceMotion ? Motion.crossFade : Motion.camera, value: overview)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(overview ? "Map of eight camps and the summit" : "Trail")
+        .accessibilityIdentifier("trailScene")
         .accessibilityValue(progress.reachedSummit ? "Summit reached"
             : "Step \(progress.completedCount + 1) of 60. \(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached. \(pipMessage)")
     }

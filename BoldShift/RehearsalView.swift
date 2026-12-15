@@ -64,8 +64,10 @@ struct RehearsalView: View {
                         .shadow(color: Palette.ink.opacity(0.06), radius: 4, y: 2)
                 }
                 .accessibilityLabel("Leave rehearsal")
-                SegmentBar(done: session.completedParts, current: session.completedParts, path: path, total: total)
+                SegmentBar(done: session.completedParts, current: session.completedParts, path: path, total: total, label: "Rehearsal progress")
                 Text("\(min(session.completedParts + 1, total))/\(total)")
+                    // The bar already says "Part n of total" to VoiceOver.
+                    .accessibilityHidden(true)
                     .typography(.caption).foregroundStyle(Palette.inkSecondary).monospacedDigit()
             }
             .padding(.horizontal, Metrics.pageInset)

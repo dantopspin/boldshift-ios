@@ -91,7 +91,12 @@ struct OnboardingView: View {
                                    .init(color: Palette.ground.opacity(0.96), location: 0.62)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
+            // Where Pip is introduced, VoiceOver introduces Pip too.
             PipView(size: 150)
+                .accessibilityElement(children: .ignore)
+                .accessibilityHidden(false)
+                .accessibilityLabel("Pip, a small flame")
+                .accessibilityAddTraits(.isImage)
                 .padding(.top, Metrics.large * 2)
             VStack(alignment: .leading, spacing: 14) {
                 Spacer(minLength: 0)
@@ -127,6 +132,8 @@ struct OnboardingView: View {
             IconTile(kind: kind, path: path)
             Text(text).typography(.button)
         }
+        // One element per promise: VoiceOver reads the sentence, the icon is decoration.
+        .accessibilityElement(children: .combine)
     }
 
     private var footnote: some View {
@@ -136,6 +143,8 @@ struct OnboardingView: View {
                 .fontWeight(.heavy)
                 .underline()
                 .foregroundStyle(Palette.action(for: path))
+                .frame(minHeight: Metrics.minTapTarget)
+                .contentShape(Rectangle())
         }
         .typography(.caption)
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
@@ -389,6 +398,7 @@ struct SegmentBar: View {
     let current: Int
     let path: Path
     var total = 3
+    var label: LocalizedStringKey = "Setup progress"
     var body: some View {
         HStack(spacing: 6) {
             ForEach(0..<total, id: \.self) { index in
@@ -398,8 +408,11 @@ struct SegmentBar: View {
                     .frame(height: 8)
             }
         }
+        // A 44 pt tall element for VoiceOver; the drawn bar stays 8 pt.
+        .frame(minHeight: Metrics.minTapTarget)
+        .contentShape(Rectangle())
         .accessibilityElement()
-        .accessibilityLabel("Setup progress")
+        .accessibilityLabel(label)
         .accessibilityValue("Part \(min(done + 1, total)) of \(total)")
     }
 }

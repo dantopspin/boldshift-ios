@@ -137,6 +137,8 @@ struct IconTile: View {
             .foregroundStyle(Palette.action(for: path))
             .frame(width: Metrics.iconTile, height: Metrics.iconTile)
             .background(Palette.tint(for: path), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+            // Always beside a text label that says what it is, so VoiceOver skips it.
+            .accessibilityHidden(true)
     }
 }
 

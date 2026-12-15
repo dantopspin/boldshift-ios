@@ -393,6 +393,8 @@ private struct MonthCalendar: View {
             }
         }
         .frame(maxWidth: .infinity, minHeight: 40)
+        // The whole cell is the element, not just its number.
+        .contentShape(Rectangle())
         .background {
             if today || done {
                 RoundedRectangle(cornerRadius: Metrics.optionRadius)
