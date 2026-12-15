@@ -40,6 +40,7 @@ struct PracticeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
+                    prepareCard
                     suggested(suggestion)
                     VStack(alignment: .leading, spacing: Metrics.small) {
                         Eyebrow("Situations").padding(.leading, Metrics.tight)
@@ -62,6 +63,23 @@ struct PracticeView: View {
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    private var prepareCard: some View {
+        VStack(alignment: .leading, spacing: Metrics.small) {
+            Eyebrow("Something coming up?")
+            Text("Prepare now").typography(.title)
+            Text("Find useful words for a real situation, then practise with Pip.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            NavigationLink("Choose a situation") {
+                PrepareLibraryView(path: selectedPath, preferred: suggestion)
+            }
+            .buttonStyle(PrimaryFillStyle(path: selectedPath))
+        }
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
     /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
@@ -995,5 +1013,114 @@ struct PolaroidPhoto: View {
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caption.isEmpty ? Text("Your photo from this step") : Text("Your photo · \(caption)"))
+    }
+}
+
+
+/// Preparation is independent of journey completion and purchases. No answers,
+/// scenario selections or private rehearsal history are written to disk.
+private struct PrepareLibraryView: View {
+    let path: Path
+    let preferred: PracticeSituation
+
+    private var ordered: [PracticeSituation] {
+        [preferred] + PracticeSituation.allCases.filter { $0 != preferred }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.large) {
+                ScreenTitle("Prepare now", subtitle: String(localized: "Choose what's coming up. Practise privately before the real thing."))
+                ForEach(ordered, id: \.self) { situation in
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        HStack(spacing: Metrics.small) {
+                            IconTile(kind: situation.icon, path: path)
+                            Text(situation.title).typography(.cardTitle)
+                                .accessibilityAddTraits(.isHeader)
+                        }
+                        if let scenarios = try? PrepareLibrary.scenarios(for: situation) {
+                            ForEach(scenarios) { scenario in
+                                NavigationLink {
+                                    PrepareScenarioView(scenario: scenario, path: path)
+                                } label: {
+                                    HStack(spacing: Metrics.small) {
+                                        Text(scenario.title).typography(.label)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                        Spacer(minLength: 0)
+                                        Image(systemName: "chevron.right")
+                                            .font(.footnote.weight(.bold))
+                                            .foregroundStyle(Palette.inkSecondary)
+                                            .accessibilityHidden(true)
+                                    }
+                                    .padding(Metrics.cardPadding)
+                                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+                                    .foregroundStyle(Palette.ink)
+                                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                                }
+                                .buttonStyle(PressableButtonStyle())
+                            }
+                        } else {
+                            Text("These rehearsals are unavailable. Choose another situation.")
+                                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                        }
+                    }
+                }
+            }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.bottom, Metrics.large)
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+        .navigationTitle("Prepare now")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+}
+
+private struct PrepareScenarioView: View {
+    let scenario: PrepareScenario
+    let path: Path
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.medium) {
+                ScreenTitle(LocalizedStringKey(scenario.title), subtitle: String(localized: "Take a moment to find the words that work for you."))
+                VStack(alignment: .leading, spacing: Metrics.medium) {
+                    HStack(spacing: Metrics.small) {
+                        PipView(size: 52, glow: false, idle: false)
+                        Text("Before you begin").typography(.cardTitle)
+                    }
+                    Text(scenario.cue).typography(.body)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Metrics.cardPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                if let quick = try? scenario.quickScript() {
+                    NavigationLink("Quick practice · 1 part") {
+                        RehearsalView(situation: scenario.situation, path: path, script: quick,
+                                      backTitle: "Back to preparation")
+                    }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+                } else {
+                    Text("Quick practice is unavailable. You can still try the full rehearsal.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                NavigationLink("Full rehearsal · 3 parts") {
+                    RehearsalView(situation: scenario.situation, path: path, script: scenario.script,
+                                  backTitle: "Back to preparation")
+                }
+                .buttonStyle(SecondaryFillStyle())
+                Text("No recording, scores or saved answers. You can stop whenever you want.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.bottom, Metrics.large)
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+        .navigationTitle("Prepare")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
     }
 }

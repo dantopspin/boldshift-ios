@@ -401,3 +401,60 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     profile.selectedPath = .speaking
     #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .unavailable)
 }
+
+
+@Test func prepareLibraryHasEighteenUniqueScenariosAndQuickModes() throws {
+    var fullIDs = Set<String>()
+    var quickIDs = Set<String>()
+    for situation in PracticeSituation.allCases {
+        let scenarios = try PrepareLibrary.scenarios(for: situation)
+        #expect(scenarios.count == 3)
+        #expect(scenarios.first?.script == (try RehearsalLibrary.script(for: situation)))
+        for scenario in scenarios {
+            let quick = try scenario.quickScript()
+            #expect(scenario.situation == situation)
+            #expect(!scenario.cue.isEmpty)
+            #expect(scenario.script.steps.count == 3)
+            #expect(quick.steps.count == 1)
+            #expect(quick.steps.first == scenario.script.steps.first)
+            #expect(fullIDs.insert(scenario.id).inserted)
+            #expect(quickIDs.insert(quick.id).inserted)
+        }
+    }
+    #expect(fullIDs.count == 18)
+    #expect(quickIDs.count == 18)
+    #expect(fullIDs.isDisjoint(with: quickIDs))
+}
+
+@Test func everyPrepareOpeningAndFollowUpCanCompleteWithoutRewards() throws {
+    for situation in PracticeSituation.allCases {
+        for scenario in try PrepareLibrary.scenarios(for: situation) {
+            for opening in scenario.script.steps[0].format.choices {
+                var selected = RehearsalSession(script: scenario.script)
+                try selected.select(opening.id, expected: selected.token)
+                try selected.submit(expected: selected.token)
+                try selected.continueAfterFeedback(expected: selected.token)
+                let branch = try #require(scenario.script.steps[1].replies[opening.id])
+                #expect(selected.currentStep?.prompt == branch.prompt)
+                #expect(selected.currentStep?.format.choices == branch.choices)
+                for response in branch.choices {
+                    var session = selected
+                    try session.select(response.id, expected: session.token)
+                    try session.submit(expected: session.token)
+                    try session.continueAfterFeedback(expected: session.token)
+                    #expect(session.currentStep?.format == .guidedPractice)
+                    let token = session.token
+                    try session.submit(expected: token)
+                    #expect(session.phase == .completed)
+                    #expect(throws: RehearsalError.staleAction) { try session.submit(expected: token) }
+                }
+                var quick = RehearsalSession(script: try scenario.quickScript())
+                try quick.select(opening.id, expected: quick.token)
+                try quick.submit(expected: quick.token)
+                try quick.continueAfterFeedback(expected: quick.token)
+                #expect(quick.phase == .completed)
+                #expect(quick.completedParts == 1)
+            }
+        }
+    }
+}

@@ -266,3 +266,148 @@ public extension RehearsalLibrary {
             ])
     }
 }
+
+
+// MARK: - Prepare Now
+
+/// A curated situation and its immediate, private preparation cue.
+/// The same validated rehearsal state machine powers both practice lengths.
+public struct PrepareScenario: Identifiable, Equatable, Sendable {
+    public let script: RehearsalScript
+    public let cue: String
+    public var id: String { script.id }
+    public var title: String { script.title }
+    public var situation: PracticeSituation { script.situation }
+
+    public func quickScript() throws -> RehearsalScript {
+        try RehearsalScript(id: script.id + ".quick.v1", situation: situation, title: title,
+                            steps: Array(script.steps.prefix(1)))
+    }
+}
+
+/// Original, offline content; no third-party runtime or copied source.
+/// Inspired by Narratore's separation of story authoring from execution and
+/// SwiftInk's branching narrative model. Editorial and localization review pending.
+public enum PrepareLibrary {
+    public static func scenarios(for situation: PracticeSituation) throws -> [PrepareScenario] {
+        let cue: String
+        switch situation {
+        case .conversation: cue = "Start with a greeting or a shared topic. A short exchange is enough."
+        case .group: cue = "Choose one useful point or question. You can also contribute later."
+        case .call: cue = "Write down your purpose and one question before calling."
+        case .presentation: cue = "Prepare an opening, one main point and a closing."
+        case .boundary: cue = "Choose a clear, respectful limit. Offer an alternative only if it suits you."
+        case .interview: cue = "Prepare a genuine example, what you did and what you learned."
+        }
+        return [PrepareScenario(script: try RehearsalLibrary.script(for: situation), cue: cue)]
+            + (try additional(for: situation))
+    }
+
+    // Each opening has its own authored follow-up and two possible replies.
+    private typealias Branch = (line: String, feedback: String, prompt: String, reply1: String, reply2: String)
+
+    private static func make(situation: PracticeSituation, id: String, title: String, cue: String,
+                             prompt: String, first: Branch, second: Branch, practice: String) throws -> PrepareScenario {
+        func reply(_ branch: Branch) -> DialogueReply {
+            DialogueReply(prompt: branch.prompt, choices: [
+                RehearsalChoice(id: "reply1", text: branch.reply1,
+                                perspective: "This keeps the exchange focused on a specific next step. Adapt it to the situation."),
+                RehearsalChoice(id: "reply2", text: branch.reply2,
+                                perspective: "This offers another possible direction. Choose what fits your circumstances.")
+            ])
+        }
+        let opening = RehearsalStep(id: "opening", prompt: prompt, format: .responseSelection([
+            RehearsalChoice(id: "first", text: first.line, perspective: first.feedback),
+            RehearsalChoice(id: "second", text: second.line, perspective: second.feedback)
+        ]))
+        let fallback = reply(first)
+        let follow = RehearsalStep(id: "follow", prompt: fallback.prompt, format: .dialogue(fallback.choices),
+                                   replies: ["first": fallback, "second": reply(second)])
+        let script = try RehearsalScript(id: "prepare." + id + ".v1", situation: situation, title: title,
+                                        steps: [opening, follow, RehearsalStep(id: "private", prompt: practice, format: .guidedPractice)])
+        return PrepareScenario(script: script, cue: cue)
+    }
+
+    private static func additional(for situation: PracticeSituation) throws -> [PrepareScenario] {
+        switch situation {
+        case .conversation:
+            return [
+                try make(situation: situation, id: "conversation.first-meeting", title: "Meet someone new",
+                         cue: "Start with a shared setting. Ask one question, and leave room for a short answer.", prompt: "At a university or community event, someone nearby seems open to chatting. How could you start?",
+                         first: ("Hello, is this your first time here?", "A shared experience makes the question easy to answer.", "Yes, it is. I don't know many people yet.", "Same here. What brought you to the event?", "I hope you enjoy it. I'll let you settle in."),
+                         second: ("Hi, I'm new here. Mind if I introduce myself?", "A brief introduction offers a choice to engage.", "Sure, nice to meet you. I'm just about to find my seat.", "Nice to meet you too. See you around.", "Of course, I'll catch you another time."),
+                         practice: "Try an introduction and a polite exit. You can write or say both privately."),
+                try make(situation: situation, id: "conversation.reconnect", title: "Reconnect with someone",
+                         cue: "A simple greeting is enough. Offer a specific invitation without assuming availability.", prompt: "You want to reconnect with an acquaintance you have not spoken to for a while. What could you say?",
+                         first: ("Hi, it's been a while. How have you been?", "This leaves the other person room to respond without pressure.", "Good to hear from you! I've been busy lately.", "No worries. Hope things are going well.", "Would you like to catch up another time?"),
+                         second: ("Would you like to grab a coffee sometime? No pressure.", "A clear invitation lets them decide whether it works.", "Thanks for asking. I can't this week.", "Of course. Let me know if another time suits you.", "No problem. Take care!"),
+                         practice: "Rehearse a greeting and a response to a declined invitation. You do not need to send a message.")
+            ]
+        case .group:
+            return [
+                try make(situation: situation, id: "group.meeting", title: "Contribute in a meeting",
+                         cue: "Use a short entry phrase, one point, and a reason. Ask for a later turn if needed.", prompt: "In an ordinary team meeting, you have a suggestion about the shared agenda. What could you say?",
+                         first: ("Could I add one suggestion before we move on?", "A clear request helps the group notice that you want a turn.", "Sure, what do you suggest?", "I'd move this item earlier because we need a decision.", "Could we check the deadline before deciding?"),
+                         second: ("Could I share a thought after this point?", "Asking for a turn can work when someone else is speaking.", "Yes, let's come back to you after this.", "Thanks. I'll make a quick note.", "Thanks, I can also send a short follow-up if useful."),
+                         practice: "Privately practise a one-sentence suggestion and its reason. Notes are welcome."),
+                try make(situation: situation, id: "group.disagreement", title: "Disagree in a group",
+                         cue: "Acknowledge the idea, explain your concern, then offer an alternative if you have one.", prompt: "A group is choosing an optional plan. You see a practical drawback. How might you contribute?",
+                         first: ("I see the benefit. I'm concerned about the timing.", "Separating the idea from the person can keep the discussion focused.", "What timing would work better?", "Could we try a later start?", "Could we check everyone's availability first?"),
+                         second: ("I have a different view. Can we consider another option?", "An invitation to compare options leaves space for discussion.", "We don't have much time to decide.", "Could we agree on the most important constraint first?", "I can share my concern briefly and leave the decision to the group."),
+                         practice: "Try stating a concern without assigning blame. If the situation is unsafe, you can disengage.")
+            ]
+        case .call:
+            return [
+                try make(situation: situation, id: "call.appointment", title: "Ask for an appointment",
+                         cue: "Write down the purpose, two possible times and any question you need answered.", prompt: "You want to book a routine appointment with an office. How might you open the call?",
+                         first: ("Hello, I'd like to ask about appointment availability.", "A specific purpose helps the other person direct the call.", "We have a slot on Tuesday morning.", "Could you tell me the exact time?", "Is there a later option available?"),
+                         second: ("Hello, could you tell me how to book an appointment?", "Asking about the process is useful when you do not know it.", "You can book online or speak to reception.", "Thanks. Could you explain the online option?", "I'd prefer reception if possible."),
+                         practice: "Practise a greeting, a time preference and a thank-you. No call is required."),
+                try make(situation: situation, id: "call.clarification", title: "Ask for clarification on a call",
+                         cue: "Have your reference or notes ready. Ask for one detail at a time and repeat important information.", prompt: "During a routine call, you missed part of an explanation. What could you say?",
+                         first: ("Could you repeat the last part, please?", "A specific request makes it easier to repeat the relevant detail.", "Certainly. The form is due on Friday.", "Thanks, so Friday is the deadline?", "Where can I find the form?"),
+                         second: ("Could I check that I've understood correctly?", "Summarizing can help reveal misunderstandings.", "Of course, what did you understand?", "I understood that I need to send the form first.", "I'm not sure about the next step. Could you explain it again?"),
+                         practice: "Privately rehearse a clarification and a short summary. Use written notes or an accessible contact method.")
+            ]
+        case .presentation:
+            return [
+                try make(situation: situation, id: "presentation.opening", title: "Open a presentation",
+                         cue: "Tell listeners the topic and why it matters in one or two sentences.", prompt: "You are preparing a short presentation on a topic you know. How could you start?",
+                         first: ("Today I'll explain one thing that can help us understand this topic.", "A clear promise gives the audience a reason to listen.", "What will we take away from it?", "You'll have one practical example to use.", "I'll explain the main idea and show a short example."),
+                         second: ("I'd like to start with a simple example.", "A relevant example can make an abstract topic concrete.", "How does that example relate to the topic?", "It shows the main issue in a small setting.", "I'll explain the connection before moving on."),
+                         practice: "Try your opening and one transition privately, using notes if helpful."),
+                try make(situation: situation, id: "presentation.questions", title: "Handle a question after speaking",
+                         cue: "Listen to the whole question. Pause, answer what you know, and acknowledge uncertainty.", prompt: "After a practice presentation, a listener asks a question you did not anticipate. How might you respond?",
+                         first: ("That's a useful question. Let me think for a moment.", "A pause gives you time to formulate an accurate answer.", "Sure. I'm interested in the practical example.", "I can explain the example I used.", "I may need to check the details before answering fully."),
+                         second: ("I don't know that detail yet, but I can explain what I do know.", "Being clear about limits avoids making up an answer.", "Could you tell me which part you are confident about?", "I can explain the part I researched.", "I can share the source I used if that helps."),
+                         practice: "Practise one answer you know and one response for a question you cannot answer.")
+            ]
+        case .boundary:
+            return [
+                try make(situation: situation, id: "boundary.extra-request", title: "Decline an extra request",
+                         cue: "State your capacity clearly. Offer an alternative only if you actually want to.", prompt: "Someone makes a low-stakes optional request, but you do not have time. How could you respond?",
+                         first: ("Thanks for asking, but I'm not available today.", "A clear limit gives the other person useful information.", "Could you make an exception just this once?", "I'm afraid I still can't today.", "I can revisit it another day if that helps."),
+                         second: ("I can't take that on without changing my other plans.", "Explaining capacity may be useful when responsibilities overlap.", "Is there a smaller part you could do?", "I can check my commitments before agreeing.", "I can't help with this one."),
+                         practice: "Try a short limit and a response to a follow-up request. Consider obligations and safety."),
+                try make(situation: situation, id: "boundary.feedback", title: "Raise a difficult issue",
+                         cue: "Describe the specific behavior, its effect and a reasonable request. Choose a safe setting.", prompt: "In a low-stakes shared project, a repeated interruption makes it difficult to finish explaining your idea. How might you raise it?",
+                         first: ("Could I finish my point before we discuss it?", "A specific request focuses on what would help right now.", "Oh, sorry. Go ahead.", "Thanks. I'll keep it brief.", "Thanks, I'd like to finish this example."),
+                         second: ("I've noticed I sometimes lose my turn. Could we take turns?", "Describing the pattern and a request can support a practical discussion.", "I didn't realize that was happening.", "Thanks for listening. Taking turns would help.", "Could we try leaving a pause before the next person speaks?"),
+                         practice: "Rehearse a specific request privately. If raising the issue could be unsafe, seek support or choose another option.")
+            ]
+        case .interview:
+            return [
+                try make(situation: situation, id: "interview.introduction", title: "Introduce yourself in an interview",
+                         cue: "Use a brief structure: what you do, one relevant experience, and why the role interests you.", prompt: "An interviewer asks you to introduce yourself. What could you say first?",
+                         first: ("I'm currently developing skills in this area, and one relevant experience is…", "Connecting your current work to a real example gives context.", "Which part of that experience relates to this role?", "I'd highlight the part where I worked on…", "Could I explain the project and my specific contribution?"),
+                         second: ("I'd like to start with my background and why this role interests me.", "A simple structure helps keep the introduction focused.", "What interests you about the role?", "I'm interested in the work on…", "I'd like to learn more about how the team approaches…"),
+                         practice: "Rehearse a brief introduction using accurate details. You do not need to record it."),
+                try make(situation: situation, id: "interview.questions", title: "Ask questions in an interview",
+                         cue: "Prepare one question about the work and one about expectations. Ask for clarification when needed.", prompt: "Near the end of an interview, you are invited to ask a question. How might you respond?",
+                         first: ("What would success look like in the first few months?", "This can help clarify expectations and priorities.", "We would expect you to learn the team's main processes.", "What support is available during that period?", "Which processes would I focus on first?"),
+                         second: ("Could you tell me more about how the team works together?", "A question about collaboration may help you assess the role.", "We work closely with several other teams.", "How are responsibilities usually divided?", "What does a typical project look like?"),
+                         practice: "Privately prepare two questions relevant to your actual situation. Avoid sharing confidential details.")
+            ]
+        }
+    }
+}

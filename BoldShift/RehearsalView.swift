@@ -81,7 +81,7 @@ struct RehearsalView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.medium + 4) {
                     Text(guided ? String(localized: "Private practice · Part \(session.completedParts + 1)")
-                                : String(localized: "Rehearse · \(situation.title)"))
+                                : String(localized: "Rehearse · \(session.script.title)"))
                         .typography(.caption).textCase(.uppercase).tracking(0.5)
                         .foregroundStyle(Palette.inkSecondary)
                     if let step {
@@ -213,7 +213,9 @@ struct RehearsalView: View {
             PipView(size: 140, mood: .celebrating)
                 .padding(.top, Metrics.large)
             Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
-            Text("You practised \(situation.title.lowercased()) in \(session.script.steps.count) parts. That counts.")
+            Text(session.script.steps.count == 1
+                 ? String(localized: "You practised one useful response. That counts.")
+                 : String(localized: "You finished all \(session.script.steps.count) parts. That counts."))
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
             if let today {
@@ -256,7 +258,7 @@ struct RehearsalView: View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
             PipView(size: 52, mood: .resting, glow: false, idle: false)
             Text("Leave this rehearsal?").typography(.title)
-            Text("Nothing is saved. You can start again any time from Practice.")
+            Text("Nothing is saved. You can start again any time.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Keep practising") { leaving = false }
