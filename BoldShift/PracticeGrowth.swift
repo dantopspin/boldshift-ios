@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import UniformTypeIdentifiers
 
 struct PracticeView: View {
@@ -739,6 +740,9 @@ struct ReflectionEditor: View {
     @State private var mood: ReflectionMood?
     @State private var saving = false
     @State private var discarding = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var editingPhoto = false
+    @State private var removingPhoto = false
     private var hasChanges: Bool { note != (target.completion.reflection ?? "") || mood != target.completion.mood }
     init(model: AppModel, target: ReflectionTarget) {
         self.model = model
@@ -757,6 +761,20 @@ struct ReflectionEditor: View {
                         }
                     }
                 }
+                Section("Photo (optional)") {
+                    if let photo = model.photo(path: target.path, id: target.completion.challengeID) {
+                        Image(uiImage: photo).resizable().scaledToFit()
+                            .accessibilityLabel("Your saved photo")
+                        Button("Remove photo", role: .destructive) { removingPhoto = true }
+                            .disabled(editingPhoto || saving)
+                    }
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Text("Choose and save photo")
+                    }
+                    .disabled(editingPhoto || saving)
+                    if editingPhoto { ProgressView("Saving photo…") }
+                    Text("Photo changes save separately from your note.").typography(.caption)
+                }
                 Section("What did you notice?") {
                     TextEditor(text: $note)
                         .frame(minHeight: Metrics.primaryHeight * 3)
@@ -769,12 +787,12 @@ struct ReflectionEditor: View {
                         .typography(.caption)
                 }
             }
-            .disabled(saving)
+            .disabled(saving || editingPhoto)
             .navigationTitle("Reflection")
             .brandPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if hasChanges { discarding = true } else { dismiss() } }.disabled(saving)
+                    Button("Cancel") { if hasChanges { discarding = true } else { dismiss() } }.disabled(saving || editingPhoto)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -788,10 +806,36 @@ struct ReflectionEditor: View {
                             }
                         }
                     }
-                    .disabled(saving || note.utf8.count > 16_384)
+                    .disabled(saving || editingPhoto || note.utf8.count > 16_384)
                 }
             }
-            .interactiveDismissDisabled(saving || hasChanges)
+            .interactiveDismissDisabled(saving || editingPhoto || hasChanges)
+            .task(id: photoItem) {
+                guard let item = photoItem else { return }
+                editingPhoto = true
+                defer { editingPhoto = false; photoItem = nil }
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      !Task.isCancelled, let image = UIImage(data: data),
+                      let jpeg = FinishStepFlow.jpeg(image) else {
+                    if !Task.isCancelled { toasts.show(String(localized: "Photo could not be loaded")) }
+                    return
+                }
+                let saved = await model.setPhoto(path: target.path, id: target.completion.challengeID,
+                                                 day: target.completion.dayOrdinal, jpeg: jpeg)
+                if saved { toasts.show(String(localized: "Photo saved")) }
+            }
+            .confirmationDialog("Remove this photo?", isPresented: $removingPhoto, titleVisibility: .visible) {
+                Button("Remove photo", role: .destructive) {
+                    editingPhoto = true
+                    Task {
+                        let saved = await model.setPhoto(path: target.path, id: target.completion.challengeID,
+                                                         day: target.completion.dayOrdinal, jpeg: nil)
+                        editingPhoto = false
+                        if saved { toasts.show(String(localized: "Photo removed")) }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
             .confirmationDialog("Discard unsaved changes?", isPresented: $discarding, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) { dismiss() }
                 Button("Keep editing", role: .cancel) {}

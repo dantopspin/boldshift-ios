@@ -268,7 +268,7 @@ struct FinishStepFlow: View {
 
     var body: some View {
         ZStack {
-            FlowShell(page: page, path: path, label: "Finishing the step", showsClose: page < 2,
+            FlowShell(page: page, path: path, label: "Finishing the step", showsClose: page < 2 && !saving,
                       hidesFooter: noteFocused, onClose: { dismiss() }) {
                 Group {
                     switch page {
@@ -282,17 +282,21 @@ struct FinishStepFlow: View {
             } footer: {
                 switch page {
                 case 0:
-                    Button(rating == nil ? "Skip" : "Continue") { advance(to: 1) }.buttonStyle(PrimaryFillStyle(path: path))
+                    Button("Continue") { advance(to: 1) }.buttonStyle(PrimaryFillStyle(path: path)).disabled(rating == nil)
+                    Button("Skip") { advance(to: 1) }
+                        .typography(.button).foregroundStyle(Palette.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 case 1:
                     if saveFailed {
-                        Text("This step couldn't be saved. Your progress is safe; try again.")
+                        Text("This step and memory couldn’t be saved. Shorten the note or remove the photo and try again.")
                             .typography(.caption).foregroundStyle(Palette.emberText)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
                     Button(saving ? "Saving…" : loadingPhoto ? "Adding your photo…" : "Finish step") { finish() }
                         .buttonStyle(PrimaryFillStyle(path: path))
-                        .disabled(saving || loadingPhoto)
+                        .disabled(saving || loadingPhoto || note.utf8.count > 16_384)
                     Button("Back") { advance(to: 0) }
+                        .disabled(saving || loadingPhoto)
                         .typography(.button).foregroundStyle(Palette.inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 default:
@@ -380,19 +384,12 @@ struct FinishStepFlow: View {
         noteFocused = false
         Task {
             // A failed save never shows "done": the photo and note stay here to try again.
-            guard await model.complete(challenge) else {
+            let data = photo.flatMap(Self.jpeg)
+            guard photo == nil || data != nil,
+                  await model.finishStep(challenge, rating: rating, note: note, jpeg: data) else {
                 saving = false
                 saveFailed = true
                 return
-            }
-            if let rating { await model.rate(path: path, id: challenge.id, rating: rating) }
-            let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !clean.isEmpty { _ = await model.reflect(path: path, id: challenge.id, note: clean) }
-            if let photo, let data = Self.jpeg(photo) {
-                _ = model.savePhoto(data, path: path, id: challenge.id)
-            } else {
-                // A photo left from an earlier finish of this step (before a restore) isn't this one's.
-                model.removePhoto(path: path, id: challenge.id)
             }
             saving = false
             let before = startCount ?? completedBefore
@@ -407,13 +404,19 @@ struct FinishStepFlow: View {
         }
     }
 
-    /// At most 1600 pt on the long side, JPEG at 0.75: plenty for a memory, small on disk.
+    /// At most 1600 pixels, no original photo metadata. Reduce quality if needed.
     static func jpeg(_ image: UIImage) -> Data? {
         let longest = max(image.size.width, image.size.height)
         let scale = min(1, 1600 / max(longest, 1))
         let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: size).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
-        return resized.jpegData(compressionQuality: 0.75)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        let resized = UIGraphicsImageRenderer(size: size, format: format).image { _ in image.draw(in: CGRect(origin: .zero, size: size)) }
+        for quality in [0.75, 0.55, 0.35] {
+            if let data = resized.jpegData(compressionQuality: quality), data.count <= ProgressStore.maximumPhotoBytes { return data }
+        }
+        return nil
     }
 
     private var howItWent: some View {
