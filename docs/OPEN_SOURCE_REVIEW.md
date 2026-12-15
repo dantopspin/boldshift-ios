@@ -185,3 +185,18 @@ Several items look aimed at a finance app (bank cards, card input, a stablecoin 
 | **The walked line draws itself.** Built 2026-12-15: when today's completion card closes, a blue segment grows from the platform to the stop where Pip rests (`WalkedSegment`, an animatable trimmed `Shape` over the canvas, `Motion.walk`). It grows on close because the card covers that stretch while it is up. Reduce Motion shows it finished. Checked on the simulator with a slowed build. | Each finished step visibly extends the path. | Apple's SwiftUI path tutorial (`trim(from:to:)`); "Animating along a SwiftUI Path" (jackpal) |
 | **Expect vs. how it went.** Before a step, one optional tap: "How hard do you think it'll be?" After, the existing rating. Growth can then show "Usually easier than you expected". | Exposure research (inhibitory learning, Craske et al. 2014) finds that the shift between what you expected and what happened drives learning. It's a mechanic that rewards trying, not streaks. It extends mockup 22 (comfort check-in) and the existing rating, and needs a core data change (ChatGPT's). | Craske et al. 2014; Pittig et al. 2022 on expectancy change |
 | **Keep competition out, keep choice in** | A preregistered fitness-app experiment found that competition-based gamification raised stress while self-exploration didn't. A review of 50 self-determination-theory features stresses autonomy. BoldShift already does this (versions to choose, no leaderboards), so it's a rule to keep rather than a feature to add. | Lancaster preprint; arXiv 2402.00121 |
+
+# Fifth list (2026-12-15): path motion and node states
+
+Nothing adopted.
+
+| Project | Verdict |
+| --- | --- |
+| SwiftUI-Lab path-follower `GeometryEffect` | Pip hops to the next stop on purpose (the `Hop` squash-and-stretch keyframes). Following the curve would turn the hop into a walk. The walked line now draws itself along the curve, which already carries "travelled". |
+| adellibovi/SwiftUI-PathAnimations | Pip's moods change the face and arms, not the flame's outline, so there's nothing to morph. |
+| Duolingo-style learning tree (VP0) | The winding node list is the look the brand rules out. Scrolling to the current step is already the trail camera and the glide. |
+| gamificationTouchEvent gist | `PressableButtonStyle` already gives every button a press reaction, and the trail's stops aren't tappable (still an open product call). |
+| RingOfCircles gist | Constant orbiting particles go against the calm trail and the Low Power Mode pause. `SparkBurst` and `CampFireworks` cover celebrations. |
+| PierreJanineh-com/ProgressUI | `CampBar` covers camp progress. Rings on finished stops would clutter the trail. |
+| ShipSwift animations | A general collection. Its typewriter text and confetti duplicate what's built. |
+| Duolingo-style result and streaks video | Streaks are ruled out. |
