@@ -80,6 +80,9 @@ struct PrivacyGate: View {
             }
         }
         .environment(privacy)
+        .onChange(of: privacy.enabled) { _, enabled in
+            if enabled { Task { await model.livePractice.stop() } }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { privacy.background() }
         }
