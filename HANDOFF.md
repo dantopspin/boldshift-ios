@@ -63,3 +63,42 @@ Findings only; nothing here is fixed yet. P0 first.
 - **Restore has no undo.** `ProgressStore.restoreBackup` replaces the current file outright. Keep the current profile as a retained copy (like the damaged-file recovery copies) before replacing, so a wrong restore can be undone from You › Recovery copies.
 - **Daily time** now lasts (`recommendation`: `.gentle` preference suggests gentle every step), with the test `dailyTimeIsALastingDefault`.
 - **The network lint rule** now also scans `Sources/`.
+
+## State at end of 2026-12-15
+
+Built today:
+- Daily time setting (lasting default)
+- branded recovery screen
+- calmer trail chips, and tips that wait for the next visit
+- largest-text pass on all tabs
+- debug `-seed` / `-tab` / `-freeTier` launch arguments
+- `BoldShift.storekit` (purchases tested locally)
+- Pro confirmation and the Pro row in You
+- last-backup date
+- network lint rule
+- Pip's words fade in (TextRenderer)
+- self-drawing path
+- month browsing in Growth
+- Low Power Mode pause for Pip
+- 11-screen accessibility audit (`BoldShiftUITests`)
+- Growth observation line
+- "Rehearse it with Pip first", with the practised line carried into the step
+- kind "Not today"
+- honest reminder copy and an optional routine cue
+- readable wide toasts
+- journal text export
+- `Scripts/check.sh`, `content_lint.py`, `screenshots.sh`
+
+Next, in order:
+1. Curriculum review: the 30 `content_lint.py` findings, then `--strict`.
+2. Restore undo (ChatGPT, core).
+3. Widget / Live Activity target (App Group snapshot, read-only widget, "today's step" activity; see Dynamic Island use cases above).
+4. Manual VoiceOver pass and on-device checks (dictation, Face ID, notifications, StoreKit sandbox).
+5. Decisions waiting on you:
+   - 3 AM day rollover
+   - include progress in device backups
+   - a "steady yourself" breath before a step
+   - onboarding micro-rehearsal
+   - golden Pip icon at the summit
+
+Every verdict on suggested projects: `docs/OPEN_SOURCE_REVIEW.md`.
