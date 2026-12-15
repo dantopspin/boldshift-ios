@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import ImageIO
 
 @main
 struct BoldShiftApp: App {
@@ -28,8 +29,16 @@ final class AppModel {
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
+    struct CompletionEvent: Equatable {
+        let id = UUID()
+        let path: Path
+        let challengeID: Int
+        let day: Int
+    }
+    private(set) var completionEvent: CompletionEvent?
     var message: String?
     @ObservationIgnored private var store: ProgressStore?
+    private var savedPhotos: [StepPhoto] = []
 
     private func storageURL() throws -> URL {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
@@ -46,7 +55,10 @@ final class AppModel {
         busy = true
         defer { busy = false }
         launch = .loading
+        completionEvent = nil
         store = nil
+        savedPhotos = []
+        photoCache.removeAllObjects()
         curriculum = nil
         do {
             guard let url = Bundle.main.url(forResource: "content", withExtension: "json") else {
@@ -63,6 +75,7 @@ final class AppModel {
                 // A completed store open must publish its state even if the root
                 // view disappears behind the privacy cover during the await.
                 store = opened
+                savedPhotos = await opened.photoSnapshot()
                 launch = .ready(snapshot)
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
                 launch = .onboarding
@@ -97,6 +110,8 @@ final class AppModel {
             try ProgressStore.installBackup(at: url, from: data, curriculum: curriculum)
             let opened = try ProgressStore(url: url, curriculum: curriculum)
             store = opened
+            savedPhotos = await opened.photoSnapshot()
+            photoCache.removeAllObjects()
             launch = .ready(await opened.snapshot())
             return true
         } catch {
@@ -121,8 +136,8 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
-            // Step photos live beside the progress file; erase takes them too.
-            if let folder = try? photosFolder() { try? FileManager.default.removeItem(at: folder) }
+            completionEvent = nil
+            savedPhotos = []
             photoCache.removeAllObjects()
             reminders.disable()
             for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
@@ -134,7 +149,7 @@ final class AppModel {
                 ? "Local data was erased. Try opening BoldShift again."
                 : nil
         } catch {
-            message = String(localized: "Erasure did not finish. Some recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again.")
+            message = String(localized: "Erasure did not finish. Some photos or recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again.")
         }
     }
 
@@ -147,6 +162,8 @@ final class AppModel {
             _ = try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: curriculum)
             let opened = try ProgressStore(url: url, curriculum: curriculum)
             store = opened
+            savedPhotos = await opened.photoSnapshot()
+            photoCache.removeAllObjects()
             launch = .ready(await opened.snapshot())
             return true
         } catch {
@@ -266,9 +283,7 @@ final class AppModel {
 
     @discardableResult
     func complete(_ challenge: Challenge) async -> Bool {
-        await journeyAction(challenge) { progress, day, entitled in
-            _ = try progress.complete(challenge, today: day, entitled: entitled)
-        }
+        await finishStep(challenge, rating: nil, note: "", jpeg: nil)
     }
 
     func deferAttempt(path: Path) async {
@@ -304,11 +319,13 @@ final class AppModel {
     /// Restores a kept copy through the normal restore, so the current progress is kept too.
     func restoreRetainedCopy(id: UUID) async -> Bool {
         guard let store, !busy else { return false }
+        busy = true
+        defer { busy = false }
         guard let data = try? await store.retainedRecoveryData(id: id) else {
             message = String(localized: "This copy couldn't be read. Your progress is unchanged.")
             return false
         }
-        return await restoreBackup(data)
+        return await restore(data, to: store)
     }
 
     func removeRetainedRecoveryFile(id: UUID) async throws {
@@ -327,8 +344,15 @@ final class AppModel {
         guard let store, !busy else { return false }
         busy = true
         defer { busy = false }
+        return await restore(data, to: store)
+    }
+
+    private func restore(_ data: Data, to store: ProgressStore) async -> Bool {
         do {
             try await store.restoreBackup(data)
+            completionEvent = nil
+            savedPhotos = await store.photoSnapshot()
+            photoCache.removeAllObjects()
             launch = .ready(await store.snapshot())
             return true
         } catch {
@@ -337,55 +361,81 @@ final class AppModel {
         }
     }
 
-    // MARK: Step photos
-
-    /// Optional photo proof for a finished step: one JPEG per step, stored beside `progress.json`
-    /// (never inside it), protected, excluded from device backups with its folder, erased with
-    /// local data. Not part of JSON backups.
-    private func photosFolder() throws -> URL {
-        try storageURL().deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true)
-    }
-
-    private func photoURL(path: Path, id: Int) throws -> URL {
-        try photosFolder().appendingPathComponent("\(path.rawValue)-\(id).jpg")
-    }
-
-    func savePhoto(_ data: Data, path: Path, id: Int) -> Bool {
+    // MARK: Step completion and photos
+    func finishStep(_ challenge: Challenge, rating: DifficultyRating?, note: String, jpeg: Data?) async -> Bool {
+        guard !busy, let store, let curriculum, curriculum.contains(challenge),
+              case .ready(let profile) = launch, profile.selectedPath == challenge.path else { return false }
+        busy = true
+        defer { busy = false }
+        let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
+        guard !Task.isCancelled else { return false }
         do {
-            let url = try photoURL(path: path, id: id)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
+            let now = Date.now
+            let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: now)
+            try await store.finishStep(challenge, today: today, entitled: grants.contains { $0.allowsAccess(at: now) },
+                                       rating: rating, note: note, jpeg: jpeg)
+            savedPhotos = await store.photoSnapshot()
+            photoCache.removeAllObjects()
+            launch = .ready(await store.snapshot())
+            completionEvent = CompletionEvent(path: challenge.path, challengeID: challenge.id, day: today)
             return true
         } catch {
+            message = String(localized: "The step and memory could not be saved. Try a shorter note or a smaller photo, or remove the photo and try again.")
             return false
         }
     }
 
-    /// Decoded photos, so lists don't decode a JPEG on every redraw. Cleared on save and remove.
-    private let photoCache = NSCache<NSString, UIImage>()
-
-    func photo(path: Path, id: Int) -> UIImage? {
-        let key = "\(path.rawValue)-\(id)" as NSString
-        if let cached = photoCache.object(forKey: key) { return cached }
-        guard let url = try? photoURL(path: path, id: id),
-              let image = UIImage(contentsOfFile: url.path)?.preparingForDisplay() else { return nil }
-        photoCache.setObject(image, forKey: key)
-        return image
-    }
-
-    /// Steps with a photo on this path, newest first.
-    func photoSteps(path: Path, in completions: [Completion]) -> [Completion] {
-        completions.reversed().filter { completion in
-            guard let url = try? photoURL(path: path, id: completion.challengeID) else { return false }
-            return FileManager.default.fileExists(atPath: url.path)
+    func setPhoto(path: Path, id: Int, day: Int, jpeg: Data?) async -> Bool {
+        guard !busy, let store else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.setPhoto(path: path, challengeID: id, dayOrdinal: day, jpeg: jpeg)
+            savedPhotos = await store.photoSnapshot()
+            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)-full" as NSString)
+            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)-thumb" as NSString)
+            return true
+        } catch {
+            message = String(localized: "The photo could not be saved or removed. Your previous memory is unchanged.")
+            return false
         }
     }
 
-    func removePhoto(path: Path, id: Int) {
-        photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
-        guard let url = try? photoURL(path: path, id: id) else { return }
-        try? FileManager.default.removeItem(at: url)
+    private let photoCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.countLimit = 12
+        cache.totalCostLimit = 48 * 1024 * 1024
+        return cache
+    }()
+
+    func photo(path: Path, id: Int, thumbnail: Bool = false) -> UIImage? {
+        guard let record = savedPhotos.first(where: { $0.path == path && $0.challengeID == id }) else { return nil }
+        let key = "\(path.rawValue)-\(id)-\(thumbnail ? "thumb" : "full")" as NSString
+        if let cached = photoCache.object(forKey: key) { return cached }
+        let image: UIImage
+        if thumbnail {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 512,
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            guard let source = CGImageSourceCreateWithData(record.jpeg as CFData, nil),
+                  let preview = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+            image = UIImage(cgImage: preview)
+        } else {
+            guard let full = UIImage(data: record.jpeg)?.preparingForDisplay() else { return nil }
+            image = full
+        }
+        let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
+        photoCache.setObject(image, forKey: key, cost: cost)
+        return image
+    }
+
+    func photoSteps(path: Path, in completions: [Completion]) -> [Completion] {
+        completions.reversed().filter { completion in
+            savedPhotos.contains { $0.path == path && $0.challengeID == completion.challengeID && $0.dayOrdinal == completion.dayOrdinal }
+        }
     }
 
     func rate(path: Path, id: Int, rating: DifficultyRating) async {

@@ -7,14 +7,6 @@ struct ClimbView: View {
     /// Opens the Practice tab, from the "next step tomorrow" card.
     var onPractice: () -> Void = {}
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
-    private struct CompletionFeedback: Equatable {
-        let path: Path
-        let count: Int
-    }
-    private var completionFeedback: CompletionFeedback {
-        CompletionFeedback(path: profile.selectedPath, count: progress.completedCount)
-    }
-
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
         case step, steps, pro, journal, note(ReflectionTarget), camp(Int)
@@ -29,40 +21,77 @@ struct ClimbView: View {
             }
         }
     }
-    @State private var sheet: ClimbSheet?
-    private func flag(_ value: ClimbSheet) -> Binding<Bool> {
-        Binding(get: { sheet?.id == value.id }, set: { shown in
-            if shown { sheet = value } else if sheet?.id == value.id { sheet = nil }
+    private enum ClimbCover: Identifiable {
+        case flow(StepFlow), rehearsal, firstSpark, summit
+        var id: String {
+            switch self {
+            case .flow(let flow): "flow-\(flow.id)"
+            case .rehearsal: "rehearsal"
+            case .firstSpark: "firstSpark"
+            case .summit: "summit"
+            }
+        }
+    }
+    private enum Destination {
+        case sheet(ClimbSheet), cover(ClimbCover)
+    }
+    private enum Presentation {
+        case idle, showing(Destination), dismissing(Destination?)
+    }
+    @State private var presentation: Presentation = .idle
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var sheet: ClimbSheet? {
+        guard case .showing(.sheet(let sheet)) = presentation else { return nil }
+        return sheet
+    }
+    private var cover: ClimbCover? {
+        guard case .showing(.cover(let cover)) = presentation else { return nil }
+        return cover
+    }
+    private var sheetBinding: Binding<ClimbSheet?> {
+        Binding(get: { sheet }, set: { value in
+            if value == nil, sheet != nil { closePresentation() }
         })
     }
-    private var showingStep: Bool { get { sheet?.id == "step" } nonmutating set { flag(.step).wrappedValue = newValue } }
-    private var showingSteps: Bool { get { sheet?.id == "steps" } nonmutating set { flag(.steps).wrappedValue = newValue } }
-    private var showingPro: Bool { get { sheet?.id == "pro" } nonmutating set { flag(.pro).wrappedValue = newValue } }
-    private var showingJournal: Bool { get { sheet?.id == "journal" } nonmutating set { flag(.journal).wrappedValue = newValue } }
-    private var noteTarget: ReflectionTarget? {
-        get { if case .note(let target) = sheet { target } else { nil } }
-        nonmutating set { sheet = newValue.map { .note($0) } }
+    private var coverBinding: Binding<ClimbCover?> {
+        Binding(get: { cover }, set: { value in
+            if value == nil, cover != nil { closePresentation() }
+        })
     }
-    @State private var stepSheetHeight: CGFloat = 0
+    private var presentationIdle: Bool {
+        if case .idle = presentation { return true }
+        return false
+    }
+    private func present(_ destination: Destination) {
+        guard presentationIdle, scenePhase == .active else { return }
+        presentation = .showing(destination)
+        if case .cover(.firstSpark) = destination { firstSparkShown = true }
+    }
+    private func closePresentation(then next: Destination? = nil) {
+        guard case .showing = presentation else { return }
+        presentation = .dismissing(next)
+    }
+    private func didDismiss() {
+        guard case .dismissing(let next) = presentation else { return }
+        presentation = .idle
+        if let next { present(next) }
+    }
+    private func openStep() {
+        guard stepAvailable else { return }
+        present(.sheet(.step))
+    }
+    private var stepAvailable: Bool {
+        guard let today = model.day(for: profile) else { return false }
+        return progress.availability(today: today, entitled: model.purchases.hasPro) == .ready
+    }
     /// Top of the bottom card in window space; the trail keeps Pip above it.
     @State private var panelTop: CGFloat = .infinity
     /// "path-day" of the completion card the user closed with Done (mockup 17 replaces it).
     @AppStorage("climb.closedCompletion") private var closedCompletion = ""
     /// +1 each time a step is completed on this path; drives the one celebration (DESIGN.md 8.3).
     @State private var celebration = 0
-    /// The one-time "Light your first spark" moment after the very first step (mockup 25).
-    @State private var showingFirstSpark = false
-    /// Mockup 36: the summit, once when it's reached and from the summit card after.
-    @State private var showingSummit = false
-    /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
-    /// "Go to today's step" at its end reopens the step.
-    @State private var rehearseAfterSheet = false
-    /// The start and finish flows (StepFlow.swift). Starting goes through the step sheet first.
-    @State private var stepFlow: StepFlow?
-    @State private var flowAfterSheet: StepFlow?
-    @State private var finishedFlow = false
-    @State private var showingRehearsal = false
-    @State private var stepAfterRehearsal = false
     /// The opening line chosen in that rehearsal, shown on the step until it's done. Memory only.
     @State private var practisedLine: String?
     @ViewBuilder private func stepFlowView(_ flow: StepFlow) -> some View {
@@ -72,16 +101,32 @@ struct ClimbView: View {
         case .finish(let challenge):
             FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
                            variant: progress.attempt?.variant, earlierNote: earliestNote, campNames: campNames,
-                           onFinished: { finishedFlow = true })
+                           onFinished: {
+                               guard let event = model.completionEvent, event.path == challenge.path,
+                                     event.challengeID == challenge.id else {
+                                   closePresentation()
+                                   return
+                               }
+                               closedCompletion = "\(event.path.rawValue)-\(event.day)"
+                               let total: Int
+                               if case .ready(let latest) = model.launch {
+                                   total = Path.allCases.reduce(0) { $0 + latest.progress(for: $1).completedCount }
+                               } else { total = 0 }
+                               if challenge.day == 60 {
+                                   closePresentation(then: .cover(.summit))
+                               } else if total == 1 && !firstSparkShown {
+                                   closePresentation(then: .cover(.firstSpark))
+                               } else { closePresentation() }
+                           })
         }
     }
 
     private var rehearsalCover: some View {
-        let next = model.next(for: profile)
+        let next = stepAvailable ? model.next(for: profile) : nil
         let today: (number: Int, title: String)? = next.map { (number: $0.day, title: $0.title) }
         return NavigationStack {
             RehearsalView(situation: rehearsalSituation, path: path, today: today,
-                          onGoToStep: { stepAfterRehearsal = true },
+                          onGoToStep: { if stepAvailable { closePresentation(then: .sheet(.step)) } },
                           backTitle: "Back to Climb",
                           onPractisedLine: { practisedLine = $0 })
         }
@@ -105,9 +150,6 @@ struct ClimbView: View {
     private var tipsKey: String {
         "\(path.rawValue)-\(progress.completedCount)-\(progress.attempt?.challengeID ?? 0)-\(progress.attempt?.variant.rawValue ?? "")"
     }
-    /// The app version Apple's rating prompt was last requested in: at most once per version.
-    @AppStorage("review.askedVersion") private var reviewAskedVersion = ""
-    @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var path: Path { profile.selectedPath }
@@ -125,59 +167,49 @@ struct ClimbView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
         .disabled(model.busy)
-        .haptic(.success, trigger: completionFeedback) { old, new in
-            // The finish flow gives its own feedback; this one is for completions made elsewhere.
-            old.path == new.path && new.count == old.count + 1 && stepFlow == nil
-        }
-        .onChange(of: completionFeedback) { old, new in
-            if old.path == new.path && new.count == old.count + 1 {
+        .onChange(of: model.completionEvent) { _, event in
+            guard let event, event.path == path else { return }
+            practisedLine = nil
+            // The finish flow owns its celebration. Never infer an event
+            // from a restored count, and never queue a delayed presentation.
+            if presentationIdle && scenePhase == .active {
                 celebration += 1
-                practisedLine = nil
-                if new.count % 7 == 0 && new.count <= 56 && stepFlow == nil { campCelebration += 1 }
-                // A proud moment, never the Camp 1 free limit: Apple decides whether it shows.
-                if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
-                if new.count == 60 && stepFlow == nil {
-                    Task {
-                        do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
-                        showingSummit = true
-                    }
-                }
-                let total = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                if total == 1 && !firstSparkShown {
-                    firstSparkShown = true
-                    Task {
-                        do { try await Task.sleep(for: .seconds(1.1)) } catch { return }
-                        showingFirstSpark = true
-                    }
-                }
+                if progress.completedCount % 7 == 0 && progress.completedCount <= 56 { campCelebration += 1 }
             }
         }
-        .fullScreenCover(item: $stepFlow, onDismiss: {
-            guard finishedFlow else { return }
-            finishedFlow = false
-            // Land on the calm tomorrow card (its path draws itself), and the summit if reached.
-            if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
-            if progress.reachedSummit { showingSummit = true }
-        }) { flow in stepFlowView(flow) }
-        .fullScreenCover(isPresented: $showingRehearsal, onDismiss: {
-            if stepAfterRehearsal { stepAfterRehearsal = false; showingStep = true }
-        }) { rehearsalCover }
-        .sheet(item: $sheet, onDismiss: {
-            if rehearseAfterSheet { rehearseAfterSheet = false; showingRehearsal = true }
-            if let next = flowAfterSheet { flowAfterSheet = nil; stepFlow = next }
-        }) { current in
+        .onChange(of: path) { _, _ in
+            practisedLine = nil
+            if case .dismissing = presentation { presentation = .dismissing(nil) }
+            else if !presentationIdle { closePresentation() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                practisedLine = nil
+                if case .dismissing = presentation { presentation = .dismissing(nil) }
+            }
+        }
+        .fullScreenCover(item: coverBinding, onDismiss: didDismiss) { current in
+            switch current {
+            case .flow(let flow): stepFlowView(flow)
+            case .rehearsal: rehearsalCover
+            case .firstSpark: FirstSparkView(path: path, completed: progress.completedCount)
+            case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
+            }
+        }
+        .sheet(item: sheetBinding, onDismiss: didDismiss) { current in
             switch current {
             case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
             case .camp(let number):
-                CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles) {
-                    sheet = .steps
+                CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles,
+                          today: model.day(for: profile), entitled: model.purchases.hasPro) {
+                    closePresentation(then: .sheet(.steps))
                 }
             case .step: stepSheet
             case .note(let target): ReflectionEditor(model: model, target: target)
             case .journal:
                 NavigationStack {
                     JournalView(model: model)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { closePresentation() } } }
                 }
             case .steps:
                 NavigationStack {
@@ -185,39 +217,43 @@ struct ClimbView: View {
                         .brandPage()
                         .navigationTitle("All steps")
                         .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
+                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { closePresentation() } } }
                 }
             }
         }
     }
 
     @ViewBuilder private var stepSheet: some View {
-        if let today = model.day(for: profile), let challenge = model.next(for: profile) {
-            // The sheet fits its content (DynamicHeightSheet pattern): no dead space
-            // under the buttons; it only scrolls when the content is taller than the screen.
+        if stepAvailable, let today = model.day(for: profile), let challenge = model.next(for: profile) {
+            // A stable large detent avoids measurement loops and clipped actions.
             ScrollView {
                 ChallengeCard(model: model, challenge: challenge, progress: progress,
                               preference: profile.preference, today: today,
                               practisedLine: practisedLine,
-                              onClose: { sheet = nil },
+                              onClose: { closePresentation() },
                               onStart: { variant in
-                                  flowAfterSheet = .start(challenge, variant)
-                                  sheet = nil
+                                  closePresentation(then: .cover(.flow(.start(challenge, variant))))
+                              },
+                              onFinish: {
+                                  closePresentation(then: .cover(.flow(.finish(challenge))))
                               },
                               onRehearse: {
-                                  rehearseAfterSheet = true
-                                  sheet = nil
+                                  closePresentation(then: .cover(.rehearsal))
                               })
                     .padding(.horizontal, Metrics.pageInset)
                     .padding(.top, Metrics.large)
                     .padding(.bottom, Metrics.small)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepSheetHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
             .background(Palette.card)
             .floatingSheetStyle()
-            .presentationDetents(stepSheetHeight > 0 ? [.height(stepSheetHeight)] : [.large])
+            .presentationDetents([.large])
             .presentationDragIndicator(.visible)
+        } else {
+            VStack(spacing: Metrics.medium) {
+                Text("This step is no longer available right now.").typography(.body)
+                Button("Back to Climb") { closePresentation() }.buttonStyle(PrimaryFillStyle(path: path))
+            }.padding(Metrics.pageInset)
         }
     }
 
@@ -239,10 +275,29 @@ struct ClimbView: View {
     }
 
     private var campNames: [String] {
-        (1...8).map { model.curriculum?.campName(path: path, number: $0) ?? "" }
+        (1...9).map { model.curriculum?.campName(path: path, number: $0) ?? String(localized: "Final stretch") }
     }
 
     private func screen(today: Int?) -> some View {
+        GeometryReader { geometry in
+        if dynamicTypeSize.isAccessibilitySize || geometry.size.height < Metrics.compactJourneyHeight {
+            // An accessible scrollable journey summary, rather than squeezing
+            // an oversized bottom panel on top of the illustrated scene.
+            ScrollView {
+                VStack(alignment: .leading, spacing: Metrics.medium) {
+                    ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle)
+                    Button("Explore camps and steps") { present(.sheet(.camp(min(progress.currentCamp, 9)))) }
+                        .buttonStyle(SecondaryFillStyle())
+                    bottomPanel(today: today)
+                }.padding(Metrics.pageInset)
+            }
+        } else {
+            illustratedScreen(today: today)
+        }
+        }
+    }
+
+    private func illustratedScreen(today: Int?) -> some View {
         ZStack(alignment: .top) {
             Palette.skyTop.ignoresSafeArea()
             // Full-bleed trail behind the title and the bars, as in the mockup.
@@ -254,7 +309,7 @@ struct ClimbView: View {
                           campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false)
             // The line under the title opens the current camp's guide (mockup 27).
             ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
-                        subtitleAction: { sheet = .camp(min(progress.completedCount / 7 + 1, 8)) })
+                        subtitleAction: { present(.sheet(.camp(min(progress.completedCount / 7 + 1, 9)))) })
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.top, Metrics.small)
             if !reduceMotion {
@@ -270,15 +325,9 @@ struct ClimbView: View {
         }
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
-        .coachMarks(active: progress.completedCount >= 1 && sheet == nil && !showingFirstSpark
+        .coachMarks(active: progress.completedCount >= 1 && presentationIdle
                     && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips)
         .onAppear { tipsAllowedFor = tipsKey }
-        .fullScreenCover(isPresented: $showingFirstSpark) {
-            FirstSparkView(path: path, completed: progress.completedCount)
-        }
-        .fullScreenCover(isPresented: $showingSummit) {
-            SummitView(model: model, profile: profile, onPractice: onPractice)
-        }
     }
 
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
@@ -292,14 +341,14 @@ struct ClimbView: View {
     @ViewBuilder private func challengeSection(today: Int) -> some View {
         switch progress.availability(today: today, entitled: model.purchases.hasPro) {
         case .summit:
-            if progress.completions.last?.dayOrdinal == today && !closedCompletion.hasSuffix("-\(today)") { completionCard } else {
+            if progress.completions.last?.dayOrdinal == today && closedCompletion != "\(path.rawValue)-\(today)" { completionCard } else {
                 BarCard {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("All 8 camps · Step 60").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
-                        Text("60 steps of courage").typography(.cardTitle).lineLimit(1)
+                        Text("60 steps of courage").typography(.cardTitle).fixedSize(horizontal: false, vertical: true)
                     }
                     Spacer(minLength: 0)
-                    BarButton(title: String(localized: "Celebrate"), path: path) { showingSummit = true }
+                    BarButton(title: String(localized: "Celebrate"), path: path) { present(.cover(.summit)) }
                 }
             }
         case .clockBehind:
@@ -314,16 +363,16 @@ struct ClimbView: View {
         case .locked:
             // Mockup 34: the free limit as an arrival at Camp 1, not a wall.
             momentCard {
-                Text("Camp 1 reached · \(progress.completedCount) steps of courage")
+                Text("\(progress.completedCount) steps of courage")
                     .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                     .fixedSize(horizontal: false, vertical: true)
-                Text("You made it to Camp 1.").typography(.title).fixedSize(horizontal: false, vertical: true)
-                Text("The trail goes on to the summit: \(60 - progress.completedCount) more steps, on every path, with BoldShift Pro. Your sparks and journal stay yours either way.")
+                Text(progress.completedCount == 7 ? "You made it to Camp 1." : "Your progress is yours.").typography(.title).fixedSize(horizontal: false, vertical: true)
+                Text("Continue with BoldShift Pro when you’re ready. Your completed steps, sparks and journal stay yours either way.")
                     .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
                 momentButtons {
                     Button("Practise for free", action: onPractice).buttonStyle(SecondaryFillStyle())
                 } primary: {
-                    Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
+                    Button("Keep climbing") { present(.sheet(.pro)) }.buttonStyle(PrimaryFillStyle(path: path))
                 }
             }
         case .ready:
@@ -353,10 +402,10 @@ struct ClimbView: View {
                                 : "Nothing was lost, and there's no catching up to do. Pick it up whenever it suits you.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
                     momentButtons {
-                        Button("See versions") { showingStep = true }.buttonStyle(SecondaryFillStyle())
+                        Button("See versions") { openStep() }.buttonStyle(SecondaryFillStyle())
                     } primary: {
                         Button(gentle ? "Start gently" : "Start") {
-                            if gentle { Task { await model.begin(challenge, variant: .gentle) } } else { showingStep = true }
+                            if gentle { present(.cover(.flow(.start(challenge, .gentle)))) } else { openStep() }
                         }
                         .buttonStyle(PrimaryFillStyle(path: path))
                     }
@@ -367,14 +416,14 @@ struct ClimbView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(active == nil ? stepEyebrow(challenge.day) : String(localized: "Step \(challenge.day) · \(active!.variant.title) version"))
                             .typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
-                        Text(challenge.title).typography(.cardTitle).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(challenge.title).typography(.cardTitle).fixedSize(horizontal: false, vertical: true)
                         // Daily time 2 minutes (or a recent "too hard") makes gentle the suggestion.
                         let suggestsGentle = challenge.supports(.gentle)
                             && progress.recommendation(today: today, preference: profile.preference) == .gentle
                         Button(active != nil ? "Change or stop"
                                : suggestsGentle ? "Gentle version suggested"
                                : challenge.supports(.gentle) ? "Gentle version available" : "See details") {
-                            showingStep = true
+                            openStep()
                         }
                         .typography(.caption)
                         .foregroundStyle(Palette.action(for: path))
@@ -388,9 +437,9 @@ struct ClimbView: View {
                     }
                     Spacer(minLength: 0)
                     if active != nil {
-                        BarButton(title: String(localized: "I did it"), path: path) { stepFlow = .finish(challenge) }
+                        BarButton(title: String(localized: "I did it"), path: path) { present(.cover(.flow(.finish(challenge)))) }
                     } else {
-                        BarButton(title: String(localized: "Start"), path: path) { showingStep = true }
+                        BarButton(title: String(localized: "Start"), path: path) { openStep() }
                     }
                 }
             }
@@ -405,17 +454,16 @@ struct ClimbView: View {
                 IconTile(kind: .clock, path: path)
                 VStack(alignment: .leading, spacing: 0) {
                     Eyebrow("Next step opens tomorrow")
-                    Text(next ?? String(localized: "Your next step")).typography(.cardTitle).lineLimit(1)
+                    Text(next ?? String(localized: "Your next step")).typography(.cardTitle).fixedSize(horizontal: false, vertical: true)
                 }
             }
             Text("One step a day keeps it light. Want to practise in the meantime?")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Metrics.small) {
-                Button("Open journal") { showingJournal = true }
-                    .buttonStyle(SecondaryFillStyle())
-                Button("Practise now", action: onPractice)
-                    .buttonStyle(PrimaryFillStyle(path: path))
+            momentButtons {
+                Button("Open journal") { present(.sheet(.journal)) }.buttonStyle(SecondaryFillStyle())
+            } primary: {
+                Button("Practise now", action: onPractice).buttonStyle(PrimaryFillStyle(path: path))
             }
         }
         .padding(Metrics.cardPadding - 2)
@@ -435,16 +483,6 @@ struct ClimbView: View {
         }
     }
 
-    private func askForReview() {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        guard reviewAskedVersion != version else { return }
-        reviewAskedVersion = version
-        Task {
-            do { try await Task.sleep(for: .seconds(3)) } catch { return }
-            requestReview()
-        }
-    }
-
     /// Two buttons side by side, stacked when large text needs the width.
     private func momentButtons<A: View, B: View>(@ViewBuilder _ secondary: () -> A, @ViewBuilder primary: () -> B) -> some View {
         let secondary = secondary(), primary = primary()
@@ -459,8 +497,6 @@ struct ClimbView: View {
     private func momentCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Metrics.small + 2) { content() }
             .lineLimit(nil)
-            // It shares the screen with the trail and tab bar: past this size the buttons fall off screen.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(Metrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -497,7 +533,8 @@ struct ClimbView: View {
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
             if let last = progress.completions.last {
                 Eyebrow("How challenging was it? · Optional")
-                HStack(spacing: Metrics.small) {
+                let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Metrics.small)) : AnyLayout(HStackLayout(spacing: Metrics.small))
+                layout {
                     ForEach([DifficultyRating.easy, .right, .hard], id: \.self) { rating in
                         let on = last.rating == rating
                         Button {
@@ -505,7 +542,7 @@ struct ClimbView: View {
                         } label: {
                             Text(rating == .easy ? "Too easy" : rating == .right ? "Just right" : "Too hard")
                                 .typography(.caption)
-                                .lineLimit(1).minimumScaleFactor(0.8)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                                 .background(on ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
@@ -517,9 +554,9 @@ struct ClimbView: View {
                     }
                 }
                 .haptic(.selection, trigger: last.rating)
-                HStack(spacing: Metrics.small) {
+                layout {
                     Button(last.reflection == nil ? "Add a note" : "Edit note") {
-                        noteTarget = ReflectionTarget(path: path, completion: last)
+                        present(.sheet(.note(ReflectionTarget(path: path, completion: last))))
                     }
                     .buttonStyle(SecondaryFillStyle())
                     Button("Done") {
@@ -551,8 +588,12 @@ struct ClimbView: View {
 /// The floating bar above the tab bar (DESIGN.md 9, Today bar).
 private struct BarCard<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
-        HStack(spacing: Metrics.medium) { content }
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.medium))
+            : AnyLayout(HStackLayout(spacing: Metrics.medium))
+        layout { content }
             .padding(.vertical, 14).padding(.leading, 16).padding(.trailing, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -590,7 +631,8 @@ private struct ChallengeCard: View {
     var practisedLine: String?
     var onClose: () -> Void = {}
     /// Hands the chosen version to the start flow instead of starting at once.
-    var onStart: ((Variant) -> Void)?
+    let onStart: (Variant) -> Void
+    let onFinish: () -> Void
     /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
     var onRehearse: (() -> Void)?
     @Environment(ToastCenter.self) private var toasts
@@ -622,8 +664,7 @@ private struct ChallengeCard: View {
                 Text("Only practise in a safe, appropriate setting. Stop whenever you need to.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
-                    onClose()
-                    Task { await model.complete(challenge) }
+                    onFinish()
                 }
                 Button("Stop and choose again") {
                     Task { await model.deferAttempt(path: challenge.path) }
@@ -694,13 +735,7 @@ private struct ChallengeCard: View {
                 Text("Only practise in a safe, appropriate setting. You can stop at any time.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 PrimaryButton(title: String(localized: "Start step"), path: challenge.path) {
-                    let variant = selection
-                    if let onStart {
-                        onStart(variant)
-                    } else {
-                        Task { await model.begin(challenge, variant: variant) }
-                        onClose()
-                    }
+                    onStart(selection)
                 }
                 Button("Not today") {
                     onClose()
@@ -966,7 +1001,7 @@ struct TrailScene: View {
                     // Leaping toward the next stop after Done's card (mockup 3), resting on it after (mockup 17).
                     let k = (ahead ? (pipResting ? 1.0 : 1.25) : campLimit ? 1.35 : 1.5) * CGFloat(progress.pipScale)
                     let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : campLimit ? (196, 598) : (220, 598)
-                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood)
+                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, idle: false)
                         .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
                             pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
                                 .offset(y: hop.lift * 40 * k * s)
@@ -1037,7 +1072,7 @@ struct TrailScene: View {
 
     /// Path idea 3: what grows beside the trail at each altitude.
     private func drawBiome(_ context: GraphicsContext, ellipse: (CGFloat, CGFloat, CGFloat, CGFloat) -> SwiftUI.Path,
-                           svg: (String) -> SwiftUI.Path, pt: (CGFloat, CGFloat) -> CGPoint, s: CGFloat) {
+                           pt: (CGFloat, CGFloat) -> CGPoint, s: CGFloat) {
         switch biome {
         case .classic: break
         case .foothills:
@@ -1053,16 +1088,41 @@ struct TrailScene: View {
             for (x, y, h) in [(28, 560, 46), (58, 580, 38), (40, 620, 52), (350, 560, 44), (372, 600, 50), (330, 610, 36),
                               (20, 720, 64), (370, 720, 60), (300, 470, 22), (90, 470, 20)] as [(CGFloat, CGFloat, CGFloat)] {
                 let w = h * 0.55
-                context.fill(svg("M\(x) \(y - h) L\(x + w / 2) \(y - h * 0.35) L\(x + w * 0.3) \(y - h * 0.35) L\(x + w * 0.6) \(y) L\(x - w * 0.6) \(y) L\(x - w * 0.3) \(y - h * 0.35) L\(x - w / 2) \(y - h * 0.35)Z"),
+                context.fill(SwiftUI.Path { shape in
+                    shape.move(to: pt(x, y - h))
+                    shape.addLine(to: pt(x + w / 2, y - h * 0.35))
+                    shape.addLine(to: pt(x + w * 0.3, y - h * 0.35))
+                    shape.addLine(to: pt(x + w * 0.6, y))
+                    shape.addLine(to: pt(x - w * 0.6, y))
+                    shape.addLine(to: pt(x - w * 0.3, y - h * 0.35))
+                    shape.addLine(to: pt(x - w / 2, y - h * 0.35))
+                    shape.closeSubpath()
+                },
                              with: .color(Palette.pine))
-                context.fill(svg("M\(x) \(y - h) L\(x - w / 2) \(y - h * 0.35) L\(x - w * 0.3) \(y - h * 0.35) L\(x - w * 0.6) \(y) L\(x) \(y)Z"),
+                context.fill(SwiftUI.Path { shape in
+                    shape.move(to: pt(x, y - h))
+                    shape.addLine(to: pt(x - w / 2, y - h * 0.35))
+                    shape.addLine(to: pt(x - w * 0.3, y - h * 0.35))
+                    shape.addLine(to: pt(x - w * 0.6, y))
+                    shape.addLine(to: pt(x, y))
+                    shape.closeSubpath()
+                },
                              with: .color(Palette.pineLight.opacity(0.55)))
             }
         case .alpine:
             for (x, y, rx, ry) in [(40, 560, 30, 7), (350, 580, 34, 8), (60, 700, 40, 9), (345, 720, 44, 10), (110, 420, 22, 4), (280, 430, 26, 5)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
                 context.fill(ellipse(x, y, rx, ry), with: .color(Palette.card.opacity(0.9)))
             }
-            context.fill(svg("M150 245 L120 300 L180 300Z M262 250 L240 290 L290 290Z"), with: .color(Palette.card.opacity(0.85)))
+            context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(150, 245))
+            shape.addLine(to: pt(120, 300))
+            shape.addLine(to: pt(180, 300))
+            shape.closeSubpath()
+            shape.move(to: pt(262, 250))
+            shape.addLine(to: pt(240, 290))
+            shape.addLine(to: pt(290, 290))
+            shape.closeSubpath()
+        }, with: .color(Palette.card.opacity(0.85)))
         }
     }
 
@@ -1070,38 +1130,6 @@ struct TrailScene: View {
 
     private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat) {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: oy + y * s) }
-        func svg(_ d: String, dy: CGFloat = 0) -> SwiftUI.Path {
-            var shape = SwiftUI.Path()
-            var numbers: [CGFloat] = []
-            var command: Character = "M"
-            var token = ""
-            func flush() { if let v = Double(token) { numbers.append(CGFloat(v)) }; token = "" }
-            func apply() {
-                switch command {
-                case "M": if numbers.count >= 2 { shape.move(to: pt(numbers[0], numbers[1] + dy)) }
-                case "L": if numbers.count >= 2 { shape.addLine(to: pt(numbers[0], numbers[1] + dy)) }
-                case "C":
-                    var i = 0
-                    while i + 5 < numbers.count {
-                        shape.addCurve(to: pt(numbers[i + 4], numbers[i + 5] + dy),
-                                       control1: pt(numbers[i], numbers[i + 1] + dy),
-                                       control2: pt(numbers[i + 2], numbers[i + 3] + dy))
-                        i += 6
-                    }
-                case "Z", "z": shape.closeSubpath()
-                default: break
-                }
-                numbers = []
-            }
-            for character in d {
-                if "MLCZz".contains(character) { flush(); apply(); command = character }
-                else if character == " " || character == "," { flush() }
-                else if character == "-" && !token.isEmpty { flush(); token = "-" }
-                else { token.append(character) }
-            }
-            flush(); apply()
-            return shape
-        }
         func ellipse(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> SwiftUI.Path {
             SwiftUI.Path(ellipseIn: CGRect(x: (x - rx) * s, y: oy + (y - ry) * s, width: rx * 2 * s, height: ry * 2 * s))
         }
@@ -1121,22 +1149,87 @@ struct TrailScene: View {
             Gradient(stops: [.init(color: Palette.sun, location: 0), .init(color: Palette.sun.opacity(0.7), location: 0.45),
                              .init(color: Palette.sun.opacity(0), location: 1)]),
             center: pt(292, 200), startRadius: 0, endRadius: 90 * s))
-        context.fill(svg("M-20 300 L40 262 L80 278 L130 240 L170 256 L210 226 L262 250 L320 220 L410 262 L410 380 L-20 380Z"),
+        context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(-20, 300))
+            shape.addLine(to: pt(40, 262))
+            shape.addLine(to: pt(80, 278))
+            shape.addLine(to: pt(130, 240))
+            shape.addLine(to: pt(170, 256))
+            shape.addLine(to: pt(210, 226))
+            shape.addLine(to: pt(262, 250))
+            shape.addLine(to: pt(320, 220))
+            shape.addLine(to: pt(410, 262))
+            shape.addLine(to: pt(410, 380))
+            shape.addLine(to: pt(-20, 380))
+            shape.closeSubpath()
+        },
                      with: .color(ridges[0]))
-        context.fill(svg("M-20 340 L40 290 L95 312 L150 245 L200 168 L252 236 L300 262 L352 232 L410 286 L410 400 L-20 400Z"),
+        context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(-20, 340))
+            shape.addLine(to: pt(40, 290))
+            shape.addLine(to: pt(95, 312))
+            shape.addLine(to: pt(150, 245))
+            shape.addLine(to: pt(200, 168))
+            shape.addLine(to: pt(252, 236))
+            shape.addLine(to: pt(300, 262))
+            shape.addLine(to: pt(352, 232))
+            shape.addLine(to: pt(410, 286))
+            shape.addLine(to: pt(410, 400))
+            shape.addLine(to: pt(-20, 400))
+            shape.closeSubpath()
+        },
                      with: .color(ridges[1]))
-        context.fill(svg("M200 168 L184 196 L193 191 L200 202 L208 190 L217 196Z M150 245 L141 260 L147 257 L152 263 L157 256Z"),
+        context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(200, 168))
+            shape.addLine(to: pt(184, 196))
+            shape.addLine(to: pt(193, 191))
+            shape.addLine(to: pt(200, 202))
+            shape.addLine(to: pt(208, 190))
+            shape.addLine(to: pt(217, 196))
+            shape.closeSubpath()
+            shape.move(to: pt(150, 245))
+            shape.addLine(to: pt(141, 260))
+            shape.addLine(to: pt(147, 257))
+            shape.addLine(to: pt(152, 263))
+            shape.addLine(to: pt(157, 256))
+            shape.closeSubpath()
+        },
                      with: .color(white))
         let haze = [Gradient.Stop(color: white.opacity(0), location: 0), .init(color: white.opacity(0.75), location: 1)]
         context.fill(rect(0, 230, 390, 170), with: vertical(230, 400, haze))
-        context.fill(svg("M-20 392 L60 338 L140 366 L200 330 L262 356 L332 326 L410 366 L410 1300 L-20 1300Z"),
+        context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(-20, 392))
+            shape.addLine(to: pt(60, 338))
+            shape.addLine(to: pt(140, 366))
+            shape.addLine(to: pt(200, 330))
+            shape.addLine(to: pt(262, 356))
+            shape.addLine(to: pt(332, 326))
+            shape.addLine(to: pt(410, 366))
+            shape.addLine(to: pt(410, 1300))
+            shape.addLine(to: pt(-20, 1300))
+            shape.closeSubpath()
+        },
                      with: .color(ridges[2]))
         var hazy = context
         hazy.opacity = 0.6
         hazy.fill(rect(0, 330, 390, 120), with: vertical(330, 450, haze))
-        context.fill(svg("M-20 1300 L-20 438 C40 428 100 452 140 488 C118 600 92 720 50 900 L40 1300Z"), with: .color(ridges[3]))
-        context.fill(svg("M410 1300 L410 446 C350 436 290 462 252 490 C300 590 340 720 370 900 L380 1300Z"), with: .color(ridges[3]))
-        drawBiome(context, ellipse: ellipse, svg: { svg($0) }, pt: pt, s: s)
+        context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(-20, 1300))
+            shape.addLine(to: pt(-20, 438))
+            shape.addCurve(to: pt(140, 488), control1: pt(40, 428), control2: pt(100, 452))
+            shape.addCurve(to: pt(50, 900), control1: pt(118, 600), control2: pt(92, 720))
+            shape.addLine(to: pt(40, 1300))
+            shape.closeSubpath()
+        }, with: .color(ridges[3]))
+        context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(410, 1300))
+            shape.addLine(to: pt(410, 446))
+            shape.addCurve(to: pt(252, 490), control1: pt(350, 436), control2: pt(290, 462))
+            shape.addCurve(to: pt(370, 900), control1: pt(300, 590), control2: pt(340, 720))
+            shape.addLine(to: pt(380, 1300))
+            shape.closeSubpath()
+        }, with: .color(ridges[3]))
+        drawBiome(context, ellipse: ellipse, pt: pt, s: s)
         for (x, y, rx, ry) in [(70, 300, 38, 8), (90, 292, 18, 8), (338, 320, 30, 7), (352, 314, 14, 6)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
             context.fill(ellipse(x, y, rx, ry), with: .color(white.opacity(0.85)))
         }
@@ -1145,12 +1238,41 @@ struct TrailScene: View {
         context.fill(ellipse(200, 156, 18, 18), with: .color(Palette.pipGlow.opacity(0.5)))
         var pole = SwiftUI.Path(); pole.move(to: pt(200, 168)); pole.addLine(to: pt(200, 144))
         context.stroke(pole, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
-        context.fill(svg("M200 144 L212 148.5 L200 153Z"), with: .color(Palette.gold))
+        context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(200, 144))
+            shape.addLine(to: pt(212, 148.5))
+            shape.addLine(to: pt(200, 153))
+            shape.closeSubpath()
+        }, with: .color(Palette.gold))
 
         // The road: curb, surface, the walked part and today's warm light.
-        let road = "M80 1300 L80 900 C92.5 825.0 142.0 741.7 155 700 C168.0 658.3 163.8 633.3 158 600 C152.2 566.7 125.7 528.3 120 500 C114.3 471.7 117.5 451.7 124 430 C130.5 408.3 148.7 388.3 159 370 C169.3 351.7 180.0 334.2 186 320 C192.0 305.8 193.0 298.3 195 285 C197.0 271.7 197.5 247.5 198 240 L202 240 C202.5 247.5 204.7 271.7 205 285 C205.3 298.3 206.3 305.8 204 320 C201.7 334.2 195.7 351.7 191 370 C186.3 388.3 174.5 408.3 176 430 C177.5 451.7 182.3 471.7 200 500 C217.7 528.3 261.2 566.7 282 600 C302.8 633.3 318.7 658.3 325 700 C331.3 741.7 320.8 825.0 330 900 L330 1300 Z"
-        context.fill(svg(road, dy: 7), with: .color(Palette.roadCurb))
-        let surface = svg(road)
+        func roadShape(offset: CGFloat) -> SwiftUI.Path {
+            SwiftUI.Path { shape in
+            shape.move(to: pt(80, 1300 + offset))
+            shape.addLine(to: pt(80, 900 + offset))
+            shape.addCurve(to: pt(155, 700 + offset), control1: pt(92.5, 825.0 + offset), control2: pt(142.0, 741.7 + offset))
+            shape.addCurve(to: pt(158, 600 + offset), control1: pt(168.0, 658.3 + offset), control2: pt(163.8, 633.3 + offset))
+            shape.addCurve(to: pt(120, 500 + offset), control1: pt(152.2, 566.7 + offset), control2: pt(125.7, 528.3 + offset))
+            shape.addCurve(to: pt(124, 430 + offset), control1: pt(114.3, 471.7 + offset), control2: pt(117.5, 451.7 + offset))
+            shape.addCurve(to: pt(159, 370 + offset), control1: pt(130.5, 408.3 + offset), control2: pt(148.7, 388.3 + offset))
+            shape.addCurve(to: pt(186, 320 + offset), control1: pt(169.3, 351.7 + offset), control2: pt(180.0, 334.2 + offset))
+            shape.addCurve(to: pt(195, 285 + offset), control1: pt(192.0, 305.8 + offset), control2: pt(193.0, 298.3 + offset))
+            shape.addCurve(to: pt(198, 240 + offset), control1: pt(197.0, 271.7 + offset), control2: pt(197.5, 247.5 + offset))
+            shape.addLine(to: pt(202, 240 + offset))
+            shape.addCurve(to: pt(205, 285 + offset), control1: pt(202.5, 247.5 + offset), control2: pt(204.7, 271.7 + offset))
+            shape.addCurve(to: pt(204, 320 + offset), control1: pt(205.3, 298.3 + offset), control2: pt(206.3, 305.8 + offset))
+            shape.addCurve(to: pt(191, 370 + offset), control1: pt(201.7, 334.2 + offset), control2: pt(195.7, 351.7 + offset))
+            shape.addCurve(to: pt(176, 430 + offset), control1: pt(186.3, 388.3 + offset), control2: pt(174.5, 408.3 + offset))
+            shape.addCurve(to: pt(200, 500 + offset), control1: pt(177.5, 451.7 + offset), control2: pt(182.3, 471.7 + offset))
+            shape.addCurve(to: pt(282, 600 + offset), control1: pt(217.7, 528.3 + offset), control2: pt(261.2, 566.7 + offset))
+            shape.addCurve(to: pt(325, 700 + offset), control1: pt(302.8, 633.3 + offset), control2: pt(318.7, 658.3 + offset))
+            shape.addCurve(to: pt(330, 900 + offset), control1: pt(331.3, 741.7 + offset), control2: pt(320.8, 825.0 + offset))
+            shape.addLine(to: pt(330, 1300 + offset))
+            shape.closeSubpath()
+        }
+        }
+        context.fill(roadShape(offset: 7), with: .color(Palette.roadCurb))
+        let surface = roadShape(offset: 0)
         context.fill(surface, with: vertical(900, 240, [.init(color: white, location: 0), .init(color: Palette.roadMid, location: 0.6),
                                                      .init(color: Palette.roadFar, location: 1)]))
         context.drawLayer { layer in
@@ -1177,7 +1299,12 @@ struct TrailScene: View {
 
         // Walked (path colour) behind, the way ahead dotted.
         if progress.completedCount > 0 {
-            context.stroke(svg("M200 1300 L200 900 C206.7 825.0 236.7 741.7 240 700 C243.3 658.3 223.3 616.7 220 600"),
+            context.stroke(SwiftUI.Path { shape in
+            shape.move(to: pt(200, 1300))
+            shape.addLine(to: pt(200, 900))
+            shape.addCurve(to: pt(240, 700), control1: pt(206.7, 825.0), control2: pt(236.7, 741.7))
+            shape.addCurve(to: pt(220, 600), control1: pt(243.3, 658.3), control2: pt(223.3, 616.7))
+        },
                            with: .color(Palette.fill(for: path)), style: StrokeStyle(lineWidth: 7 * s, lineCap: .round))
             // Path idea 2: a gold spark for each step behind you, nearest first (mockups 28–32).
             let marks: [(CGFloat, CGFloat)] = [(228, 632), (239, 668), (236, 724), (229, 790), (221, 860)]
@@ -1196,9 +1323,21 @@ struct TrailScene: View {
             }
         }
         if front < 60 {
-            context.stroke(svg("M220 600 C210.0 583.3 171.7 528.3 160 500 C148.3 471.7 147.5 451.7 150 430 C152.5 408.3 167.5 388.3 175 370 C182.5 351.7 190.8 334.2 195 320 C199.2 305.8 199.2 298.3 200 285"),
+            context.stroke(SwiftUI.Path { shape in
+            shape.move(to: pt(220, 600))
+            shape.addCurve(to: pt(160, 500), control1: pt(210.0, 583.3), control2: pt(171.7, 528.3))
+            shape.addCurve(to: pt(150, 430), control1: pt(148.3, 471.7), control2: pt(147.5, 451.7))
+            shape.addCurve(to: pt(175, 370), control1: pt(152.5, 408.3), control2: pt(167.5, 388.3))
+            shape.addCurve(to: pt(195, 320), control1: pt(182.5, 351.7), control2: pt(190.8, 334.2))
+            shape.addCurve(to: pt(200, 285), control1: pt(199.2, 305.8), control2: pt(199.2, 298.3))
+        },
                            with: .color(Palette.disabledMark), style: StrokeStyle(lineWidth: 2.5 * s, lineCap: .round, dash: [1 * s, 8 * s]))
-            context.fill(svg("M196 285 L200 277 L204 285Z"), with: .color(Palette.gold))
+            context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(196, 285))
+            shape.addLine(to: pt(200, 277))
+            shape.addLine(to: pt(204, 285))
+            shape.closeSubpath()
+        }, with: .color(Palette.gold))
             context.fill(ellipse(195, 320, 6, 2), with: .color(Palette.stopSide))
         }
 
@@ -1218,7 +1357,12 @@ struct TrailScene: View {
             context.fill(rect(165, 370, 20, 3), with: .color(Palette.tentSide))
             context.fill(ellipse(175, 373, 10, 3.5), with: .color(Palette.tentSide))
             context.fill(ellipse(175, 370, 10, 3.5), with: .color(Palette.goldTint))
-            let tent = svg("M169 370 L175 359 L181 370Z")
+            let tent = SwiftUI.Path { shape in
+            shape.move(to: pt(169, 370))
+            shape.addLine(to: pt(175, 359))
+            shape.addLine(to: pt(181, 370))
+            shape.closeSubpath()
+        }
             context.fill(tent, with: .color(Palette.gold))
             context.stroke(tent, with: .color(Palette.tentLine), style: StrokeStyle(lineWidth: 1.2 * s, lineJoin: .round))
             context.fill(ellipse(186, 367, 2.4, 2.4), with: .color(Palette.ember.opacity(0.9)))
@@ -1246,12 +1390,22 @@ struct TrailScene: View {
         }
         if campLimit {
             // Camp 1's tent on the front platform (mockup 34).
-            let tent = svg("M232 598 L250 564 L268 598Z")
+            let tent = SwiftUI.Path { shape in
+            shape.move(to: pt(232, 598))
+            shape.addLine(to: pt(250, 564))
+            shape.addLine(to: pt(268, 598))
+            shape.closeSubpath()
+        }
             context.fill(tent, with: .color(Palette.gold))
             context.stroke(tent, with: .color(Palette.tentLine), style: StrokeStyle(lineWidth: 2 * s, lineJoin: .round))
             var flagPole = SwiftUI.Path(); flagPole.move(to: pt(250, 564)); flagPole.addLine(to: pt(250, 546))
             context.stroke(flagPole, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
-            context.fill(svg("M250 546 L261 550 L250 554Z"), with: .color(Palette.ember))
+            context.fill(SwiftUI.Path { shape in
+            shape.move(to: pt(250, 546))
+            shape.addLine(to: pt(261, 550))
+            shape.addLine(to: pt(250, 554))
+            shape.closeSubpath()
+        }, with: .color(Palette.ember))
         }
     }
 }
@@ -1347,7 +1501,7 @@ private struct SparkBurst: View {
                         spark
                             .offset(x: cos(angle.radians) * size * 0.5 * t, y: sin(angle.radians) * size * 0.5 * t)
                             .scaleEffect(t == 0 ? 0 : 1.2 - t * 0.6)
-                            .opacity(t == 0 || t >= 1 ? 0 : 1 - t * t)
+                            .opacity(t == 0 || t >= 1 ? 0.0 : 1.0 - Double(t) * Double(t))
                     } keyframes: { _ in
                         KeyframeTrack {
                             LinearKeyframe(0, duration: 0.24)
@@ -1384,12 +1538,14 @@ private struct CampGuide: View {
     let initial: Int
     let names: [String]
     let titles: [String]
+    let today: Int?
+    let entitled: Bool
     let onAllSteps: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var camp = 1
 
     private let tips: [(String, String)] = [
-        (String(localized: "Small counts"), String(localized: "A nod or a glance is a real step. You don't have to talk to finish one.")),
+        (String(localized: "Small counts"), String(localized: "Use the communication style that suits you. Private preparation counts when it is your chosen version.")),
         (String(localized: "Pick the moment"), String(localized: "Choose a setting that feels safe and ordinary, like a shop or a queue.")),
         (String(localized: "Notice, don't judge"), String(localized: "Afterwards, note one thing you noticed, not how well you did.")),
     ]
@@ -1399,15 +1555,15 @@ private struct CampGuide: View {
             VStack(alignment: .leading, spacing: Metrics.medium + 2) {
                 ScrollView(.horizontal) {
                     HStack(spacing: Metrics.small) {
-                        ForEach(1...8, id: \.self) { number in
-                            let reached = progress.completedCount >= number * 7
+                        ForEach(1...9, id: \.self) { number in
+                            let reached = progress.completedCount >= min(number * 7, 60)
                             Button { camp = number } label: {
                                 HStack(spacing: 4) {
                                     if reached { Image(systemName: "checkmark").font(.caption2.weight(.black)) }
-                                    Text("Camp \(number)")
+                                    Text(number == 9 ? "Final stretch" : "Camp \(number)")
                                 }
                                 .typography(.label)
-                                .padding(.horizontal, Metrics.medium).frame(minHeight: 36)
+                                .padding(.horizontal, Metrics.medium).frame(minHeight: Metrics.minTapTarget)
                                 .foregroundStyle(camp == number ? Palette.onAction : Palette.ink)
                                 .background(camp == number ? Palette.action(for: path) : Palette.cardMuted, in: Capsule())
                             }
@@ -1417,6 +1573,10 @@ private struct CampGuide: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                if camp != min(progress.currentCamp, 9) {
+                    Button("Return to Pip") { camp = min(progress.currentCamp, 9) }
+                        .buttonStyle(SecondaryFillStyle())
+                }
                 HStack(spacing: Metrics.medium) {
                     IconTile(kind: .tent, path: path)
                     VStack(alignment: .leading, spacing: 0) {
@@ -1426,9 +1586,9 @@ private struct CampGuide: View {
                 }
                 .accessibilityElement(children: .combine)
                 VStack(spacing: 0) {
-                    ForEach(camp * 7 - 6...camp * 7, id: \.self) { number in
+                    ForEach(camp * 7 - 6...min(camp * 7, 60), id: \.self) { number in
                         stepRow(number)
-                        if number < camp * 7 { Divider().padding(.leading, 44) }
+                        if number < min(camp * 7, 60) { Divider().padding(.leading, 44) }
                     }
                 }
                 .padding(.horizontal, Metrics.medium + 2)
@@ -1460,11 +1620,12 @@ private struct CampGuide: View {
         .background(Palette.card.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onAppear { camp = initial }
+        .onAppear { camp = min(max(initial, 1), 9) }
     }
 
     private var status: String {
-        let first = camp * 7 - 6, last = camp * 7
+        let first = camp * 7 - 6, last = min(camp * 7, 60)
+        if camp == 9 { return String(localized: "Final stretch · Steps 57–60") }
         if progress.completedCount >= last { return String(localized: "Camp \(camp) · Reached") }
         if progress.completedCount >= first - 1 { return String(localized: "Camp \(camp) · Steps \(first)–\(last) · Now") }
         return String(localized: "Camp \(camp) · Steps \(first)–\(last) · Preview")
@@ -1473,6 +1634,10 @@ private struct CampGuide: View {
     private func stepRow(_ number: Int) -> some View {
         let done = number <= progress.completedCount
         let current = number == progress.completedCount + 1
+        let availability = today.map { progress.availability(today: $0, entitled: entitled) }
+        let state: LocalizedStringKey = done ? "Done" : !current ? "Coming up"
+            : availability == .ready ? "Today" : availability == .completeToday ? "Tomorrow"
+            : availability == .locked ? "Pro step" : "Next step"
         return HStack(spacing: Metrics.medium) {
             ZStack {
                 if done {
@@ -1487,11 +1652,11 @@ private struct CampGuide: View {
             Text(titles[safe: number - 1] ?? "").typography(.label)
                 .foregroundStyle(done || current ? Palette.ink : Palette.inkSecondary)
             Spacer(minLength: 0)
-            if current { Text("Today").typography(.caption).foregroundStyle(Palette.goldText) }
+            if current { Text(state).typography(.caption).foregroundStyle(Palette.goldText) }
         }
         .frame(minHeight: 50)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(done ? "Done" : current ? "Today" : "Coming up")
+        .accessibilityValue(Text(state))
     }
 }
 

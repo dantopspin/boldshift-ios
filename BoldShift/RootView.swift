@@ -372,7 +372,7 @@ private struct BackupView: View {
     var body: some View {
         Form {
             Section("Export") {
-                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. Exported files contain private data and are not encrypted by BoldShift.")
+                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. New backups include progress, reflections and saved photos. Exported files are not encrypted by BoldShift. Older backups contain no photos.")
                     .typography(.body)
                 LabeledContent("Last backup") {
                     Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)
@@ -447,7 +447,7 @@ private struct BackupView: View {
             }
             Button("Cancel", role: .cancel) { pendingData = nil; flow = .idle }
         } message: {
-            Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections, which are kept as a recovery copy.")
+            Text("This backup contains \(pendingCount) completed steps. It replaces progress, reflections and photos; the current version is kept as a recovery copy. Older backups contain no photos.")
         }
     }
 }
@@ -480,7 +480,7 @@ private struct RecoveryView: View {
                 if model.curriculum != nil {
                     VStack(alignment: .leading, spacing: Metrics.small + 2) {
                         Text("Have a backup?").typography(.cardTitle)
-                        Text("Choose a BoldShift backup file to restore from it. The unreadable original is kept privately, so nothing is lost.")
+                        Text("Choose a BoldShift backup file to restore from it. The unreadable original is kept privately for recovery.")
                             .typography(.caption).foregroundStyle(Palette.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Choose a backup") { importing = true }
@@ -645,7 +645,7 @@ private struct EraseDataControl: View {
             .traySheet(isPresented: $confirming) {
                 VStack(alignment: .leading, spacing: Metrics.medium) {
                     Text("Erase all BoldShift data on this device?").typography(.title)
-                    Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+                    Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins, photos and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HoldToConfirmButton(title: "Hold to erase") {

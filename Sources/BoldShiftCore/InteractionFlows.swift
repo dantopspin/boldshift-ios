@@ -247,3 +247,40 @@ public struct JourneyPracticeHandoff: Equatable, Sendable {
             steps: [RehearsalStep(id: "private", prompt: alternative, format: .guidedPractice)])
     }
 }
+
+/// Calendar month recap derived from earned completion history in the
+/// persisted home timezone. No targets, comparisons, or persistent flags.
+public struct MonthlyRecap: Equatable, Sendable {
+    public let completedSteps: Int
+    public let activeDays: Int
+    public let campsReached: Int
+    public let firstDay: Int
+    public let lastDay: Int
+
+    public static func previousMonth(profile: Profile, now: Date) -> MonthlyRecap? {
+        guard now.timeIntervalSinceReferenceDate.isFinite,
+              let zone = TimeZone(identifier: profile.timezoneID),
+              let policy = try? DayPolicy(timezoneID: profile.timezoneID) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        guard let current = calendar.dateInterval(of: .month, for: now),
+              let prior = calendar.date(byAdding: .month, value: -1, to: current.start),
+              let first = try? policy.ordinal(at: prior),
+              let boundary = try? policy.ordinal(at: current.start) else { return nil }
+        let last = boundary - 1
+        guard first <= last else { return nil }
+        var steps = 0, camps = 0
+        var days = Set<Int>()
+        for path in Path.allCases {
+            for (index, item) in profile.progress(for: path).completions.enumerated()
+                where (first...last).contains(item.dayOrdinal) {
+                steps += 1
+                days.insert(item.dayOrdinal)
+                if (index + 1) % 7 == 0 && index + 1 <= 56 { camps += 1 }
+            }
+        }
+        guard steps > 0 else { return nil }
+        return MonthlyRecap(completedSteps: steps, activeDays: days.count, campsReached: camps,
+                            firstDay: first, lastDay: last)
+    }
+}

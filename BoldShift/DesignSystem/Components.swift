@@ -27,79 +27,21 @@ extension View {
     }
 }
 
-/// Concentric with the device corners on iOS 26 (ConcentricRectangle), a fixed radius before.
-private func trayShape() -> AnyShape {
-    if #available(iOS 26, *) {
-        AnyShape(ConcentricRectangle(corners: .concentric(minimum: .fixed(Metrics.trayRadius)), isUniform: true))
-    } else {
-        AnyShape(RoundedRectangle(cornerRadius: Metrics.trayRadius))
-    }
-}
-
 private struct TrayContainer<Content: View>: View {
     @ViewBuilder var content: () -> Content
-    @State private var height: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        if #available(iOS 26, *) {
-            // iOS 26+: a short sheet already floats inset with concentric corners, so the
-            // sheet itself is the tray, on the brand white.
+        ScrollView {
             content()
-                .padding(Metrics.cardPadding + 6)
+                .padding(Metrics.cardPadding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                .frame(maxHeight: .infinity, alignment: .top)
-                .foregroundStyle(Palette.ink)
-                .presentationDetents(height > 0 ? [.height(height)] : [.medium])
-                .presentationBackground(Palette.card)
-                .presentationDragIndicator(.hidden)
-                .animation(reduceMotion ? nil : Motion.smooth, value: height)
-        } else {
-            // iOS 18–25: a white card inset from the edges (SystemTray).
-            content()
-                .padding(Metrics.cardPadding + 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.card, in: trayShape())
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                .padding(.horizontal, Metrics.trayInset)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .foregroundStyle(Palette.ink)
-                .presentationDetents(height > 0 ? [.height(height + Metrics.trayInset)] : [.medium])
-                .presentationBackground(.clear)
-                .presentationDragIndicator(.hidden)
-                .background(ClearSheetChrome())
-                .animation(reduceMotion ? nil : Motion.smooth, value: height)
         }
-    }
-}
-
-/// Removes the system sheet's own background and shadow behind a tray, so only the
-/// floating card shows (SystemTray's RemoveSheetShadow). Uses public UIKit only.
-private struct ClearSheetChrome: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIView { ChromeView() }
-    func updateUIView(_ uiView: UIView, context: Context) {}
-
-    final class ChromeView: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let controller = sequence(first: self as UIResponder) { $0.next }.compactMap { $0 as? UIViewController }.first
-                if #available(iOS 26, *), let container = controller?.sheetPresentationController?.containerView {
-                    container.subviews.forEach { $0.backgroundColor = .clear }
-                }
-                var view: UIView? = superview
-                while let current = view {
-                    if String(describing: type(of: current)) == "UIDropShadowView" {
-                        current.layer.shadowColor = UIColor.clear.cgColor
-                        break
-                    }
-                    view = current.superview
-                }
-            }
-        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.card)
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .presentationDragIndicator(.visible)
     }
 }
 
@@ -114,16 +56,19 @@ struct Toast: Identifiable, Equatable {
     private(set) var current: Toast?
     /// The toast lives in its own pass-through window so it shows above sheets too.
     @ObservationIgnored fileprivate var window: UIWindow?
+    @ObservationIgnored fileprivate var active = false
     func show(_ message: String) {
+        guard active else { return }
         current = Toast(message: message)
         AccessibilityNotification.Announcement(message).post()
     }
     func dismiss(_ toast: Toast) { if current == toast { current = nil } }
+    fileprivate func clear() { current = nil }
 }
 
 extension View {
     /// Hosts the app's one toast at the top, over the Dynamic Island and above any sheet
-    /// (DynamicIslandToast: a pass-through window that only takes touches on the toast).
+    /// A non-interactive pass-through window; never intercepts sheet or app touches.
     func toastHost(_ center: ToastCenter) -> some View {
         background(ToastWindowInstaller(center: center))
             .environment(center)
@@ -132,89 +77,94 @@ extension View {
 
 private struct ToastWindowInstaller: UIViewRepresentable {
     let center: ToastCenter
-    func makeUIView(context: Context) -> UIView {
+    @Environment(\.scenePhase) private var scenePhase
+    func makeUIView(context: Context) -> InstallerView {
         let view = InstallerView()
         view.toasts = center
         return view
     }
-    func updateUIView(_ uiView: UIView, context: Context) {}
+    func updateUIView(_ uiView: InstallerView, context: Context) {
+        uiView.active = scenePhase == .active
+        uiView.sync()
+    }
+    static func dismantleUIView(_ uiView: InstallerView, coordinator: ()) {
+        uiView.detach()
+    }
 
     final class InstallerView: UIView {
         weak var toasts: ToastCenter?
+        var active = false
         override func didMoveToWindow() {
             super.didMoveToWindow()
-            guard let center = toasts, center.window == nil, let scene = window?.windowScene else { return }
-            let overlay = PassThroughWindow(windowScene: scene)
-            overlay.windowLevel = .statusBar + 1
-            overlay.backgroundColor = .clear
-            let host = UIHostingController(rootView: ToastView(center: center))
-            host.view.backgroundColor = .clear
-            overlay.rootViewController = host
-            overlay.isHidden = false
-            center.window = overlay
+            sync()
+        }
+        func detach() {
+            guard let center = toasts else { return }
+            center.active = false
+            center.clear()
+            center.window?.isHidden = true
+            center.window = nil
+        }
+        func sync() {
+            guard let center = toasts, let scene = window?.windowScene else {
+                detach()
+                return
+            }
+            center.active = active
+            if !active {
+                center.clear()
+                center.window?.isHidden = true
+                return
+            }
+            if center.window?.windowScene !== scene {
+                center.window?.isHidden = true
+                let overlay = PassThroughWindow(windowScene: scene)
+                overlay.windowLevel = .statusBar + 1
+                overlay.backgroundColor = .clear
+                overlay.isUserInteractionEnabled = false
+                let host = UIHostingController(rootView: ToastView(center: center))
+                host.view.backgroundColor = .clear
+                overlay.rootViewController = host
+                center.window = overlay
+            }
+            center.window?.isHidden = false
         }
     }
 }
 
-/// Touches go through everywhere except on the toast itself.
+/// A status message never owns touches, even above a sheet.
 private final class PassThroughWindow: UIWindow {
-    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let hit = super.hitTest(point, with: event), let root = rootViewController?.view else { return nil }
-        if #available(iOS 26, *) {
-            return root.layer.hitTest(point)?.name == nil ? root : nil
-        }
-        for subview in root.subviews.reversed() {
-            if subview.hitTest(subview.convert(point, from: root), with: event) != nil { return hit }
-        }
-        return nil
-    }
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { nil }
 }
 
 private struct ToastView: View {
     let center: ToastCenter
-    @State private var drag: CGFloat = 0
-    /// Wider than the gap between the clock and the status icons: the toast moves below the
-    /// status bar instead of sitting at the Dynamic Island, where the icons would draw over it.
-    @State private var wide = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
     var body: some View {
-        GeometryReader { proxy in
-            ZStack {
-                if let toast = center.current {
-                    HStack(spacing: Metrics.small) {
-                        SparkleShape().fill(Palette.gold).frame(width: 14, height: 14)
-                        Text(toast.message).typography(.label).foregroundStyle(Palette.onAction)
-                            .lineLimit(wide ? 2 : 1)
-                            .fixedSize(horizontal: !wide, vertical: wide)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, wide ? 10 : 0)
-                    .frame(minWidth: 126, minHeight: 38)
-                    .frame(maxWidth: wide ? proxy.size.width - 2 * Metrics.pageInset : nil)
-                    .background(Palette.ink, in: Capsule())
-                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
-                        if !wide && width > 180 { wide = true }
-                    }
-                    .offset(y: min(0, drag))
-                    .gesture(DragGesture().onChanged { drag = $0.translation.height }.onEnded { value in
-                        if value.translation.height < -12 { center.dismiss(toast) }
-                        drag = 0
-                    })
-                    .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .top).combined(with: .opacity))
-                    .task(id: toast.id) {
-                        do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
-                        center.dismiss(toast)
-                    }
-                    .onChange(of: toast.id) { _, _ in wide = false }
-                    .accessibilityAddTraits(.isStaticText)
+        VStack {
+            if let toast = center.current {
+                HStack(spacing: Metrics.small) {
+                    SparkleShape().fill(Palette.gold).frame(width: Metrics.labelRadius * 2, height: Metrics.labelRadius * 2)
+                    Text(toast.message).typography(.label).foregroundStyle(Palette.onAction)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(Metrics.medium)
+                .background(Palette.ink, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                .padding(.horizontal, Metrics.pageInset)
+                .padding(.top, Metrics.small)
+                .transition(.opacity)
+                .task(id: toast.id) {
+                    do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                    guard !Task.isCancelled else { return }
+                    center.dismiss(toast)
                 }
             }
-            .padding(.top, wide ? proxy.safeAreaInsets.top + 4 : 11)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .ignoresSafeArea()
-            .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: center.current)
+            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true) // already announced by ToastCenter
+        .animation(reduceMotion ? nil : Motion.crossFade, value: center.current)
     }
 }
 

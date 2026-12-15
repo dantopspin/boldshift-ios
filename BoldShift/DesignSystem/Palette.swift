@@ -9,6 +9,8 @@ enum Palette {
     static let ink = color(0x14161C)
     static let inkSecondary = color(0x4E5A6B)
     static let ground = color(0xEEF4FC)
+    /// UIKit scene shield shares the ground token.
+    @MainActor static var privacyShield: UIColor { UIColor(ground) }
     static let card = color(0xFFFFFF)
     static let cardMuted = color(0xEEF2F8)
     static let hairline = color(0xDCE3EE)

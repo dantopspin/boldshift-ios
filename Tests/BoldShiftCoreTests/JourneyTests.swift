@@ -786,3 +786,86 @@ private func date(_ s: String) throws -> Date {
     #expect(await store.snapshot() == replaced)
     #expect(try await store.retainedRecoveryFiles().count == 2)
 }
+
+private func sampleStepPhotoJPEG() throws -> Data {
+    try #require(Data(base64Encoded: "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAoHBwgHBgoICAgLCgoLDhgQDg0NDh0VFhEYIx8lJCIfIiEmKzcvJik0KSEiMEExNDk7Pj4+JS5ESUM8SDc9Pjv/2wBDAQoLCw4NDhwQEBw7KCIoOzs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozs7Ozv/wAARCAACAAIDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAb/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAABv/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKYAAKH/2Q=="))
+}
+@Test func atomicFinishMemoryFailureCannotAwardOrLoseAttempt() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let first = try challenge(1)
+    try await store.transaction { try $0.mutate(.social) { try $0.begin(first, variant: .gentle, today: 1, entitled: false) } }
+    let before = await store.snapshot()
+    let oldData = try Data(contentsOf: url)
+    do {
+        try await store.finishStep(first, today: 1, entitled: false, rating: .right, note: "Note", jpeg: Data([1,2,3]))
+        Issue.record("Invalid photo committed")
+    } catch { #expect(error as? JourneyError == .invalidState) }
+    #expect(await store.snapshot() == before)
+    #expect(try Data(contentsOf: url) == oldData)
+    let jpeg = try sampleStepPhotoJPEG()
+    try await store.finishStep(first, today: 1, entitled: false, rating: .right, note: "Note", jpeg: jpeg)
+    let finished = await store.snapshot()
+    #expect(finished.progress(for: .social).completedCount == 1)
+    #expect(finished.progress(for: .social).xp == 25)
+    #expect(finished.progress(for: .social).completions.first?.rating == .right)
+    #expect(finished.progress(for: .social).completions.first?.reflection == "Note")
+    #expect(await store.photoSnapshot().first?.jpeg == jpeg)
+    do {
+        try await store.finishStep(first, today: 1, entitled: false, rating: nil, note: "", jpeg: nil)
+        Issue.record("Duplicate finish accepted")
+    } catch { #expect(error as? JourneyError == .unavailable) }
+    #expect(await store.snapshot() == finished)
+}
+@Test func photoBackupRestoreRetainsOriginalAndV1DoesNotReattachPhotos() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let first = try challenge(1), jpeg = try sampleStepPhotoJPEG()
+    try await store.transaction { try $0.mutate(.social) { try $0.begin(first, variant: .standard, today: 1, entitled: false) } }
+    try await store.finishStep(first, today: 1, entitled: false, rating: nil, note: "", jpeg: jpeg)
+    let v2 = try await store.exportBackup()
+    var legacy = try #require(JSONSerialization.jsonObject(with: v2) as? [String: Any])
+    legacy["version"] = 1
+    legacy.removeValue(forKey: "photos")
+    let v1 = try JSONSerialization.data(withJSONObject: legacy)
+    try await store.restoreBackup(v1)
+    #expect(await store.photoSnapshot().isEmpty)
+    let copies = try await store.retainedRecoveryFiles()
+    let retained = try #require(copies.first)
+    let restored = try await store.retainedRecoveryData(id: retained.id)
+    try await store.restoreBackup(restored)
+    #expect(await store.photoSnapshot().first?.jpeg == jpeg)
+    let reopened = try ProgressStore(url: url)
+    #expect(await reopened.photoSnapshot().first?.jpeg == jpeg)
+    do {
+        try await reopened.setPhoto(path: .social, challengeID: first.id, dayOrdinal: 2, jpeg: nil)
+        Issue.record("Wrong completion identity accepted")
+    } catch { #expect(error as? JourneyError == .unavailable) }
+    #expect(await reopened.photoSnapshot().first?.jpeg == jpeg)
+}
+@Test func eraseRemovesLegacyPhotoFolderAndRejectsWrongFolderType() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let legacy = folder.appendingPathComponent("photos")
+    try Data("not a directory".utf8).write(to: legacy)
+    do {
+        try await store.eraseLocalData()
+        Issue.record("Erasure accepted unexpected photo path")
+    } catch { #expect(error as? JourneyError == .invalidState) }
+    #expect(FileManager.default.fileExists(atPath: url.path))
+    try FileManager.default.removeItem(at: legacy)
+    try FileManager.default.createDirectory(at: legacy, withIntermediateDirectories: true)
+    try sampleStepPhotoJPEG().write(to: legacy.appendingPathComponent("old.jpg"))
+    try await store.eraseLocalData()
+    #expect(!FileManager.default.fileExists(atPath: legacy.path))
+    #expect(!FileManager.default.fileExists(atPath: url.path))
+}

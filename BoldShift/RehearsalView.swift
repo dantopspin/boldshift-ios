@@ -20,7 +20,11 @@ struct RehearsalView: View {
     @State private var openingLine: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var session: RehearsalSession?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var lifecycle: RehearsalLifecycle?
+    @State private var completionPulse = 0
+    @State private var loadFailed = false
+    private var session: RehearsalSession? { lifecycle?.session }
     @State private var leaving = false
 
     var body: some View {
@@ -30,6 +34,11 @@ struct RehearsalView: View {
                 case .completed: done(session)
                 default: shell(session)
                 }
+            } else if loadFailed {
+                VStack(spacing: Metrics.medium) {
+                    Text("This rehearsal couldn't be opened.").typography(.body)
+                    Button("Back") { dismiss() }.buttonStyle(PrimaryFillStyle(path: path))
+                }.padding(Metrics.pageInset)
             } else {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
@@ -39,14 +48,26 @@ struct RehearsalView: View {
         .toolbar(.hidden, for: .navigationBar)
         .toolbar(.hidden, for: .tabBar)
         .task {
-            if session == nil, let script = script ?? (try? RehearsalLibrary.script(for: situation)) {
-                session = RehearsalSession(script: script)
-            }
+            guard lifecycle == nil else { return }
+            if let script = script ?? (try? RehearsalLibrary.script(for: situation)) {
+                lifecycle = RehearsalLifecycle(script: script)
+                if scenePhase != .active { lifecycle?.suspend() }
+            } else { loadFailed = true }
         }
         .traySheet(isPresented: $leaving) { leaveTray }
-        .onChange(of: session?.phase) { _, phase in
-            if phase == .ended { dismiss() }
+        .onChange(of: scenePhase) { _, phase in
+            switch phase {
+            case .inactive: lifecycle?.suspend()
+            case .active: lifecycle?.resume()
+            case .background:
+                lifecycle?.discard()
+                openingLine = nil
+                leaving = false
+                dismiss()
+            @unknown default: lifecycle?.suspend()
+            }
         }
+        .haptic(.success, trigger: completionPulse) { _, new in new > 0 }
     }
 
     // MARK: Shell
@@ -78,6 +99,7 @@ struct RehearsalView: View {
             }
             .padding(.horizontal, Metrics.pageInset)
             .padding(.top, Metrics.small)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.medium + 4) {
                     Text(guided ? String(localized: "Private practice · Part \(session.completedParts + 1)")
@@ -85,8 +107,9 @@ struct RehearsalView: View {
                         .typography(.caption).textCase(.uppercase).tracking(0.5)
                         .foregroundStyle(Palette.inkSecondary)
                     if let step {
-                        PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id(step.prompt)
+                        PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id("prompt")
                         content(step, session: session, locked: inFeedback)
+                        if inFeedback { feedbackSheet(session).id("feedback") }
                     }
                 }
                 .padding(.horizontal, Metrics.pageInset)
@@ -94,13 +117,14 @@ struct RehearsalView: View {
                 .padding(.bottom, Metrics.large)
             }
             .scrollBounceBehavior(.basedOnSize)
-            if !inFeedback { footer(session, guided: guided) }
-        }
-        .overlay(alignment: .bottom) {
-            if inFeedback {
-                feedbackSheet(session)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            .onChange(of: inFeedback) { _, shown in
+                withAnimation(reduceMotion ? nil : Motion.smooth) {
+                    proxy.scrollTo(shown ? "feedback" : "prompt", anchor: .top)
+                }
             }
+            .onChange(of: session.completedParts) { _, _ in proxy.scrollTo("prompt", anchor: .top) }
+            }
+            if !inFeedback { footer(session, guided: guided) }
         }
         .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: inFeedback)
         .haptic(.selection, trigger: session.selectedChoice?.id)
@@ -114,7 +138,7 @@ struct RehearsalView: View {
                     let selected = session.selectedChoice?.id == choice.id
                     // In feedback, only the chosen reply stays, as on mockup 24.
                     if !locked || selected {
-                        ChoiceRow(title: choice.text, selected: selected, path: path) { act { try $0.select(choice.id, expected: $0.token) } }
+                        ChoiceRow(title: choice.text, selected: selected, path: path) { act(.select(choice.id), expected: session.token) }
                             .disabled(locked)
                     }
                 }
@@ -127,7 +151,7 @@ struct RehearsalView: View {
                         ForEach(part.options) { option in
                             let selected = session.compositionSelections[safe: index]??.id == option.id
                             ChoiceRow(title: option.text, selected: selected, path: path) {
-                                act { try $0.selectPart(part.id, choiceID: option.id, expected: $0.token) }
+                                act(.selectPart(part.id, option.id), expected: session.token)
                             }
                             .disabled(locked)
                         }
@@ -143,15 +167,15 @@ struct RehearsalView: View {
     private func footer(_ session: RehearsalSession, guided: Bool) -> some View {
         VStack(spacing: Metrics.tight) {
             if !guided {
-                Text("No scores. Every option is allowed.")
+                Text("No scores. More than one response can be reasonable.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
-            Button(guided ? "I tried it" : "See how it might land") { act { try $0.submit(expected: $0.token) } }
+            Button(guided ? "I tried it" : session.script.id.hasPrefix("perspective.") ? "Explore this perspective" : "See how it might land") { act(.submit, expected: session.token) }
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(!session.canSubmit)
                 .opacity(session.canSubmit ? 1 : 0.5)
             if guided && session.script.steps.count > 1 {
-                Button("Skip this part") { act { try $0.submit(expected: $0.token) } }
+                Button("Skip this part") { act(.submit, expected: session.token) }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             }
@@ -166,40 +190,45 @@ struct RehearsalView: View {
         return VStack(alignment: .leading, spacing: Metrics.medium) {
             HStack(spacing: Metrics.medium) {
                 PipView(size: 46, mood: .encouraging, glow: false)
-                Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
+                Text(session.script.id.hasPrefix("perspective.") ? "Another perspective" : "How it might land").typography(.title).foregroundStyle(Palette.onGold)
             }
             ForEach(lines, id: \.self) { line in
                 TypewriterText(text: line)
                     .typography(.body).foregroundStyle(Palette.onGold)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: Metrics.small) {
-                Button("Try another") { act { try $0.exploreAnotherResponse(expected: $0.token) } }
+            ViewThatFits(in: .horizontal) {
+                feedbackActions(session, vertical: false)
+                feedbackActions(session, vertical: true)
+            }
+        }
+        .padding(.horizontal, Metrics.pageInset)
+        .padding(.vertical, Metrics.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func feedbackActions(_ session: RehearsalSession, vertical: Bool) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: Metrics.small)) : AnyLayout(HStackLayout(spacing: Metrics.small))
+        return layout {
+                Button("Try another") { act(.retry, expected: session.token) }
                     .buttonStyle(SecondaryFillStyle(fill: Palette.card))
                 Button("Continue") {
-                    if openingLine == nil { openingLine = session.selectedChoice?.text }
-                    act { try $0.continueAfterFeedback(expected: $0.token) }
+                    let line = session.selectedChoice?.text ?? session.composedResponse
+                    if act(.next, expected: session.token), session.completedParts == 0,
+                       !session.script.id.hasPrefix("perspective.") {
+                        openingLine = line
+                    }
                 }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
-            .padding(.top, Metrics.tight)
-        }
-        .padding(.horizontal, Metrics.pageInset + 2)
-        .padding(.top, Metrics.large)
-        .padding(.bottom, Metrics.medium)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            UnevenRoundedRectangle(topLeadingRadius: Metrics.trayRadius, topTrailingRadius: Metrics.trayRadius)
-                .fill(Palette.goldTint)
-                .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: -6)
-                .ignoresSafeArea(edges: .bottom)
-        )
-        .accessibilityElement(children: .contain)
     }
 
     // MARK: Done (mockup 14)
 
     private func done(_ session: RehearsalSession) -> some View {
+        ScrollView {
         VStack(spacing: Metrics.medium) {
             HStack {
                 Spacer()
@@ -210,10 +239,10 @@ struct RehearsalView: View {
                 }
                 .accessibilityLabel("Close")
             }
-            PipView(size: 140, mood: .celebrating)
+            PipView(size: 140, mood: .celebrating, idle: false)
                 .padding(.top, Metrics.large)
             Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
-            Text("You practised \(situation.title.lowercased()) in \(session.script.steps.count) parts. That counts.")
+            Text("You finished a private rehearsal. That counts as practice, not a completed mountain step.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
             if let today {
@@ -237,7 +266,7 @@ struct RehearsalView: View {
             if today != nil {
                 Button("Go to today's step") {
                     if let openingLine { onPractisedLine?(openingLine) }
-                    dismiss(); onGoToStep()
+                    onGoToStep(); dismiss()
                 }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
@@ -247,7 +276,8 @@ struct RehearsalView: View {
         }
         .padding(.horizontal, Metrics.pageInset)
         .padding(.bottom, Metrics.small)
-        .haptic(.success, trigger: true)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     // MARK: Leave (mockup 15)
@@ -263,7 +293,9 @@ struct RehearsalView: View {
                 .buttonStyle(PrimaryFillStyle(path: path))
             Button("Leave") {
                 leaving = false
-                act { try $0.end(expected: $0.token) }
+                lifecycle?.discard()
+                openingLine = nil
+                dismiss()
             }
             .typography(.button).foregroundStyle(Palette.inkSecondary)
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
@@ -289,13 +321,16 @@ struct RehearsalView: View {
     }
 
     /// Every action carries the session's token, so a late or repeated tap can't apply twice.
-    private func act(_ change: (inout RehearsalSession) throws -> Void) {
-        guard var current = session else { return }
+    @discardableResult
+    private func act(_ action: RehearsalLifecycle.Action, expected: RehearsalSession.Token) -> Bool {
+        guard var owner = lifecycle, let previous = owner.session else { return false }
         do {
-            try change(&current)
-            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { session = current }
+            try owner.send(action, expected: expected)
+            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { lifecycle = owner }
+            if previous.phase != .completed && owner.session?.phase == .completed { completionPulse += 1 }
+            return true
         } catch {
-            // Stale or unavailable: the screen already reflects the latest state.
+            return false
         }
     }
 }

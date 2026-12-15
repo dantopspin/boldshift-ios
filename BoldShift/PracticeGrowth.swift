@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 import UniformTypeIdentifiers
 
 struct PracticeView: View {
@@ -26,9 +27,7 @@ struct PracticeView: View {
         case .assertiveness: return .boundary
         }
     }
-    private var others: [PracticeSituation] {
-        PracticeSituation.allCases.filter { $0 != suggestion }
-    }
+    private var situations: [PracticeSituation] { PracticeSituation.allCases }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Two columns, or one at accessibility sizes so titles never break mid-word.
     private var columns: [GridItem] {
@@ -44,9 +43,9 @@ struct PracticeView: View {
                     VStack(alignment: .leading, spacing: Metrics.small) {
                         Eyebrow("Situations").padding(.leading, Metrics.tight)
                         LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(others, id: \.self) { situation in
-                                tile(situation.title, detail: String(localized: "3 short parts"), icon: situation.icon) {
-                                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                            ForEach(situations, id: \.self) { situation in
+                                tile(situation.title, detail: String(localized: "3 ways to practise"), icon: situation.icon) {
+                                    situationMenu(situation)
                                 }
                             }
                             tile(String(localized: "Your own situation"), detail: String(localized: "Write it yourself"), icon: .write) {
@@ -54,6 +53,7 @@ struct PracticeView: View {
                             }
                         }
                     }
+
                 }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.large)
@@ -64,11 +64,34 @@ struct PracticeView: View {
         }
     }
 
+    private func situationMenu(_ situation: PracticeSituation) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.medium) {
+                ScreenTitle(LocalizedStringKey(situation.title), subtitle: String(localized: "Choose how to practise privately."))
+                NavigationLink("Rehearse a conversation") {
+                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                }.buttonStyle(PrimaryFillStyle(path: selectedPath))
+                if let script = try? RehearsalLibrary.composition(for: situation) {
+                    tile(String(localized: "Build a response"), detail: String(localized: "Put a message together"), icon: .write) {
+                        RehearsalView(situation: situation, path: selectedPath, script: script, today: today, onGoToStep: onClimb)
+                    }
+                }
+                if let script = try? RehearsalLibrary.situationAnalysis(for: situation) {
+                    tile(String(localized: "Explore perspectives"), detail: String(localized: "Consider another explanation"), icon: .practice) {
+                        RehearsalView(situation: situation, path: selectedPath, script: script)
+                    }
+                }
+            }.padding(Metrics.pageInset)
+        }
+        .background(Palette.ground.ignoresSafeArea())
+        .toolbar(.visible, for: .navigationBar)
+        .navigationTitle("Practice")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
     /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
     private func suggested(_ situation: PracticeSituation) -> some View {
         suggestedCard(situation)
-            // Caps as one card, like Climb's: "conversation" fits and the title stays above the body.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func suggestedCard(_ situation: PracticeSituation) -> some View {
@@ -90,11 +113,17 @@ struct PracticeView: View {
                     heading
                 }
             }
-            Text("Pip plays the other person. Choose your replies; nothing is recorded or saved.")
+            Text("Practise with Pip in your own way. Nothing is recorded or saved.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             NavigationLink("Start rehearsal") {
-                RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                if case .ready(let profile) = model.launch,
+                   let recommendation = try? RehearsalLibrary.recommendation(for: profile) {
+                    RehearsalView(situation: recommendation.script.situation, path: selectedPath,
+                                  script: recommendation.script, today: today, onGoToStep: onClimb)
+                } else {
+                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                }
             }
             .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
@@ -180,6 +209,7 @@ struct GrowthView: View {
     let model: AppModel
     let profile: Profile
     @State private var reflection: ReflectionTarget?
+    @State private var showsMonth = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
@@ -191,10 +221,24 @@ struct GrowthView: View {
                     ScreenTitle("Growth", subtitle: path.title)
                     statsCard
                     TimelineView(.periodic(from: .now, by: 60)) { context in
-                        MonthCalendar(model: model, profile: profile, now: context.date)
+                        VStack(alignment: .leading, spacing: Metrics.small) {
+                            if showsMonth {
+                                MonthCalendar(model: model, profile: profile, now: context.date)
+                            } else {
+                                recentWeek(now: context.date)
+                            }
+                            Button(showsMonth ? "Show recent week" : "Show full month") {
+                                showsMonth.toggle()
+                            }
+                            .typography(.button).foregroundStyle(Palette.action(for: path))
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        }
+                        if let recap = MonthlyRecap.previousMonth(profile: profile, now: context.date) {
+                            recapCard(recap)
+                        }
                     }
-                    braveMoments
                     journal
+                    braveMoments
                 }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.large)
@@ -206,6 +250,44 @@ struct GrowthView: View {
         }
     }
 
+    private func recentWeek(now: Date) -> some View {
+        let days = model.day(for: profile, date: now).map { Array(progress.recentActivity(endingAt: $0).suffix(7)) } ?? []
+        return VStack(alignment: .leading, spacing: Metrics.small) {
+            Eyebrow("Recent practice")
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small)) : AnyLayout(HStackLayout(spacing: Metrics.small))
+            layout {
+                ForEach(days) { day in
+                    VStack(spacing: Metrics.tight) {
+                        if let date = model.date(for: profile, day: day.ordinal) {
+                            Text(date, format: .dateTime.weekday(.abbreviated)).typography(.caption)
+                        }
+                        Image(systemName: day.completed ? "sparkle" : "circle")
+                            .foregroundStyle(day.completed ? Palette.goldText : Palette.inkSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(day.completed ? "Practised" : "No step recorded")
+                }
+            }
+        }
+        .padding(Metrics.cardPadding)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private func recapCard(_ recap: MonthlyRecap) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.small) {
+            Eyebrow("Last month · all paths")
+            Text("\(recap.completedSteps) steps completed").typography(.title)
+            Text("\(recap.activeDays) days with practice · \(recap.campsReached) camps reached")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+            Text("A look back at what you did, not a target to beat.").typography(.caption)
+                .foregroundStyle(Palette.inkSecondary)
+        }
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
     /// "Where you were brave": the photos kept when finishing steps, as a row of prints.
     @ViewBuilder private var braveMoments: some View {
         let steps = model.photoSteps(path: path, in: progress.completions)
@@ -215,7 +297,7 @@ struct GrowthView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: Metrics.medium) {
                         ForEach(Array(steps.enumerated()), id: \.element.challengeID) { index, completion in
-                            if let photo = model.photo(path: path, id: completion.challengeID) {
+                            if let photo = model.photo(path: path, id: completion.challengeID, thumbnail: true) {
                                 Button { reflection = ReflectionTarget(path: path, completion: completion) } label: {
                                     PolaroidPhoto(image: photo, caption: caption(for: completion),
                                                   tilt: index.isMultiple(of: 2) ? -2 : 1.5)
@@ -316,6 +398,9 @@ struct GrowthView: View {
             if let latest {
                 Button { reflection = latest } label: { JournalCard(model: model, profile: profile, target: latest) }
                     .buttonStyle(PressableButtonStyle())
+            } else {
+                Text("Your completed steps and optional reflections will appear here.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary)
             }
             VStack(spacing: 0) {
                 NavigationLink { JournalView(model: model) } label: { row(.write, "All entries") }
@@ -352,12 +437,12 @@ struct CampBar: View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.track)
-                ForEach(1..<8, id: \.self) { camp in
+                ForEach(1...8, id: \.self) { camp in
                     Capsule().fill(Palette.hairline).frame(width: 2, height: 14)
-                        .offset(x: geometry.size.width * CGFloat(camp) / 8 - 1)
+                        .offset(x: geometry.size.width * CGFloat(camp * 7) / 60 - 1)
                 }
                 Capsule().fill(Palette.fill(for: path))
-                    .frame(width: max(8, geometry.size.width * CGFloat(done) / 60))
+                    .frame(width: geometry.size.width * CGFloat(min(max(done, 0), 60)) / 60)
             }
         }
         .frame(height: 8)
@@ -373,8 +458,11 @@ private struct MonthCalendar: View {
     let now: Date
     /// 0 is this month, −1 the one before.
     @State private var offset = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var calendar: Calendar {
-        var value = Calendar.current
+        var value = Calendar(identifier: .gregorian)
+        value.locale = .current
+        value.firstWeekday = Calendar.current.firstWeekday
         value.timeZone = TimeZone(identifier: profile.timezoneID) ?? .current
         return value
     }
@@ -383,63 +471,96 @@ private struct MonthCalendar: View {
     /// How many months back the first step was (0 when it was this month).
     private var earliest: Int {
         guard let first = profile.progress(for: profile.selectedPath).completions.first,
-              let firstDate = model.date(for: profile, day: first.dayOrdinal) else { return 0 }
-        let months = calendar.dateComponents([.month], from: calendar.dateInterval(of: .month, for: firstDate)!.start,
-                                             to: calendar.dateInterval(of: .month, for: now)!.start).month ?? 0
+              let firstDate = model.date(for: profile, day: first.dayOrdinal),
+              let firstMonth = calendar.dateInterval(of: .month, for: firstDate),
+              let currentMonth = calendar.dateInterval(of: .month, for: now) else { return 0 }
+        let months = calendar.dateComponents([.month], from: firstMonth.start, to: currentMonth.start).month ?? 0
         return -max(0, months)
     }
 
     var body: some View {
-        let shown = calendar.date(byAdding: .month, value: offset, to: now) ?? now
-        let month = calendar.dateInterval(of: .month, for: shown)!
-        let days = calendar.range(of: .day, in: .month, for: shown)!.count
-        let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
-        let symbols = calendar.veryShortStandaloneWeekdaySymbols
-        let ordered = Array(symbols[(calendar.firstWeekday - 1)...] + symbols[..<(calendar.firstWeekday - 1)])
-        // In an earlier month every day is past, and none is today.
-        let today = offset == 0 ? calendar.component(.day, from: now) : days + 1
-        let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
-        let title = shown.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
-        let sparks = (1...days).filter { day in
-            let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
-            return model.day(for: profile, date: date.addingTimeInterval(12 * 3600)).map { practised.contains($0) } ?? false
-        }.count
-        let caption = offset == 0 ? String(localized: "Each practised day gets a spark")
-            : sparks == 1 ? String(localized: "1 practised day") : String(localized: "\(sparks) practised days")
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: Metrics.small) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).typography(.cardTitle)
-                    Text(caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                if earliest < 0 {
-                    monthButton("chevron.left", label: "Previous month", enabled: offset > earliest) { offset -= 1 }
-                    monthButton("chevron.right", label: "Next month", enabled: offset < 0) { offset += 1 }
-                }
+        let actualOffset = min(max(offset, earliest), 0)
+        let shown = calendar.date(byAdding: .month, value: actualOffset, to: now) ?? now
+        Group {
+            if let month = calendar.dateInterval(of: .month, for: shown),
+               let range = calendar.range(of: .day, in: .month, for: shown) {
+                monthView(shown: shown, month: month, range: range, actualOffset: actualOffset)
+            } else {
+                Text("The calendar is unavailable. Your saved journal is unchanged.").typography(.body)
             }
-            LazyVGrid(columns: columns, spacing: 2) {
-                // Seven narrow columns: day numbers stop growing at the largest standard size.
-                // Each cell needs its own identity: header, blanks and days share one grid.
-                ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
-                    Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
-                }
-                ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in Color.clear.frame(height: 40) }
-                ForEach(1...days, id: \.self) { day in
-                    let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
-                    let ordinal = model.day(for: profile, date: date.addingTimeInterval(12 * 3600))
-                    cell(day: day, today: day == today, future: day > today,
-                         done: ordinal.map { practised.contains($0) } ?? false, date: date)
-                }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
-        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .onChange(of: profile.selectedPath) { _, _ in offset = 0 }
+        .onChange(of: earliest) { _, earliest in offset = min(max(offset, earliest), 0) }
+    }
+
+    private func monthView(shown: Date, month: DateInterval, range: Range<Int>, actualOffset: Int) -> some View {
+        let dates = range.compactMap { day in calendar.date(byAdding: .day, value: day - 1, to: month.start) }
+        let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let ordered = symbols.count == 7
+            ? (0..<7).map { symbols[($0 + calendar.firstWeekday - 1) % 7] } : symbols
+        let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate(sameYear ? "MMMM" : "MMMM y")
+        let title = formatter.string(from: shown)
+        let recordedDays = dates.filter { isRecorded($0) }.count
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small))
+            : AnyLayout(HStackLayout(spacing: Metrics.small))
+        return VStack(alignment: .leading, spacing: Metrics.medium) {
+            layout {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    Text(title).typography(.cardTitle)
+                    Text("\(recordedDays) days with a recorded step").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                Spacer(minLength: 0)
+                HStack {
+                    monthButton("chevron.left", label: "Previous month", enabled: actualOffset > earliest) { offset = actualOffset - 1 }
+                    monthButton("chevron.right", label: "Next month", enabled: actualOffset < 0) { offset = actualOffset + 1 }
+                }
+            }
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Metrics.small) {
+                    ForEach(dates, id: \.self) { date in
+                        VStack(alignment: .leading, spacing: Metrics.tight) {
+                            Text(date, format: .dateTime.weekday(.wide).day())
+                                .typography(.label)
+                            Text(dayStatus(date)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7), spacing: Metrics.tight) {
+                    ForEach(Array(ordered.enumerated()), id: \.offset) { _, symbol in
+                        Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
+                    }
+                    ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 40).accessibilityHidden(true) }
+                    ForEach(dates, id: \.self) { date in
+                        cell(day: calendar.component(.day, from: date), today: calendar.isDate(date, inSameDayAs: now),
+                             future: date > now, done: isRecorded(date), date: date)
+                    }
+                }
+            }
+        }
+        .environment(\.calendar, calendar)
+        .environment(\.timeZone, calendar.timeZone)
+    }
+
+    private func isRecorded(_ date: Date) -> Bool {
+        model.day(for: profile, date: date).map { practised.contains($0) } ?? false
+    }
+
+    private func dayStatus(_ date: Date) -> LocalizedStringKey {
+        if isRecorded(date) { return "Practised" }
+        if calendar.isDate(date, inSameDayAs: now) { return "Today" }
+        return date > now ? "Upcoming" : "No step recorded"
     }
 
     private func monthButton(_ symbol: String, label: LocalizedStringKey, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -457,7 +578,7 @@ private struct MonthCalendar: View {
         VStack(spacing: 1) {
             Text("\(day)").typography(.caption)
                 .fontWeight(today || done ? .heavy : .semibold)
-                .foregroundStyle(today ? Palette.action(for: profile.selectedPath) : future ? Palette.disabledMark : Palette.inkSecondary)
+                .foregroundStyle(today ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
             if done {
                 SparkleShape().fill(Palette.gold).frame(width: 9, height: 9)
             }
@@ -479,7 +600,7 @@ private struct MonthCalendar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(date, format: .dateTime.month(.wide).day()))
-        .accessibilityValue(done ? "Practised" : today ? "Today" : "")
+        .accessibilityValue(done ? "Practised" : today ? "Today" : future ? "Upcoming" : "No step recorded")
     }
 }
 
@@ -518,7 +639,7 @@ private struct JournalCard: View {
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
             // The photo kept when the step was finished, framed like a print.
-            if let photo = model.photo(path: target.path, id: target.completion.challengeID) {
+            if let photo = model.photo(path: target.path, id: target.completion.challengeID, thumbnail: true) {
                 PolaroidPhoto(image: photo, caption: "", tilt: -1.5)
                     .frame(maxWidth: 190)
                     .frame(maxWidth: .infinity)
@@ -739,6 +860,9 @@ struct ReflectionEditor: View {
     @State private var mood: ReflectionMood?
     @State private var saving = false
     @State private var discarding = false
+    @State private var photoItem: PhotosPickerItem?
+    @State private var editingPhoto = false
+    @State private var removingPhoto = false
     private var hasChanges: Bool { note != (target.completion.reflection ?? "") || mood != target.completion.mood }
     init(model: AppModel, target: ReflectionTarget) {
         self.model = model
@@ -757,6 +881,20 @@ struct ReflectionEditor: View {
                         }
                     }
                 }
+                Section("Photo (optional)") {
+                    if let photo = model.photo(path: target.path, id: target.completion.challengeID) {
+                        Image(uiImage: photo).resizable().scaledToFit()
+                            .accessibilityLabel("Your saved photo")
+                        Button("Remove photo", role: .destructive) { removingPhoto = true }
+                            .disabled(editingPhoto || saving)
+                    }
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Text("Choose and save photo")
+                    }
+                    .disabled(editingPhoto || saving)
+                    if editingPhoto { ProgressView("Saving photo…") }
+                    Text("Photo changes save separately from your note.").typography(.caption)
+                }
                 Section("What did you notice?") {
                     TextEditor(text: $note)
                         .frame(minHeight: Metrics.primaryHeight * 3)
@@ -769,12 +907,12 @@ struct ReflectionEditor: View {
                         .typography(.caption)
                 }
             }
-            .disabled(saving)
+            .disabled(saving || editingPhoto)
             .navigationTitle("Reflection")
             .brandPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if hasChanges { discarding = true } else { dismiss() } }.disabled(saving)
+                    Button("Cancel") { if hasChanges { discarding = true } else { dismiss() } }.disabled(saving || editingPhoto)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
@@ -788,10 +926,36 @@ struct ReflectionEditor: View {
                             }
                         }
                     }
-                    .disabled(saving || note.utf8.count > 16_384)
+                    .disabled(saving || editingPhoto || note.utf8.count > 16_384)
                 }
             }
-            .interactiveDismissDisabled(saving || hasChanges)
+            .interactiveDismissDisabled(saving || editingPhoto || hasChanges)
+            .task(id: photoItem) {
+                guard let item = photoItem else { return }
+                editingPhoto = true
+                defer { editingPhoto = false; photoItem = nil }
+                guard let data = try? await item.loadTransferable(type: Data.self),
+                      !Task.isCancelled, let image = UIImage(data: data),
+                      let jpeg = FinishStepFlow.jpeg(image) else {
+                    if !Task.isCancelled { toasts.show(String(localized: "Photo could not be loaded")) }
+                    return
+                }
+                let saved = await model.setPhoto(path: target.path, id: target.completion.challengeID,
+                                                 day: target.completion.dayOrdinal, jpeg: jpeg)
+                if saved { toasts.show(String(localized: "Photo saved")) }
+            }
+            .confirmationDialog("Remove this photo?", isPresented: $removingPhoto, titleVisibility: .visible) {
+                Button("Remove photo", role: .destructive) {
+                    editingPhoto = true
+                    Task {
+                        let saved = await model.setPhoto(path: target.path, id: target.completion.challengeID,
+                                                         day: target.completion.dayOrdinal, jpeg: nil)
+                        editingPhoto = false
+                        if saved { toasts.show(String(localized: "Photo removed")) }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            }
             .confirmationDialog("Discard unsaved changes?", isPresented: $discarding, titleVisibility: .visible) {
                 Button("Discard", role: .destructive) { dismiss() }
                 Button("Keep editing", role: .cancel) {}

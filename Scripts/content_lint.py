@@ -36,8 +36,10 @@ def main() -> int:
                         findings.append(f"{where} · {field}: {name} \"{match.group(0)}\" — {why}")
             if len(item["title"]) > TITLE_MAX:
                 findings.append(f"{where} · title: {len(item['title'])} characters (\"{item['title']}\") — over {TITLE_MAX}, may shrink on the Climb card.")
-            if not item.get("gentle"):
+            if not (item.get("gentle") or "").strip():
                 findings.append(f"{where}: no gentle version.")
+            if not (item.get("alternative") or "").strip():
+                findings.append(f"{where}: no private alternative.")
     for path, names in data["pathWeekNames"].items():
         for camp in range(1, 9):
             if not (names.get(str(camp)) or "").strip():
