@@ -295,11 +295,14 @@ struct CampBar: View {
     }
 }
 
-/// This month, weeks in the user's order; a practised day gets a gold spark, today a ring.
+/// A month, weeks in the user's order; a practised day gets a gold spark, today a ring.
+/// Earlier months stay reachable back to the first step, so the sparks never disappear on the 1st.
 private struct MonthCalendar: View {
     let model: AppModel
     let profile: Profile
     let now: Date
+    /// 0 is this month, −1 the one before.
+    @State private var offset = 0
     private var calendar: Calendar {
         var value = Calendar.current
         value.timeZone = TimeZone(identifier: profile.timezoneID) ?? .current
@@ -307,25 +310,45 @@ private struct MonthCalendar: View {
     }
     private var practised: Set<Int> { Set(profile.progress(for: profile.selectedPath).completions.map(\.dayOrdinal)) }
 
+    /// How many months back the first step was (0 when it was this month).
+    private var earliest: Int {
+        guard let first = profile.progress(for: profile.selectedPath).completions.first,
+              let firstDate = model.date(for: profile, day: first.dayOrdinal) else { return 0 }
+        let months = calendar.dateComponents([.month], from: calendar.dateInterval(of: .month, for: firstDate)!.start,
+                                             to: calendar.dateInterval(of: .month, for: now)!.start).month ?? 0
+        return -max(0, months)
+    }
+
     var body: some View {
-        let month = calendar.dateInterval(of: .month, for: now)!
-        let days = calendar.range(of: .day, in: .month, for: now)!.count
+        let shown = calendar.date(byAdding: .month, value: offset, to: now) ?? now
+        let month = calendar.dateInterval(of: .month, for: shown)!
+        let days = calendar.range(of: .day, in: .month, for: shown)!.count
         let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
         let symbols = calendar.veryShortStandaloneWeekdaySymbols
         let ordered = Array(symbols[(calendar.firstWeekday - 1)...] + symbols[..<(calendar.firstWeekday - 1)])
-        let today = calendar.component(.day, from: now)
+        // In an earlier month every day is past, and none is today.
+        let today = offset == 0 ? calendar.component(.day, from: now) : days + 1
+        let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
+        let title = shown.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
+        let sparks = (1...days).filter { day in
+            let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
+            return model.day(for: profile, date: date.addingTimeInterval(12 * 3600)).map { practised.contains($0) } ?? false
+        }.count
+        let caption = offset == 0 ? String(localized: "Each practised day gets a spark")
+            : sparks == 1 ? String(localized: "1 practised day") : String(localized: "\(sparks) practised days")
         let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
         VStack(alignment: .leading, spacing: 10) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(now.formatted(.dateTime.month(.wide))).typography(.cardTitle).lineLimit(1)
-                    Spacer()
-                    Text("Each practised day gets a spark").typography(.caption).foregroundStyle(Palette.inkSecondary).lineLimit(1)
-                }
+            HStack(alignment: .center, spacing: Metrics.small) {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(now.formatted(.dateTime.month(.wide))).typography(.cardTitle)
-                    Text("Each practised day gets a spark").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    Text(title).typography(.cardTitle)
+                    Text(caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                if earliest < 0 {
+                    monthButton("chevron.left", label: "Previous month", enabled: offset > earliest) { offset -= 1 }
+                    monthButton("chevron.right", label: "Next month", enabled: offset < 0) { offset += 1 }
                 }
             }
             LazyVGrid(columns: columns, spacing: 2) {
@@ -347,6 +370,17 @@ private struct MonthCalendar: View {
         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private func monthButton(_ symbol: String, label: LocalizedStringKey, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.footnote.weight(.heavy))
+                .foregroundStyle(enabled ? Palette.action(for: profile.selectedPath) : Palette.disabledMark)
+                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                .background(Palette.tint(for: profile.selectedPath).opacity(enabled ? 1 : 0.5), in: Circle().inset(by: 4))
+        }
+        .disabled(!enabled)
+        .accessibilityLabel(label)
     }
 
     private func cell(day: Int, today: Bool, future: Bool, done: Bool, date: Date) -> some View {

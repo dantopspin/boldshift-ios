@@ -156,6 +156,18 @@ final class AppModel {
         try? DayPolicy(timezoneID: profile.timezoneID).ordinal(at: date)
     }
 
+    /// The inverse of `day(for:)`: noon, local time, on that day number (days since 1 Jan 1970).
+    func date(for profile: Profile, day: Int) -> Date? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        guard let zone = TimeZone(identifier: profile.timezoneID),
+              let midnight = utc.date(byAdding: .day, value: day, to: Date(timeIntervalSince1970: 0)) else { return nil }
+        let parts = utc.dateComponents([.year, .month, .day], from: midnight)
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        return local.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 12))
+    }
+
     func next(for profile: Profile) -> Challenge? {
         let path = profile.selectedPath
         return curriculum?.challenge(path: path, day: profile.progress(for: path).completedCount + 1)

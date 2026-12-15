@@ -13,9 +13,11 @@ struct PipView: View {
     /// The idle flicker and hop from DESIGN.md 8.2. Off under Reduce Motion.
     var idle = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Low Power Mode pauses the idle loop too: it runs whenever Climb is on screen.
+    @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
-        let moving = idle && !reduceMotion && mood != .resting
+        let moving = idle && !reduceMotion && !lowPower && mood != .resting
         // Time-driven idle motion: it never animates layout, so Pip stays put in
         // scroll views and sheets. Paused (static) when it shouldn't move.
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { context in
@@ -37,6 +39,9 @@ struct PipView: View {
         }
         .frame(width: size, height: size)
         .accessibilityHidden(true)
+        .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
+            lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
+        }
     }
 }
 

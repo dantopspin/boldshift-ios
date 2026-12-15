@@ -132,3 +132,15 @@ Same rules and method as above. Before judging, the concrete claims were checked
 | SwiftUIRatingPopups | Its "feedback shield" sends unhappy people to support and happy ones to the App Store. That's review gating, which App Store Review Guideline 5.6.1 doesn't allow. BoldShift uses Apple's own prompt. |
 | lottie-ios / LottieUI | Same verdict as Rive: Pip is drawn in SwiftUI. Reconsider only with designer-made animation files. |
 | iOSAppTemplates | Whole-app templates with streak screens. The recovery screen and You are already built. |
+
+# Second look across all three lists (2026-12-15)
+
+The first passes judged whole projects. This pass looked for small details worth borrowing, and checked each against BoldShift's code.
+
+| Detail | Borrowed from | Finding | Result |
+| --- | --- | --- | --- |
+| Pause ambient animation in Low Power Mode | swiftui-sky | Pip's idle loop ran at 30 fps whenever Climb was open, even in Low Power Mode | **Built.** `PipView` pauses on `isLowPowerModeEnabled` and follows changes. Checked in code (the simulator can't switch Low Power Mode on). |
+| Browse earlier months in the calendar | HorizonCalendar, DateGrid | Growth only ever showed the current month: earlier sparks were unreachable, and the calendar was empty every 1st | **Built.** Back and forward arrows to the month of the first step, with "n practised days" for past months. Checked with 60 seeded steps (October to December). |
+| Replace a reminder by ID | NotificationManager | Already done: one fixed request ID, replaced on change | Nothing to do |
+| Grace period before the lock asks again | BiometricAuthentication (`allowableReuseDuration`) | The lock asks again the moment the app goes to the background, for example after a quick trip to Settings to allow notifications | **Your decision.** It trades some security, and `PrivacySession` is core code. |
+| Siri answers "What's my step?" without opening the app | open-habit | `OpenTodayIntent` always opens the app | **Later, with the widget work.** It needs the store readable from an intent, which is the same work. |
