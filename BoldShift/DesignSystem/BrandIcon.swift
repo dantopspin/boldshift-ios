@@ -216,7 +216,8 @@ struct RowLabel: View {
     var body: some View {
         HStack(spacing: Metrics.medium) {
             IconTile(kind: kind, path: path)
-            Text(title).typography(.label)
+            // Wrapped labels stay left-aligned (buttons centre multi-line text by default).
+            Text(title).typography(.label).multilineTextAlignment(.leading)
         }
         .frame(minHeight: Metrics.minTapTarget)
     }

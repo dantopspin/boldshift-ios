@@ -297,7 +297,7 @@ struct OnboardingView: View {
                         stat("8", "camps")
                         stat("1", "step a day")
                     }
-                    Text("Meet Pip, your courage made visible. Pip grows with every step you take.")
+                    Text("Meet Pip, your courage made visible. Pip grows with every step you take. You can change your path and daily time any time in You.")
                         .typography(.body)
                         .foregroundStyle(Palette.inkSecondary)
                 }

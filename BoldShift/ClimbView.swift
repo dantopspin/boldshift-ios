@@ -61,6 +61,12 @@ struct ClimbView: View {
     @State private var campCelebration = 0
     /// Ids of the one-time Climb tips already seen (HView / ShowcaseView).
     @AppStorage("climb.seenTips") private var seenTips = ""
+    /// Tips show only for the state Climb was opened in: an action here (start, finish,
+    /// change version) holds them until the next visit, so they never cover what you just did.
+    @State private var tipsAllowedFor: String?
+    private var tipsKey: String {
+        "\(path.rawValue)-\(progress.completedCount)-\(progress.attempt?.challengeID ?? 0)-\(progress.attempt?.variant.rawValue ?? "")"
+    }
     /// The app version Apple's rating prompt was last requested in: at most once per version.
     @AppStorage("review.askedVersion") private var reviewAskedVersion = ""
     @Environment(\.requestReview) private var requestReview
@@ -190,7 +196,8 @@ struct ClimbView: View {
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
         .coachMarks(active: progress.completedCount >= 1 && mode == .trail && sheet == nil && !showingFirstSpark
-                    && !celebrationShowing(today: today), seen: $seenTips)
+                    && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips)
+        .onAppear { tipsAllowedFor = tipsKey }
         .fullScreenCover(isPresented: $showingFirstSpark) {
             FirstSparkView(path: path, completed: progress.completedCount)
         }
@@ -290,14 +297,20 @@ struct ClimbView: View {
                 // Mockup 35: back after a break. No missed-days count; the gentle version first.
                 let gentle = challenge.supports(.gentle)
                 momentCard {
-                    HStack {
-                        Text("Step \(challenge.day) · Whenever you're ready").typography(.caption).textCase(.uppercase)
-                            .foregroundStyle(Palette.inkSecondary)
-                        Spacer(minLength: Metrics.small)
-                        if gentle {
-                            Text("Gentle first").typography(.caption).foregroundStyle(Palette.goldText)
-                                .padding(.horizontal, Metrics.small).padding(.vertical, 3)
-                                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                    let eyebrow = Text("Step \(challenge.day) · Whenever you're ready").typography(.caption).textCase(.uppercase)
+                        .foregroundStyle(Palette.inkSecondary)
+                    let tag = Text("Gentle first").typography(.caption).foregroundStyle(Palette.goldText)
+                        .padding(.horizontal, Metrics.small).padding(.vertical, 3)
+                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            eyebrow.lineLimit(1)
+                            Spacer(minLength: Metrics.small)
+                            if gentle { tag }
+                        }
+                        VStack(alignment: .leading, spacing: Metrics.tight) {
+                            eyebrow.fixedSize(horizontal: false, vertical: true)
+                            if gentle { tag }
                         }
                     }
                     Text(challenge.title).typography(.cardTitle)
@@ -320,7 +333,12 @@ struct ClimbView: View {
                         Text(active == nil ? stepEyebrow(challenge.day) : String(localized: "Step \(challenge.day) · \(active!.variant.title) version"))
                             .typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
                         Text(challenge.title).typography(.cardTitle).lineLimit(1).minimumScaleFactor(0.85)
-                        Button(active == nil ? (challenge.supports(.gentle) ? "Gentle version available" : "See details") : "Change or stop") {
+                        // Daily time 2 minutes (or a recent "too hard") makes gentle the suggestion.
+                        let suggestsGentle = challenge.supports(.gentle)
+                            && progress.recommendation(today: today, preference: profile.preference) == .gentle
+                        Button(active != nil ? "Change or stop"
+                               : suggestsGentle ? "Gentle version suggested"
+                               : challenge.supports(.gentle) ? "Gentle version available" : "See details") {
                             showingStep = true
                         }
                         .typography(.caption)
@@ -846,6 +864,10 @@ struct TrailScene: View {
     var pipLine: String?
     var pipMood: PipView.Mood = .happy
     var campLimit = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// At accessibility sizes the header and card take the room the trail's chips and bubble
+    /// sit in, so they'd collide. Pip's line is still read by VoiceOver from the trail.
+    private var largeText: Bool { dynamicTypeSize.isAccessibilitySize }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var frontDone: Bool { doneToday || progress.reachedSummit || campLimit }
@@ -896,7 +918,9 @@ struct TrailScene: View {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
                 Canvas { context, size in draw(context, size: size, s: s, oy: oy) }
                     .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
-                if showsPip, !frontDone, let camp = nextCamp, let slot = campSlot {
+                // At most one stop chip at a time: the camp chip only when the camp is one or two
+                // stops away, and then it replaces the Next chip if both would name the same stop.
+                if showsPip, !frontDone, !largeText, let camp = nextCamp, let slot = campSlot, slot != .far {
                     let anchor: (CGFloat, CGFloat) = switch slot {
                     case .near: (196, 488)
                     case .middle: (176, 418)
@@ -924,7 +948,7 @@ struct TrailScene: View {
                     .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - 44))
                     .accessibilityLabel("\(progress.completedCount) steps behind you")
                 }
-                if !frontDone, front < 60, stepTitles.indices.contains(front) {
+                if !frontDone, !largeText, front < 60, stepTitles.indices.contains(front), !(showsPip && campSlot == .near) {
                     let nextTitle = stepTitles[front]
                     VStack(alignment: .leading, spacing: 0) {
                         Text(frontDone ? "Tomorrow · Step \(front + 1)" : "Next · Step \(front + 1)")
@@ -966,7 +990,7 @@ struct TrailScene: View {
                         .position(x: stand.0 * s, y: oy + (stand.1 - 24 * k) * s)
                         .animation(reduceMotion ? nil : Motion.celebrate, value: ahead)
                         .allowsHitTesting(false)
-                    if let pipLine, !frontDone {
+                    if let pipLine, !frontDone, !largeText {
                         TypewriterText(text: pipLine)
                             .typography(.caption)
                             .foregroundStyle(Palette.ink)

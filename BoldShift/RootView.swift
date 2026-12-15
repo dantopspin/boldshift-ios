@@ -154,8 +154,44 @@ private struct YouView: View {
     @Binding var showingPro: Bool
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @State private var showingSupport = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var path: Path { profile.selectedPath }
+
+    /// Dot, title, Current, count and chevron in one row; at accessibility sizes the
+    /// title takes its own line and the rest sits under it, so nothing breaks mid-word.
+    @ViewBuilder private func pathRow(_ item: Path) -> some View {
+        let dot = Circle().fill(Palette.fill(for: item)).frame(width: 12, height: 12)
+            .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+            .background(Palette.tint(for: item), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+        let title = Text(item.title).typography(.label).foregroundStyle(Palette.ink)
+        let current = Text("Current").typography(.caption)
+            .foregroundStyle(Palette.action(for: item))
+            .padding(.horizontal, 7).padding(.vertical, 2)
+            .background(Palette.tint(for: item), in: Capsule())
+        let count = Text("\(profile.progress(for: item).completedCount)/60").typography(.label).foregroundStyle(Palette.inkSecondary)
+        if dynamicTypeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Metrics.tight) {
+                title.fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Metrics.small) {
+                    if item == path { current }
+                    count
+                }
+            }
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+        } else {
+            HStack(spacing: Metrics.medium) {
+                dot
+                title
+                if item == path { current }
+                Spacer(minLength: 0)
+                count
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: Metrics.minTapTarget)
+        }
+    }
     private var courage: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
 
     var body: some View {
@@ -175,7 +211,11 @@ private struct YouView: View {
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     .accessibilityElement(children: .combine)
                     if !model.purchases.hasPro {
-                        HStack(spacing: Metrics.medium) {
+                        // Button beside the text, or below it at accessibility sizes.
+                        let proLayout = dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.medium))
+                            : AnyLayout(HStackLayout(spacing: Metrics.medium))
+                        proLayout {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text("BoldShift Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                                 Text("All 60 steps, every path").typography(.cardTitle)
@@ -184,7 +224,7 @@ private struct YouView: View {
                             Spacer(minLength: 0)
                             Button("See plans") { showingPro = true }
                                 .buttonStyle(PrimaryFillStyle(path: path))
-                                .fixedSize()
+                                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                         }
                         .padding(Metrics.cardPadding)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -199,23 +239,7 @@ private struct YouView: View {
                     Button {
                         Task { await model.select(item) }
                     } label: {
-                        HStack(spacing: Metrics.medium) {
-                            Circle().fill(Palette.fill(for: item)).frame(width: 12, height: 12)
-                                .frame(width: Metrics.iconTile, height: Metrics.iconTile)
-                                .background(Palette.tint(for: item), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                            Text(item.title).typography(.label).foregroundStyle(Palette.ink)
-                            if item == path {
-                                Text("Current").typography(.caption)
-                                    .foregroundStyle(Palette.action(for: item))
-                                    .padding(.horizontal, 7).padding(.vertical, 2)
-                                    .background(Palette.tint(for: item), in: Capsule())
-                            }
-                            Spacer(minLength: 0)
-                            Text("\(profile.progress(for: item).completedCount)/60").typography(.label).foregroundStyle(Palette.inkSecondary)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
-                                .accessibilityHidden(true)
-                        }
-                        .frame(minHeight: Metrics.minTapTarget)
+                        pathRow(item)
                     }
                     .accessibilityValue(item == path ? "Current path" : "")
                     .disabled(model.busy)
@@ -225,6 +249,16 @@ private struct YouView: View {
                 NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
                     RowLabel(kind: .bell, path: path, title: "Daily reminder")
                 }
+                Picker(selection: Binding(get: { profile.preference },
+                                          set: { value in Task { await model.setPreference(value) } })) {
+                    Text("2 minutes").tag(StartingPreference.gentle)
+                    Text("5 minutes").tag(StartingPreference.standard)
+                    Text("10 minutes").tag(StartingPreference.stretch)
+                } label: {
+                    RowLabel(kind: .clock, path: path, title: "Daily time")
+                }
+                .disabled(model.busy)
+                .accessibilityHint("2 minutes suggests the gentle version of each step first.")
                 Toggle(isOn: $hapticsEnabled) {
                     RowLabel(kind: .haptic, path: path, title: "Haptics")
                 }
@@ -369,22 +403,45 @@ private struct RecoveryView: View {
     @State private var confirm = false
     @State private var completed = 0
     var body: some View {
+        // The most worrying moment in the app: lead with "safe", one clear next step,
+        // the backup as the second, and erase as a quiet link behind a hold.
         ScrollView {
             VStack(alignment: .leading, spacing: Metrics.large) {
-                Label("Unable to open progress", systemImage: "exclamationmark.triangle")
-                    .typography(.title)
-                Text("Your saved file has not been reset. If your device was locked, unlock it and try again.")
+                PipView(size: 104, mood: .listening, glow: false)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Metrics.small) {
+                    Text("Your progress is safe").typography(.caption).textCase(.uppercase).tracking(0.5)
+                        .foregroundStyle(Palette.goldText)
+                    Text("BoldShift couldn't open your climb").typography(.display)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Nothing has been reset or deleted. If your iPhone was locked when BoldShift opened, unlock it and try again.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 Button("Try again") { Task { await model.load() } }
-                    .frame(minHeight: Metrics.minTapTarget)
+                    .buttonStyle(PrimaryFillStyle(path: .social))
                 if model.curriculum != nil {
-                    Text("If you have a BoldShift backup, you can choose it. Recovery keeps a private copy of the unreadable original before replacing it.")
-                    Button("Choose backup") { importing = true }
-                        .frame(minHeight: Metrics.minTapTarget)
+                    VStack(alignment: .leading, spacing: Metrics.small + 2) {
+                        Text("Have a backup?").typography(.cardTitle)
+                        Text("Choose a BoldShift backup file to restore from it. The unreadable original is kept privately, so nothing is lost.")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Choose a backup") { importing = true }
+                            .buttonStyle(SecondaryFillStyle())
+                            .padding(.top, Metrics.tight)
+                    }
+                    .padding(Metrics.cardPadding)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                 }
                 EraseDataControl(model: model)
+                    .frame(maxWidth: .infinity)
             }
             .padding(Metrics.pageInset)
+            .padding(.top, Metrics.large)
         }
+        .background(Palette.ground.ignoresSafeArea())
+        .foregroundStyle(Palette.ink)
         .disabled(model.busy)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }

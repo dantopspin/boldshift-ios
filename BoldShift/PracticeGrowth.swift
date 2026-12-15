@@ -28,7 +28,11 @@ struct PracticeView: View {
     private var others: [PracticeSituation] {
         PracticeSituation.allCases.filter { $0 != suggestion }
     }
-    private let columns = [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)]
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Two columns, or one at accessibility sizes so titles never break mid-word.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+    }
 
     var body: some View {
         NavigationStack {
@@ -61,14 +65,28 @@ struct PracticeView: View {
 
     /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
     private func suggested(_ situation: PracticeSituation) -> some View {
+        suggestedCard(situation)
+            // Caps as one card, like Climb's: "conversation" fits and the title stays above the body.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+    }
+
+    private func suggestedCard(_ situation: PracticeSituation) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: Metrics.medium) {
+            let heading = VStack(alignment: .leading, spacing: 2) {
+                Text("Suggested for you")
+                    .typography(.caption).textCase(.uppercase).tracking(0.5)
+                    .foregroundStyle(Palette.goldText)
+                Text(situation.title).typography(.title).fixedSize(horizontal: false, vertical: true)
+            }
+
+            // Pip beside the title, or above it at accessibility sizes.
+            if dynamicTypeSize.isAccessibilitySize {
                 PipView(size: 60, glow: false)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Suggested for you")
-                        .typography(.caption).textCase(.uppercase).tracking(0.5)
-                        .foregroundStyle(Palette.goldText)
-                    Text(situation.title).typography(.title)
+                heading
+            } else {
+                HStack(spacing: Metrics.medium) {
+                    PipView(size: 60, glow: false)
+                    heading
                 }
             }
             Text("Pip plays the other person. Choose your replies; nothing is recorded or saved.")
@@ -152,6 +170,7 @@ struct GrowthView: View {
     let model: AppModel
     let profile: Profile
     @State private var reflection: ReflectionTarget?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
 
@@ -184,7 +203,11 @@ struct GrowthView: View {
         let away = next * 7 - progress.completedCount
         let name = model.curriculum?.campName(path: path, number: next) ?? ""
         return VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .top, spacing: Metrics.small) {
+            // Three across, or stacked at accessibility sizes so labels never break mid-word.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.small))
+            layout {
                 stat("\(progress.completedCount)", of: "/ 60", label: "steps done")
                 stat("\(campsReached)", of: "/ 8", label: "camps reached")
                 stat("\(daysPractised)", of: nil, label: "days practised")
@@ -293,12 +316,20 @@ private struct MonthCalendar: View {
         let today = calendar.component(.day, from: now)
         let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(now.formatted(.dateTime.month(.wide))).typography(.cardTitle)
-                Spacer()
-                Text("Each practised day gets a spark").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(now.formatted(.dateTime.month(.wide))).typography(.cardTitle).lineLimit(1)
+                    Spacer()
+                    Text("Each practised day gets a spark").typography(.caption).foregroundStyle(Palette.inkSecondary).lineLimit(1)
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(now.formatted(.dateTime.month(.wide))).typography(.cardTitle)
+                    Text("Each practised day gets a spark").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             LazyVGrid(columns: columns, spacing: 2) {
+                // Seven narrow columns: day numbers stop growing at the largest standard size.
                 // Each cell needs its own identity: header, blanks and days share one grid.
                 ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
                     Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
@@ -311,6 +342,7 @@ private struct MonthCalendar: View {
                          done: ordinal.map { practised.contains($0) } ?? false, date: date)
                 }
             }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
         .frame(maxWidth: .infinity, alignment: .leading)

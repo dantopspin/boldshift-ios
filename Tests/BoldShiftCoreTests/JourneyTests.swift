@@ -752,3 +752,15 @@ private func date(_ s: String) throws -> Date {
         }
     }
 }
+@Test func dailyTimeIsALastingDefault() throws {
+    var p = PathProgress()
+    for day in 1...3 {
+        let c = try challenge(day)
+        try p.begin(c, variant: .standard, today: day, entitled: false)
+        try p.complete(c, today: day, entitled: false)
+    }
+    // Two minutes a day keeps suggesting the gentle version after the first step.
+    #expect(p.recommendation(today: 4, preference: .gentle) == .gentle)
+    #expect(p.recommendation(today: 4, preference: .standard) == .standard)
+    #expect(p.recommendation(today: 4, preference: .stretch) == .standard)
+}

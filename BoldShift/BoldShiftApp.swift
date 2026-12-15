@@ -212,6 +212,11 @@ final class AppModel {
         await apply { $0.selectedPath = path }
     }
 
+    /// Daily time from You: which version each step suggests first.
+    func setPreference(_ preference: StartingPreference) async {
+        await apply { $0.preference = preference }
+    }
+
     private func journeyAction(_ challenge: Challenge,
                                _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async {
         // Acquire the operation boundary BEFORE awaiting StoreKit. A second
