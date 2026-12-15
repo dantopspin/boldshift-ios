@@ -193,6 +193,7 @@ struct GrowthView: View {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         MonthCalendar(model: model, profile: profile, now: context.date)
                     }
+                    braveMoments
                     journal
                 }
                 .padding(.horizontal, Metrics.pageInset)
@@ -203,6 +204,38 @@ struct GrowthView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
         }
+    }
+
+    /// "Where you were brave": the photos kept when finishing steps, as a row of prints.
+    @ViewBuilder private var braveMoments: some View {
+        let steps = model.photoSteps(path: path, in: progress.completions)
+        if !steps.isEmpty {
+            VStack(alignment: .leading, spacing: Metrics.small) {
+                Eyebrow("Where you were brave").padding(.leading, Metrics.tight)
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: Metrics.medium) {
+                        ForEach(Array(steps.enumerated()), id: \.element.challengeID) { index, completion in
+                            if let photo = model.photo(path: path, id: completion.challengeID) {
+                                Button { reflection = ReflectionTarget(path: path, completion: completion) } label: {
+                                    PolaroidPhoto(image: photo, caption: caption(for: completion),
+                                                  tilt: index.isMultiple(of: 2) ? -2 : 1.5)
+                                        .frame(width: 168)
+                                }
+                                .buttonStyle(PressableButtonStyle())
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Metrics.tight).padding(.vertical, Metrics.small + 4)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
+            }
+        }
+    }
+
+    private func caption(for completion: Completion) -> String {
+        let step = (model.curriculum?.ordered(path).firstIndex { $0.id == completion.challengeID } ?? 0) + 1
+        return String(localized: "Step \(step)")
     }
 
     private var campsReached: Int { progress.camps.filter { $0.reached && !$0.isSummit }.count }
@@ -484,6 +517,13 @@ private struct JournalCard: View {
                 .foregroundStyle(target.completion.reflection == nil ? Palette.action(for: target.path) : Palette.inkSecondary)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
+            // The photo kept when the step was finished, framed like a print.
+            if let photo = model.photo(path: target.path, id: target.completion.challengeID) {
+                PolaroidPhoto(image: photo, caption: "", tilt: -1.5)
+                    .frame(maxWidth: 190)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Metrics.small)
+            }
         }
         .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -927,5 +967,33 @@ private struct SkillCheckInView: View {
         formatter.timeZone = .gmt
         formatter.dateStyle = .medium
         return formatter.string(from: Date(timeIntervalSince1970: Double(day) * 86_400))
+    }
+}
+
+/// A photo framed like an instant print: a white border, a wider foot with a caption, and a
+/// slight tilt, so a step's proof feels like a keepsake rather than a thumbnail.
+struct PolaroidPhoto: View {
+    let image: UIImage
+    let caption: String
+    var tilt: Double = 0
+
+    var body: some View {
+        VStack(spacing: Metrics.small) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                .clipped()
+            // A blank foot when there is no caption, as on a real print.
+            Text(caption.isEmpty ? " " : caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding([.top, .horizontal], Metrics.small + 2)
+        .padding(.bottom, Metrics.small + 4)
+        .background(Palette.card)
+        .shadow(color: Palette.ink.opacity(0.14), radius: 8, y: 4)
+        .rotationEffect(.degrees(tilt))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(caption.isEmpty ? Text("Your photo from this step") : Text("Your photo · \(caption)"))
     }
 }

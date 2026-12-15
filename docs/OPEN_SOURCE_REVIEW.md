@@ -371,3 +371,46 @@ The flow review's claims, checked against the app:
 | --- | --- |
 | GitHub Actions CI / TestFlight workflows | You've chosen manual CI (`[skip ci]`). Revisit when shipping. |
 | iOSAgentSkills, widget-generator skill | Agent prompts; the widget work will follow Apple's documentation and this repo's rules. |
+
+# Twelfth list (2026-12-15): start and finish flows
+
+## Built
+
+| What | Idea from | Result |
+| --- | --- | --- |
+| Confetti on finishing a step | ShipSwift confetti, ConfettiSwiftUI | Rewritten as one `Canvas` in a `TimelineView` (`ConfettiBurst`, about 100 lines, no dependency). Two cannons from the lower corners, drag, sway and paper flip, in the path's colours and Pip's sparkle shape. The clock stops when the burst ends, and Reduce Motion skips it. |
+| Slide to start | Unlocker | `SlideToCommit`: the slide-to-unlock idea in our own track. It commits past 85 %, gives a medium haptic, and has an accessibility action, so VoiceOver users don't need to drag. |
+| Photo as a memory | MediaPicker, camera-picker | Native `PhotosPicker` (no library permission needed) and a small `UIImagePickerController` wrapper for the camera. Only one photo per step. |
+| Paged flow with a progress bar | PopupView, onboarding pagers | One full-screen cover with our `SegmentBar`, so no popup library is needed. |
+
+## Not adopted as dependencies
+
+| Project | Why |
+| --- | --- |
+| PopupView | A full-screen cover with pages covers it. Zero-dependency rule. |
+| MediaPicker | Multi-select and albums are more than one photo needs; PhotosPicker is built in. |
+| ConfettiSwiftUI | Its look (emoji and many shapes) reads as party; ours is a calm burst in brand colours. |
+
+# Thirteenth list (2026-12-15): ritual over taps
+
+## Built
+
+| What | Idea from | Result |
+| --- | --- | --- |
+| Celebration matched to the rating | The "match the celebration to how it felt" note | Camp (every 7th step): 220 pieces, the camp name and the camp sound. "Too hard": no confetti, an encouraging Pip, a slow warm glow, a soft haptic, "That took real nerve". Gentle version: 50 pieces, "counts in full". Otherwise the normal burst. |
+| "Look how far you've come" | The callback idea | At a camp, the success screen quotes their first written note ("Back on Step 2, you wrote: …"). |
+| Polaroid memories | SnapJournal-Project (layout idea only) | `PolaroidPhoto`: white print, wider foot, slight tilt. In journal cards and a "Where you were brave" row in Growth that opens the entry. |
+| Quiet sounds | Subsonic (API shape only) | `.sound(_:trigger:)` mirrors `.haptic`. Four tones are synthesised as WAVs in code, so there are no audio assets or licences. They use the ambient session, so they follow the silent switch. You › Sounds turns them off. |
+| Distinct haptics per outcome | SwiftUIHapticFeedback | Success for bright and camp, a soft impact for "Too hard". |
+
+## Already covered or not adopted
+
+| Project | Why |
+| --- | --- |
+| HoldToClickButton | Slide to start already makes starting deliberate, and the app has a hold-to-confirm for erase. |
+| GlassFan | A radial menu for three versions would hide them; the list shows all three at once. |
+| SwiftUI-FlipView, MGFlipView | Good fit for flip-over camp medallions, which aren't built yet. A ~40-line `rotation3DEffect` card would do; next candidate. |
+| photo-memory-journal | One photo per step needs no tags or flow layout. |
+| Confetti_Effects | Same Canvas + TimelineView approach we already use. |
+| Subsonic (as a package) | Zero-dependency rule; the code version is ~100 lines. |
+| Altitude-based atmosphere | Already there: the landscape changes by camp. |

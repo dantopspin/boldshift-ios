@@ -8,7 +8,7 @@ struct BrandIcon: View {
     enum Kind: CaseIterable {
         case climb, practice, growth, you
         case group, phone, present, boundary, interview, write
-        case bell, clock, lock, backup, haptic, tent
+        case bell, clock, lock, backup, haptic, tent, sound
     }
 
     let kind: Kind
@@ -101,6 +101,9 @@ struct BrandIcon: View {
                 lines = [poly([(4,14),(4,19),(6,21),(18,21),(20,19),(20,14)]), poly([(12,3),(12,15)]), poly([(7,8),(12,3),(17,8)])]
             case .haptic:
                 lines = [rect(7, 3, 10, 18, 2), poly([(3,9),(3,15)]), poly([(21,9),(21,15)])]
+            case .sound:
+                lines = [poly([(3,9),(7,9),(12,5),(12,19),(7,15),(3,15)], closed: true)]
+                accentStroke = [poly([(15.5,9),(16.6,12),(15.5,15)]), poly([(18.5,6.5),(20.5,12),(18.5,17.5)])]
             case .tent:
                 lines = [poly([(3,20),(12,5),(21,20)], closed: true), poly([(9,20),(12,15),(15,20)])]
                 accentFill = [circle(12, 5, 1.5)]

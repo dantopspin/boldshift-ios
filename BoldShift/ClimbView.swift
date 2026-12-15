@@ -57,10 +57,25 @@ struct ClimbView: View {
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
     @State private var rehearseAfterSheet = false
+    /// The start and finish flows (StepFlow.swift). Starting goes through the step sheet first.
+    @State private var stepFlow: StepFlow?
+    @State private var flowAfterSheet: StepFlow?
+    @State private var finishedFlow = false
     @State private var showingRehearsal = false
     @State private var stepAfterRehearsal = false
     /// The opening line chosen in that rehearsal, shown on the step until it's done. Memory only.
     @State private var practisedLine: String?
+    @ViewBuilder private func stepFlowView(_ flow: StepFlow) -> some View {
+        switch flow {
+        case .start(let challenge, let variant):
+            StartStepFlow(model: model, challenge: challenge, variant: variant, path: path, practisedLine: practisedLine)
+        case .finish(let challenge):
+            FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
+                           variant: progress.attempt?.variant, earlierNote: earliestNote, campNames: campNames,
+                           onFinished: { finishedFlow = true })
+        }
+    }
+
     private var rehearsalCover: some View {
         let next = model.next(for: profile)
         let today: (number: Int, title: String)? = next.map { (number: $0.day, title: $0.title) }
@@ -111,16 +126,17 @@ struct ClimbView: View {
         .background(Palette.ground.ignoresSafeArea())
         .disabled(model.busy)
         .haptic(.success, trigger: completionFeedback) { old, new in
-            old.path == new.path && new.count == old.count + 1
+            // The finish flow gives its own feedback; this one is for completions made elsewhere.
+            old.path == new.path && new.count == old.count + 1 && stepFlow == nil
         }
         .onChange(of: completionFeedback) { old, new in
             if old.path == new.path && new.count == old.count + 1 {
                 celebration += 1
                 practisedLine = nil
-                if new.count % 7 == 0 && new.count <= 56 { campCelebration += 1 }
+                if new.count % 7 == 0 && new.count <= 56 && stepFlow == nil { campCelebration += 1 }
                 // A proud moment, never the Camp 1 free limit: Apple decides whether it shows.
                 if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
-                if new.count == 60 {
+                if new.count == 60 && stepFlow == nil {
                     Task {
                         do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
                         showingSummit = true
@@ -136,11 +152,19 @@ struct ClimbView: View {
                 }
             }
         }
+        .fullScreenCover(item: $stepFlow, onDismiss: {
+            guard finishedFlow else { return }
+            finishedFlow = false
+            // Land on the calm tomorrow card (its path draws itself), and the summit if reached.
+            if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
+            if progress.reachedSummit { showingSummit = true }
+        }) { flow in stepFlowView(flow) }
         .fullScreenCover(isPresented: $showingRehearsal, onDismiss: {
             if stepAfterRehearsal { stepAfterRehearsal = false; showingStep = true }
         }) { rehearsalCover }
         .sheet(item: $sheet, onDismiss: {
             if rehearseAfterSheet { rehearseAfterSheet = false; showingRehearsal = true }
+            if let next = flowAfterSheet { flowAfterSheet = nil; stepFlow = next }
         }) { current in
             switch current {
             case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
@@ -176,6 +200,10 @@ struct ClimbView: View {
                               preference: profile.preference, today: today,
                               practisedLine: practisedLine,
                               onClose: { sheet = nil },
+                              onStart: { variant in
+                                  flowAfterSheet = .start(challenge, variant)
+                                  sheet = nil
+                              },
                               onRehearse: {
                                   rehearseAfterSheet = true
                                   sheet = nil
@@ -198,6 +226,16 @@ struct ClimbView: View {
     private func celebrationShowing(today: Int?) -> Bool {
         guard let today, progress.completions.last?.dayOrdinal == today else { return false }
         return closedCompletion != "\(path.rawValue)-\(today)"
+    }
+
+    /// Their first written note, for the "look how far you've come" line at a camp.
+    private var earliestNote: (step: Int, text: String)? {
+        for (index, completion) in progress.completions.enumerated() {
+            if let text = completion.reflection?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty {
+                return (index + 1, text)
+            }
+        }
+        return nil
     }
 
     private var campNames: [String] {
@@ -350,7 +388,7 @@ struct ClimbView: View {
                     }
                     Spacer(minLength: 0)
                     if active != nil {
-                        BarButton(title: String(localized: "I did it"), path: path) { Task { await model.complete(challenge) } }
+                        BarButton(title: String(localized: "I did it"), path: path) { stepFlow = .finish(challenge) }
                     } else {
                         BarButton(title: String(localized: "Start"), path: path) { showingStep = true }
                     }
@@ -551,6 +589,8 @@ private struct ChallengeCard: View {
     let today: Int
     var practisedLine: String?
     var onClose: () -> Void = {}
+    /// Hands the chosen version to the start flow instead of starting at once.
+    var onStart: ((Variant) -> Void)?
     /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
     var onRehearse: (() -> Void)?
     @Environment(ToastCenter.self) private var toasts
@@ -655,8 +695,12 @@ private struct ChallengeCard: View {
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 PrimaryButton(title: String(localized: "Start step"), path: challenge.path) {
                     let variant = selection
-                    Task { await model.begin(challenge, variant: variant) }
-                    onClose()
+                    if let onStart {
+                        onStart(variant)
+                    } else {
+                        Task { await model.begin(challenge, variant: variant) }
+                        onClose()
+                    }
                 }
                 Button("Not today") {
                     onClose()

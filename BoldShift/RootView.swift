@@ -133,6 +133,7 @@ struct MainView: View {
     }
     @State private var showingPro = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("soundsEnabled") private var soundsEnabled = true
 
     var body: some View {
         TabView(selection: $tab) {
@@ -151,6 +152,7 @@ struct MainView: View {
         }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
+        .environment(\.soundsEnabled, soundsEnabled)
         .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath, completed: profile.progress(for: profile.selectedPath).completedCount) }
     }
 }
@@ -162,6 +164,7 @@ private struct YouView: View {
     let profile: Profile
     @Binding var showingPro: Bool
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("soundsEnabled") private var soundsEnabled = true
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
     @State private var showingSupport = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -287,6 +290,10 @@ private struct YouView: View {
                 Toggle(isOn: $hapticsEnabled) {
                     RowLabel(kind: .haptic, path: path, title: "Haptics")
                 }
+                Toggle(isOn: $soundsEnabled) {
+                    RowLabel(kind: .sound, path: path, title: "Sounds")
+                }
+                .accessibilityHint("Quiet sounds when you start and finish a step. They follow the silent switch.")
                 LabeledContent {
                     Text(MainView.dayStart(for: profile.timezoneID)).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 } label: {

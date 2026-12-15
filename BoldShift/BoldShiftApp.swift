@@ -121,8 +121,10 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
+            // Step photos live beside the progress file; erase takes them too.
+            if let folder = try? photosFolder() { try? FileManager.default.removeItem(at: folder) }
             reminders.disable()
-            for key in ["hapticsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()
@@ -331,6 +333,57 @@ final class AppModel {
         }
     }
 
+    // MARK: Step photos
+
+    /// Optional photo proof for a finished step: one JPEG per step, stored beside `progress.json`
+    /// (never inside it), protected, excluded from device backups with its folder, erased with
+    /// local data. Not part of JSON backups.
+    private func photosFolder() throws -> URL {
+        try storageURL().deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true)
+    }
+
+    private func photoURL(path: Path, id: Int) throws -> URL {
+        try photosFolder().appendingPathComponent("\(path.rawValue)-\(id).jpg")
+    }
+
+    func savePhoto(_ data: Data, path: Path, id: Int) -> Bool {
+        do {
+            let url = try photoURL(path: path, id: id)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Decoded photos, so lists don't decode a JPEG on every redraw. Cleared on save and remove.
+    private let photoCache = NSCache<NSString, UIImage>()
+
+    func photo(path: Path, id: Int) -> UIImage? {
+        let key = "\(path.rawValue)-\(id)" as NSString
+        if let cached = photoCache.object(forKey: key) { return cached }
+        guard let url = try? photoURL(path: path, id: id),
+              let image = UIImage(contentsOfFile: url.path)?.preparingForDisplay() else { return nil }
+        photoCache.setObject(image, forKey: key)
+        return image
+    }
+
+    /// Steps with a photo on this path, newest first.
+    func photoSteps(path: Path, in completions: [Completion]) -> [Completion] {
+        completions.reversed().filter { completion in
+            guard let url = try? photoURL(path: path, id: completion.challengeID) else { return false }
+            return FileManager.default.fileExists(atPath: url.path)
+        }
+    }
+
+    func removePhoto(path: Path, id: Int) {
+        photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
+        guard let url = try? photoURL(path: path, id: id) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
     func rate(path: Path, id: Int, rating: DifficultyRating) async {
         await apply { profile in try profile.mutate(path) { try $0.rate(challengeID: id, rating: rating) } }
     }
@@ -348,6 +401,8 @@ enum DebugSeed: String, CaseIterable {
     case ready
     /// Seven steps done without Pro: the Camp 1 free limit (mockup 34).
     case campLimit
+    /// Six steps done and a note on step 2: the next step reaches Camp 1 and echoes the note.
+    case campEve
     /// Four steps done, the last ten days ago: welcome back (mockup 35).
     case welcomeBack
     /// All sixty steps done: the summit (mockup 36).
@@ -376,6 +431,7 @@ enum DebugSeed: String, CaseIterable {
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
         case .fresh, .recovery, .ready: (3, 1)
         case .campLimit: (7, 1)
+        case .campEve: (6, 1)
         case .welcomeBack: (4, 10)
         case .summit: (60, 1)
         }
@@ -391,6 +447,9 @@ enum DebugSeed: String, CaseIterable {
                 _ = try progress.complete(challenge, today: on, entitled: true)
                 // The summit has a rated history, so Growth has something to observe.
                 if seed == .summit { try? progress.rate(challengeID: challenge.id, rating: .right) }
+                if seed == .campEve && day == 2 {
+                    try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)
+                }
             }
         }
         _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)

@@ -22,10 +22,10 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 | Area | What's there |
 | --- | --- |
 | Onboarding | Welcome; choose a path; Pip's reply; situation and time questions (each skippable); reveal of your climb |
-| Climb | The trail scene, whose landscape changes by camp; today's step and its versions; completion with rating and note; first spark; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
+| Climb | The trail scene, whose landscape changes by camp; today's step and its versions; a three-page start (ready, slide to start, off you go) and finish (rating, an optional photo and note, then a success that matches how it felt: confetti, a warm glow after "Too hard", or a camp moment that quotes your first note); first spark; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
 | Practice | Suggested rehearsal and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
-| Growth | Stats, camps, calendar and journal |
-| You | Pro, reminders, privacy lock, backup and restore, support, erase data |
+| Growth | Stats, camps, calendar, "Where you were brave" photo prints, and journal |
+| You | Pro, reminders, haptics and sounds, privacy lock, backup and restore, support, erase data |
 
 Design mockups (36 boards): https://claude.ai/artifact/4naxrUX49Z6k5Nxh4ZATvE
 
@@ -37,6 +37,7 @@ BoldShift/                 App target (SwiftUI)
   RootView.swift           Tabs, You, backup, loading and recovery screens
   OnboardingView.swift     Onboarding plus shared bubble and choice views
   ClimbView.swift          Trail scene, bottom cards, moments, summit
+  StepFlow.swift           Start and finish flows, slide to start, confetti
   PracticeGrowth.swift     Practice, Growth, journal, note editor
   RehearsalView.swift      Rehearsal flow on RehearsalSession
   PurchaseManager.swift    StoreKit 2 and the Pro screen
@@ -101,6 +102,7 @@ xcrun simctl launch booted com.dantopspin.boldshift -seed campLimit
 | `fresh` | Onboarding |
 | `ready` | An ordinary day, 3 steps done |
 | `campLimit` | Camp 1 reached, the free limit |
+| `campEve` | Six steps done and a note on step 2: the next finish is the Camp 1 moment |
 | `welcomeBack` | Back after a 10-day break |
 | `summit` | All 60 steps done |
 | `recovery` | The "couldn't open your climb" screen |

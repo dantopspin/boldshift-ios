@@ -89,6 +89,14 @@ Built today:
 - journal text export
 - `Scripts/check.sh`, `content_lint.py`, `screenshots.sh`
 
+Also built 2026-12-15, later:
+- Start and finish flows (`StepFlow.swift`), full screen, three pages each. Start: ready → slide to start → off you go. Finish: rating → keep a memory (photo from the library or camera, and a note) → success with confetti and the sparks count ticking.
+- Photos are JPEGs (≤1600 px, file protection on) in `photos/` beside the progress file, named `<path>-<step id>.jpg`. Erase deletes them. **They are not in the JSON backup**; that needs a core decision (a zip, or base64 in the file).
+- The camera needs `NSCameraUsageDescription` (set in both app configs).
+- The success screen matches the moment: every 7th step is a camp (big burst, camp name, and "Back on Step N, you wrote…" from their first note); "Too hard" gets a warm glow and no confetti; the gentle version gets a small burst and "counts in full". Climb's own camp fireworks and success haptic stay quiet while the flow is open.
+- Photos: Polaroid prints in the journal and a "Where you were brave" row in Growth; decoded photos are cached. Finish waits while a picked photo loads, and a photo that can't load (iCloud) says so.
+- Sounds (`DesignSystem/Sounds.swift`): four tones synthesised in code (choose, commit, spark, camp), ambient session (silent switch, mixes with music), You › Sounds toggle. Debug seed `campEve`.
+
 Next, in order:
 1. Curriculum review: the 30 `content_lint.py` findings, then `--strict`.
 2. ~~Restore undo~~ done: the replaced progress is kept as a recovery copy (test `restoreKeepsTheReplacedProgressAsARecoveryCopy`).
