@@ -99,6 +99,7 @@ struct RehearsalView: View {
             }
             .padding(.horizontal, Metrics.pageInset)
             .padding(.top, Metrics.small)
+            ScrollViewReader { proxy in
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.medium + 4) {
                     Text(guided ? String(localized: "Private practice · Part \(session.completedParts + 1)")
@@ -106,8 +107,9 @@ struct RehearsalView: View {
                         .typography(.caption).textCase(.uppercase).tracking(0.5)
                         .foregroundStyle(Palette.inkSecondary)
                     if let step {
-                        PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id(step.prompt)
+                        PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id("prompt")
                         content(step, session: session, locked: inFeedback)
+                        if inFeedback { feedbackSheet(session).id("feedback") }
                     }
                 }
                 .padding(.horizontal, Metrics.pageInset)
@@ -115,13 +117,14 @@ struct RehearsalView: View {
                 .padding(.bottom, Metrics.large)
             }
             .scrollBounceBehavior(.basedOnSize)
-            if !inFeedback { footer(session, guided: guided) }
-        }
-        .overlay(alignment: .bottom) {
-            if inFeedback {
-                feedbackSheet(session)
-                    .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+            .onChange(of: inFeedback) { _, shown in
+                withAnimation(reduceMotion ? nil : Motion.smooth) {
+                    proxy.scrollTo(shown ? "feedback" : "prompt", anchor: .top)
+                }
             }
+            .onChange(of: session.completedParts) { _, _ in proxy.scrollTo("prompt", anchor: .top) }
+            }
+            if !inFeedback { footer(session, guided: guided) }
         }
         .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: inFeedback)
         .haptic(.selection, trigger: session.selectedChoice?.id)
@@ -194,7 +197,21 @@ struct RehearsalView: View {
                     .typography(.body).foregroundStyle(Palette.onGold)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: Metrics.small) {
+            ViewThatFits(in: .horizontal) {
+                feedbackActions(session, vertical: false)
+                feedbackActions(session, vertical: true)
+            }
+        }
+        .padding(.horizontal, Metrics.pageInset)
+        .padding(.vertical, Metrics.medium)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func feedbackActions(_ session: RehearsalSession, vertical: Bool) -> some View {
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: Metrics.small)) : AnyLayout(HStackLayout(spacing: Metrics.small))
+        return layout {
                 Button("Try another") { act(.retry, expected: session.token) }
                     .buttonStyle(SecondaryFillStyle(fill: Palette.card))
                 Button("Continue") {
@@ -206,24 +223,12 @@ struct RehearsalView: View {
                 }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
-            .padding(.top, Metrics.tight)
-        }
-        .padding(.horizontal, Metrics.pageInset + 2)
-        .padding(.top, Metrics.large)
-        .padding(.bottom, Metrics.medium)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            UnevenRoundedRectangle(topLeadingRadius: Metrics.trayRadius, topTrailingRadius: Metrics.trayRadius)
-                .fill(Palette.goldTint)
-                .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: -6)
-                .ignoresSafeArea(edges: .bottom)
-        )
-        .accessibilityElement(children: .contain)
     }
 
     // MARK: Done (mockup 14)
 
     private func done(_ session: RehearsalSession) -> some View {
+        ScrollView {
         VStack(spacing: Metrics.medium) {
             HStack {
                 Spacer()
@@ -234,7 +239,7 @@ struct RehearsalView: View {
                 }
                 .accessibilityLabel("Close")
             }
-            PipView(size: 140, mood: .celebrating)
+            PipView(size: 140, mood: .celebrating, idle: false)
                 .padding(.top, Metrics.large)
             Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
             Text("You finished a private rehearsal. That counts as practice, not a completed mountain step.")
@@ -261,7 +266,7 @@ struct RehearsalView: View {
             if today != nil {
                 Button("Go to today's step") {
                     if let openingLine { onPractisedLine?(openingLine) }
-                    dismiss(); onGoToStep()
+                    onGoToStep(); dismiss()
                 }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
@@ -271,6 +276,8 @@ struct RehearsalView: View {
         }
         .padding(.horizontal, Metrics.pageInset)
         .padding(.bottom, Metrics.small)
+        }
+        .scrollBounceBehavior(.basedOnSize)
     }
 
     // MARK: Leave (mockup 15)

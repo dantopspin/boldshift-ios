@@ -27,9 +27,7 @@ struct PracticeView: View {
         case .assertiveness: return .boundary
         }
     }
-    private var others: [PracticeSituation] {
-        PracticeSituation.allCases.filter { $0 != suggestion }
-    }
+    private var situations: [PracticeSituation] { PracticeSituation.allCases }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Two columns, or one at accessibility sizes so titles never break mid-word.
     private var columns: [GridItem] {
@@ -45,9 +43,9 @@ struct PracticeView: View {
                     VStack(alignment: .leading, spacing: Metrics.small) {
                         Eyebrow("Situations").padding(.leading, Metrics.tight)
                         LazyVGrid(columns: columns, spacing: 10) {
-                            ForEach(others, id: \.self) { situation in
-                                tile(situation.title, detail: String(localized: "3 short parts"), icon: situation.icon) {
-                                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                            ForEach(situations, id: \.self) { situation in
+                                tile(situation.title, detail: String(localized: "3 ways to practise"), icon: situation.icon) {
+                                    situationMenu(situation)
                                 }
                             }
                             tile(String(localized: "Your own situation"), detail: String(localized: "Write it yourself"), icon: .write) {
@@ -55,21 +53,7 @@ struct PracticeView: View {
                             }
                         }
                     }
-                    VStack(alignment: .leading, spacing: Metrics.small) {
-                        Eyebrow("Try another way").padding(.leading, Metrics.tight)
-                        LazyVGrid(columns: columns, spacing: Metrics.small) {
-                            if let composition = try? RehearsalLibrary.composition(for: suggestion) {
-                                tile(String(localized: "Build a response"), detail: String(localized: "Put a message together"), icon: .write) {
-                                    RehearsalView(situation: suggestion, path: selectedPath, script: composition, today: today, onGoToStep: onClimb)
-                                }
-                            }
-                            if let analysis = try? RehearsalLibrary.situationAnalysis(for: suggestion) {
-                                tile(String(localized: "Explore perspectives"), detail: String(localized: "Consider another explanation"), icon: .practice) {
-                                    RehearsalView(situation: suggestion, path: selectedPath, script: analysis)
-                                }
-                            }
-                        }
-                    }
+
                 }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.large)
@@ -78,6 +62,31 @@ struct PracticeView: View {
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
+    }
+
+    private func situationMenu(_ situation: PracticeSituation) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.medium) {
+                ScreenTitle(LocalizedStringKey(situation.title), subtitle: String(localized: "Choose how to practise privately."))
+                NavigationLink("Rehearse a conversation") {
+                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                }.buttonStyle(PrimaryFillStyle(path: selectedPath))
+                if let script = try? RehearsalLibrary.composition(for: situation) {
+                    tile(String(localized: "Build a response"), detail: String(localized: "Put a message together"), icon: .write) {
+                        RehearsalView(situation: situation, path: selectedPath, script: script, today: today, onGoToStep: onClimb)
+                    }
+                }
+                if let script = try? RehearsalLibrary.situationAnalysis(for: situation) {
+                    tile(String(localized: "Explore perspectives"), detail: String(localized: "Consider another explanation"), icon: .practice) {
+                        RehearsalView(situation: situation, path: selectedPath, script: script)
+                    }
+                }
+            }.padding(Metrics.pageInset)
+        }
+        .background(Palette.ground.ignoresSafeArea())
+        .toolbar(.visible, for: .navigationBar)
+        .navigationTitle("Practice")
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
@@ -104,7 +113,7 @@ struct PracticeView: View {
                     heading
                 }
             }
-            Text("Pip plays the other person. Choose your replies; nothing is recorded or saved.")
+            Text("Practise with Pip in your own way. Nothing is recorded or saved.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             NavigationLink("Start rehearsal") {
@@ -228,8 +237,8 @@ struct GrowthView: View {
                             recapCard(recap)
                         }
                     }
-                    braveMoments
                     journal
+                    braveMoments
                 }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.large)
@@ -389,6 +398,9 @@ struct GrowthView: View {
             if let latest {
                 Button { reflection = latest } label: { JournalCard(model: model, profile: profile, target: latest) }
                     .buttonStyle(PressableButtonStyle())
+            } else {
+                Text("Your completed steps and optional reflections will appear here.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary)
             }
             VStack(spacing: 0) {
                 NavigationLink { JournalView(model: model) } label: { row(.write, "All entries") }
@@ -425,12 +437,12 @@ struct CampBar: View {
         GeometryReader { geometry in
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.track)
-                ForEach(1..<8, id: \.self) { camp in
+                ForEach(1...8, id: \.self) { camp in
                     Capsule().fill(Palette.hairline).frame(width: 2, height: 14)
-                        .offset(x: geometry.size.width * CGFloat(camp) / 8 - 1)
+                        .offset(x: geometry.size.width * CGFloat(camp * 7) / 60 - 1)
                 }
                 Capsule().fill(Palette.fill(for: path))
-                    .frame(width: max(8, geometry.size.width * CGFloat(done) / 60))
+                    .frame(width: geometry.size.width * CGFloat(min(max(done, 0), 60)) / 60)
             }
         }
         .frame(height: 8)

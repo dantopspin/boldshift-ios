@@ -319,18 +319,13 @@ struct OnboardingView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             VStack(spacing: Metrics.tight) {
-                PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(variant: .standard) }
+                PrimaryButton(title: String(localized: "See my climb"), path: path) { finish() }
                 Button("Try a short rehearsal first") {
                     introScript = try? RehearsalLibrary.introduction(for: path)
                 }
                 .typography(.button).foregroundStyle(Palette.action(for: path))
                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                if firstStep?.supports(.gentle) == true {
-                    Button("Start with the gentle version") { finish(variant: .gentle) }
-                        .typography(.button)
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                }
+
             }
             .padding(.horizontal, Metrics.pageInset)
             .padding(.bottom, Metrics.small)
@@ -347,8 +342,6 @@ struct OnboardingView: View {
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }
 
-    private var firstStep: Challenge? { model.curriculum?.ordered(path).first }
-
     // MARK: Navigation
 
     private func advance() {
@@ -359,7 +352,7 @@ struct OnboardingView: View {
         case .pipReply: move(to: .situation)
         case .situation: move(to: .time)
         case .time: move(to: .reveal)
-        case .reveal: finish(variant: .standard)
+        case .reveal: finish()
         }
     }
 
@@ -387,14 +380,10 @@ struct OnboardingView: View {
     }
 
     /// Saves the plan, then begins Step 1 in the chosen version, so Climb opens ready for "I did it".
-    private func finish(variant: Variant) {
+    private func finish() {
         guard !model.busy else { return }
-        let chosen = variant == .standard && preference == .gentle ? Variant.gentle : variant
         Task {
             await model.finishOnboarding(path: path, situation: situation, preference: preference)
-            guard case .ready(let profile) = model.launch, let challenge = model.next(for: profile),
-                  challenge.supports(chosen) else { return }
-            await model.begin(challenge, variant: chosen)
         }
     }
 }

@@ -28,6 +28,13 @@ final class AppModel {
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
+    struct CompletionEvent: Equatable {
+        let id = UUID()
+        let path: Path
+        let challengeID: Int
+        let day: Int
+    }
+    private(set) var completionEvent: CompletionEvent?
     var message: String?
     @ObservationIgnored private var store: ProgressStore?
     private var savedPhotos: [StepPhoto] = []
@@ -47,6 +54,7 @@ final class AppModel {
         busy = true
         defer { busy = false }
         launch = .loading
+        completionEvent = nil
         store = nil
         savedPhotos = []
         photoCache.removeAllObjects()
@@ -127,6 +135,7 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
+            completionEvent = nil
             savedPhotos = []
             photoCache.removeAllObjects()
             reminders.disable()
@@ -273,9 +282,7 @@ final class AppModel {
 
     @discardableResult
     func complete(_ challenge: Challenge) async -> Bool {
-        await journeyAction(challenge) { progress, day, entitled in
-            _ = try progress.complete(challenge, today: day, entitled: entitled)
-        }
+        await finishStep(challenge, rating: nil, note: "", jpeg: nil)
     }
 
     func deferAttempt(path: Path) async {
@@ -342,6 +349,7 @@ final class AppModel {
     private func restore(_ data: Data, to store: ProgressStore) async -> Bool {
         do {
             try await store.restoreBackup(data)
+            completionEvent = nil
             savedPhotos = await store.photoSnapshot()
             photoCache.removeAllObjects()
             launch = .ready(await store.snapshot())
@@ -368,6 +376,7 @@ final class AppModel {
             savedPhotos = await store.photoSnapshot()
             photoCache.removeAllObjects()
             launch = .ready(await store.snapshot())
+            completionEvent = CompletionEvent(path: challenge.path, challengeID: challenge.id, day: today)
             return true
         } catch {
             message = String(localized: "The step and memory could not be saved. Try a shorter note or a smaller photo, or remove the photo and try again.")

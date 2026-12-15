@@ -172,7 +172,10 @@ struct ProView: View {
     @State private var chosenID: Product.ID?
 
     private var ordered: [Product] {
-        purchases.products.sorted { a, _ in a.type == .autoRenewable }
+        purchases.products.sorted { a, b in
+            if a.type == b.type { return a.id < b.id }
+            return a.type == .autoRenewable && b.type != .autoRenewable
+        }
     }
     private var chosen: Product? { ordered.first { $0.id == chosenID } ?? ordered.first }
 
@@ -191,7 +194,7 @@ struct ProView: View {
                     .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(completed >= 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
+                    Text(completed == 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
                         .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                     // Once bought, the sheet confirms instead of selling.
                     Text(purchases.hasPro ? "You're on BoldShift Pro." : "Keep climbing with BoldShift Pro")

@@ -80,6 +80,7 @@ struct PrivacyGate: View {
             }
         }
         .environment(privacy)
+        .background(PrivacyShieldInstaller(visible: privacy.enabled && scenePhase != .active))
         .onChange(of: scenePhase) { _, phase in
             if phase == .background { privacy.background() }
         }
@@ -140,5 +141,51 @@ struct PrivacySettings: View {
                 Text(error).typography(.caption)
             }
         } header: { Eyebrow("Privacy") }
+    }
+}
+
+
+/// App-owned scene shield above our sheets and toast window while inactive.
+/// It does not become key or participate in authentication. Actual system
+/// snapshot behavior must still be verified on physical devices.
+private struct PrivacyShieldInstaller: UIViewRepresentable {
+    let visible: Bool
+    func makeUIView(context: Context) -> ShieldAnchor { ShieldAnchor() }
+    func updateUIView(_ uiView: ShieldAnchor, context: Context) {
+        uiView.visible = visible
+        uiView.sync()
+    }
+    static func dismantleUIView(_ uiView: ShieldAnchor, coordinator: ()) {
+        uiView.removeShield()
+    }
+
+    final class ShieldAnchor: UIView {
+        var visible = false
+        private var shield: UIWindow?
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            sync()
+        }
+        func removeShield() {
+            shield?.isHidden = true
+            shield = nil
+        }
+        func sync() {
+            guard visible, let scene = window?.windowScene else {
+                removeShield()
+                return
+            }
+            if shield?.windowScene !== scene {
+                removeShield()
+                let cover = UIWindow(windowScene: scene)
+                cover.windowLevel = .alert + 2
+                let controller = UIViewController()
+                controller.view.backgroundColor = UIColor(Palette.ground)
+                controller.view.accessibilityElementsHidden = true
+                cover.rootViewController = controller
+                shield = cover
+            }
+            shield?.isHidden = false
+        }
     }
 }

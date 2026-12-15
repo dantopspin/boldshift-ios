@@ -68,7 +68,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
-    /// The start flow (ready, slide to start, off you go) and the finish flow (rating, memory,
+    /// The start flow (slide to start, off you go) and the finish flow (rating, memory,
     /// success), audited page by page.
     func testStepFlows() throws {
         let app = launch("ready")
@@ -150,4 +150,30 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["See plans"])
         try audit(app)
     }
+    func testStepSheetUsesSameFinishFlow() throws {
+        let app = launch("ready")
+        let start = app.buttons["Start"]
+        wait(for: start)
+        start.tap()
+        let startStep = app.buttons["Start step"]
+        wait(for: startStep)
+        startStep.tap()
+        let slider = app.buttons["Slide to start"]
+        wait(for: slider)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        let back = app.buttons["Back to my climb"]
+        wait(for: back)
+        back.tap()
+        let change = app.buttons["Change or stop"]
+        wait(for: change)
+        change.tap()
+        wait(for: app.buttons["Stop and choose again"])
+        let finish = app.buttons.matching(identifier: "I did it").firstMatch
+        wait(for: finish)
+        finish.tap()
+        wait(for: app.buttons["Skip"])
+        XCTAssertFalse(app.buttons["Celebrate"].exists)
+    }
+
 }

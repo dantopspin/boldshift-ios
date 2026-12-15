@@ -290,7 +290,7 @@ struct FinishStepFlow: View {
                         .typography(.button).foregroundStyle(Palette.inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 default:
-                    Button("Back to my climb") { onFinished(); dismiss() }.buttonStyle(PrimaryFillStyle(path: path))
+                    Button("Back to my climb") { onFinished() }.buttonStyle(PrimaryFillStyle(path: path))
                 }
             }
             if !reduceMotion && confettiPieces > 0 {
@@ -311,26 +311,22 @@ struct FinishStepFlow: View {
             return true
         }
         .haptic(.impact(flexibility: .soft, intensity: 0.7), trigger: burst) { _, new in new > 0 && celebration == .steady }
-        .onChange(of: pickedItem) { _, item in
-            guard let item else { return }
+        .task(id: pickedItem) {
+            guard let item = pickedItem else { return }
             loadingPhoto = true
             photoFailed = false
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    photo = image
-                } else {
-                    photoFailed = true
-                }
-                // Picking the same photo again must fire onChange again.
-                pickedItem = nil
-                loadingPhoto = false
-            }
+            let data = try? await item.loadTransferable(type: Data.self)
+            guard !Task.isCancelled, pickedItem == item else { return }
+            if let data, let image = UIImage(data: data) { photo = image }
+            else { photoFailed = true }
+            loadingPhoto = false
+            pickedItem = nil
         }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraPicker { image in photo = image }
                 .ignoresSafeArea()
         }
-        .interactiveDismissDisabled(saving)
+        .interactiveDismissDisabled(saving || page == 2)
         .onAppear { if startCount == nil { startCount = completedBefore } }
     }
 

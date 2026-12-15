@@ -25,6 +25,7 @@ enum Metrics {
     static let brandGlyph: CGFloat = 32
     static let practicePip: CGFloat = 64
     static let trailAspect: CGFloat = 1.22
+    static let compactJourneyHeight: CGFloat = 530
     static let posterWidth: CGFloat = 360
     static let posterHeight: CGFloat = 640
     static let posterGlyph: CGFloat = 116
