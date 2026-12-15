@@ -40,17 +40,17 @@ Compact: Pip's flame glyph left, a short label or timer right. Minimal: the flam
 
 Findings only; nothing here is fixed yet. P0 first.
 
-**P0 · Error and recovery states.** "Unable to open progress" (shown when `progress.json` can't be read) is plain system text on white: no Pip, no brand type, no card. It's the most worrying moment in the app and looks like a crash. Restyle it with the brand: Pip resting, "Your progress is safe" first, then Try again (primary), Choose backup (secondary), Erase as a quiet destructive link behind the hold-to-confirm tray. Same pass for the paywall's "Plans are currently unavailable" state.
+**P0 · Error and recovery states.** Recovery screen fixed 2026-12-15: Pip, "Your progress is safe", Try again, a backup card, erase as a quiet link behind the hold. Still to do: the paywall's "Plans are currently unavailable" state.
 
-**P0 · Visual hierarchy and cognitive load on Climb.** On welcome back the trail showed four overlays at once: the camp chip, the Next chip, Pip's bubble and the sparks chip, plus the card. Rule to add: at most two overlays on the trail; Pip's bubble wins, then Next; the camp chip only when the next stop is a camp.
+**P0 · Visual hierarchy on Climb.** Fixed 2026-12-15: the camp chip shows only when the camp is one or two stops away, and replaces the Next chip when both name the same stop. At accessibility text sizes the trail's chips and bubble are hidden (the header and card need the room); the sparks tally stays.
 
-**P0 · Presentation consistency.** Tapping "Start gently" opened a coach mark ("A gentler version, any day") over the step the user had just chosen. Tips should never appear right after an action; show them on the next quiet visit. Check that the summit and first spark (full-screen covers), the paywall and the step sheet each enter the same way.
+**P0 · Presentation consistency.** Fixed 2026-12-15 (checked in code, not on screen): tips only show for the state Climb was opened in; starting, finishing or changing a step holds them until the next visit. Still to check: summit, first spark, paywall and step sheet enter the same way.
 
 **P0 · Safe areas and keyboard.** At the largest text size the Climb title sits close to the status bar. The note editor with the keyboard and the dictation button up hasn't been checked on a small phone (iPhone SE size).
 
-**P1 · Accessibility and Dynamic Type.** Climb, Camp 1 reached and welcome back are fixed at the largest size. Practice, Growth, You, the step sheet, rehearsal and the paywall still need the same check. VoiceOver order on the trail overlays hasn't been checked.
+**P1 · Accessibility and Dynamic Type.** Checked at the largest size on 2026-12-15 and fixed: Climb, Practice (one-column grid, suggested card capped as a card), Growth (stacked stats, calendar header and grid), You (Pro card, path rows); wrapped row labels stay left-aligned. Still to check: the step sheet, rehearsal, paywall, journal and VoiceOver order on the trail.
 
-**P0 · Settings gap (found 2026-12-14).** After onboarding there is no way to change the path or the daily time: You has no setting for either, and only the summit screen offers another path. Onboarding promises "You can switch any time". Add Path and Daily time rows to You (the core `select(_:)` already exists). Then add one line on the reveal saying both can be changed in You.
+**P0 · Settings gap.** Fixed 2026-12-15. Correction: You always had a Paths section for switching paths; only Daily time was missing. It is now in You › Preferences, and it lasts: 2 minutes keeps suggesting the gentle version of every step (core `recommendation`, test `dailyTimeIsALastingDefault`). The reveal says both can be changed in You.
 
 **P1 · Localization and text overflow.** All copy goes through localized strings, but long eyebrows ("CAMP 1 REACHED · 7 STEPS OF COURAGE") already wrap in English; German and French will be about 30% longer. Check chips (Next, camp, sparks) with a pseudo-language.
 

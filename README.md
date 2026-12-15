@@ -90,8 +90,6 @@ To test a state on the simulator, edit `progress.json` in the app container. A c
 Release gates still open:
 
 - curriculum review
-- path and daily time settings in You
-- branded recovery screen
 - a widget / Live Activity target
 - StoreKit sandbox testing
 - device checks: dictation, Face ID, notifications
