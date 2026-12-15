@@ -70,7 +70,7 @@ The full rules are in `DESIGN.md`. Icons are covered in `ICONS.md`.
 
 Open `BoldShift.xcodeproj` and run the shared **BoldShift** scheme on an iPhone simulator (iOS 18+). Read `AGENTS.md` / `CLAUDE.md` before coding.
 
-Before every commit:
+Before every commit, run `Scripts/check.sh` (add `--audit` for the accessibility audit). It runs:
 
 ```sh
 swift test

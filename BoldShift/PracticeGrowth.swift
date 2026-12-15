@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PracticeView: View {
     let model: AppModel
@@ -144,6 +145,15 @@ private extension PracticeSituation {
         case .boundary: "hand.raised"
         case .interview: "person.crop.rectangle"
         }
+    }
+}
+
+/// The journal as a named text file when saved to Files, plain text when sent to Notes or Mail.
+private struct JournalExport: Transferable {
+    let text: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { Data($0.text.utf8) }
+            .suggestedFileName("BoldShift journal.txt")
     }
 }
 
@@ -526,7 +536,9 @@ struct JournalView: View {
             let first = entries[0]
             let camp = (step(first) - 1) / 7 + 1
             let name = model.curriculum?.campName(path: first.path, number: camp) ?? ""
-            let title = (manyPaths ? first.path.title + " · " : "") + String(localized: "Camp \(camp) · \(name)")
+            // Eight camps; steps 57–60 are the last stretch, not a ninth camp.
+            let stretch = camp > 8 ? String(localized: "To the summit") : String(localized: "Camp \(camp) · \(name)")
+            let title = (manyPaths ? first.path.title + " · " : "") + stretch
             return Group(id: key, title: title, entries: entries.sorted { $0.completion.dayOrdinal > $1.completion.dayOrdinal })
         }
         .sorted { ($0.entries.first?.completion.dayOrdinal ?? 0) > ($1.entries.first?.completion.dayOrdinal ?? 0) }
@@ -590,7 +602,52 @@ struct JournalView: View {
         }
         .navigationTitle("Journal")
         .brandPage()
+        .toolbar {
+            if !exportText.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // Readable text, not the JSON backup: for keeping or sharing your notes.
+                    // It goes through the share sheet, so nothing leaves unless you send it.
+                    ShareLink(item: JournalExport(text: exportText), preview: SharePreview(String(localized: "My BoldShift journal"))) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel("Export journal as text")
+                }
+            }
+        }
         .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
+    }
+
+    /// Every finished step with its version, rating, mood and note, as Markdown-style text.
+    private var exportText: String {
+        guard let profile, let curriculum = model.curriculum else { return "" }
+        var lines: [String] = []
+        for path in Path.allCases {
+            let completions = profile.progress(for: path).completions
+            guard !completions.isEmpty else { continue }
+            let ordered = curriculum.ordered(path)
+            lines += ["## \(path.title)", ""]
+            for completion in completions {
+                let index = ordered.firstIndex { $0.id == completion.challengeID }
+                let title = index.map { ordered[$0].title } ?? ""
+                var facts = [model.date(for: profile, day: completion.dayOrdinal)?.formatted(date: .long, time: .omitted) ?? "",
+                             String(localized: "\(completion.variant.title) version")]
+                switch completion.rating {
+                case .easy: facts.append(String(localized: "Too easy"))
+                case .right: facts.append(String(localized: "Just right"))
+                case .hard: facts.append(String(localized: "Too hard"))
+                case nil: break
+                }
+                if let mood = completion.mood { facts.append(mood.title) }
+                lines.append("### " + String(localized: "Step \((index ?? 0) + 1) · \(title)"))
+                lines.append(facts.filter { !$0.isEmpty }.joined(separator: " · "))
+                if let note = completion.reflection { lines += ["", note] }
+                lines.append("")
+            }
+        }
+        guard !lines.isEmpty else { return "" }
+        return (["# " + String(localized: "My BoldShift journal"),
+                 String(localized: "Private notes, exported \(Date.now.formatted(date: .long, time: .omitted))."), ""] + lines)
+            .joined(separator: "\n")
     }
 
     private func label(_ filter: Filter) -> LocalizedStringKey {

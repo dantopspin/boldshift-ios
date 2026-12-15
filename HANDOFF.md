@@ -57,3 +57,9 @@ Findings only; nothing here is fixed yet. P0 first.
 **P1 · Redundant UI.** Fixed: the summit card now reads "All 8 camps · Step 60" under the "Summit reached" header.
 
 **Fine as is:** choice load (welcome back offers one recommended action plus "See versions"), motion (every new transition has a Reduce Motion branch), component consistency (one button and card system).
+
+## For ChatGPT (core)
+
+- **Restore has no undo.** `ProgressStore.restoreBackup` replaces the current file outright. Keep the current profile as a retained copy (like the damaged-file recovery copies) before replacing, so a wrong restore can be undone from You › Recovery copies.
+- **Daily time** now lasts (`recommendation`: `.gentle` preference suggests gentle every step), with the test `dailyTimeIsALastingDefault`.
+- **The network lint rule** now also scans `Sources/`.

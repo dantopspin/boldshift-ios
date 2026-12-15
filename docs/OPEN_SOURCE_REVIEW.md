@@ -287,3 +287,33 @@ Found while testing: a toast wider than the gap between the clock and the status
 | DuoGetStarted idle cues | Pip already has a time-driven idle loop with seven moods; blinking would add motion to a calm screen. |
 
 Left out, as the list itself says: streaks, hearts, leagues, guilt notifications.
+
+# Ninth list (2026-12-15): whole-app references
+
+Checked first: `ProgressStore.restoreBackup` writes the backup straight over the current file. There's a confirmation ("Export a copy first"), but no undo. Recorded in `HANDOFF.md` for ChatGPT (core).
+
+## Built
+
+| What | Idea from | Result |
+| --- | --- | --- |
+| Journal export as readable text | getyak/daypage (Markdown notes) | Journal › share button: every finished step with date, version, rating, mood and note, as Markdown-style text. Saved to Files it's named "BoldShift journal.txt"; sent to Notes or Mail it's plain text. It only leaves the phone through the share sheet. Checked on the simulator by saving it and reading the file. |
+| One command for every check | daypage's `make doctor` | `Scripts/check.sh`: lint, lint tests, contrast, core tests and the app build; `--audit` adds the accessibility audit. `BOLDSHIFT_DESTINATION=id=<UDID>` when simulator names repeat. |
+
+Found while testing: the journal grouped steps 57–60 under "Camp 9 · Your next step", but there are 8 camps. They're now "To the summit".
+
+## For later
+
+| Project | Note |
+| --- | --- |
+| pocket-garden SafeSpace, MeditationMindfulnessApp breathing | A short "steady yourself" beat before a step keeps coming up. It's content with a safety angle (skills practice, not therapy), so it needs a content decision and a mockup, not code from these. |
+| DueIn, habitizer, the HIG Live Activities checklist | For the widget / Live Activity work: shared model files, an App Group JSON snapshot (read-only for the widget, per `BUILD_PLAN.md`), Pip without a container box in the island, and concentric margins. |
+| reeve's alternate app icons | A calm reward (a golden Pip icon at the summit) fits the brand, but it needs icon art first. |
+| Mindwtr undo on restore | Matches the restore gap above (core). |
+| SwiftUINavigation | Deep links arrive with widgets and intents. Today there's one `TabView` plus one sheet enum per screen. |
+
+## Skipped
+
+| Project | Why |
+| --- | --- |
+| Practice search (MeditationMindfulnessApp) | Practice has 7 situations, so search isn't needed. |
+| Widget video | Apple's documentation covers it; read it when the widget target starts. |
