@@ -1,104 +1,141 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct PracticeView: View {
     let model: AppModel
     let preferred: PracticeSituation?
+    /// Opens Climb from the rehearsal done screen.
+    var onClimb: () -> Void = {}
+    /// Today's step, if it is ready, for the hand-off after a rehearsal.
+    private var today: (number: Int, title: String)? {
+        guard case .ready(let profile) = model.launch, let day = model.day(for: profile),
+              profile.progress(for: profile.selectedPath).availability(today: day, entitled: model.purchases.hasPro) == .ready,
+              let challenge = model.next(for: profile) else { return nil }
+        return (challenge.day, challenge.title)
+    }
     private var selectedPath: Path {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
         return .social
     }
+    /// The situation chosen in onboarding, or the one that fits the current path.
+    private var suggestion: PracticeSituation {
+        if let preferred { return preferred }
+        switch selectedPath {
+        case .social: return .conversation
+        case .speaking: return .presentation
+        case .assertiveness: return .boundary
+        }
+    }
     private var others: [PracticeSituation] {
-        PracticeSituation.allCases.filter { $0 != preferred }
+        PracticeSituation.allCases.filter { $0 != suggestion }
+    }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// Two columns, or one at accessibility sizes so titles never break mid-word.
+    private var columns: [GridItem] {
+        Array(repeating: GridItem(.flexible(), spacing: 10), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
-                    Text("Practice in private before trying it in real life.")
-                        .typography(.body)
-                        .foregroundStyle(Palette.inkSecondary)
-                    if let preferred {
-                        suggested(preferred)
-                    }
+                VStack(alignment: .leading, spacing: 18) {
+                    ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
+                    suggested(suggestion)
                     VStack(alignment: .leading, spacing: Metrics.small) {
-                        Text(preferred == nil ? "Choose a situation" : "Other situations")
-                            .typography(.title)
-                            .accessibilityAddTraits(.isHeader)
-                        ForEach(others, id: \.self) { situation in
-                            situationLink(situation)
-                        }
-                    }
-                    NavigationLink {
-                        PersonalPracticeView(model: model)
-                    } label: {
-                        HStack(spacing: Metrics.medium) {
-                            BrandGlyph(kind: .practice)
-                            VStack(alignment: .leading, spacing: Metrics.small) {
-                                Text("Personal exercises").typography(.cardTitle)
-                                Text("Create your own small, safe practice.")
-                                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        Eyebrow("Situations").padding(.leading, Metrics.tight)
+                        LazyVGrid(columns: columns, spacing: 10) {
+                            ForEach(others, id: \.self) { situation in
+                                tile(situation.title, detail: String(localized: "3 short parts"), icon: situation.icon) {
+                                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                                }
                             }
-                            Spacer()
-                            Image(systemName: "chevron.right").accessibilityHidden(true)
+                            tile(String(localized: "Your own situation"), detail: String(localized: "Write it yourself"), icon: .write) {
+                                PersonalPracticeView(model: model)
+                            }
                         }
-                        .padding(Metrics.cardPadding)
-                        .frame(minHeight: Metrics.minTapTarget)
-                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     }
-                    .buttonStyle(PressableButtonStyle())
                 }
-                .padding(Metrics.pageInset)
+                .padding(.horizontal, Metrics.pageInset)
+                .padding(.bottom, Metrics.large)
             }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
-            .navigationTitle("Practice")
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 
+    /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
     private func suggested(_ situation: PracticeSituation) -> some View {
-        NavigationLink {
-            RehearsalView(situation: situation, path: selectedPath)
-        } label: {
-            VStack(alignment: .leading, spacing: Metrics.medium) {
-                HStack {
-                    BrandGlyph(kind: .spark, size: Metrics.practicePip)
-                    Spacer()
-                    Text("Suggested for you").typography(.caption)
-                }
-                Text(situation.title).typography(.title)
-                Text("A short, scripted rehearsal with Pip. No recording.")
-                    .typography(.body)
-                Label("Start rehearsal", systemImage: "arrow.right")
-                    .typography(.button)
-            }
-            .padding(Metrics.cardPadding)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-        }
-        .buttonStyle(PressableButtonStyle())
+        suggestedCard(situation)
+            // Caps as one card, like Climb's: "conversation" fits and the title stays above the body.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
-    private func situationLink(_ situation: PracticeSituation) -> some View {
-        NavigationLink {
-            RehearsalView(situation: situation, path: selectedPath)
-        } label: {
-            HStack {
-                Image(systemName: situation.symbol).accessibilityHidden(true)
-                    .frame(minWidth: Metrics.brandGlyph)
-                Text(situation.title).typography(.body)
-                Spacer()
-                Image(systemName: "chevron.right").accessibilityHidden(true)
+    private func suggestedCard(_ situation: PracticeSituation) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            let heading = VStack(alignment: .leading, spacing: 2) {
+                Text("Suggested for you")
+                    .typography(.caption).textCase(.uppercase).tracking(0.5)
+                    .foregroundStyle(Palette.goldText)
+                Text(situation.title).typography(.title).fixedSize(horizontal: false, vertical: true)
             }
-            .padding(Metrics.medium)
-            .frame(minHeight: Metrics.minTapTarget)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+
+            // Pip beside the title, or above it at accessibility sizes.
+            if dynamicTypeSize.isAccessibilitySize {
+                PipView(size: 60, glow: false)
+                heading
+            } else {
+                HStack(spacing: Metrics.medium) {
+                    PipView(size: 60, glow: false)
+                    heading
+                }
+            }
+            Text("Pip plays the other person. Choose your replies; nothing is recorded or saved.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            NavigationLink("Start rehearsal") {
+                RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+            }
+            .buttonStyle(PrimaryFillStyle(path: selectedPath))
+        }
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private func tile<Destination: View>(_ title: String, detail: String, icon: BrandIcon.Kind,
+                                         @ViewBuilder destination: () -> Destination) -> some View {
+        NavigationLink(destination: destination) {
+            VStack(alignment: .leading, spacing: 10) {
+                IconTile(kind: icon, path: selectedPath)
+                Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(title).typography(.label).multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+            .foregroundStyle(Palette.ink)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            .shadow(color: Palette.ink.opacity(0.05), radius: 12, y: 8)
         }
         .buttonStyle(PressableButtonStyle())
     }
 }
 
 private extension PracticeSituation {
+    var icon: BrandIcon.Kind {
+        switch self {
+        case .conversation: .practice
+        case .group: .group
+        case .call: .phone
+        case .presentation: .present
+        case .boundary: .boundary
+        case .interview: .interview
+        }
+    }
     var symbol: String {
         switch self {
         case .conversation: "bubble.left.and.bubble.right"
@@ -111,117 +148,16 @@ private extension PracticeSituation {
     }
 }
 
-private struct RehearsalView: View {
-    let situation: PracticeSituation
-    let path: Path
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var step: Step = .prepare
-    private enum Step: Int { case prepare, respond, reflect }
-
-    var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
-                    ProgressView(value: Double(step.rawValue + 1), total: 3)
-                        .accessibilityLabel("Rehearsal progress")
-                        .accessibilityValue("Part \(step.rawValue + 1) of 3")
-                        .id("rehearsal-top")
-                    BrandGlyph(kind: .spark, size: Metrics.practicePip)
-                    exercise
-                        .id(step)
-                        .transition(.opacity)
-                    Text("Scripted practice. Nothing is recorded, analyzed or saved.")
-                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
-                .padding(Metrics.pageInset)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            .onChange(of: step) { _, _ in proxy.scrollTo("rehearsal-top", anchor: .top) }
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: Metrics.small) {
-                PrimaryButton(title: step == .prepare ? String(localized: "Try a response") : step == .respond ? String(localized: "Review my response") : String(localized: "Done practicing"),
-                              path: path) {
-                    switch step {
-                    case .prepare: move(.respond)
-                    case .respond: move(.reflect)
-                    case .reflect: dismiss()
-                    }
-                }
-                Button(step == .reflect ? "Practice again" : "End practice") {
-                    if step == .reflect { move(.prepare) } else { dismiss() }
-                }
-                .frame(minHeight: Metrics.minTapTarget)
-            }
-            .padding(Metrics.pageInset)
-            .background(.regularMaterial)
-        }
-        .navigationTitle(situation.title)
-        .navigationBarTitleDisplayMode(.inline)
-        .foregroundStyle(Palette.ink)
-        .background(Palette.ground.ignoresSafeArea())
-    }
-
-    private func move(_ next: Step) {
-        withAnimation(reduceMotion ? nil : Motion.smooth) { step = next }
-    }
-
-    @ViewBuilder private var exercise: some View {
-        switch step {
-        case .prepare:
-            Text("Prepare").typography(.display).accessibilityAddTraits(.isHeader)
-            promptCard("Try opening with", message: opening)
-            Text("Practice privately in your own words. You do not have to act until it is safe and appropriate.")
-                .typography(.body)
-        case .respond:
-            Text("Your turn").typography(.display).accessibilityAddTraits(.isHeader)
-            promptCard("Pip · scripted response", message: prompt)
-            Text("Respond out loud, silently or in your usual communication method. Take as much time as you need.")
-                .typography(.body)
-        case .reflect:
-            Text("What did you notice?").typography(.display).accessibilityAddTraits(.isHeader)
-            Text("Did you express your main point clearly? It is fine to pause, ask for time or stop.")
-                .typography(.body)
-            Text("You can try again, or return to your day. There is no score.")
-                .typography(.body)
-        }
-    }
-
-    private func promptCard(_ label: String, message: String) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
-            Text(message).typography(.title)
-        }
-        .padding(Metrics.cardPadding)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-    }
-
-    private var prompt: String {
-        switch situation {
-        case .conversation: "Pretty good, thanks. What about you?"
-        case .group: "What do you think we should do?"
-        case .call: "Hello, how can I help?"
-        case .presentation: "What is the one thing you want us to remember?"
-        case .boundary: "Could you do it another day instead?"
-        case .interview: "Can you give me an example?"
-        }
-    }
-
-    private var opening: String {
-        switch situation {
-        case .conversation: "Hi, how has your day been?"
-        case .group: "I'd like to add one thought."
-        case .call: "Hello, I'm calling to ask about…"
-        case .presentation: "Today I'd like to share one idea."
-        case .boundary: "Thanks for asking. That doesn't work for me."
-        case .interview: "One experience I'd like to tell you about is…"
-        }
+/// The journal as a named text file when saved to Files, plain text when sent to Notes or Mail.
+private struct JournalExport: Transferable {
+    let text: String
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .utf8PlainText) { Data($0.text.utf8) }
+            .suggestedFileName("BoldShift journal.txt")
     }
 }
 
-private struct ReflectionTarget: Identifiable {
+struct ReflectionTarget: Identifiable {
     let path: Path
     let completion: Completion
     var id: Int { completion.challengeID }
@@ -238,212 +174,567 @@ private extension ReflectionMood {
     }
 }
 
+/// Growth as in mockup 5: one stats card with the camp bar, this month with a spark
+/// for each practised day, and the latest journal entry.
 struct GrowthView: View {
     let model: AppModel
     let profile: Profile
+    @State private var reflection: ReflectionTarget?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var path: Path { profile.selectedPath }
+    private var progress: PathProgress { profile.progress(for: path) }
+
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.large) {
-                    MilestoneSummary(profile: profile)
-                        .padding(Metrics.cardPadding)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                    VStack(alignment: .leading, spacing: Metrics.medium) {
-                        Text("Practice calendar").typography(.title).accessibilityAddTraits(.isHeader)
-                        PracticeCalendar(model: model, profile: profile)
+                VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                    ScreenTitle("Growth", subtitle: path.title)
+                    statsCard
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        MonthCalendar(model: model, profile: profile, now: context.date)
                     }
-                    .padding(Metrics.cardPadding)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                    NavigationLink {
-                        JournalView(model: model)
-                    } label: {
-                        destination("Journal", detail: "Reflections and completed steps across all paths.",
-                                    symbol: "book.closed")
-                    }
-                    .buttonStyle(PressableButtonStyle())
-                    NavigationLink {
-                        SkillCheckInView(model: model)
-                    } label: {
-                        destination("Skill check-in", detail: "Notice how practice feels. No score.",
-                                    symbol: "waveform.path")
-                    }
-                    .buttonStyle(PressableButtonStyle())
+                    braveMoments
+                    journal
                 }
-                .padding(Metrics.pageInset)
+                .padding(.horizontal, Metrics.pageInset)
+                .padding(.bottom, Metrics.large)
             }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
-            .navigationTitle("Growth")
+            .toolbar(.hidden, for: .navigationBar)
+            .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
         }
     }
 
-    private func destination(_ title: String, detail: String, symbol: String) -> some View {
-        HStack(spacing: Metrics.medium) {
-            Image(systemName: symbol).accessibilityHidden(true)
-                .frame(minWidth: Metrics.brandGlyph)
+    /// "Where you were brave": the photos kept when finishing steps, as a row of prints.
+    @ViewBuilder private var braveMoments: some View {
+        let steps = model.photoSteps(path: path, in: progress.completions)
+        if !steps.isEmpty {
             VStack(alignment: .leading, spacing: Metrics.small) {
-                Text(title).typography(.cardTitle)
-                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                Eyebrow("Where you were brave").padding(.leading, Metrics.tight)
+                ScrollView(.horizontal) {
+                    LazyHStack(spacing: Metrics.medium) {
+                        ForEach(Array(steps.enumerated()), id: \.element.challengeID) { index, completion in
+                            if let photo = model.photo(path: path, id: completion.challengeID) {
+                                Button { reflection = ReflectionTarget(path: path, completion: completion) } label: {
+                                    PolaroidPhoto(image: photo, caption: caption(for: completion),
+                                                  tilt: index.isMultiple(of: 2) ? -2 : 1.5)
+                                        .frame(width: 168)
+                                }
+                                .buttonStyle(PressableButtonStyle())
+                            }
+                        }
+                    }
+                    .padding(.horizontal, Metrics.tight).padding(.vertical, Metrics.small + 4)
+                }
+                .scrollIndicators(.hidden)
+                .scrollClipDisabled()
             }
-            Spacer()
-            Image(systemName: "chevron.right").accessibilityHidden(true)
         }
-        .padding(Metrics.cardPadding)
-        .frame(minHeight: Metrics.minTapTarget)
+    }
+
+    private func caption(for completion: Completion) -> String {
+        let step = (model.curriculum?.ordered(path).firstIndex { $0.id == completion.challengeID } ?? 0) + 1
+        return String(localized: "Step \(step)")
+    }
+
+    private var campsReached: Int { progress.camps.filter { $0.reached && !$0.isSummit }.count }
+    private var daysPractised: Int { Set(progress.completions.map(\.dayOrdinal)).count }
+
+    private var statsCard: some View {
+        let next = min(campsReached + 1, 8)
+        let away = next * 7 - progress.completedCount
+        let name = model.curriculum?.campName(path: path, number: next) ?? ""
+        return VStack(alignment: .leading, spacing: 14) {
+            // Three across, or stacked at accessibility sizes so labels never break mid-word.
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.small))
+            layout {
+                stat("\(progress.completedCount)", of: "/ 60", label: "steps done")
+                stat("\(campsReached)", of: "/ 8", label: "camps reached")
+                stat("\(daysPractised)", of: nil, label: "days practised")
+            }
+            CampBar(done: progress.completedCount, path: path)
+            Text(progress.reachedSummit ? String(localized: "Summit reached. Look how far you've come.")
+                 : campsReached >= 8 ? String(localized: "\(60 - progress.completedCount) steps to the summit")
+                 : String(localized: "\(away) steps to Camp \(next) · \(name)"))
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            if let note = Self.observation(progress.completions) {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.small) {
+                    SparkleShape().fill(Palette.gold).frame(width: 11, height: 11).accessibilityHidden(true)
+                    Text(note).typography(.caption).foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 2)
+            }
+        }
+        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One quiet, factual line about how the climb has felt, or nothing. It speaks only when
+    /// there is enough to go on (idea from Plyne: say nothing on a weak signal), never grades,
+    /// and never mentions days missed.
+    static func observation(_ completions: [Completion]) -> String? {
+        let recent = Array(completions.suffix(10))
+        let rated = recent.compactMap(\.rating)
+        let gentle = completions.filter { $0.variant == .gentle }.count
+        if rated.count >= 5, !rated.contains(.hard) {
+            return String(localized: "None of your last \(rated.count) rated steps felt too hard.")
+        }
+        if rated.count >= 5, rated.filter({ $0 == .hard }).count * 2 >= rated.count {
+            return String(localized: "Several recent steps felt hard. The gentle version is always there, and it still counts.")
+        }
+        if gentle >= 3 {
+            return String(localized: "You've chosen the gentle version \(gentle) times. Every one of them counts.")
+        }
+        return nil
+    }
+
+    private func stat(_ value: String, of total: String?, label: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: 3) {
+                Text(value).typography(.title)
+                if let total { Text(total).typography(.label).foregroundStyle(Palette.inkSecondary) }
+            }
+            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var latest: ReflectionTarget? {
+        let all = Path.allCases.flatMap { item in profile.progress(for: item).completions.map { ReflectionTarget(path: item, completion: $0) } }
+        return all.max { $0.completion.dayOrdinal < $1.completion.dayOrdinal }
+    }
+
+    private var journal: some View {
+        VStack(alignment: .leading, spacing: Metrics.small) {
+            Eyebrow("Journal").padding(.leading, Metrics.tight)
+            if let latest {
+                Button { reflection = latest } label: { JournalCard(model: model, profile: profile, target: latest) }
+                    .buttonStyle(PressableButtonStyle())
+            }
+            VStack(spacing: 0) {
+                NavigationLink { JournalView(model: model) } label: { row(.write, "All entries") }
+                Divider().padding(.leading, 60)
+                NavigationLink { SkillCheckInView(model: model) } label: { row(.haptic, "Skill check-in") }
+                if progress.completedCount > 0 {
+                    Divider().padding(.leading, 60)
+                    NavigationLink { CampPosterView(completedCount: progress.completedCount) } label: { row(.backup, "Progress poster") }
+                }
+            }
+            .padding(.horizontal, 14)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        }
+    }
+
+    private func row(_ kind: BrandIcon.Kind, _ title: LocalizedStringKey) -> some View {
+        HStack {
+            RowLabel(kind: kind, path: path, title: title)
+            Spacer()
+            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                .accessibilityHidden(true)
+        }
+        .frame(minHeight: Metrics.rowHeight)
+        .contentShape(Rectangle())
+        .foregroundStyle(Palette.ink)
     }
 }
 
-private struct JournalView: View {
+/// The bar under the stats: filled to the steps done, with a tick at each camp.
+struct CampBar: View {
+    let done: Int
+    let path: Path
+    var body: some View {
+        GeometryReader { geometry in
+            ZStack(alignment: .leading) {
+                Capsule().fill(Palette.track)
+                ForEach(1..<8, id: \.self) { camp in
+                    Capsule().fill(Palette.hairline).frame(width: 2, height: 14)
+                        .offset(x: geometry.size.width * CGFloat(camp) / 8 - 1)
+                }
+                Capsule().fill(Palette.fill(for: path))
+                    .frame(width: max(8, geometry.size.width * CGFloat(done) / 60))
+            }
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+    }
+}
+
+/// A month, weeks in the user's order; a practised day gets a gold spark, today a ring.
+/// Earlier months stay reachable back to the first step, so the sparks never disappear on the 1st.
+private struct MonthCalendar: View {
+    let model: AppModel
+    let profile: Profile
+    let now: Date
+    /// 0 is this month, −1 the one before.
+    @State private var offset = 0
+    private var calendar: Calendar {
+        var value = Calendar.current
+        value.timeZone = TimeZone(identifier: profile.timezoneID) ?? .current
+        return value
+    }
+    private var practised: Set<Int> { Set(profile.progress(for: profile.selectedPath).completions.map(\.dayOrdinal)) }
+
+    /// How many months back the first step was (0 when it was this month).
+    private var earliest: Int {
+        guard let first = profile.progress(for: profile.selectedPath).completions.first,
+              let firstDate = model.date(for: profile, day: first.dayOrdinal) else { return 0 }
+        let months = calendar.dateComponents([.month], from: calendar.dateInterval(of: .month, for: firstDate)!.start,
+                                             to: calendar.dateInterval(of: .month, for: now)!.start).month ?? 0
+        return -max(0, months)
+    }
+
+    var body: some View {
+        let shown = calendar.date(byAdding: .month, value: offset, to: now) ?? now
+        let month = calendar.dateInterval(of: .month, for: shown)!
+        let days = calendar.range(of: .day, in: .month, for: shown)!.count
+        let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let ordered = Array(symbols[(calendar.firstWeekday - 1)...] + symbols[..<(calendar.firstWeekday - 1)])
+        // In an earlier month every day is past, and none is today.
+        let today = offset == 0 ? calendar.component(.day, from: now) : days + 1
+        let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
+        let title = shown.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
+        let sparks = (1...days).filter { day in
+            let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
+            return model.day(for: profile, date: date.addingTimeInterval(12 * 3600)).map { practised.contains($0) } ?? false
+        }.count
+        let caption = offset == 0 ? String(localized: "Each practised day gets a spark")
+            : sparks == 1 ? String(localized: "1 practised day") : String(localized: "\(sparks) practised days")
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .center, spacing: Metrics.small) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).typography(.cardTitle)
+                    Text(caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                Spacer(minLength: 0)
+                if earliest < 0 {
+                    monthButton("chevron.left", label: "Previous month", enabled: offset > earliest) { offset -= 1 }
+                    monthButton("chevron.right", label: "Next month", enabled: offset < 0) { offset += 1 }
+                }
+            }
+            LazyVGrid(columns: columns, spacing: 2) {
+                // Seven narrow columns: day numbers stop growing at the largest standard size.
+                // Each cell needs its own identity: header, blanks and days share one grid.
+                ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
+                    Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
+                }
+                ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in Color.clear.frame(height: 40) }
+                ForEach(1...days, id: \.self) { day in
+                    let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
+                    let ordinal = model.day(for: profile, date: date.addingTimeInterval(12 * 3600))
+                    cell(day: day, today: day == today, future: day > today,
+                         done: ordinal.map { practised.contains($0) } ?? false, date: date)
+                }
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+        }
+        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private func monthButton(_ symbol: String, label: LocalizedStringKey, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.footnote.weight(.heavy))
+                .foregroundStyle(enabled ? Palette.action(for: profile.selectedPath) : Palette.disabledMark)
+                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                .background(Palette.tint(for: profile.selectedPath).opacity(enabled ? 1 : 0.5), in: Circle().inset(by: 4))
+        }
+        .disabled(!enabled)
+        .accessibilityLabel(label)
+    }
+
+    private func cell(day: Int, today: Bool, future: Bool, done: Bool, date: Date) -> some View {
+        VStack(spacing: 1) {
+            Text("\(day)").typography(.caption)
+                .fontWeight(today || done ? .heavy : .semibold)
+                .foregroundStyle(today ? Palette.action(for: profile.selectedPath) : future ? Palette.disabledMark : Palette.inkSecondary)
+            if done {
+                SparkleShape().fill(Palette.gold).frame(width: 9, height: 9)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 40)
+        // The whole cell is the element, not just its number.
+        .contentShape(Rectangle())
+        .background {
+            if today || done {
+                RoundedRectangle(cornerRadius: Metrics.optionRadius)
+                    .fill(Palette.tint(for: profile.selectedPath))
+                    .overlay {
+                        if today {
+                            RoundedRectangle(cornerRadius: Metrics.optionRadius)
+                                .strokeBorder(Palette.fill(for: profile.selectedPath), lineWidth: 2)
+                        }
+                    }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(date, format: .dateTime.month(.wide).day()))
+        .accessibilityValue(done ? "Practised" : today ? "Today" : "")
+    }
+}
+
+/// The latest step with its rating and note, as on mockup 5.
+private struct JournalCard: View {
+    let model: AppModel
+    let profile: Profile
+    let target: ReflectionTarget
+    private var title: String {
+        model.curriculum?.ordered(target.path).first { $0.id == target.completion.challengeID }?.title ?? ""
+    }
+    private var step: Int {
+        (model.curriculum?.ordered(target.path).firstIndex { $0.id == target.completion.challengeID } ?? 0) + 1
+    }
+    private var when: String {
+        let today = model.day(for: profile)
+        return today == target.completion.dayOrdinal ? String(localized: "Today · Step \(step)") : String(localized: "Step \(step)")
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(when).typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
+                Spacer()
+                if let rating = target.completion.rating {
+                    Text(rating == .easy ? "Too easy" : rating == .right ? "Just right" : "Too hard")
+                        .typography(.caption)
+                        .foregroundStyle(Palette.action(for: target.path))
+                        .padding(.horizontal, Metrics.small).padding(.vertical, 3)
+                        .background(Palette.tint(for: target.path), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                }
+            }
+            Text(title).typography(.label)
+            Text(target.completion.reflection.map { "\u{201C}\($0)\u{201D}" } ?? String(localized: "Add a note about how it went"))
+                .typography(.label).fontWeight(.semibold).italic(target.completion.reflection != nil)
+                .foregroundStyle(target.completion.reflection == nil ? Palette.action(for: target.path) : Palette.inkSecondary)
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+            // The photo kept when the step was finished, framed like a print.
+            if let photo = model.photo(path: target.path, id: target.completion.challengeID) {
+                PolaroidPhoto(image: photo, caption: "", tilt: -1.5)
+                    .frame(maxWidth: 190)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, Metrics.small)
+            }
+        }
+        .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.journal, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.journalLine, lineWidth: 1.5))
+        .foregroundStyle(Palette.ink)
+    }
+}
+
+/// Journal as in mockup 19: filter chips, entries grouped by camp as cards, and optional
+/// "worth another try" revisits for steps rated too hard. Revisiting never changes progress.
+struct JournalView: View {
     let model: AppModel
     private var profile: Profile? {
         if case .ready(let profile) = model.launch { return profile }
         return nil
     }
+    private enum Filter: CaseIterable { case all, notes, hard, right, easy }
+    @State private var filter: Filter = .all
     @State private var reflection: ReflectionTarget?
-    @State private var pathFilter: Path?
-    @State private var moodFilter: ReflectionMood?
-    @State private var notesOnly = false
 
-    private struct Month: Identifiable {
-        let date: Date
+    private struct Group: Identifiable {
+        let id: String
+        let title: String
         let entries: [ReflectionTarget]
-        var id: Date { date }
     }
-    private var civilCalendar: Calendar {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        return calendar
+
+    private func step(_ target: ReflectionTarget) -> Int {
+        (model.curriculum?.ordered(target.path).firstIndex { $0.id == target.completion.challengeID } ?? 0) + 1
     }
-    private func date(_ completion: Completion) -> Date {
-        Date(timeIntervalSince1970: Double(completion.dayOrdinal) * 86_400)
-    }
-    private var months: [Month] {
+
+    private var groups: [Group] {
         guard let profile else { return [] }
-        let paths: [Path] = pathFilter.map { [$0] } ?? Path.allCases
-        var entries: [ReflectionTarget] = []
-        for path in paths {
+        var all: [ReflectionTarget] = []
+        for path in Path.allCases {
             for completion in profile.progress(for: path).completions {
-                if notesOnly && completion.reflection == nil && completion.mood == nil { continue }
-                if let moodFilter, completion.mood != moodFilter { continue }
-                entries.append(ReflectionTarget(path: path, completion: completion))
+                let keep: Bool = switch filter {
+                case .all: true
+                case .notes: completion.reflection != nil || completion.mood != nil
+                case .hard: completion.rating == .hard
+                case .right: completion.rating == .right
+                case .easy: completion.rating == .easy
+                }
+                if keep { all.append(ReflectionTarget(path: path, completion: completion)) }
             }
         }
-        let calendar = civilCalendar
-        var groups: [Date: [ReflectionTarget]] = [:]
-        for item in entries {
-            let day = date(item.completion)
-            let month = calendar.dateInterval(of: .month, for: day)?.start ?? day
-            groups[month, default: []].append(item)
+        let manyPaths = Set(all.map(\.path)).count > 1
+        let grouped = Dictionary(grouping: all) { "\($0.path.rawValue)-\((step($0) - 1) / 7 + 1)" }
+        return grouped.map { key, entries in
+            let first = entries[0]
+            let camp = (step(first) - 1) / 7 + 1
+            let name = model.curriculum?.campName(path: first.path, number: camp) ?? ""
+            // Eight camps; steps 57–60 are the last stretch, not a ninth camp.
+            let stretch = camp > 8 ? String(localized: "To the summit") : String(localized: "Camp \(camp) · \(name)")
+            let title = (manyPaths ? first.path.title + " · " : "") + stretch
+            return Group(id: key, title: title, entries: entries.sorted { $0.completion.dayOrdinal > $1.completion.dayOrdinal })
         }
-        return groups.keys.sorted(by: >).map { key in
-            let sorted = (groups[key] ?? []).sorted(by: newestFirst)
-            return Month(date: key, entries: sorted)
-        }
+        .sorted { ($0.entries.first?.completion.dayOrdinal ?? 0) > ($1.entries.first?.completion.dayOrdinal ?? 0) }
     }
 
-    private func newestFirst(_ lhs: ReflectionTarget, _ rhs: ReflectionTarget) -> Bool {
-        let left = lhs.completion.dayOrdinal, right = rhs.completion.dayOrdinal
-        return left == right ? lhs.id < rhs.id : left > right
+    private var revisits: [RevisitSuggestion] {
+        guard let profile else { return [] }
+        return Path.allCases.flatMap { profile.progress(for: $0).suggestedRevisits }
     }
+
     var body: some View {
-        let visibleMonths = months
-        List {
-            journalFilters(isEmpty: visibleMonths.isEmpty)
-            ForEach(visibleMonths) { month in
-                Section(monthTitle(month.date)) {
-                    ForEach(month.entries) { item in
-                        Button { reflection = item } label: { entryRow(item) }
+        let visible = groups
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.medium + 2) {
+                Text("Your steps and reflections · private")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                ScrollView(.horizontal) {
+                    HStack(spacing: Metrics.small) {
+                        ForEach(Filter.allCases, id: \.self) { item in
+                            Button { filter = item } label: {
+                                Text(label(item)).typography(.label)
+                                    .padding(.horizontal, 14).frame(minHeight: 38)
+                                    .foregroundStyle(filter == item ? Palette.onAction : Palette.ink)
+                                    .background(filter == item ? Palette.action(for: profile?.selectedPath ?? .social) : Palette.card, in: Capsule())
+                                    .overlay(Capsule().strokeBorder(filter == item ? Color.clear : Palette.hairline, lineWidth: 1))
+                            }
                             .buttonStyle(PressableButtonStyle())
+                            .accessibilityAddTraits(filter == item ? .isSelected : [])
+                        }
                     }
                 }
+                .scrollIndicators(.hidden)
+                if visible.isEmpty {
+                    Text("No entries here yet. Completed steps appear in the journal; notes are always optional.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                        .padding(.top, Metrics.small)
+                }
+                ForEach(visible) { group in
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        Eyebrow(LocalizedStringKey(group.title)).padding(.leading, Metrics.tight)
+                        ForEach(group.entries) { entry in
+                            Button { reflection = entry } label: {
+                                if let profile { JournalCard(model: model, profile: profile, target: entry) }
+                            }
+                            .buttonStyle(PressableButtonStyle())
+                        }
+                    }
+                }
+                if !revisits.isEmpty, filter == .all || filter == .hard {
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        Eyebrow("Worth another try · Optional").padding(.leading, Metrics.tight)
+                        ForEach(revisits) { revisit in revisitRow(revisit) }
+                        Text("No pressure. Revisiting never changes your progress.")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    .padding(.top, Metrics.small)
+                }
             }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.bottom, Metrics.large)
         }
         .navigationTitle("Journal")
-        .sheet(item: $reflection) { target in
-            ReflectionEditor(model: model, target: target)
-        }
-    }
-
-    private func journalFilters(isEmpty: Bool) -> some View {
-    Section("Filters") {
-        Picker("Path", selection: $pathFilter) {
-            Text("All paths").tag(nil as Path?)
-            ForEach(Path.allCases, id: \.self) { path in
-                Text(path.title).tag(Optional(path))
-            }
-        }
-        Picker("Mood", selection: $moodFilter) {
-            Text("All moods").tag(nil as ReflectionMood?)
-            ForEach(ReflectionMood.allCases, id: \.self) { mood in
-                Text(mood.title).tag(Optional(mood))
-            }
-        }
-        Toggle("Reflections only", isOn: $notesOnly)
-        if isEmpty {
-            Text("No matching entries. Completed steps appear here, and reflections are always optional.")
-                .foregroundStyle(Palette.inkSecondary)
-        }
-    }
-
-    }
-
-    private func monthTitle(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = civilCalendar
-        formatter.timeZone = .gmt
-        formatter.setLocalizedDateFormatFromTemplate("MMMM yyyy")
-        return formatter.string(from: date)
-    }
-
-    private func entryRow(_ item: ReflectionTarget) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.small) {
-            Text(model.curriculum?.ordered(item.path).first(where: { $0.id == item.id })?.title ?? "Completed step")
-                .typography(.cardTitle)
-            Text(item.path.title + " · " + item.completion.variant.title)
-                .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if let mood = item.completion.mood {
-                Text(mood.title).typography(.caption).foregroundStyle(Palette.inkSecondary)
-            }
-            Text(item.completion.reflection == nil ? "Add reflection" : "View or edit reflection")
-                .typography(.caption)
-        }
-        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
-        .foregroundStyle(Palette.ink)
-    }
-}
-
-private struct MilestoneSummary: View {
-    let profile: Profile
-    private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
-    var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(profile.selectedPath.title).typography(.cardTitle)
-            Label("\(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached", systemImage: "tent")
-            ProgressView(value: Double(progress.completedCount), total: 60)
-            Text("\(progress.completedCount) of 60 steps completed")
-                .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if progress.reachedHalfway { Label("Halfway reached", systemImage: "star.fill") }
-            if progress.reachedSummit { Label("Summit reached", systemImage: "flag.checkered") }
-            if progress.completedCount > 0 {
-                NavigationLink {
-                    CampPosterView(completedCount: progress.completedCount)
-                } label: {
-                    Label("Preview progress poster", systemImage: "square.and.arrow.up")
-                        .frame(minHeight: Metrics.minTapTarget)
+        .brandPage()
+        .toolbar {
+            if !exportText.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // Readable text, not the JSON backup: for keeping or sharing your notes.
+                    // It goes through the share sheet, so nothing leaves unless you send it.
+                    ShareLink(item: JournalExport(text: exportText), preview: SharePreview(String(localized: "My BoldShift journal"))) {
+                        Image(systemName: "square.and.arrow.up")
+                    }
+                    .accessibilityLabel("Export journal as text")
                 }
             }
         }
-        .foregroundStyle(Palette.ink)
+        .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
+    }
+
+    /// Every finished step with its version, rating, mood and note, as Markdown-style text.
+    private var exportText: String {
+        guard let profile, let curriculum = model.curriculum else { return "" }
+        var lines: [String] = []
+        for path in Path.allCases {
+            let completions = profile.progress(for: path).completions
+            guard !completions.isEmpty else { continue }
+            let ordered = curriculum.ordered(path)
+            lines += ["## \(path.title)", ""]
+            for completion in completions {
+                let index = ordered.firstIndex { $0.id == completion.challengeID }
+                let title = index.map { ordered[$0].title } ?? ""
+                var facts = [model.date(for: profile, day: completion.dayOrdinal)?.formatted(date: .long, time: .omitted) ?? "",
+                             String(localized: "\(completion.variant.title) version")]
+                switch completion.rating {
+                case .easy: facts.append(String(localized: "Too easy"))
+                case .right: facts.append(String(localized: "Just right"))
+                case .hard: facts.append(String(localized: "Too hard"))
+                case nil: break
+                }
+                if let mood = completion.mood { facts.append(mood.title) }
+                lines.append("### " + String(localized: "Step \((index ?? 0) + 1) · \(title)"))
+                lines.append(facts.filter { !$0.isEmpty }.joined(separator: " · "))
+                if let note = completion.reflection { lines += ["", note] }
+                lines.append("")
+            }
+        }
+        guard !lines.isEmpty else { return "" }
+        return (["# " + String(localized: "My BoldShift journal"),
+                 String(localized: "Private notes, exported \(Date.now.formatted(date: .long, time: .omitted))."), ""] + lines)
+            .joined(separator: "\n")
+    }
+
+    private func label(_ filter: Filter) -> LocalizedStringKey {
+        switch filter {
+        case .all: "All"
+        case .notes: "Notes"
+        case .hard: "Too hard"
+        case .right: "Just right"
+        case .easy: "Too easy"
+        }
+    }
+
+    @ViewBuilder private func revisitRow(_ revisit: RevisitSuggestion) -> some View {
+        if let profile, let curriculum = model.curriculum,
+           let script = try? RehearsalLibrary.revisit(challengeID: revisit.challengeID, path: revisit.path,
+                                                      profile: profile, curriculum: curriculum) {
+            let target = ReflectionTarget(path: revisit.path,
+                                          completion: profile.progress(for: revisit.path).completions.first { $0.challengeID == revisit.challengeID }!)
+            let date = Date(timeIntervalSince1970: Double(revisit.dayOrdinal) * 86_400)
+            NavigationLink {
+                RehearsalView(situation: script.situation, path: revisit.path, script: script)
+            } label: {
+                HStack(spacing: Metrics.medium) {
+                    Text("\(step(target))").typography(.label).foregroundStyle(Palette.goldText)
+                        .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(script.title).typography(.label).foregroundStyle(Palette.ink)
+                        Text("Rated too hard · \(date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()))")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    Spacer(minLength: 0)
+                    Text("Try gently").typography(.label).foregroundStyle(Palette.action(for: revisit.path))
+                }
+                .padding(Metrics.medium + 2)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            }
+            .buttonStyle(PressableButtonStyle())
+        }
     }
 }
 
-private struct ReflectionEditor: View {
+struct ReflectionEditor: View {
     let model: AppModel
     let target: ReflectionTarget
     @Environment(\.dismiss) private var dismiss
+    @Environment(ToastCenter.self) private var toasts
     @State private var note: String
     @State private var mood: ReflectionMood?
     @State private var saving = false
@@ -470,12 +761,17 @@ private struct ReflectionEditor: View {
                     TextEditor(text: $note)
                         .frame(minHeight: Metrics.primaryHeight * 3)
                         .accessibilityLabel("Private reflection")
+                    DictationButton(path: target.path) { words in
+                        note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
+                    }
+                    .padding(.vertical, Metrics.tight)
                     Text("Optional. Saved on this device. Leave blank to remove the reflection.")
                         .typography(.caption)
                 }
             }
             .disabled(saving)
             .navigationTitle("Reflection")
+            .brandPage()
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { if hasChanges { discarding = true } else { dismiss() } }.disabled(saving)
@@ -486,7 +782,10 @@ private struct ReflectionEditor: View {
                         Task {
                             let saved = await model.reflect(path: target.path, id: target.completion.challengeID, note: note, mood: mood)
                             saving = false
-                            if saved { dismiss() }
+                            if saved {
+                                toasts.show(String(localized: "Note saved"))
+                                dismiss()
+                            }
                         }
                     }
                     .disabled(saving || note.utf8.count > 16_384)
@@ -498,90 +797,6 @@ private struct ReflectionEditor: View {
                 Button("Keep editing", role: .cancel) {}
             }
         }
-    }
-}
-
-private struct PracticeCalendar: View {
-    let model: AppModel
-    let profile: Profile
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    var body: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
-            if let today = model.day(for: profile, date: context.date) {
-                let days = profile.progress(for: profile.selectedPath).recentActivity(endingAt: today)
-                if !days.isEmpty {
-                    calendar(days, today: today)
-                }
-            }
-        }
-    }
-
-    private func calendar(_ days: [PracticeDay], today: Int) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            Text(profile.selectedPath.title).typography(.cardTitle)
-            Text("\(days.filter(\.completed).count) of the last 28 days practiced")
-                .typography(.body)
-            if dynamicTypeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Metrics.small) {
-                    ForEach(days.reversed()) { day in
-                        Label(dayLabel(day, today: today), systemImage: day.completed ? "checkmark.circle.fill" : "circle")
-                    }
-                }
-            } else {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.small), count: 7), spacing: Metrics.small) {
-                    ForEach(days) { day in
-                        cell(day, today: today)
-                    }
-                }
-                Text("Oldest to newest. Checkmarks show completed practice.")
-                    .typography(.caption)
-                    .foregroundStyle(Palette.inkSecondary)
-            }
-        }
-        .padding(.vertical, Metrics.small)
-        .foregroundStyle(Palette.ink)
-    }
-
-    private func cell(_ day: PracticeDay, today: Int) -> some View {
-        VStack(spacing: Metrics.small) {
-            Text(dayNumber(day)).typography(.caption)
-            Image(systemName: day.completed ? "checkmark" : "circle")
-                .typography(.caption)
-        }
-        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-        .foregroundStyle(day.completed ? Palette.onAction : Palette.inkSecondary)
-        .background(day.completed ? Palette.action(for: profile.selectedPath) : Palette.cardMuted,
-                    in: RoundedRectangle(cornerRadius: Metrics.small))
-        .overlay {
-            if day.ordinal == today {
-                RoundedRectangle(cornerRadius: Metrics.small)
-                    .strokeBorder(Palette.ink, lineWidth: 1)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(dayLabel(day, today: today))
-    }
-
-    private func calendarDate(_ day: PracticeDay) -> Date {
-        // The ordinal is a civil date, not the actual completion instant.
-        Date(timeIntervalSince1970: Double(day.ordinal) * 86_400)
-    }
-
-    private func dayNumber(_ day: PracticeDay) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        return String(calendar.component(.day, from: calendarDate(day)))
-    }
-
-    private func dayLabel(_ day: PracticeDay, today: Int) -> String {
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .gmt
-        formatter.dateStyle = .medium
-        let date = formatter.string(from: calendarDate(day))
-        let status = day.completed ? "Practice completed" : "No completed step"
-        return day.ordinal == today ? "Today, \(date), \(status)" : "\(date), \(status)"
     }
 }
 
@@ -642,6 +857,7 @@ private struct PersonalPracticeView: View {
             }
         }
         .navigationTitle("Personal exercises")
+        .brandPage()
         .confirmationDialog("Remove this exercise?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 if let id = pendingDelete?.id {
@@ -727,6 +943,7 @@ private struct SkillCheckInView: View {
             }
         }
         .navigationTitle("Skill check-in")
+        .brandPage()
         .confirmationDialog("Remove this check-in?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Remove", role: .destructive) {
                 if let id = deleting?.id {
@@ -750,5 +967,33 @@ private struct SkillCheckInView: View {
         formatter.timeZone = .gmt
         formatter.dateStyle = .medium
         return formatter.string(from: Date(timeIntervalSince1970: Double(day) * 86_400))
+    }
+}
+
+/// A photo framed like an instant print: a white border, a wider foot with a caption, and a
+/// slight tilt, so a step's proof feels like a keepsake rather than a thumbnail.
+struct PolaroidPhoto: View {
+    let image: UIImage
+    let caption: String
+    var tilt: Double = 0
+
+    var body: some View {
+        VStack(spacing: Metrics.small) {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                .clipped()
+            // A blank foot when there is no caption, as on a real print.
+            Text(caption.isEmpty ? " " : caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding([.top, .horizontal], Metrics.small + 2)
+        .padding(.bottom, Metrics.small + 4)
+        .background(Palette.card)
+        .shadow(color: Palette.ink.opacity(0.14), radius: 8, y: 4)
+        .rotationEffect(.degrees(tilt))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(caption.isEmpty ? Text("Your photo from this step") : Text("Your photo · \(caption)"))
     }
 }

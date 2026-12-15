@@ -367,6 +367,21 @@ Shadows: only two elevations exist.
 
 ---
 
+### 10.9 Borrowed patterns (from the Duolingo review, adapted)
+
+Interaction patterns we use, in BoldShift's own look and tone. Mockups 20–27 on the [final screens canvas](https://claude.ai/artifact/4naxrUX49Z6k5Nxh4ZATvE).
+
+- **Pip reflects answers back.** Between onboarding questions, one Pip line that repeats the choice in plain words ("Got it. We'll start with small, low-pressure conversations."). One line, one Continue, never a sales pitch.
+- **Time per day is a preference.** "How much time do you have on most days?" (2 / 5 / 10 min / It changes) sets the default version: 2 min → Gentle, 5 → Standard, 10 → Standard plus a suggested rehearsal. Never shown as a goal or a target to hit.
+- **Private comfort check-in.** A 1–5 comfort rating for the chosen situation at onboarding, offered again at each camp, always skippable ("Prefer not to say"). Growth may show how it shifts; it is never scored or compared.
+- **Speaking is optional and explained first.** Before the first spoken part, a card says why the microphone is needed and that speech stays on the iPhone; only then the system prompt. Every spoken part offers "Can't talk out loud right now", which switches to a silent or typed version with no penalty.
+- **Feedback slides up.** Rehearsal feedback is a gold sheet from the bottom: Pip, "How it might land", one or two sentences, an optional "Why this can work", then "Try another" and "Continue". No green/red, no "correct/incorrect", no sounds that signal failure.
+- **First spark, once.** After the very first completed step: "Light your first spark", hold to light Pip (or just Continue), two small stats and Share. Never repeated; later steps use the normal completion card.
+- **Widget offer, once.** After the first completed step, a preview of Pip's widget with "Add widget" and "Not now". Never shown again after "Not now"; available later from You.
+- **Camp guide.** The map's camp banner opens a guide sheet: what the camp practises, three tips, "Got it".
+
+Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily quests, chests, leaderboards, timed events, streak goals with rewards, App Tracking Transparency, "How did you hear about us?", and plan choices during onboarding.
+
 ## 11. Copy and voice
 
 - Second person, present tense, short: "Two minutes where people can see you."

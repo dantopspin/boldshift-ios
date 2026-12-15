@@ -246,7 +246,8 @@ public struct PathProgress: Codable, Equatable, Sendable {
         if recent.last == .hard { return .gentle }
         if recent.count >= 2 && recent.suffix(2).allSatisfy({ $0 == .easy }) { return .standard }
         if completions.last?.variant == .gentle { return .gentle }
-        return preference == .gentle && completions.isEmpty ? .gentle : .standard
+        // Daily time is a lasting default (You › Daily time), not only the first step's.
+        return preference == .gentle ? .gentle : .standard
     }
     public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool) throws {
         guard completedCount < 60 else { throw JourneyError.finished }

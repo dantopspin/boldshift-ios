@@ -8,6 +8,8 @@ import CoreText
 enum Typography {
     enum Role {
         case display, title, cardTitle, body, button, caption
+        /// 15 pt heavy labels: tiles, chips and compact rows in the mockups.
+        case label
         var size: CGFloat {
             switch self {
             case .display: 34
@@ -15,6 +17,7 @@ enum Typography {
             case .cardTitle: 18
             case .body, .button: 17
             case .caption: 13
+            case .label: 15
             }
         }
         var textStyle: Font.TextStyle {
@@ -24,6 +27,7 @@ enum Typography {
             case .cardTitle: .headline
             case .body, .button: .body
             case .caption: .caption
+            case .label: .subheadline
             }
         }
         var displayFamily: Bool {
@@ -36,12 +40,14 @@ enum Typography {
             case .cardTitle, .button: 700
             case .body: 500
             case .caption: 600
+            case .label: 800
             }
         }
         var fallbackWeight: Font.Weight {
             switch self {
             case .display, .title: .heavy
             case .cardTitle, .button: .bold
+            case .label: .heavy
             case .body: .medium
             case .caption: .semibold
             }

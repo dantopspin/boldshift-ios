@@ -1,0 +1,74 @@
+{
+  "identifier" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E11",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "39.99",
+      "familyShareable" : false,
+      "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E12",
+      "localizations" : [
+        {
+          "description" : "Every step on every path, for good.",
+          "displayName" : "BoldShift Pro Lifetime",
+          "locale" : "en_US"
+        }
+      ],
+      "productID" : "com.dantopspin.boldshift.pro.lifetime",
+      "referenceName" : "Pro Lifetime",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {
+    "_compatibilityTimeRate" : {
+      "3" : 6
+    },
+    "_storeKitErrors" : [
+
+    ]
+  },
+  "subscriptionGroups" : [
+    {
+      "id" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E13",
+      "localizations" : [
+
+      ],
+      "name" : "BoldShift Pro",
+      "subscriptions" : [
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "6.99",
+          "familyShareable" : false,
+          "groupNumber" : 1,
+          "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E14",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Every step on every path, renewed monthly.",
+              "displayName" : "BoldShift Pro Monthly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.dantopspin.boldshift.pro.monthly",
+          "recurringSubscriptionPeriod" : "P1M",
+          "referenceName" : "Pro Monthly",
+          "subscriptionGroupID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E13",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        }
+      ]
+    }
+  ],
+  "version" : {
+    "major" : 4,
+    "minor" : 0
+  }
+}

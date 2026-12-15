@@ -5,6 +5,7 @@ import Observation
 struct BoldShiftApp: App {
     @State private var model = AppModel()
     @Environment(\.scenePhase) private var scenePhase
+    init() { BrandAppearance.apply() }
     var body: some Scene {
         WindowGroup {
             PrivacyGate(model: model)
@@ -31,9 +32,13 @@ final class AppModel {
     @ObservationIgnored private var store: ProgressStore?
 
     private func storageURL() throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                    appropriateFor: nil, create: true)
-            .appendingPathComponent("BoldShift/progress.json")
+        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                  appropriateFor: nil, create: true)
+        #if DEBUG
+        // A seeded launch uses its own scratch file, so real progress is never touched.
+        if let seed = DebugSeed.requested { return support.appendingPathComponent("BoldShift-debug/\(seed.rawValue).json") }
+        #endif
+        return support.appendingPathComponent("BoldShift/progress.json")
     }
 
     func load() async {
@@ -49,6 +54,9 @@ final class AppModel {
             }
             let loaded = try Curriculum.load(Data(contentsOf: url))
             curriculum = loaded
+            #if DEBUG
+            if let seed = DebugSeed.requested { try DebugSeed.write(seed, to: storageURL(), curriculum: loaded) }
+            #endif
             do {
                 let opened = try ProgressStore(url: storageURL(), curriculum: loaded)
                 let snapshot = await opened.snapshot()
@@ -113,8 +121,13 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
+            // Step photos live beside the progress file; erase takes them too.
+            if let folder = try? photosFolder() { try? FileManager.default.removeItem(at: folder) }
+            photoCache.removeAllObjects()
             reminders.disable()
-            UserDefaults.standard.removeObject(forKey: "hapticsEnabled")
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
+                UserDefaults.standard.removeObject(forKey: key)
+            }
             privacy.resetAfterErase()
             launch = curriculum == nil ? .failed : .onboarding
             message = curriculum == nil
@@ -144,6 +157,18 @@ final class AppModel {
 
     func day(for profile: Profile, date: Date = .now) -> Int? {
         try? DayPolicy(timezoneID: profile.timezoneID).ordinal(at: date)
+    }
+
+    /// The inverse of `day(for:)`: noon, local time, on that day number (days since 1 Jan 1970).
+    func date(for profile: Profile, day: Int) -> Date? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        guard let zone = TimeZone(identifier: profile.timezoneID),
+              let midnight = utc.date(byAdding: .day, value: day, to: Date(timeIntervalSince1970: 0)) else { return nil }
+        let parts = utc.dateComponents([.year, .month, .day], from: midnight)
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        return local.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 12))
     }
 
     func next(for profile: Profile) -> Challenge? {
@@ -209,16 +234,21 @@ final class AppModel {
         await apply { $0.selectedPath = path }
     }
 
+    /// Daily time from You: which version each step suggests first.
+    func setPreference(_ preference: StartingPreference) async {
+        await apply { $0.preference = preference }
+    }
+
     private func journeyAction(_ challenge: Challenge,
-                               _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async {
+                               _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async -> Bool {
         // Acquire the operation boundary BEFORE awaiting StoreKit. A second
         // tap, restore or path switch cannot overtake an in-flight action.
-        guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return }
+        guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return false }
         busy = true
         defer { busy = false }
         let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
-        guard !Task.isCancelled else { return }
-        _ = await commit({ profile in
+        guard !Task.isCancelled else { return false }
+        return await commit({ profile in
             guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             let entitled = grants.contains { $0.allowsAccess(at: .now) }
@@ -226,13 +256,16 @@ final class AppModel {
         }, to: store)
     }
 
-    func begin(_ challenge: Challenge, variant: Variant) async {
+    /// True once the step is saved; on failure `message` explains and progress is unchanged.
+    @discardableResult
+    func begin(_ challenge: Challenge, variant: Variant) async -> Bool {
         await journeyAction(challenge) { progress, day, entitled in
             try progress.begin(challenge, variant: variant, today: day, entitled: entitled)
         }
     }
 
-    func complete(_ challenge: Challenge) async {
+    @discardableResult
+    func complete(_ challenge: Challenge) async -> Bool {
         await journeyAction(challenge) { progress, day, entitled in
             _ = try progress.complete(challenge, today: day, entitled: entitled)
         }
@@ -268,6 +301,16 @@ final class AppModel {
         return try await store.retainedRecoveryFiles()
     }
 
+    /// Restores a kept copy through the normal restore, so the current progress is kept too.
+    func restoreRetainedCopy(id: UUID) async -> Bool {
+        guard let store, !busy else { return false }
+        guard let data = try? await store.retainedRecoveryData(id: id) else {
+            message = String(localized: "This copy couldn't be read. Your progress is unchanged.")
+            return false
+        }
+        return await restoreBackup(data)
+    }
+
     func removeRetainedRecoveryFile(id: UUID) async throws {
         guard !busy, let store else { throw JourneyError.unavailable }
         busy = true
@@ -294,7 +337,126 @@ final class AppModel {
         }
     }
 
+    // MARK: Step photos
+
+    /// Optional photo proof for a finished step: one JPEG per step, stored beside `progress.json`
+    /// (never inside it), protected, excluded from device backups with its folder, erased with
+    /// local data. Not part of JSON backups.
+    private func photosFolder() throws -> URL {
+        try storageURL().deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true)
+    }
+
+    private func photoURL(path: Path, id: Int) throws -> URL {
+        try photosFolder().appendingPathComponent("\(path.rawValue)-\(id).jpg")
+    }
+
+    func savePhoto(_ data: Data, path: Path, id: Int) -> Bool {
+        do {
+            let url = try photoURL(path: path, id: id)
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: [.atomic, .completeFileProtection])
+            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// Decoded photos, so lists don't decode a JPEG on every redraw. Cleared on save and remove.
+    private let photoCache = NSCache<NSString, UIImage>()
+
+    func photo(path: Path, id: Int) -> UIImage? {
+        let key = "\(path.rawValue)-\(id)" as NSString
+        if let cached = photoCache.object(forKey: key) { return cached }
+        guard let url = try? photoURL(path: path, id: id),
+              let image = UIImage(contentsOfFile: url.path)?.preparingForDisplay() else { return nil }
+        photoCache.setObject(image, forKey: key)
+        return image
+    }
+
+    /// Steps with a photo on this path, newest first.
+    func photoSteps(path: Path, in completions: [Completion]) -> [Completion] {
+        completions.reversed().filter { completion in
+            guard let url = try? photoURL(path: path, id: completion.challengeID) else { return false }
+            return FileManager.default.fileExists(atPath: url.path)
+        }
+    }
+
+    func removePhoto(path: Path, id: Int) {
+        photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
+        guard let url = try? photoURL(path: path, id: id) else { return }
+        try? FileManager.default.removeItem(at: url)
+    }
+
     func rate(path: Path, id: Int, rating: DifficultyRating) async {
         await apply { profile in try profile.mutate(path) { try $0.rate(challengeID: id, rating: rating) } }
     }
 }
+
+#if DEBUG
+/// Debug builds only: launch straight into a moment instead of editing `progress.json` by hand.
+/// Pass `-seed <name>` as a launch argument (Xcode scheme, or `xcrun simctl launch <device>
+/// com.dantopspin.boldshift -seed summit`). Each launch rebuilds the state from scratch in
+/// `Application Support/BoldShift-debug/`, using the app's own progress methods so the file is valid.
+enum DebugSeed: String, CaseIterable {
+    /// No progress yet: onboarding.
+    case fresh
+    /// Three steps done, the last one yesterday: an ordinary day.
+    case ready
+    /// Seven steps done without Pro: the Camp 1 free limit (mockup 34).
+    case campLimit
+    /// Six steps done and a note on step 2: the next step reaches Camp 1 and echoes the note.
+    case campEve
+    /// Four steps done, the last ten days ago: welcome back (mockup 35).
+    case welcomeBack
+    /// All sixty steps done: the summit (mockup 36).
+    case summit
+    /// An unreadable file: the "couldn't open your climb" recovery screen.
+    case recovery
+
+    static var requested: DebugSeed? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-seed"), arguments.indices.contains(index + 1) else { return nil }
+        return DebugSeed(rawValue: arguments[index + 1])
+    }
+
+    static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
+        // Per-day screen flags from earlier runs would hide moments (a closed completion card,
+        // a glide already played), so every seeded launch starts from a clean slate.
+        for key in ["climb.closedCompletion", "climb.arrivedStep"] { UserDefaults.standard.removeObject(forKey: key) }
+        let files = FileManager.default
+        try? files.removeItem(at: url.deletingLastPathComponent())
+        try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if seed == .fresh { return }
+        if seed == .recovery {
+            try Data("not a BoldShift file".utf8).write(to: url)
+            return
+        }
+        let (steps, lastDaysAgo): (Int, Int) = switch seed {
+        case .fresh, .recovery, .ready: (3, 1)
+        case .campLimit: (7, 1)
+        case .campEve: (6, 1)
+        case .welcomeBack: (4, 10)
+        case .summit: (60, 1)
+        }
+        let timezone = TimeZone.current.identifier
+        let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
+        var profile = try Profile(timezoneID: timezone, selectedPath: .social, preference: .standard)
+        try profile.mutate(.social) { progress in
+            for day in 1...steps {
+                guard let challenge = curriculum.challenge(path: .social, day: day) else { throw JourneyError.invalidState }
+                // One step a day, ending `lastDaysAgo` days before today.
+                let on = today - lastDaysAgo - (steps - day)
+                try progress.begin(challenge, variant: .standard, today: on, entitled: true)
+                _ = try progress.complete(challenge, today: on, entitled: true)
+                // The summit has a rated history, so Growth has something to observe.
+                if seed == .summit { try? progress.rate(challengeID: challenge.id, rating: .right) }
+                if seed == .campEve && day == 2 {
+                    try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)
+                }
+            }
+        }
+        _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
+    }
+}
+#endif

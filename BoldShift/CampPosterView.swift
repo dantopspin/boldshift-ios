@@ -33,6 +33,7 @@ struct CampPosterView: View {
             .padding(Metrics.pageInset)
         }
         .navigationTitle("Progress poster")
+        .brandPage()
         .task(id: completedCount) { render() }
     }
 
@@ -63,7 +64,7 @@ private struct CampPosterArtwork: View {
             Text("\(completedCount) / 60").typography(.display)
                 .monospacedDigit()
             Text("Practice steps completed").typography(.body)
-            ProgressView(value: Double(completedCount), total: 60)
+            CampBar(done: completedCount, path: .social)
                 .tint(Palette.goldText)
                 .padding(.horizontal, Metrics.large)
             Spacer()

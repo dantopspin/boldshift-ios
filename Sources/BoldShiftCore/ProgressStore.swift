@@ -106,9 +106,14 @@ public actor ProgressStore {
 
     /// Only after explicit user confirmation. Keep the previous snapshot on disk
     /// until the replacement has been validated and persisted.
+    /// Replaces progress with a valid backup. The current progress is kept first as a retained
+    /// copy (listed in Recovery copies), so restoring the wrong file can be undone.
     public func restoreBackup(_ data: Data) throws {
         guard !erased else { throw JourneyError.unavailable }
         let candidate = try Self.validateBackup(data, curriculum: curriculum)
+        let current = try JSONEncoder().encode(Envelope(version: 1, profile: profile))
+        try Self.prepareDirectory(for: url)
+        try Self.writeProtected(current, to: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(UUID())))
         try Self.save(candidate, to: url)
         profile = candidate
     }
@@ -152,6 +157,13 @@ public actor ProgressStore {
             guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
             return RetainedRecoveryFile(id: id, byteCount: values.fileSize ?? 0, modifiedAt: values.contentModificationDate)
         }.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }
+    }
+
+    /// The bytes of one retained copy, so it can be restored (through `restoreBackup`, which
+    /// validates it and keeps the current progress as a copy first).
+    public func retainedRecoveryData(id: UUID) throws -> Data {
+        guard try retainedRecoveryFiles().contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        return try Self.readBackup(at: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id)))
     }
 
     public func removeRetainedRecoveryFile(id: UUID) throws {

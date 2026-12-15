@@ -752,3 +752,37 @@ private func date(_ s: String) throws -> Date {
         }
     }
 }
+@Test func dailyTimeIsALastingDefault() throws {
+    var p = PathProgress()
+    for day in 1...3 {
+        let c = try challenge(day)
+        try p.begin(c, variant: .standard, today: day, entitled: false)
+        try p.complete(c, today: day, entitled: false)
+    }
+    // Two minutes a day keeps suggesting the gentle version after the first step.
+    #expect(p.recommendation(today: 4, preference: .gentle) == .gentle)
+    #expect(p.recommendation(today: 4, preference: .standard) == .standard)
+    #expect(p.recommendation(today: 4, preference: .stretch) == .standard)
+}
+@Test func restoreKeepsTheReplacedProgressAsARecoveryCopy() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let backup = try await store.exportBackup()
+    try await store.transaction { $0.selectedPath = .speaking }
+    let replaced = await store.snapshot()
+    #expect(try await store.retainedRecoveryFiles().isEmpty)
+    try await store.restoreBackup(backup)
+    // The progress that was replaced survives as a copy, so a wrong restore can be undone.
+    let copies = try await store.retainedRecoveryFiles()
+    #expect(copies.count == 1)
+    let kept = try ProgressStore.validateBackup(try await store.retainedRecoveryData(id: copies[0].id))
+    #expect(kept == replaced)
+    #expect(await store.snapshot() == initial)
+    // Undo: restoring the copy brings the replaced progress back, and keeps another copy.
+    try await store.restoreBackup(try await store.retainedRecoveryData(id: copies[0].id))
+    #expect(await store.snapshot() == replaced)
+    #expect(try await store.retainedRecoveryFiles().count == 2)
+}

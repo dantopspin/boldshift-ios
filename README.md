@@ -1,27 +1,132 @@
 # BoldShift
 
-Confidence is a skill. Train it. A flexible 60-stop journey of real-world communication practice. Native SwiftUI, iOS 18+.
+**Confidence is a skill. Train it.**
 
-- BUILD_PLAN.md: approved decisions and release gates.
-- DESIGN.md: design and interaction rules.
-- Content/content.json: draft curriculum; review required before shipping.
-- Package.swift: dependency-free Swift 6 domain and regression tests (swift test).
-- Reference/Kavsoft: reference-only samples, excluded from app targets.
+BoldShift is a native iPhone app for building social confidence through small, real-world steps. Each path is a 60-step climb through eight camps to a summit, with one step a day, private rehearsals, and Pip, a small flame that grows with every step you take.
 
-Design mockups: https://claude.ai/artifact/3CLeoLckmMVWq7o1qnsLVW
+Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
+
+## The product
+
+- **Three paths:** Social confidence, Public speaking and Assertiveness. You pick one in onboarding.
+- **The climb:** 60 steps, 8 camps (one every 7 steps) and a summit. Every step has a gentle, a standard and an alternative version. The gentle version still counts.
+- **No streak punishment:** there are no deadlines and no missed-day counts. Pip stands for accumulated courage, not for a streak. After a break, Pip welcomes you back and suggests the gentle version.
+- **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. There are no scores and nothing is recorded.
+- **Growth:** sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
+- **Pricing:** the first 7 steps of each path are free (to Camp 1). BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
+- **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`. Backup and restore use a JSON file. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
+- **Not therapy:** the app teaches skills, and links to support resources ("Need more support?").
+
+## Screens
+
+| Area | What's there |
+| --- | --- |
+| Onboarding | Welcome; choose a path; Pip's reply; situation and time questions (each skippable); reveal of your climb |
+| Climb | The trail scene, whose landscape changes by camp; today's step and its versions; a three-page start (ready, slide to start, off you go) and finish (rating, an optional photo and note, then a success that matches how it felt: confetti, a warm glow after "Too hard", or a camp moment that quotes your first note); first spark; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
+| Practice | Suggested rehearsal and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
+| Growth | Stats, camps, calendar, "Where you were brave" photo prints, and journal |
+| You | Pro, reminders, haptics and sounds, privacy lock, backup and restore, support, erase data |
+
+Design mockups (36 boards): https://claude.ai/artifact/4naxrUX49Z6k5Nxh4ZATvE
+
+## Project layout
+
+```
+BoldShift/                 App target (SwiftUI)
+  BoldShiftApp.swift       App entry, AppModel, storage location, erase
+  RootView.swift           Tabs, You, backup, loading and recovery screens
+  OnboardingView.swift     Onboarding plus shared bubble and choice views
+  ClimbView.swift          Trail scene, bottom cards, moments, summit
+  StepFlow.swift           Start and finish flows, slide to start, confetti
+  PracticeGrowth.swift     Practice, Growth, journal, note editor
+  RehearsalView.swift      Rehearsal flow on RehearsalSession
+  PurchaseManager.swift    StoreKit 2 and the Pro screen
+  Reminders.swift          Daily reminder and its primer
+  PrivacyLock.swift        Face ID / passcode lock
+  Intents.swift            App Shortcuts (Open today's step)
+  DesignSystem/            Palette, Typography, Metrics, Motion, Pip, components
+Sources/BoldShiftCore/     Pure Swift domain: journey, progress store, rehearsal engine
+Tests/                     Swift Testing suite for the core (swift test)
+Content/content.json       Draft curriculum (needs review before release)
+Scripts/                   Design lint, contrast and lint tests
+Reference/Kavsoft/         Reference samples only (not compiled); README lists what was adopted
+```
+
+The app target compiles the same core sources that SwiftPM tests.
+
+## Design system
+
+Every screen uses the tokens in `BoldShift/DesignSystem`. `Scripts/design_lint.py` enforces them and must report 0 problems:
+
+- Colours come from `Palette`, type from `Typography` (Bricolage display with role-based sizes), and radii and spacing from `Metrics`.
+- Motion comes from `Motion` tokens. Every transition has a Reduce Motion branch.
+- Haptics go through `.haptic`.
+- Use Buttons, not tap gestures.
+- No network calls anywhere, app or core: BoldShift is local-only (StoreKit, through Apple, is the one exception).
+- Pip (`PipView`) has seven moods: happy, welcoming, curious, listening, encouraging, celebrating and resting.
+
+The full rules are in `DESIGN.md`. Icons are covered in `ICONS.md`.
 
 ## Development
 
-Open `BoldShift.xcodeproj` with Xcode and select the shared BoldShift scheme (iPhone, iOS 18+). The current build is an internal vertical slice, not a release candidate: first seven exercises per path, prototype trail art, system typography fallback, scripted practice and saved completion history. No purchase simulation or speech permissions.
+Open `BoldShift.xcodeproj` and run the shared **BoldShift** scheme on an iPhone simulator (iOS 18+). Read `AGENTS.md` / `CLAUDE.md` before coding.
 
-Read AGENTS.md before coding. Verify with:
+Before every commit, run `Scripts/check.sh` (add `--audit` for the accessibility audit). It runs:
 
 ```sh
 swift test
-python3 Scripts/test_design_lint.py
 python3 Scripts/design_lint.py
+python3 Scripts/test_design_lint.py
 python3 Scripts/test_contrast.py
 xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-App targets compile the same pure Swift domain sources tested by SwiftPM. No widget or release signing is configured yet. Full curriculum review, typography assets, privacy/data recovery, StoreKit and simulator/device accessibility checks remain release gates.
+Accessibility: `BoldShiftUITests` runs Apple's accessibility audit on 11 screens (each opened with a `-seed` state), plus every page of the start and finish flows:
+
+```sh
+xcodebuild test -project BoldShift.xcodeproj -scheme BoldShift -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
+New Swift files must be added to `BoldShift.xcodeproj/project.pbxproj` by hand: a file reference, a build file, a group entry and a sources-phase entry.
+
+### Testing a moment (Debug builds only)
+
+Launch with `-seed <state>` to open straight into a moment. The scheme lists them as disabled launch arguments (Edit Scheme › Run › Arguments). From the command line:
+
+```sh
+xcrun simctl launch booted com.dantopspin.boldshift -seed campLimit
+```
+
+| Seed | Opens on |
+| --- | --- |
+| `fresh` | Onboarding |
+| `ready` | An ordinary day, 3 steps done |
+| `campLimit` | Camp 1 reached, the free limit |
+| `campEve` | Six steps done and a note on step 2: the next finish is the Camp 1 moment |
+| `welcomeBack` | Back after a 10-day break |
+| `summit` | All 60 steps done |
+| `recovery` | The "couldn't open your climb" screen |
+
+Seeds write to `Application Support/BoldShift-debug/` and never touch real progress. Release builds don't contain this code.
+
+`-tab practice` (or `growth`, `you`) opens on that tab. `Scripts/screenshots.sh <UDID> [folder]` captures eight App Store screenshots from these states with a 9:41 status bar. Use an iPhone Pro Max simulator for the 6.9" size.
+
+### Content checks
+
+`Scripts/content_lint.py` reports pressure or streak words, clinical claims, the "practise" verb spelling, long titles and missing camp names in `Content/content.json`, for the curriculum review. `--strict` fails on any finding.
+
+### Testing purchases
+
+Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $6.99 (auto-renewable) and Lifetime $39.99 (non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
+
+## Status
+
+`HANDOFF.md` is the current state: what's built, what has been checked on the simulator, what hasn't, the product experience findings, and the Dynamic Island plan. `BUILD_PLAN.md` holds the approved decisions and release gates.
+
+Release gates still open:
+
+- curriculum review
+- a widget / Live Activity target
+- StoreKit sandbox testing with a real sandbox account (local StoreKit testing works)
+- device checks: dictation, Face ID, notifications
+- a manual VoiceOver pass (reading order); the automated audit passes on 10 screens
