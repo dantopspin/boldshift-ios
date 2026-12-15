@@ -12,7 +12,7 @@
         "proTip": "Start by paying attention to your surroundings in a way that feels comfortable.",
         "path": "introvert",
         "gentle": "Take one comfortable breath while seated or standing.",
-        "alternative": "Notice your surroundings privately and choose a safe place to practice later."
+        "alternative": "Notice your surroundings privately and choose a safe place to practise later."
       },
       {
         "id": 2,
@@ -31,7 +31,7 @@
         "id": 3,
         "day": 3,
         "title": "A Simple Greeting",
-        "description": "Say or sign a brief greeting to someone in an appropriate setting, or practice privately. (5s)",
+        "description": "Say or sign a brief greeting to someone in an appropriate setting, or practise privately. (5s)",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
@@ -48,7 +48,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "You can practice being present without needing to interact.",
+        "proTip": "You can practise being present without needing to interact.",
         "path": "introvert",
         "gentle": "Spend 30 seconds in a comfortable visible place.",
         "alternative": "Sit by a window or in another comfortable familiar space."
@@ -174,7 +174,7 @@
         "id": 14,
         "day": 14,
         "title": "A Small Observation",
-        "description": "Share a neutral comment about the weather or surroundings with someone receptive, or practice it privately. (10s)",
+        "description": "Share a neutral comment about the weather or surroundings with someone receptive, or practise it privately. (10s)",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "initiation",
@@ -269,7 +269,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "Brief everyday interactions are one way to practice, not an obligation for others.",
+        "proTip": "Brief everyday interactions are one way to practise, not an obligation for others.",
         "path": "introvert",
         "gentle": "Have a short exchange with a willing familiar person.",
         "alternative": "Rehearse a practical exchange privately."
@@ -794,13 +794,13 @@
         "proTip": "Practice expressing one idea in your usual communication style.",
         "path": "speaking",
         "gentle": "Say or sign a sentence at your own pace for up to 30 seconds.",
-        "alternative": "Write a sentence and practice delivering it silently."
+        "alternative": "Write a sentence and practise delivering it silently."
       },
       {
         "id": 102,
         "day": 2,
         "title": "Notice What Works",
-        "description": "Read a short paragraph aloud, sign it or practice silently. If you choose to record yourself, use a private recording and delete it if you prefer. (2–4m)",
+        "description": "Read a short paragraph aloud, sign it or practise silently. If you choose to record yourself, use a private recording and delete it if you prefer. (2–4m)",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
@@ -1090,7 +1090,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Try a single comfortable pause.",
         "alternative": "Mark possible pauses in a written paragraph."
@@ -1129,7 +1129,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Try one phrase in two ways.",
         "alternative": "Write two versions with different wording."
@@ -1168,7 +1168,7 @@
         "difficulty": "hard",
         "baseXP": 150,
         "category": "delivery",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Share one sentence about a familiar topic.",
         "alternative": "Write a short talk outline."
@@ -1207,7 +1207,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Explain one familiar fact.",
         "alternative": "Write an explanation and verify one detail."
@@ -1246,7 +1246,7 @@
         "difficulty": "medium",
         "baseXP": 85,
         "category": "improvisation",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Pause between two sentences.",
         "alternative": "Add a pause mark to a written script."
@@ -1285,7 +1285,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Practice in a quiet familiar place.",
         "alternative": "Plan an accessible setting for practice."
@@ -1324,7 +1324,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Try a small wording change.",
         "alternative": "Revise one written sentence."
@@ -1363,7 +1363,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Answer a familiar follow-up question.",
         "alternative": "Write an answer with a qualification."
@@ -1402,7 +1402,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "feedback",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Rehearse one familiar question and answer.",
         "alternative": "Write likely questions and possible answers."
@@ -1441,7 +1441,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Share one point and an example.",
         "alternative": "Draft a three-part outline."
@@ -1480,7 +1480,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Use a cue card for one sentence.",
         "alternative": "Create a useful outline."
@@ -1519,7 +1519,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Revise one phrase.",
         "alternative": "Edit one paragraph privately."
@@ -1554,11 +1554,11 @@
         "id": 160,
         "day": 60,
         "title": "Your own talk",
-        "description": "Choose a topic, length, audience or private format that works for you. Reflect on what to practice next.",
+        "description": "Choose a topic, length, audience or private format that works for you. Reflect on what to practise next.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "performance",
-        "proTip": "A private written rehearsal is a valid way to practice.",
+        "proTip": "A private written rehearsal is a valid way to practise.",
         "path": "speaking",
         "gentle": "Repeat a comfortable earlier exercise.",
         "alternative": "Write a short outline for a future talk."
@@ -1569,7 +1569,7 @@
         "id": 201,
         "day": 1,
         "title": "Direct Preference",
-        "description": "State a small preference when it is safe and appropriate, or practice it privately. (10s)",
+        "description": "State a small preference when it is safe and appropriate, or practise it privately. (10s)",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
