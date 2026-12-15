@@ -361,7 +361,7 @@ The flow review's claims, checked against the app:
 | --- | --- |
 | Personal start of day | Same as the 3 AM rollover question already open for ChatGPT (`DayPolicy`, core). |
 | Log a step from the notification | Later, with the Live Activity: completing from a notification would skip the rating and note, and it needs the store in the background. |
-| Reminders anchored to a routine ("after my first coffee") | A good fit: an optional cue the person writes, shown in the reminder ("After your first coffee: one small step"). It would be their own words on their Lock Screen. A small addition to `Reminders.swift`. Proposed. |
+| Reminders anchored to a routine ("after my first coffee") | **Built 2026-12-15.** You › Daily reminder has "Tie it to a routine · Optional" (40 characters). The reminder then reads "Pip is ready when you are · After my first coffee. One small step, at your pace." A live "Your reminder" preview and the primer show exactly that, and the screen says the words appear on the Lock Screen. Stored only on the phone and cleared by erase. Checked on the simulator, and the screen is in the accessibility audit (11 screens). |
 | Guilt-free pauses | Not needed: there's no streak to protect. A break already means "Welcome back" and the gentle version. |
 | Immutable history | Already: completions are append-only and validated. |
 

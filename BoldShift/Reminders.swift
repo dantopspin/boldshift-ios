@@ -36,7 +36,16 @@ final class ReminderManager {
         } else { message = nil }
     }
 
-    func schedule(hour: Int, minute: Int) async {
+    /// The notification text: Pip's line, with the person's own routine cue in front when set
+    /// (anchor cue idea from becomio). Shared by scheduling and the settings preview.
+    static func body(cue: String) -> String {
+        let cue = cue.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: ".:"))
+        return cue.isEmpty ? String(localized: "One small step, at your pace.")
+            : String(localized: "\(cue). One small step, at your pace.")
+    }
+    static let cueLimit = 40
+
+    func schedule(hour: Int, minute: Int, cue: String = "") async {
         guard !busy, let time = ReminderTime(hour: hour, minute: minute) else { return }
         busy = true
         defer { busy = false }
@@ -62,9 +71,10 @@ final class ReminderManager {
             let content = UNMutableNotificationContent()
             // Exactly what the primer shows: Pip's voice, nothing personal.
             content.title = String(localized: "Pip is ready when you are")
-            content.body = String(localized: "One small step, at your pace.")
+            content.body = Self.body(cue: cue)
             content.sound = .default
-            // No profile, journal, path or streak information in a notification.
+            // No profile, journal, path or streak information in a notification. The optional
+            // cue is the person's own words, shown because they chose to add it.
             // One stable identifier replaces a prior pending reminder.
             let components = DateComponents(hour: time.hour, minute: time.minute)
             let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: true)
@@ -102,6 +112,8 @@ struct ReminderSettingsView: View {
     let manager: ReminderManager
     let model: AppModel
     @State private var time = Calendar.current.date(bySettingHour: 19, minute: 0, second: 0, of: .now) ?? .now
+    /// An optional routine to tie the reminder to ("After my first coffee"). Only on this iPhone.
+    @AppStorage("reminder.cue") private var cue = ""
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @Environment(ToastCenter.self) private var toasts
@@ -114,7 +126,7 @@ struct ReminderSettingsView: View {
         Form {
             if manager.scheduled == nil {
                 Section {
-                    ReminderPrimer()
+                    ReminderPrimer(message: ReminderManager.body(cue: cue))
                         .listRowInsets(EdgeInsets())
                         .listRowBackground(Color.clear)
                 }
@@ -123,11 +135,32 @@ struct ReminderSettingsView: View {
                 Text("Choose a time that suits you. Reminders use your device's local time and are optional.")
                     .typography(.body)
                 DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    Text("Tie it to a routine · Optional").typography(.label)
+                    TextField("After my first coffee", text: $cue)
+                        .typography(.body)
+                        .textInputAutocapitalization(.sentences)
+                        .submitLabel(.done)
+                        .onChange(of: cue) { _, new in
+                            if new.count > ReminderManager.cueLimit { cue = String(new.prefix(ReminderManager.cueLimit)) }
+                        }
+                        .frame(minHeight: Metrics.minTapTarget)
+                    Text("Something you already do each day. Your words appear in the reminder, on your Lock Screen.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.vertical, Metrics.tight)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Your reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                    Text("Pip is ready when you are").typography(.label)
+                    Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                .accessibilityElement(children: .combine)
                 Button(manager.scheduled == nil ? "Turn on reminder" : "Update reminder") {
                     let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
                     if let hour = parts.hour, let minute = parts.minute {
                         Task {
-                            await manager.schedule(hour: hour, minute: minute)
+                            await manager.schedule(hour: hour, minute: minute, cue: cue)
                             if manager.scheduled != nil && manager.message == nil {
                                 toasts.show(String(localized: "Reminder set for \(time.formatted(date: .omitted, time: .shortened))"))
                             }
@@ -173,11 +206,11 @@ private struct ReminderPrimer: View {
     @State private var shown = 0
     /// The front card (last) is the real reminder, word for word; the cards behind show no text.
     /// Reminders never carry progress ("Camp 1 is close"), so the preview doesn't either.
-    private let lines: [(String, String)] = [
-        (String(localized: "Pip is ready when you are"), String(localized: "One small step, at your pace.")),
-        (String(localized: "Pip is ready when you are"), String(localized: "One small step, at your pace.")),
-        (String(localized: "Pip is ready when you are"), String(localized: "One small step, at your pace.")),
-    ]
+    /// The reminder's body, cue included, so the preview always matches what will arrive.
+    var message = ReminderManager.body(cue: "")
+    private var lines: [(String, String)] {
+        Array(repeating: (String(localized: "Pip is ready when you are"), message), count: 3)
+    }
 
     var body: some View {
         VStack(spacing: Metrics.small) {
@@ -192,14 +225,14 @@ private struct ReminderPrimer: View {
                         .zIndex(Double(index))
                 }
             }
-            .frame(height: 100, alignment: .top)
+            .frame(minHeight: 100, alignment: .top)
             Text("A gentle nudge at the time you choose. Never more than one a day.")
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(.vertical, Metrics.small)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Example reminder: Pip is ready when you are. One small step, at your pace.")
+        .accessibilityLabel("Example reminder: Pip is ready when you are. \(message)")
         .task {
             guard !reduceMotion else { shown = lines.count; return }
             for index in 1...lines.count {
@@ -220,7 +253,9 @@ private struct ReminderPrimer: View {
                     Text("now").typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
                 Text(title).typography(.label)
+                // Two lines, like a real notification, so a routine cue isn't cut off.
                 Text(body).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
         }
         // Cards behind the front one are plain, so no text peeks out under it.

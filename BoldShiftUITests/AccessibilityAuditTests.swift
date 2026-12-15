@@ -98,6 +98,16 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    func testReminders() throws {
+        let app = launch("ready")
+        app.tabBars.buttons["You"].tap()
+        let row = app.buttons["Daily reminder"]
+        wait(for: row)
+        row.tap()
+        wait(for: app.textFields.firstMatch)
+        try audit(app)
+    }
+
     func testYou() throws {
         let app = launch("ready")
         app.tabBars.buttons["You"].tap()

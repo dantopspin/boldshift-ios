@@ -80,7 +80,7 @@ python3 Scripts/test_contrast.py
 xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
-Accessibility: `BoldShiftUITests` runs Apple's accessibility audit on 10 screens (each opened with a `-seed` state):
+Accessibility: `BoldShiftUITests` runs Apple's accessibility audit on 11 screens (each opened with a `-seed` state):
 
 ```sh
 xcodebuild test -project BoldShift.xcodeproj -scheme BoldShift -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
