@@ -54,3 +54,41 @@ Read these, don't copy them: pawello2222/WidgetExamples (WidgetKit, interactive 
 ## Not relevant
 
 Gamification engines and habit trackers (gamified, gamification-engine, HabitFlow, habit-diary, FocusBar, kado, habit-tracker-ios, Step-by-Step, PersonalLog, okmoz/Habit, Mood_Journal, Breathy, Meditative-Medicine1, Aureus): whole apps with different rules (streaks, XP, badges). BoldShift's rules (no streak punishment, sparks as accumulated courage) are already decided. awesome-swiftui-libraries and swiftui-microinteractions are lists and guides, not code to adopt.
+
+# Second list (2026-12-15)
+
+Same rules and method as above. Before judging, the concrete claims were checked against BoldShift's code:
+
+- **App Shortcuts phrases** (the pitfall App-Intents-Agent-Skill checks for): all three phrases in `Intents.swift` already include `\(.applicationName)`.
+- **Encryption at rest** (journ's AES-GCM): `progress.json` is written with `.completeFileProtection`, so iOS encrypts it while the phone is locked. App-level encryption would add nothing.
+- **Pip's animation loop** (Void's `LogoView`): `PipView` already uses `TimelineView(.animation(paused:))` and stops under Reduce Motion.
+
+## Worth doing
+
+| Idea | Why | Source of the idea |
+| --- | --- | --- |
+| **Debug-only launch arguments that seed a state** (`-seed campLimit`, `welcomeBack`, `summit`, `recovery`), written to a scratch store in Debug builds only | Every simulator check of a moment currently means hand-editing `progress.json` in the app container. A seed is faster, repeatable, and could later drive snapshot tests. It's our own code, and Release builds are untouched. | alexpmarkovski-cloud/Journal_app (`--seed-sample`) |
+
+## Product decisions surfaced by the list
+
+| Question | Detail |
+| --- | --- |
+| **When does a day roll over?** | It's midnight now. Finish a step at 23:30 and the next one opens at 00:00, half an hour later. A 3 AM rollover (unbroken) keeps late evenings in "today" and better fits one step a day. It changes `DayPolicy` in the core, so it belongs to ChatGPT, with tests. |
+| **Should progress survive a new iPhone?** | `ProgressStore` sets `isExcludedFromBackup = true`, so iCloud and Finder backups skip `progress.json`. Moving to a new phone loses the climb unless the person exported a JSON backup. That's private, but it's a nasty surprise. Either include the file in device backups (it's still encrypted on the device), or say clearly in Backup and restore that progress doesn't move with the phone. |
+| **A "steady your nerves" beat before a step?** | Breathing apps (Equilibrium, Tarn, Breathy) suggest a short paced breath before a real-world step. That's a content and product idea, not code to adopt. |
+| **More Shortcuts actions** | open-habit's actions ("Get today's progress", "Add a note") hint at "Mark today's step done" and "What's my step". Build them together with the widget / Live Activity work, because they share the same intents. |
+
+## Already covered or skipped
+
+| Project | Verdict |
+| --- | --- |
+| Game-Level-SwiftUI-Demo, SwiftFlow, open-swiftui-animations | The trail, map of camps and motion tokens exist. A Duolingo-style path is explicitly against the brand. |
+| LRStreakKit, oasis, GameCenterKit | Streaks and badges are ruled out. Game Center needs an account and is public. App Group sharing gets designed with the widget target (the core rule: widgets are read-only until cross-process writes are coordinated). |
+| ShipSwift charts, Almanac, CalendarHeatmap, OpenFoodJournal grid | `MonthCalendar` exists and was just made large-text safe. |
+| journ, Journal_app (SQLite FTS5), OpenFoodJournal (merging restores) | One JSON file is enough at 60 steps a path. Restore replaces on purpose, after a confirmation. |
+| AppReview, Equilibrium's review gate | Done: Apple's prompt at Camp 2+ and the summit, once per version (Apple also caps it at 3 a year). |
+| AppFeedbackKit | It sends feedback over `URLSession` to a server, which breaks the local-only promise. |
+| swift-markdown-ui, swiftui-components, IOS18-SwiftUI | No Markdown content. Rating chips and tags already exist in the design system. |
+| swift-service | The core is pure and takes `today` as input. Dependency injection would add a layer without adding value. |
+| MicYou-iOS, SwiftDataSiriKitDemo, grepp, Void | Read them when the widget / Live Activity target starts. grepp's on-device Foundation Models idea needs iOS 26 and fits `BUILD_PLAN.md`'s "later: optional on-device model". |
+| cvs-health a11y techniques, apple-accessibility-skills, swift-ios-skills, App-Intents-Agent-Skill | Guides and agent prompts, not code. The good-versus-bad accessibility examples are worth reading during the VoiceOver pass. Running a third-party analyzer means downloading and running unreviewed code, so read it first. |
