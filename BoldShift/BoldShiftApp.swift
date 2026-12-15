@@ -12,7 +12,10 @@ struct BoldShiftApp: App {
                 .preferredColorScheme(.light)
                 .task { await model.purchases.monitor() }
                 .task(id: scenePhase) {
-                    if scenePhase == .active { await model.purchases.refresh() }
+                    if scenePhase == .active {
+                        await model.purchases.refresh()
+                        await model.reconcilePracticeActivity()
+                    }
                 }
         }
     }
@@ -25,6 +28,7 @@ final class AppModel {
     }
     let purchases = PurchaseManager()
     let reminders = ReminderManager()
+    let livePractice = PracticeActivityManager()
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
@@ -47,6 +51,7 @@ final class AppModel {
         busy = true
         defer { busy = false }
         launch = .loading
+        await livePractice.stop()
         store = nil
         savedPhotos = []
         photoCache.removeAllObjects()
@@ -126,6 +131,7 @@ final class AppModel {
             } else {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
+            await livePractice.stop()
             store = nil
             savedPhotos = []
             photoCache.removeAllObjects()
@@ -195,6 +201,7 @@ final class AppModel {
         do {
             try await store.transaction(change)
             launch = .ready(await store.snapshot())
+            await reconcilePracticeActivity()
             return true
         } catch JourneyError.alreadyCompletedToday {
             message = String(localized: "You have already completed a step today.")
@@ -342,6 +349,7 @@ final class AppModel {
     private func restore(_ data: Data, to store: ProgressStore) async -> Bool {
         do {
             try await store.restoreBackup(data)
+            await livePractice.stop()
             savedPhotos = await store.photoSnapshot()
             photoCache.removeAllObjects()
             launch = .ready(await store.snapshot())
@@ -350,6 +358,37 @@ final class AppModel {
             message = String(localized: "This backup could not be restored. Your previous progress is safe.")
             return false
         }
+    }
+
+    // MARK: Read-only Live Activity
+    func reconcilePracticeActivity() async {
+        guard case .ready(let profile) = launch else {
+            await livePractice.stop()
+            return
+        }
+        let path = profile.selectedPath
+        let progress = profile.progress(for: path)
+        await livePractice.reconcile(path: path, attempt: progress.attempt, today: day(for: profile),
+                                     entitled: progress.completedCount < 7 || purchases.hasPro)
+    }
+
+    func startPracticeActivity(_ challenge: Challenge, privacy: PrivacyLock) async {
+        guard !busy, !privacy.enabled, !privacy.authenticating,
+              case .ready(let profile) = launch, profile.selectedPath == challenge.path,
+              curriculum?.contains(challenge) == true,
+              let attempt = profile.progress(for: challenge.path).attempt,
+              attempt.challengeID == challenge.id else { return }
+        busy = true
+        defer { busy = false }
+        let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
+        let now = Date.now
+        guard !Task.isCancelled, !privacy.enabled, !privacy.authenticating,
+              day(for: profile, date: now) == attempt.dayOrdinal,
+              challenge.day <= 7 || grants.contains(where: { $0.allowsAccess(at: now) }) else {
+            message = String(localized: "This step is no longer available for a Live Activity.")
+            return
+        }
+        await livePractice.start(path: challenge.path, attempt: attempt, timezoneID: profile.timezoneID, now: now)
     }
 
     // MARK: Step completion and photos
@@ -365,6 +404,7 @@ final class AppModel {
             let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: now)
             try await store.finishStep(challenge, today: today, entitled: grants.contains { $0.allowsAccess(at: now) },
                                        rating: rating, note: note, jpeg: jpeg)
+            await livePractice.stop()
             savedPhotos = await store.photoSnapshot()
             photoCache.removeAllObjects()
             launch = .ready(await store.snapshot())

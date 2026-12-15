@@ -143,6 +143,7 @@ struct StartStepFlow: View {
             Text("Off you go.").typography(.display).accessibilityAddTraits(.isHeader)
             Text("Put your phone away and give it a try. When you're back, tap I did it, and Pip will be waiting.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+            PracticeActivityControl(model: model, challenge: challenge)
             if let practisedLine {
                 card(eyebrow: "Take this with you", text: "\u{201C}\(practisedLine)\u{201D}")
             }

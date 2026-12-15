@@ -151,6 +151,9 @@ struct MainView: View {
             } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
         .tint(Palette.action(for: profile.selectedPath))
+        .onOpenURL { url in
+            if url.scheme == "boldshift", url.host == "climb" { tab = .climb }
+        }
         .environment(\.hapticsEnabled, hapticsEnabled)
         .environment(\.soundsEnabled, soundsEnabled)
         .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath, completed: profile.progress(for: profile.selectedPath).completedCount) }
@@ -294,6 +297,12 @@ private struct YouView: View {
                     RowLabel(kind: .sound, path: path, title: "Sounds")
                 }
                 .accessibilityHint("Quiet sounds when you start and finish a step. They follow the silent switch.")
+                if model.livePractice.active {
+                    Button("Stop practice Live Activity") {
+                        Task { await model.livePractice.stop() }
+                    }
+                    .disabled(model.livePractice.busy)
+                }
                 LabeledContent {
                     Text(MainView.dayStart(for: profile.timezoneID)).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 } label: {
