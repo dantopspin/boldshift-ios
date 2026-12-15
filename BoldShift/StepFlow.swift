@@ -618,57 +618,70 @@ struct ConfettiBurst: View {
     let trigger: Int
     let colors: [Color]
     @State private var start: Date?
+    @Environment(\.scenePhase) private var scenePhase
     var pieces = 140
-    private let duration = 3.6
+    private let duration: TimeInterval = 3.6
 
     var body: some View {
-        TimelineView(.animation(paused: start == nil)) { context in
+        TimelineView(.animation(paused: start == nil || scenePhase != .active)) { context in
             Canvas { canvas, size in
                 guard let start else { return }
-                let t = context.date.timeIntervalSince(start)
-                guard t < duration else { return }
-                for index in 0..<pieces {
-                    // Stable pseudo-random values per piece.
-                    func random(_ salt: Double) -> Double {
-                        let x = sin(Double(index) * 12.9898 + salt * 78.233) * 43_758.5453
-                        return x - x.rounded(.down)
-                    }
-                    // Two cannons low on either side, aimed up and inwards, then a slow paper fall.
-                    let left = index % 2 == 0
-                    let startX = size.width * (left ? 0.05 : 0.95)
-                    // A fan of angles, so the two bursts cover the screen instead of meeting in one column.
-                    let speedX = size.width * (0.08 + 0.6 * random(2)) * (left ? 1 : -1)
-                    let speedY = -size.height * (0.5 + 0.9 * random(3))
-                    let drag = 1.9
-                    let decay = (1 - exp(-drag * t)) / drag
-                    let sway = sin(t * (2 + 2 * random(10)) + random(11) * 6) * 14
-                    let x = startX + speedX * decay + sway
-                    // Paper falls at a slow, near-steady rate once the push has worn off.
-                    let y = size.height * 0.72 + speedY * decay + size.height * (0.12 + 0.06 * random(12)) * t + 0.5 * size.height * 0.05 * t * t
-                    let flip = cos(t * (4 + 6 * random(4)) + random(5) * .pi)
-                    let spin = Angle.radians(t * (2 + 4 * random(6)) * (random(7) > 0.5 ? 1 : -1))
-                    let fade = t > duration - 0.6 ? (duration - t) / 0.6 : 1
-                    var piece = canvas
-                    piece.opacity = fade
-                    piece.translateBy(x: x, y: y)
-                    piece.rotate(by: spin)
-                    piece.scaleBy(x: 1, y: max(0.15, abs(flip)))
-                    let color = colors[Int(random(13) * Double(colors.count)) % colors.count]
-                    let w = 8 + 6 * random(8), h = 12 + 8 * random(9)
-                    switch index % 3 {
-                    case 0: piece.fill(SwiftUI.Path(CGRect(x: -w / 2, y: -h / 2, width: w, height: h)), with: .color(color))
-                    case 1: piece.fill(SwiftUI.Path(ellipseIn: CGRect(x: -w / 2, y: -w / 2, width: w, height: w)), with: .color(color))
-                    default: piece.fill(SparkleShape().path(in: CGRect(x: -h / 2, y: -h / 2, width: h, height: h)), with: .color(color))
-                    }
-                }
+                draw(canvas, size: size, elapsed: context.date.timeIntervalSince(start))
             }
         }
-        .onChange(of: trigger) { _, _ in start = .now }
         .task(id: trigger) {
-            guard trigger > 0 else { return }
+            guard trigger > 0, scenePhase == .active else { start = nil; return }
+            start = .now
             do { try await Task.sleep(for: .seconds(duration)) } catch { return }
+            guard !Task.isCancelled else { return }
             start = nil
         }
+        .onChange(of: scenePhase) { _, phase in
+            if phase != .active { start = nil }
+        }
         .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+
+    private func draw(_ canvas: GraphicsContext, size: CGSize, elapsed t: Double) {
+        guard t >= 0, t < duration, !colors.isEmpty, pieces > 0 else { return }
+        let width = Double(size.width), height = Double(size.height)
+        let decay = (1.0 - exp(-1.9 * t)) / 1.9
+        let fade = min(1.0, max(0.0, (duration - t) / 0.6))
+        for index in 0..<pieces {
+            let left = index.isMultiple(of: 2)
+            let direction: Double = left ? 1.0 : -1.0
+            let startX = width * (left ? 0.05 : 0.95)
+            let speedX = width * (0.08 + 0.6 * random(index, 2)) * direction
+            let speedY = -height * (0.5 + 0.9 * random(index, 3))
+            let sway = sin(t * (2 + 2 * random(index, 10)) + random(index, 11) * 6) * 14
+            let x = startX + speedX * decay + sway
+            let fall = height * (0.12 + 0.06 * random(index, 12)) * t
+            let acceleration = 0.025 * height * t * t
+            let y = height * 0.72 + speedY * decay + fall + acceleration
+            let flip = cos(t * (4 + 6 * random(index, 4)) + random(index, 5) * Double.pi)
+            let spinDirection: Double = random(index, 7) > 0.5 ? 1 : -1
+            let spin = Angle.radians(t * (2 + 4 * random(index, 6)) * spinDirection)
+            let w = CGFloat(8 + 6 * random(index, 8)), h = CGFloat(12 + 8 * random(index, 9))
+            let color = colors[min(Int(random(index, 13) * Double(colors.count)), colors.count - 1)]
+            var piece = canvas
+            piece.opacity = fade
+            piece.translateBy(x: CGFloat(x), y: CGFloat(y))
+            piece.rotate(by: spin)
+            piece.scaleBy(x: 1, y: CGFloat(max(0.15, abs(flip))))
+            let bounds = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
+            let shape: SwiftUI.Path
+            switch index % 3 {
+            case 0: shape = SwiftUI.Path(bounds)
+            case 1: shape = SwiftUI.Path(ellipseIn: CGRect(x: -w / 2, y: -w / 2, width: w, height: w))
+            default: shape = SparkleShape().path(in: CGRect(x: -h / 2, y: -h / 2, width: h, height: h))
+            }
+            piece.fill(shape, with: .color(color))
+        }
+    }
+
+    private func random(_ index: Int, _ salt: Double) -> Double {
+        let value = sin(Double(index) * 12.9898 + salt * 78.233) * 43_758.5453
+        return value - value.rounded(.down)
     }
 }

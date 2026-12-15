@@ -180,7 +180,7 @@ private struct PrivacyShieldInstaller: UIViewRepresentable {
                 let cover = UIWindow(windowScene: scene)
                 cover.windowLevel = .alert + 2
                 let controller = UIViewController()
-                controller.view.backgroundColor = UIColor(Palette.ground)
+                controller.view.backgroundColor = Palette.privacyShield
                 controller.view.accessibilityElementsHidden = true
                 cover.rootViewController = controller
                 shield = cover

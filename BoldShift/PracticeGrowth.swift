@@ -297,7 +297,7 @@ struct GrowthView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: Metrics.medium) {
                         ForEach(Array(steps.enumerated()), id: \.element.challengeID) { index, completion in
-                            if let photo = model.photo(path: path, id: completion.challengeID) {
+                            if let photo = model.photo(path: path, id: completion.challengeID, thumbnail: true) {
                                 Button { reflection = ReflectionTarget(path: path, completion: completion) } label: {
                                     PolaroidPhoto(image: photo, caption: caption(for: completion),
                                                   tilt: index.isMultiple(of: 2) ? -2 : 1.5)
@@ -458,8 +458,11 @@ private struct MonthCalendar: View {
     let now: Date
     /// 0 is this month, −1 the one before.
     @State private var offset = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var calendar: Calendar {
-        var value = Calendar.current
+        var value = Calendar(identifier: .gregorian)
+        value.locale = .current
+        value.firstWeekday = Calendar.current.firstWeekday
         value.timeZone = TimeZone(identifier: profile.timezoneID) ?? .current
         return value
     }
@@ -468,63 +471,96 @@ private struct MonthCalendar: View {
     /// How many months back the first step was (0 when it was this month).
     private var earliest: Int {
         guard let first = profile.progress(for: profile.selectedPath).completions.first,
-              let firstDate = model.date(for: profile, day: first.dayOrdinal) else { return 0 }
-        let months = calendar.dateComponents([.month], from: calendar.dateInterval(of: .month, for: firstDate)!.start,
-                                             to: calendar.dateInterval(of: .month, for: now)!.start).month ?? 0
+              let firstDate = model.date(for: profile, day: first.dayOrdinal),
+              let firstMonth = calendar.dateInterval(of: .month, for: firstDate),
+              let currentMonth = calendar.dateInterval(of: .month, for: now) else { return 0 }
+        let months = calendar.dateComponents([.month], from: firstMonth.start, to: currentMonth.start).month ?? 0
         return -max(0, months)
     }
 
     var body: some View {
-        let shown = calendar.date(byAdding: .month, value: offset, to: now) ?? now
-        let month = calendar.dateInterval(of: .month, for: shown)!
-        let days = calendar.range(of: .day, in: .month, for: shown)!.count
-        let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
-        let symbols = calendar.veryShortStandaloneWeekdaySymbols
-        let ordered = Array(symbols[(calendar.firstWeekday - 1)...] + symbols[..<(calendar.firstWeekday - 1)])
-        // In an earlier month every day is past, and none is today.
-        let today = offset == 0 ? calendar.component(.day, from: now) : days + 1
-        let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
-        let title = shown.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
-        let sparks = (1...days).filter { day in
-            let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
-            return model.day(for: profile, date: date.addingTimeInterval(12 * 3600)).map { practised.contains($0) } ?? false
-        }.count
-        let caption = offset == 0 ? String(localized: "Each practised day gets a spark")
-            : sparks == 1 ? String(localized: "1 practised day") : String(localized: "\(sparks) practised days")
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: Metrics.small) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).typography(.cardTitle)
-                    Text(caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
-                if earliest < 0 {
-                    monthButton("chevron.left", label: "Previous month", enabled: offset > earliest) { offset -= 1 }
-                    monthButton("chevron.right", label: "Next month", enabled: offset < 0) { offset += 1 }
-                }
+        let actualOffset = min(max(offset, earliest), 0)
+        let shown = calendar.date(byAdding: .month, value: actualOffset, to: now) ?? now
+        Group {
+            if let month = calendar.dateInterval(of: .month, for: shown),
+               let range = calendar.range(of: .day, in: .month, for: shown) {
+                monthView(shown: shown, month: month, range: range, actualOffset: actualOffset)
+            } else {
+                Text("The calendar is unavailable. Your saved journal is unchanged.").typography(.body)
             }
-            LazyVGrid(columns: columns, spacing: 2) {
-                // Seven narrow columns: day numbers stop growing at the largest standard size.
-                // Each cell needs its own identity: header, blanks and days share one grid.
-                ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
-                    Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
-                }
-                ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in Color.clear.frame(height: 40) }
-                ForEach(1...days, id: \.self) { day in
-                    let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
-                    let ordinal = model.day(for: profile, date: date.addingTimeInterval(12 * 3600))
-                    cell(day: day, today: day == today, future: day > today,
-                         done: ordinal.map { practised.contains($0) } ?? false, date: date)
-                }
-            }
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
-        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .padding(Metrics.cardPadding)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .onChange(of: profile.selectedPath) { _, _ in offset = 0 }
+        .onChange(of: earliest) { _, earliest in offset = min(max(offset, earliest), 0) }
+    }
+
+    private func monthView(shown: Date, month: DateInterval, range: Range<Int>, actualOffset: Int) -> some View {
+        let dates = range.compactMap { day in calendar.date(byAdding: .day, value: day - 1, to: month.start) }
+        let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
+        let symbols = calendar.veryShortStandaloneWeekdaySymbols
+        let ordered = symbols.count == 7
+            ? (0..<7).map { symbols[($0 + calendar.firstWeekday - 1) % 7] } : symbols
+        let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
+        let formatter = DateFormatter()
+        formatter.locale = .current
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate(sameYear ? "MMMM" : "MMMM y")
+        let title = formatter.string(from: shown)
+        let recordedDays = dates.filter { isRecorded($0) }.count
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small))
+            : AnyLayout(HStackLayout(spacing: Metrics.small))
+        return VStack(alignment: .leading, spacing: Metrics.medium) {
+            layout {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    Text(title).typography(.cardTitle)
+                    Text("\(recordedDays) days with a recorded step").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                Spacer(minLength: 0)
+                HStack {
+                    monthButton("chevron.left", label: "Previous month", enabled: actualOffset > earliest) { offset = actualOffset - 1 }
+                    monthButton("chevron.right", label: "Next month", enabled: actualOffset < 0) { offset = actualOffset + 1 }
+                }
+            }
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Metrics.small) {
+                    ForEach(dates, id: \.self) { date in
+                        VStack(alignment: .leading, spacing: Metrics.tight) {
+                            Text(date, format: .dateTime.weekday(.wide).day())
+                                .typography(.label)
+                            Text(dayStatus(date)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                }
+            } else {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7), spacing: Metrics.tight) {
+                    ForEach(Array(ordered.enumerated()), id: \.offset) { _, symbol in
+                        Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
+                    }
+                    ForEach(0..<lead, id: \.self) { _ in Color.clear.frame(height: 40).accessibilityHidden(true) }
+                    ForEach(dates, id: \.self) { date in
+                        cell(day: calendar.component(.day, from: date), today: calendar.isDate(date, inSameDayAs: now),
+                             future: date > now, done: isRecorded(date), date: date)
+                    }
+                }
+            }
+        }
+        .environment(\.calendar, calendar)
+        .environment(\.timeZone, calendar.timeZone)
+    }
+
+    private func isRecorded(_ date: Date) -> Bool {
+        model.day(for: profile, date: date).map { practised.contains($0) } ?? false
+    }
+
+    private func dayStatus(_ date: Date) -> LocalizedStringKey {
+        if isRecorded(date) { return "Practised" }
+        if calendar.isDate(date, inSameDayAs: now) { return "Today" }
+        return date > now ? "Upcoming" : "No step recorded"
     }
 
     private func monthButton(_ symbol: String, label: LocalizedStringKey, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -542,7 +578,7 @@ private struct MonthCalendar: View {
         VStack(spacing: 1) {
             Text("\(day)").typography(.caption)
                 .fontWeight(today || done ? .heavy : .semibold)
-                .foregroundStyle(today ? Palette.action(for: profile.selectedPath) : future ? Palette.disabledMark : Palette.inkSecondary)
+                .foregroundStyle(today ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
             if done {
                 SparkleShape().fill(Palette.gold).frame(width: 9, height: 9)
             }
@@ -564,7 +600,7 @@ private struct MonthCalendar: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(date, format: .dateTime.month(.wide).day()))
-        .accessibilityValue(done ? "Practised" : today ? "Today" : "")
+        .accessibilityValue(done ? "Practised" : today ? "Today" : future ? "Upcoming" : "No step recorded")
     }
 }
 
@@ -603,7 +639,7 @@ private struct JournalCard: View {
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
             // The photo kept when the step was finished, framed like a print.
-            if let photo = model.photo(path: target.path, id: target.completion.challengeID) {
+            if let photo = model.photo(path: target.path, id: target.completion.challengeID, thumbnail: true) {
                 PolaroidPhoto(image: photo, caption: "", tilt: -1.5)
                     .frame(maxWidth: 190)
                     .frame(maxWidth: .infinity)

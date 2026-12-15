@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import ImageIO
 
 @main
 struct BoldShiftApp: App {
@@ -391,7 +392,8 @@ final class AppModel {
         do {
             try await store.setPhoto(path: path, challengeID: id, dayOrdinal: day, jpeg: jpeg)
             savedPhotos = await store.photoSnapshot()
-            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
+            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)-full" as NSString)
+            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)-thumb" as NSString)
             return true
         } catch {
             message = String(localized: "The photo could not be saved or removed. Your previous memory is unchanged.")
@@ -406,11 +408,25 @@ final class AppModel {
         return cache
     }()
 
-    func photo(path: Path, id: Int) -> UIImage? {
+    func photo(path: Path, id: Int, thumbnail: Bool = false) -> UIImage? {
         guard let record = savedPhotos.first(where: { $0.path == path && $0.challengeID == id }) else { return nil }
-        let key = "\(path.rawValue)-\(id)" as NSString
+        let key = "\(path.rawValue)-\(id)-\(thumbnail ? "thumb" : "full")" as NSString
         if let cached = photoCache.object(forKey: key) { return cached }
-        guard let image = UIImage(data: record.jpeg)?.preparingForDisplay() else { return nil }
+        let image: UIImage
+        if thumbnail {
+            let options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: 512,
+                kCGImageSourceShouldCacheImmediately: true
+            ]
+            guard let source = CGImageSourceCreateWithData(record.jpeg as CFData, nil),
+                  let preview = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
+            image = UIImage(cgImage: preview)
+        } else {
+            guard let full = UIImage(data: record.jpeg)?.preparingForDisplay() else { return nil }
+            image = full
+        }
         let cost = image.cgImage.map { $0.bytesPerRow * $0.height } ?? 0
         photoCache.setObject(image, forKey: key, cost: cost)
         return image

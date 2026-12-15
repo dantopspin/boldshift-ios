@@ -200,7 +200,8 @@ struct ClimbView: View {
             switch current {
             case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
             case .camp(let number):
-                CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles) {
+                CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles,
+                          today: model.day(for: profile), entitled: model.purchases.hasPro) {
                     closePresentation(then: .sheet(.steps))
                 }
             case .step: stepSheet
@@ -1500,7 +1501,7 @@ private struct SparkBurst: View {
                         spark
                             .offset(x: cos(angle.radians) * size * 0.5 * t, y: sin(angle.radians) * size * 0.5 * t)
                             .scaleEffect(t == 0 ? 0 : 1.2 - t * 0.6)
-                            .opacity(t == 0 || t >= 1 ? 0 : 1 - t * t)
+                            .opacity(t == 0 || t >= 1 ? 0.0 : 1.0 - Double(t) * Double(t))
                     } keyframes: { _ in
                         KeyframeTrack {
                             LinearKeyframe(0, duration: 0.24)
@@ -1537,12 +1538,14 @@ private struct CampGuide: View {
     let initial: Int
     let names: [String]
     let titles: [String]
+    let today: Int?
+    let entitled: Bool
     let onAllSteps: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var camp = 1
 
     private let tips: [(String, String)] = [
-        (String(localized: "Small counts"), String(localized: "A nod or a glance is a real step. You don't have to talk to finish one.")),
+        (String(localized: "Small counts"), String(localized: "Use the communication style that suits you. Private preparation counts when it is your chosen version.")),
         (String(localized: "Pick the moment"), String(localized: "Choose a setting that feels safe and ordinary, like a shop or a queue.")),
         (String(localized: "Notice, don't judge"), String(localized: "Afterwards, note one thing you noticed, not how well you did.")),
     ]
@@ -1570,6 +1573,10 @@ private struct CampGuide: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                if camp != min(progress.currentCamp, 9) {
+                    Button("Return to Pip") { camp = min(progress.currentCamp, 9) }
+                        .buttonStyle(SecondaryFillStyle())
+                }
                 HStack(spacing: Metrics.medium) {
                     IconTile(kind: .tent, path: path)
                     VStack(alignment: .leading, spacing: 0) {
@@ -1613,7 +1620,7 @@ private struct CampGuide: View {
         .background(Palette.card.ignoresSafeArea())
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .onAppear { camp = initial }
+        .onAppear { camp = min(max(initial, 1), 9) }
     }
 
     private var status: String {
@@ -1627,6 +1634,10 @@ private struct CampGuide: View {
     private func stepRow(_ number: Int) -> some View {
         let done = number <= progress.completedCount
         let current = number == progress.completedCount + 1
+        let availability = today.map { progress.availability(today: $0, entitled: entitled) }
+        let state: LocalizedStringKey = done ? "Done" : !current ? "Coming up"
+            : availability == .ready ? "Today" : availability == .completeToday ? "Tomorrow"
+            : availability == .locked ? "Pro step" : "Next step"
         return HStack(spacing: Metrics.medium) {
             ZStack {
                 if done {
@@ -1641,11 +1652,11 @@ private struct CampGuide: View {
             Text(titles[safe: number - 1] ?? "").typography(.label)
                 .foregroundStyle(done || current ? Palette.ink : Palette.inkSecondary)
             Spacer(minLength: 0)
-            if current { Text("Today").typography(.caption).foregroundStyle(Palette.goldText) }
+            if current { Text(state).typography(.caption).foregroundStyle(Palette.goldText) }
         }
         .frame(minHeight: 50)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(done ? "Done" : current ? "Today" : "Coming up")
+        .accessibilityValue(Text(state))
     }
 }
 
