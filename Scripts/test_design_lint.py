@@ -15,5 +15,8 @@ class LintTests(unittest.TestCase):
         self.assertTrue(lint_source(".transition(.scale)", "BoldShift/App.swift"))
     def test_raw_haptics(self):
         self.assertTrue(lint_source(".sensoryFeedback(.success, trigger: done)", "BoldShift/App.swift"))
+    def test_network(self):
+        self.assertTrue(lint_source("let (data, _) = try await URLSession.shared.data(from: url)", "Sources/BoldShiftCore/Sync.swift"))
+        self.assertFalse(lint_source("Link(\"Terms\", destination: termsURL)", "BoldShift/PurchaseManager.swift"))
 if __name__ == "__main__":
     unittest.main()

@@ -200,3 +200,40 @@ Nothing adopted.
 | PierreJanineh-com/ProgressUI | `CampBar` covers camp progress. Rings on finished stops would clutter the trail. |
 | ShipSwift animations | A general collection. Its typewriter text and confetti duplicate what's built. |
 | Duolingo-style result and streaks video | Streaks are ruled out. |
+
+# Sixth list (2026-12-15): release gates and engineering references
+
+Checked against the code first:
+
+- **StoreKit file hygiene** (dexduo): `BoldShift.storekit` isn't in the app target, so it never ships. Only the scheme's Run action uses it; Archive ignores it. Already correct.
+- **Networking** (fen's offline-trust check): the app and core make no network calls; the only URL is the Terms link, which opens Safari.
+
+## Built
+
+| What | Idea from | Result |
+| --- | --- | --- |
+| "Last backup" date | pq-swift (last-backup timestamp) | Backup and restore shows the last export date or "Not yet" in gold, and the You row shows it too ("2 weeks ago"). Device backups skip BoldShift, so this is the only copy that moves to a new phone. Erasing data clears it. Checked on the simulator: "Not yet", then the date after a real export. |
+| A "network" lint rule | zoharbabin/fen | `design_lint.py` rejects `URLSession`, `URLRequest`, `NWConnection`, `NWPathMonitor` and WebSocket use, and now also scans `Sources/` (the core). There's a test in `test_design_lint.py`. It protects the local-only promise. |
+
+## Next, worth doing
+
+| Idea | Why | Idea from |
+| --- | --- | --- |
+| A UI test target running Apple's `performAccessibilityAudit()` on each screen, opened with the `-seed` launch states | Automatically catches missing labels, small tap targets, clipped text and contrast for the accessibility gate. No dependency (XCTest, iOS 17+). It needs a new UI test target added to the project by hand. | Steady5063/iOS-Automated-Accessibility-Example-Lib |
+
+## For the widget / Live Activity work
+
+| Project | Use |
+| --- | --- |
+| danielyaa5/beckon | `NSFileCoordinator` reads and writes of a JSON file shared with a widget through an App Group. Needed before `progress.json` moves into an App Group, because `BUILD_PLAN.md` keeps widgets read-only until cross-process writes are coordinated. |
+| 1998code/iOS16-Live-Activities | Notes on ending a Live Activity without push, sharing assets with the extension, and passing identifiers rather than data. |
+
+## Skipped
+
+| Project | Why |
+| --- | --- |
+| dropbox/StoreKitTestHelpers, StyleMate | Only useful once there are `SKTestSession` unit tests. Local StoreKit testing works from Xcode today. Revisit with a test target. |
+| voiceover-a11y-auditor | `performAccessibilityAudit()` is Apple's own and covers it. |
+| NotificationService | `Reminders.swift` already replaces its one request by a fixed ID, under strict concurrency. |
+| recall-rail, RolePlayingCore, Clean-architecture-SwiftUI | Core architecture is ChatGPT's area, and `BoldShiftCore` is already pure, `Sendable` and tested. The append-only attempt log is worth mentioning to ChatGPT for revisits. |
+| chain (XcodeGen + CI), EarLiLy, pq-swift's quests, level-map video | XcodeGen is still an open decision. Badges, XP and level maps are ruled out. |

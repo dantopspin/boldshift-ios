@@ -61,6 +61,7 @@ Every screen uses the tokens in `BoldShift/DesignSystem`. `Scripts/design_lint.p
 - Motion comes from `Motion` tokens. Every transition has a Reduce Motion branch.
 - Haptics go through `.haptic`.
 - Use Buttons, not tap gestures.
+- No network calls anywhere, app or core: BoldShift is local-only (StoreKit, through Apple, is the one exception).
 - Pip (`PipView`) has seven moods: happy, welcoming, curious, listening, encouraging, celebrating and resting.
 
 The full rules are in `DESIGN.md`. Icons are covered in `ICONS.md`.

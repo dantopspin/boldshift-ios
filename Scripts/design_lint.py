@@ -5,7 +5,7 @@ import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-ROOTS = ("BoldShift", "BoldShiftWidget")
+ROOTS = ("BoldShift", "BoldShiftWidget", "Sources")
 RULES = [
     ("raw-color", r"Color\((?:red|hue|white):|UIColor\(|Color\.(?:red|blue|green|orange|yellow|pink|purple|gray|black|white)\b|foregroundStyle\(\.(?:red|blue|green|orange|yellow|pink|purple|gray|black|white)\)", "Palette.swift", "Use Palette or PathTheme."),
     ("raw-motion", r"\.spring\(|\.easeIn\b|\.easeInOut\b|\.easeOut\b|interactiveSpring|withAnimation\s*\{|withAnimation\(\.default|\.animation\(\.default", "Motion.swift", "Use Motion tokens."),
@@ -15,6 +15,7 @@ RULES = [
     ("tap-gesture", r"\.onTapGesture\s*(?:\{|\()", None, "Use an accessible Button."),
     ("legacy-ui", r"\bNavigationView\b|\.foregroundColor\(|Task\.sleep\(nanoseconds:|DispatchQueue\.main\.asyncAfter", None, "Use modern SwiftUI or structured concurrency."),
     ("unsafe-numeric-motion", r"\.contentTransition\(\s*\.numericText\(", None, "Guard numeric transitions with Reduce Motion."),
+    ("network", r"\bURLSession\b|\bURLRequest\b|\bNWConnection\b|\bNWPathMonitor\b|\bWebSocket", None, "BoldShift is local-only: no network calls (StoreKit is the one exception, through Apple)."),
     ("unsafe-transition", r"\.transition\((?!\s*\.opacity\s*\))(?!.*\breduceMotion\b)", None, "Provide a Reduce Motion branch.")
 ]
 def lint_source(text, rel):

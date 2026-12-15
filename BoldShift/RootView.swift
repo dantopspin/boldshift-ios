@@ -153,6 +153,7 @@ private struct YouView: View {
     let profile: Profile
     @Binding var showingPro: Bool
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
+    @AppStorage("backup.lastExport") private var lastExport: Double = 0
     @State private var showingSupport = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -286,7 +287,14 @@ private struct YouView: View {
             PrivacySettings()
             Section {
                 NavigationLink { BackupView(model: model) } label: {
-                    RowLabel(kind: .backup, path: path, title: "Backup and restore")
+                    LabeledContent {
+                        Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(.relative(presentation: .named))
+                                            : String(localized: "Not yet"))
+                            .typography(.caption)
+                            .foregroundStyle(lastExport > 0 ? Palette.inkSecondary : Palette.goldText)
+                    } label: {
+                        RowLabel(kind: .backup, path: path, title: "Backup and restore")
+                    }
                 }
                 NavigationLink { RecoveryCopiesView(model: model) } label: {
                     RowLabel(kind: .lock, path: path, title: "Recovery copies")
@@ -326,6 +334,9 @@ private struct BackupDocument: FileDocument {
 private struct BackupView: View {
     let model: AppModel
     @Environment(ToastCenter.self) private var toasts
+    /// When a backup was last exported (seconds since 1970; 0 = never). Device backups skip
+    /// BoldShift, so this is the only copy that moves to a new phone.
+    @AppStorage("backup.lastExport") private var lastExport: Double = 0
     private enum Flow { case idle, preparing, exporting, importing, confirming, restoring }
     @State private var flow: Flow = .idle
     @State private var document: BackupDocument?
@@ -343,6 +354,12 @@ private struct BackupView: View {
             Section("Export") {
                 Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. Exported files contain private data and are not encrypted by BoldShift.")
                     .typography(.body)
+                LabeledContent("Last backup") {
+                    Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)
+                                        : String(localized: "Not yet"))
+                        .foregroundStyle(lastExport > 0 ? Palette.inkSecondary : Palette.goldText)
+                }
+                .typography(.label)
                 Button("Export backup") {
                     flow = .preparing
                     Task {
@@ -373,6 +390,7 @@ private struct BackupView: View {
             switch result {
             case .success:
                 status = nil
+                lastExport = Date.now.timeIntervalSince1970
                 toasts.show(String(localized: "Backup saved"))
             case .failure: status = "Backup export did not complete."
             }
