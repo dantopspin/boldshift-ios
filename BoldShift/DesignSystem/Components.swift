@@ -212,25 +212,44 @@ private struct ToastView: View {
 struct TypewriterText: View {
     let text: String
     var duration: Double = 0.6
-    @State private var shown = 0
+    @State private var progress: Double = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Text(text).hidden()
-            Text(String(text.prefix(shown)))
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(text)
-        .task(id: text) {
-            let count = text.count
-            guard !reduceMotion, count > 0 else { shown = count; return }
-            shown = 0
-            let step = duration / Double(count)
-            for index in 1...count {
-                do { try await Task.sleep(for: .seconds(step)) } catch { shown = count; return }
-                shown = index
+        // Apple's TextRenderer (WWDC24): each letter fades and settles in place instead of
+        // popping in, and the layout is final from the first frame, so lines never re-wrap.
+        Text(text)
+            .textRenderer(GlyphReveal(progress: progress))
+            .accessibilityLabel(text)
+            .task(id: text) {
+                guard !reduceMotion, !text.isEmpty else { progress = 1; return }
+                progress = 0
+                withAnimation(Motion.reveal(duration)) { progress = 1 }
             }
+    }
+}
+
+/// Reveals glyphs in reading order as `progress` goes from 0 to 1: each fades in over a short
+/// overlap and rises 2 pt into place.
+private struct GlyphReveal: TextRenderer, Animatable {
+    var progress: Double
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        let glyphs = layout.flatMap { line in line.flatMap { run in run.map { $0 } } }
+        let count = Double(max(glyphs.count, 1))
+        // How many glyphs fade at once; the rest are either fully drawn or not yet.
+        let overlap = 4.0
+        for (index, glyph) in glyphs.enumerated() {
+            let amount = min(1, max(0, (progress * (count + overlap) - Double(index)) / overlap))
+            guard amount > 0 else { continue }
+            var copy = context
+            copy.opacity = amount
+            copy.translateBy(x: 0, y: (1 - amount) * 2)
+            copy.draw(glyph)
         }
     }
 }

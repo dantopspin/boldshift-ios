@@ -169,3 +169,19 @@ Several items look aimed at a finance app (bank cards, card input, a stablecoin 
 | StreamiOSChatSDKPrototyping, Glasskit, SwiftMotion, SwiftUI-Motion-Library, CoolSwiftUIAnimations, open-swiftui-animations, motionary | Skip. The system gives Liquid Glass to controls; the motion tokens and the existing celebrations cover the rest. |
 | surface-forge, Sticker, ButterKit, Shiny, SwiftUIShaders, Inferno | Skip. Holographic foil and tilt need collectibles, and BoldShift has none (sparks are courage, not prizes). Constant gyroscope motion goes against a calm screen. |
 | SwiftUI-Shimmer, swiftui-very-lazy, ShimmerFX | Skip. Progress is local and loads instantly. The one network wait (plans) can use SwiftUI's own `.redacted(reason: .placeholder)` if a skeleton is ever wanted. |
+
+# Web research: path, motion, gentle gamification (2026-12-15)
+
+## Built
+
+| What | Source | Result |
+| --- | --- | --- |
+| Pip's words fade and settle in, letter by letter | Apple, WWDC24 "Create custom visual effects with SwiftUI" (`TextRenderer`, iOS 18) | `TypewriterText` draws with a `GlyphReveal` renderer instead of growing a substring: the layout is final from the first frame, each glyph fades and rises 2 pt, the full text is shown at once under Reduce Motion, and VoiceOver reads the whole line. Used by every Pip bubble. |
+
+## Proposed
+
+| Idea | Why | Source |
+| --- | --- | --- |
+| **The walked line draws itself.** On "I did it", the blue walked line grows from today's platform to where Pip lands (an animated `trim`), and the new spark appears where it ends. | Makes each finished step visibly extend the path, instead of the path changing between frames. Native; Reduce Motion shows the result at once. | Apple's SwiftUI path tutorial (`trim(from:to:)`); "Animating along a SwiftUI Path" (jackpal) |
+| **Expect vs. how it went.** Before a step, one optional tap: "How hard do you think it'll be?" After, the existing rating. Growth can then show "Usually easier than you expected". | Exposure research (inhibitory learning, Craske et al. 2014) finds that the shift between what you expected and what happened drives learning. It's a mechanic that rewards trying, not streaks. It extends mockup 22 (comfort check-in) and the existing rating, and needs a core data change (ChatGPT's). | Craske et al. 2014; Pittig et al. 2022 on expectancy change |
+| **Keep competition out, keep choice in** | A preregistered fitness-app experiment found that competition-based gamification raised stress while self-exploration didn't. A review of 50 self-determination-theory features stresses autonomy. BoldShift already does this (versions to choose, no leaderboards), so it's a rule to keep rather than a feature to add. | Lancaster preprint; arXiv 2402.00121 |
