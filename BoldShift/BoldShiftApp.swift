@@ -123,6 +123,7 @@ final class AppModel {
             store = nil
             // Step photos live beside the progress file; erase takes them too.
             if let folder = try? photosFolder() { try? FileManager.default.removeItem(at: folder) }
+            photoCache.removeAllObjects()
             reminders.disable()
             for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
                 UserDefaults.standard.removeObject(forKey: key)
@@ -239,15 +240,15 @@ final class AppModel {
     }
 
     private func journeyAction(_ challenge: Challenge,
-                               _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async {
+                               _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async -> Bool {
         // Acquire the operation boundary BEFORE awaiting StoreKit. A second
         // tap, restore or path switch cannot overtake an in-flight action.
-        guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return }
+        guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return false }
         busy = true
         defer { busy = false }
         let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
-        guard !Task.isCancelled else { return }
-        _ = await commit({ profile in
+        guard !Task.isCancelled else { return false }
+        return await commit({ profile in
             guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             let entitled = grants.contains { $0.allowsAccess(at: .now) }
@@ -255,13 +256,16 @@ final class AppModel {
         }, to: store)
     }
 
-    func begin(_ challenge: Challenge, variant: Variant) async {
+    /// True once the step is saved; on failure `message` explains and progress is unchanged.
+    @discardableResult
+    func begin(_ challenge: Challenge, variant: Variant) async -> Bool {
         await journeyAction(challenge) { progress, day, entitled in
             try progress.begin(challenge, variant: variant, today: day, entitled: entitled)
         }
     }
 
-    func complete(_ challenge: Challenge) async {
+    @discardableResult
+    func complete(_ challenge: Challenge) async -> Bool {
         await journeyAction(challenge) { progress, day, entitled in
             _ = try progress.complete(challenge, today: day, entitled: entitled)
         }

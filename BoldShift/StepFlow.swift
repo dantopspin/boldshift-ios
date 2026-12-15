@@ -96,9 +96,12 @@ struct StartStepFlow: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             case 1:
                 SlideToCommit(title: "Slide to start", path: path) {
-                    Task { await model.begin(challenge, variant: variant) }
-                    committed += 1
-                    advance(to: 2)
+                    Task {
+                        // Only celebrate a start that was saved; otherwise back to Climb, where the message shows.
+                        guard await model.begin(challenge, variant: variant) else { dismiss(); return }
+                        committed += 1
+                        advance(to: 2)
+                    }
                 }
                 Button("Back") { advance(to: 0) }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
@@ -254,6 +257,7 @@ struct FinishStepFlow: View {
     /// A picked photo still loading: Finish waits for it, so it is never silently dropped.
     @State private var loadingPhoto = false
     @State private var photoFailed = false
+    @State private var saveFailed = false
     @State private var saving = false
     @State private var sparks = 0
     @State private var burst = 0
@@ -280,6 +284,11 @@ struct FinishStepFlow: View {
                 case 0:
                     Button(rating == nil ? "Skip" : "Continue") { advance(to: 1) }.buttonStyle(PrimaryFillStyle(path: path))
                 case 1:
+                    if saveFailed {
+                        Text("This step couldn't be saved. Your progress is safe; try again.")
+                            .typography(.caption).foregroundStyle(Palette.emberText)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    }
                     Button(saving ? "Saving…" : loadingPhoto ? "Adding your photo…" : "Finish step") { finish() }
                         .buttonStyle(PrimaryFillStyle(path: path))
                         .disabled(saving || loadingPhoto)
@@ -367,13 +376,24 @@ struct FinishStepFlow: View {
     private func finish() {
         guard !saving else { return }
         saving = true
+        saveFailed = false
         noteFocused = false
         Task {
-            await model.complete(challenge)
+            // A failed save never shows "done": the photo and note stay here to try again.
+            guard await model.complete(challenge) else {
+                saving = false
+                saveFailed = true
+                return
+            }
             if let rating { await model.rate(path: path, id: challenge.id, rating: rating) }
             let clean = note.trimmingCharacters(in: .whitespacesAndNewlines)
             if !clean.isEmpty { _ = await model.reflect(path: path, id: challenge.id, note: clean) }
-            if let photo, let data = Self.jpeg(photo) { _ = model.savePhoto(data, path: path, id: challenge.id) }
+            if let photo, let data = Self.jpeg(photo) {
+                _ = model.savePhoto(data, path: path, id: challenge.id)
+            } else {
+                // A photo left from an earlier finish of this step (before a restore) isn't this one's.
+                model.removePhoto(path: path, id: challenge.id)
+            }
             saving = false
             let before = startCount ?? completedBefore
             sparks = before

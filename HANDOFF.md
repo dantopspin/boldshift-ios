@@ -2,9 +2,9 @@
 
 Branch `design/final-screens`, fast-forwarded into `main` on every push. Claude builds UI here; ChatGPT owns the backend on `feat/product-foundation`. Commits carry `[skip ci]`. Mockups: the "BoldShift final screens" canvas artifact (boards 1–36).
 
-Before finishing any change: `Scripts/check.sh` (lint, lint tests, content lint, contrast, `swift test` with 69 tests, and the app build); add `--audit` for the 11-screen accessibility audit, and set `BOLDSHIFT_DESTINATION="id=<UDID>"` to pick a simulator.
+Before finishing any change: `Scripts/check.sh` (lint, lint tests, content lint, contrast, `swift test` with 69 tests, and the app build); add `--audit` for the accessibility audit (11 screens and the six step-flow pages), and set `BOLDSHIFT_DESTINATION="id=<UDID>"` to pick a simulator.
 
-**Open first:** the last full `check.sh --audit` ran before the start and finish flows. Lint and build are clean since then, but run it once, and consider adding the flows to `BoldShiftUITests`.
+`check.sh --audit` passed on 2026-12-15 after the step flows. The audit now also walks both flows (`testStepFlows`: six pages, the slide included).
 
 ## Built and checked on the simulator
 
@@ -103,7 +103,6 @@ Also built 2026-12-15, later:
 - Sounds (`DesignSystem/Sounds.swift`): four tones synthesised in code (choose, commit, spark, camp), ambient session (silent switch, mixes with music), You › Sounds toggle. Debug seed `campEve`.
 
 Next, in order:
-0. Run `Scripts/check.sh --audit` (see "Open first" above).
 1. Curriculum review: 8 `content_lint.py` findings left (7 long titles, one kept "weakness"), then `--strict`.
 2. ~~Restore undo~~ done: the replaced progress is kept as a recovery copy (test `restoreKeepsTheReplacedProgressAsARecoveryCopy`).
 3. Widget / Live Activity target (App Group snapshot, read-only widget, "today's step" activity; see Dynamic Island use cases above).

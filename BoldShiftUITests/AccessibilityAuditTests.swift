@@ -68,6 +68,46 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    /// The start flow (ready, slide to start, off you go) and the finish flow (rating, memory,
+    /// success), audited page by page.
+    func testStepFlows() throws {
+        let app = launch("ready")
+        let start = app.buttons["Start"]
+        wait(for: start)
+        start.tap()
+        let startStep = app.buttons["Start step"]
+        wait(for: startStep)
+        startStep.tap()
+        let ready = app.buttons["I'm ready"]
+        wait(for: ready)
+        try audit(app)
+        ready.tap()
+        let slider = app.buttons["Slide to start"]
+        wait(for: slider)
+        try audit(app)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        let back = app.buttons["Back to my climb"]
+        wait(for: back)
+        try audit(app)
+        back.tap()
+        let didIt = app.buttons["I did it"]
+        wait(for: didIt)
+        didIt.tap()
+        // The option reads its title and detail together ("Just right, A good stretch").
+        let justRight = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Just right'")).firstMatch
+        wait(for: justRight)
+        try audit(app)
+        justRight.tap()
+        app.buttons["Continue"].tap()
+        let finish = app.buttons["Finish step"]
+        wait(for: finish)
+        try audit(app)
+        finish.tap()
+        wait(for: app.staticTexts["Step 4, done."])
+        try audit(app)
+    }
+
     func testRecovery() throws {
         let app = launch("recovery")
         wait(for: app.buttons["Try again"])
