@@ -6,8 +6,6 @@ struct ClimbView: View {
     let profile: Profile
     /// Opens the Practice tab, from the "next step tomorrow" card.
     var onPractice: () -> Void = {}
-    private enum ViewMode: String, CaseIterable { case trail = "Trail", map = "Map" }
-    @State private var mode: ViewMode = .trail
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
     private struct CompletionFeedback: Equatable {
         let path: Path
@@ -159,7 +157,7 @@ struct ClimbView: View {
                 }
             case .steps:
                 NavigationStack {
-                    ScrollView { JourneyMap(model: model, profile: profile).padding(Metrics.pageInset) }
+                    ScrollView { AllStepsList(model: model, profile: profile).padding(Metrics.pageInset) }
                         .brandPage()
                         .navigationTitle("All steps")
                         .navigationBarTitleDisplayMode(.inline)
@@ -210,13 +208,15 @@ struct ClimbView: View {
         ZStack(alignment: .top) {
             Palette.skyTop.ignoresSafeArea()
             // Full-bleed trail behind the title and the bars, as in the mockup.
-            JourneyCamera(progress: progress, path: path, today: today, overview: mode == .map, campNames: campNames,
+            JourneyCamera(progress: progress, path: path, today: today,
                           stepTitles: stepTitles, celebration: celebration,
                           pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)"
                               && progress.completions.last?.dayOrdinal == $0 } ?? false,
                           floor: panelTop,
                           campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false)
-            ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle) { viewToggle }
+            // The line under the title opens the current camp's guide (mockup 27).
+            ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
+                        subtitleAction: { sheet = .camp(min(progress.completedCount / 7 + 1, 8)) })
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.top, Metrics.small)
             if !reduceMotion {
@@ -232,7 +232,7 @@ struct ClimbView: View {
         }
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
-        .coachMarks(active: progress.completedCount >= 1 && mode == .trail && sheet == nil && !showingFirstSpark
+        .coachMarks(active: progress.completedCount >= 1 && sheet == nil && !showingFirstSpark
                     && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips)
         .onAppear { tipsAllowedFor = tipsKey }
         .fullScreenCover(isPresented: $showingFirstSpark) {
@@ -243,51 +243,9 @@ struct ClimbView: View {
         }
     }
 
-    /// Two icon segments in one pill (DESIGN.md 6.3).
-    private var viewToggle: some View {
-        HStack(spacing: 2) {
-            ForEach(ViewMode.allCases, id: \.self) { value in
-                let on = mode == value
-                Button {
-                    mode = value
-                } label: {
-                    BrandIcon(kind: value == .trail ? .trail : .map, size: 18, showsAccent: false)
-                        .foregroundStyle(on ? Palette.onAction : Palette.inkSecondary)
-                        .frame(width: Metrics.minTapTarget, height: 34)
-                        .background(on ? Palette.action(for: path) : .clear, in: Capsule())
-                        // The whole capsule is tappable even when it isn't filled.
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(value == .trail ? "Trail view" : "Map view")
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
-        .padding(3)
-        .background(Palette.card.opacity(0.94), in: Capsule())
-        .shadow(color: Palette.ink.opacity(0.08), radius: 5, y: 2)
-        .coachMark(CoachMark(id: "toggle", order: 1, title: String(localized: "Two ways to see your climb"),
-                             message: String(localized: "Trail shows today's step up close. Map shows all eight camps and the summit.")))
-    }
-
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
         if let today {
-            if mode == .map {
-                // Mockup 27: the map's banner opens the current camp's guide.
-                let camp = min(progress.completedCount / 7 + 1, 8)
-                BarCard {
-                    IconTile(kind: .tent, path: path)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Camp \(camp) · Steps \(camp * 7 - 6)–\(camp * 7)").typography(.caption)
-                            .textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
-                        Text(campName ?? path.title).typography(.cardTitle).lineLimit(1)
-                    }
-                    Spacer(minLength: 0)
-                    BarButton(title: String(localized: "Guide"), path: path) { sheet = .camp(camp) }
-                }
-            } else {
-                challengeSection(today: today)
-            }
+            challengeSection(today: today)
         } else {
             BarCard { Text("Today's date couldn't be worked out. Your progress is safe.").typography(.body) }
         }
@@ -776,8 +734,6 @@ private struct JourneyCamera: View {
     let progress: PathProgress
     let path: Path
     let today: Int?
-    let overview: Bool
-    var campNames: [String] = []
     var stepTitles: [String] = []
     var celebration = 0
     var pipResting = false
@@ -798,18 +754,9 @@ private struct JourneyCamera: View {
                        doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
                        stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit)
                 .ignoresSafeArea()
-                .scaleEffect(overview && !reduceMotion ? Metrics.cameraFarScale : 1)
-                .opacity(overview ? 0 : 1)
-            CampOverview(progress: progress, path: path, names: campNames)
-                .aspectRatio(Metrics.mapAspect, contentMode: .fit)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .padding(.top, Metrics.sceneTop)
-                .scaleEffect(!overview && !reduceMotion ? Metrics.cameraNearScale : 1)
-                .opacity(overview ? 1 : 0)
         }
-        .animation(reduceMotion ? Motion.crossFade : Motion.camera, value: overview)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(overview ? "Map of eight camps and the summit" : "Trail")
+        .accessibilityLabel("Trail")
         .accessibilityIdentifier("trailScene")
         .accessibilityValue(progress.reachedSummit ? "Summit reached"
             : "Step \(progress.completedCount + 1) of 60. \(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached. \(pipMessage)")
@@ -831,97 +778,6 @@ private struct JourneyCamera: View {
         case .completed: return "One more step. Nice work."
         case .summit: return "Look how far you've come."
         }
-    }
-}
-
-/// From above: the whole climb as one lit mountain with switchbacks, eight
-/// camps and the summit (DESIGN.md 6.2). Light comes from the sun, top right,
-/// so the right-hand face is the lit one.
-private struct CampOverview: View {
-    let progress: PathProgress
-    let path: Path
-    var names: [String] = []
-
-    private static let points: [CGPoint] = [
-        CGPoint(x: 0.20, y: 0.76), CGPoint(x: 0.74, y: 0.70), CGPoint(x: 0.30, y: 0.63), CGPoint(x: 0.68, y: 0.56),
-        CGPoint(x: 0.36, y: 0.49), CGPoint(x: 0.62, y: 0.43), CGPoint(x: 0.42, y: 0.37), CGPoint(x: 0.56, y: 0.31),
-        CGPoint(x: 0.49, y: 0.23)
-    ]
-
-    var body: some View {
-        Canvas { context, size in
-            let w = size.width, h = size.height
-            func at(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * w, y: y * h) }
-            context.fill(SwiftUI.Path(CGRect(origin: .zero, size: size)), with: .linearGradient(
-                Gradient(colors: [Palette.skyTop, Palette.skyBottom]), startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
-            let sun = w * 0.11
-            context.fill(SwiftUI.Path(ellipseIn: CGRect(x: w * 0.84 - sun, y: h * 0.15 - sun, width: sun * 2, height: sun * 2)),
-                         with: .color(Palette.sun))
-            func poly(_ pts: [CGPoint]) -> SwiftUI.Path {
-                var path = SwiftUI.Path(); path.move(to: pts[0]); for pt in pts.dropFirst() { path.addLine(to: pt) }; path.closeSubpath(); return path
-            }
-            context.fill(poly([at(-0.1, 0.62), at(0.12, 0.44), at(0.28, 0.56), at(0.40, 0.62)]), with: .color(Palette.ridgeFar))
-            context.fill(poly([at(0.62, 0.60), at(0.86, 0.40), at(1.1, 0.56)]), with: .color(Palette.ridgeFar))
-            context.fill(poly([at(0.49, 0.16), at(-0.15, 1.0), at(0.49, 1.0)]), with: .color(Palette.ridgeNear))
-            context.fill(poly([at(0.49, 0.16), at(1.15, 1.0), at(0.49, 1.0)]), with: .color(Palette.ridgeFar))
-            context.fill(poly([at(0.49, 0.16), at(0.445, 0.205), at(0.47, 0.198), at(0.49, 0.215), at(0.51, 0.197), at(0.535, 0.205)]),
-                         with: .color(Palette.card))
-
-            let pts = [at(0.12, 0.84)] + Self.points.map { at($0.x, $0.y) }
-            var route = SwiftUI.Path(); route.move(to: pts[0]); for pt in pts.dropFirst() { route.addLine(to: pt) }
-            let road = StrokeStyle(lineWidth: w * 0.042, lineCap: .round, lineJoin: .round)
-            context.stroke(route.offsetBy(dx: 0, dy: 3), with: .color(Palette.roadCurb), style: road)
-            context.stroke(route, with: .color(Palette.card), style: road)
-            let reached = progress.camps.filter { $0.reached && !$0.isSummit }.count
-            var walked = SwiftUI.Path(); walked.move(to: pts[0])
-            for index in 0..<min(reached, 8) { walked.addLine(to: pts[index + 1]) }
-            context.stroke(walked, with: .color(Palette.fill(for: path)), style: StrokeStyle(lineWidth: 3.5, lineCap: .round, lineJoin: .round))
-
-            let current = progress.reachedSummit ? 9 : progress.currentCamp
-            for (index, camp) in progress.camps.enumerated() where index < 9 {
-                let center = pts[index + 1]
-                let rx = w * (0.05 - CGFloat(index) * 0.0028), ry = rx * 0.42
-                let isCurrent = camp.number == current
-                let top = camp.reached ? Palette.gold : isCurrent ? Palette.fill(for: path) : Palette.card
-                let side = camp.reached ? Palette.goldText : isCurrent ? Palette.action(for: path) : Palette.hairline
-                var body = SwiftUI.Path()
-                body.addRect(CGRect(x: center.x - rx, y: center.y, width: rx * 2, height: 5))
-                body.addEllipse(in: CGRect(x: center.x - rx, y: center.y + 5 - ry, width: rx * 2, height: ry * 2))
-                context.fill(body, with: .color(side))
-                context.fill(SwiftUI.Path(ellipseIn: CGRect(x: center.x - rx, y: center.y - ry, width: rx * 2, height: ry * 2)), with: .color(top))
-                if camp.isSummit {
-                    var flag = SwiftUI.Path()
-                    flag.move(to: center); flag.addLine(to: CGPoint(x: center.x, y: center.y - 24))
-                    context.stroke(flag, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                    context.fill(poly([CGPoint(x: center.x, y: center.y - 24), CGPoint(x: center.x + 13, y: center.y - 19.5),
-                                       CGPoint(x: center.x, y: center.y - 15)]), with: .color(Palette.gold))
-                } else if !isCurrent {
-                    let tent = poly([CGPoint(x: center.x - 7, y: center.y + 1), CGPoint(x: center.x, y: center.y - 12),
-                                     CGPoint(x: center.x + 7, y: center.y + 1)])
-                    context.fill(tent, with: .color(camp.reached ? Palette.goldTint : Palette.card))
-                    context.stroke(tent, with: .color(camp.reached ? Palette.goldText : Palette.disabledMark),
-                                   style: StrokeStyle(lineWidth: 1.6, lineJoin: .round))
-                }
-                // Two labels at most besides the summit: where Pip is and the next camp.
-                guard camp.isSummit || camp.number == current || camp.number == current + 1 else { continue }
-                let title = camp.isSummit ? String(localized: "Summit") : (index < names.count && !names[index].isEmpty ? names[index] : String(localized: "Camp \(camp.number)"))
-                var label = context.resolve(Text(title).font(.caption2.weight(.bold)))
-                label.shading = .color(isCurrent ? Palette.ink : camp.reached ? Palette.goldText : Palette.inkSecondary)
-                let textSize = label.measure(in: CGSize(width: w * 0.42, height: 40))
-                let left = center.x > w * 0.5
-                let x = left ? center.x - rx - 8 - textSize.width : center.x + rx + 8
-                let chip = CGRect(x: x - 6, y: center.y - textSize.height / 2 - 3, width: textSize.width + 12, height: textSize.height + 6)
-                context.fill(SwiftUI.Path(roundedRect: chip, cornerRadius: Metrics.labelRadius), with: .color(Palette.card.opacity(0.92)))
-                context.draw(label, in: CGRect(origin: CGPoint(x: x, y: chip.minY + 3), size: textSize))
-            }
-            if let pip = context.resolveSymbol(id: 0) {
-                let center = pts[min(current, 9)]
-                context.draw(pip, at: CGPoint(x: center.x, y: center.y - 18))
-            }
-        } symbols: {
-            PipView(size: 46, glow: false, idle: false).tag(0)
-        }
-        .dynamicTypeSize(.large)
     }
 }
 
@@ -1356,7 +1212,7 @@ struct TrailScene: View {
     }
 }
 
-private struct JourneyMap: View {
+private struct AllStepsList: View {
     let model: AppModel
     let profile: Profile
     @State private var expanded: Int?
