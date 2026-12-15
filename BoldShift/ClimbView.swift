@@ -893,6 +893,8 @@ struct TrailScene: View {
     /// One road arrival per new step: the road glides toward you once (path idea 1, mockup 29).
     @AppStorage("climb.arrivedStep") private var arrivedStep = ""
     @State private var glide: CGFloat = 0
+    /// 0…1: how far the walked line has grown toward the next stop after today's step.
+    @State private var walk: Double = 0
     /// The step on the front platform: today's, or the one just finished.
     private var front: Int { frontDone ? max(progress.completedCount, 1) : min(progress.completedCount + 1, 60) }
     /// The next camp after the front platform (camp k is step 7k), nil past camp 8.
@@ -918,6 +920,14 @@ struct TrailScene: View {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
                 Canvas { context, size in draw(context, size: size, s: s, oy: oy) }
                     .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
+                if ahead {
+                    // The path draws itself: from today's platform toward where Pip lands.
+                    WalkedSegment(progress: walk, s: s, oy: oy)
+                        .stroke(Palette.fill(for: path), style: StrokeStyle(lineWidth: 5.5 * s, lineCap: .round))
+                        .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                }
                 // At most one stop chip at a time: the camp chip only when the camp is one or two
                 // stops away, and then it replaces the Next chip if both would name the same stop.
                 if showsPip, !frontDone, !largeText, let camp = nextCamp, let slot = campSlot, slot != .far {
@@ -1017,8 +1027,16 @@ struct TrailScene: View {
             .offset(y: -lift - glide * s)
             .scaleEffect(1 - glide / 1400, anchor: .bottom)
             .animation(reduceMotion ? nil : Motion.camera, value: lift)
-            .onAppear { arrive() }
+            .onAppear { arrive(); walk = frontDone ? 1 : 0 }
             .onChange(of: front) { _, _ in arrive() }
+            // While the completion card is up it covers this stretch, so the line grows when the
+            // card closes and Pip settles at the next stop. Reduce Motion shows it finished.
+            .onChange(of: frontDone) { _, done in walk = done && (pipResting || reduceMotion) ? 1 : 0 }
+            .onChange(of: pipResting) { _, resting in
+                guard resting, frontDone else { return }
+                guard !reduceMotion, walk < 1 else { walk = 1; return }
+                withAnimation(Motion.walk) { walk = 1 }
+            }
         }
     }
 
@@ -1674,5 +1692,28 @@ private struct SummitView: View {
         .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+    }
+}
+
+/// The stretch of trail from today's platform to the next stop, in the scene's 390 × 844
+/// coordinates, trimmed by `progress` so it can grow. It starts at the platform's rim and stops
+/// short of the next stop, where Pip stands.
+private struct WalkedSegment: Shape {
+    var progress: Double
+    let s: CGFloat
+    let oy: CGFloat
+    var animatableData: Double {
+        get { progress }
+        set { progress = newValue }
+    }
+
+    func path(in rect: CGRect) -> SwiftUI.Path {
+        func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: oy + y * s) }
+        var curve = SwiftUI.Path()
+        curve.move(to: pt(220, 600))
+        curve.addCurve(to: pt(160, 500), control1: pt(210, 583.3), control2: pt(171.7, 528.3))
+        let start = 0.14, end = 0.86
+        guard progress > 0 else { return SwiftUI.Path() }
+        return curve.trimmedPath(from: start, to: start + (end - start) * min(1, progress))
     }
 }

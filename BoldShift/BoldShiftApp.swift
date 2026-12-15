@@ -352,6 +352,9 @@ enum DebugSeed: String, CaseIterable {
     }
 
     static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
+        // Per-day screen flags from earlier runs would hide moments (a closed completion card,
+        // a glide already played), so every seeded launch starts from a clean slate.
+        for key in ["climb.closedCompletion", "climb.arrivedStep"] { UserDefaults.standard.removeObject(forKey: key) }
         let files = FileManager.default
         try? files.removeItem(at: url.deletingLastPathComponent())
         try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
