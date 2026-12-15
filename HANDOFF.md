@@ -116,4 +116,4 @@ Next, in order:
    - onboarding micro-rehearsal
    - golden Pip icon at the summit
 
-Every verdict on suggested projects: `docs/OPEN_SOURCE_REVIEW.md`.
+Every verdict on suggested projects: `docs/OPEN_SOURCE_REVIEW.md`. What to refine next (flow, hierarchy, copy, details): `docs/PRODUCT_NOTES.md`.
