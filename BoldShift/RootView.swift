@@ -433,7 +433,7 @@ private struct BackupView: View {
             }
             Button("Cancel", role: .cancel) { pendingData = nil; flow = .idle }
         } message: {
-            Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections.")
+            Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections, which are kept as a recovery copy.")
         }
     }
 }

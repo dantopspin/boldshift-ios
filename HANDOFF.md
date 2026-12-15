@@ -60,7 +60,7 @@ Findings only; nothing here is fixed yet. P0 first.
 
 ## For ChatGPT (core)
 
-- **Restore has no undo.** `ProgressStore.restoreBackup` replaces the current file outright. Keep the current profile as a retained copy (like the damaged-file recovery copies) before replacing, so a wrong restore can be undone from You › Recovery copies.
+- **Restore undo: done 2026-12-15 by Claude.** It used to have no undo: `ProgressStore.restoreBackup` replaces the current file outright. Keep the current profile as a retained copy (like the damaged-file recovery copies) before replacing, so a wrong restore can be undone from You › Recovery copies.
 - **Daily time** now lasts (`recommendation`: `.gentle` preference suggests gentle every step), with the test `dailyTimeIsALastingDefault`.
 - **The network lint rule** now also scans `Sources/`.
 
@@ -91,7 +91,7 @@ Built today:
 
 Next, in order:
 1. Curriculum review: the 30 `content_lint.py` findings, then `--strict`.
-2. Restore undo (ChatGPT, core).
+2. ~~Restore undo~~ done: the replaced progress is kept as a recovery copy (test `restoreKeepsTheReplacedProgressAsARecoveryCopy`).
 3. Widget / Live Activity target (App Group snapshot, read-only widget, "today's step" activity; see Dynamic Island use cases above).
 4. Manual VoiceOver pass and on-device checks (dictation, Face ID, notifications, StoreKit sandbox).
 5. Decisions waiting on you:

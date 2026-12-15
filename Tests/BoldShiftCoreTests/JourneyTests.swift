@@ -764,3 +764,21 @@ private func date(_ s: String) throws -> Date {
     #expect(p.recommendation(today: 4, preference: .standard) == .standard)
     #expect(p.recommendation(today: 4, preference: .stretch) == .standard)
 }
+@Test func restoreKeepsTheReplacedProgressAsARecoveryCopy() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let backup = try await store.exportBackup()
+    try await store.transaction { $0.selectedPath = .speaking }
+    let replaced = await store.snapshot()
+    #expect(try await store.retainedRecoveryFiles().isEmpty)
+    try await store.restoreBackup(backup)
+    // The progress that was replaced survives as a copy, so a wrong restore can be undone.
+    let copies = try await store.retainedRecoveryFiles()
+    #expect(copies.count == 1)
+    let kept = try ProgressStore.validateBackup(Data(contentsOf: folder.appendingPathComponent("progress-damaged-\(copies[0].id.uuidString).json")))
+    #expect(kept == replaced)
+    #expect(await store.snapshot() == initial)
+}

@@ -106,9 +106,14 @@ public actor ProgressStore {
 
     /// Only after explicit user confirmation. Keep the previous snapshot on disk
     /// until the replacement has been validated and persisted.
+    /// Replaces progress with a valid backup. The current progress is kept first as a retained
+    /// copy (listed in Recovery copies), so restoring the wrong file can be undone.
     public func restoreBackup(_ data: Data) throws {
         guard !erased else { throw JourneyError.unavailable }
         let candidate = try Self.validateBackup(data, curriculum: curriculum)
+        let current = try JSONEncoder().encode(Envelope(version: 1, profile: profile))
+        try Self.prepareDirectory(for: url)
+        try Self.writeProtected(current, to: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(UUID())))
         try Self.save(candidate, to: url)
         profile = candidate
     }
