@@ -92,3 +92,43 @@ Same rules and method as above. Before judging, the concrete claims were checked
 | swift-service | The core is pure and takes `today` as input. Dependency injection would add a layer without adding value. |
 | MicYou-iOS, SwiftDataSiriKitDemo, grepp, Void | Read them when the widget / Live Activity target starts. grepp's on-device Foundation Models idea needs iOS 26 and fits `BUILD_PLAN.md`'s "later: optional on-device model". |
 | cvs-health a11y techniques, apple-accessibility-skills, swift-ios-skills, App-Intents-Agent-Skill | Guides and agent prompts, not code. The good-versus-bad accessibility examples are worth reading during the VoiceOver pass. Running a third-party analyzer means downloading and running unreviewed code, so read it first. |
+
+# Third list (2026-12-15): Climb screen notes and more projects
+
+## The screen notes, checked on the simulator
+
+| Note | Verdict |
+| --- | --- |
+| "Ask a Simple Que…" is cut off in the Next chip | **True, fixed.** The chip wraps to two lines and stays clear of the stop below. |
+| The blue trail behind the tab bar hurts the labels | **Not needed.** It's the system `TabView`, whose glass adapts its own contrast; the labels read cleanly over the trail on the simulator. A fade under it would hide the walked line, which is the sparks idea. |
+| Make "Gentle version suggested" morph the card in place | **Skip.** The step sheet already shows all three versions side by side with the suggestion marked. Morphing the card would duplicate it in a cramped space. |
+
+## Adopted, natively (no library)
+
+| Idea | Done | Suggested by |
+| --- | --- | --- |
+| A counter that ticks over | The sparks chip uses `.contentTransition(.numericText(value:))` with `Motion.smooth`, fading instead under Reduce Motion | RollingCounter, AnimatedNumber (both re-implement what SwiftUI has built in) |
+
+## Ideas for later, no code needed from these projects
+
+| Idea | Note | Suggested by |
+| --- | --- | --- |
+| Tap a stop or the camp tent to peek at its title | The trail's stops aren't tappable today. A native `.popover` with `.presentationCompactAdaptation(.popover)` would do it, with VoiceOver labels on each stop. A product call: it adds interaction to a calm screen. | aheze/Popovers |
+| Pip reacting to your voice in a "say it out loud" part | Goes with mockup 23 (speak, or stay silent), which waits for the backend. AVAudioEngine metering covers it, and nothing is recorded. | swiftui-microphone, SpeechRecognition |
+| App Store screenshots | The new `-seed` launch states plus `simctl io screenshot` already make them repeatable. ShotKit isn't needed. | ShotKit |
+| Deep links from widgets and Shortcuts | Design with the widget target. The app has one `TabView` plus one sheet enum per screen, so a coordinator package would be heavier than needed. | swiftui-navigation-coordinator, RouteKit |
+
+## Skipped
+
+| Project | Why |
+| --- | --- |
+| swiftui-sky, LookingGlassUI, AnimatingMeshView, MorphingShapes | The trail already has a drawn sky and three landscapes. Gyroscope parallax, shimmer and living gradients add constant motion and battery use to a screen meant to feel calm. |
+| swift-bubble-view | Pip's bubble and tail already exist in the design system. |
+| LiquidGlassTabBars, union-tab-view | The system tab bar gets Liquid Glass, VoiceOver and Reduce Transparency for free. A custom bar would lose them. |
+| SwiftMotion, purposeful-ios-animations (DuoLoading), nexu-io duolingo DESIGN.md, spring/morphing buttons | `PressableButtonStyle` and the 4 pt lip exist. Duolingo look-alikes are against the brand. |
+| FloatingBottomSheet, hero-animations, Card-Expansion-Animation, SwiftUI-Animations | Sheets and cards are native. Practice → rehearsal is a push, and matched-geometry heroes across a `NavigationStack` are fragile. |
+| Sticker, Swiftetti, SwiftConfettiView | No badges (sparks, not collectibles). `SparkBurst` and `CampFireworks` already celebrate, with Reduce Motion handled. |
+| StarRatingSlider, MMHeatmap | The completion rating is three chips (too easy, just right, too hard); stars would turn it into a score. The calendar shows sparks per day; intensity shading would rank days. |
+| SwiftUIRatingPopups | Its "feedback shield" sends unhappy people to support and happy ones to the App Store. That's review gating, which App Store Review Guideline 5.6.1 doesn't allow. BoldShift uses Apple's own prompt. |
+| lottie-ios / LottieUI | Same verdict as Rive: Pip is drawn in SwiftUI. Reconsider only with designer-made animation files. |
+| iOSAppTemplates | Whole-app templates with streak screens. The recovery screen and You are already built. |

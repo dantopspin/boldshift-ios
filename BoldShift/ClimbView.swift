@@ -937,8 +937,11 @@ struct TrailScene: View {
                 if showsPip, progress.completedCount > 0 {
                     HStack(spacing: 6) {
                         SparkleShape().fill(Palette.gold).frame(width: 13, height: 13)
+                        // The count ticks over when a step is finished (native numeric text, no library).
                         Text(progress.completedCount == 1 ? "1 spark" : "\(progress.completedCount) sparks")
                             .typography(.caption).foregroundStyle(Palette.goldText)
+                            .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(progress.completedCount)))
+                            .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: progress.completedCount)
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
@@ -954,7 +957,9 @@ struct TrailScene: View {
                         Text(frontDone ? "Tomorrow · Step \(front + 1)" : "Next · Step \(front + 1)")
                             .typography(.caption).textCase(.uppercase)
                             .foregroundStyle(Palette.inkSecondary)
-                        Text(nextTitle).typography(.caption).foregroundStyle(Palette.ink).lineLimit(1)
+                        // Two lines, so a title never stops mid-word ("Ask a Simple Que…").
+                        Text(nextTitle).typography(.caption).foregroundStyle(Palette.ink).lineLimit(2)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
                     .frame(maxWidth: 134 * s, alignment: .leading)
