@@ -12,6 +12,8 @@ struct RehearsalView: View {
     /// Today's step, for the hand-off on the done screen.
     var today: (number: Int, title: String)?
     var onGoToStep: () -> Void = {}
+    /// The quiet way out at the end: back to wherever the rehearsal was opened from.
+    var backTitle: LocalizedStringKey = "Back to Practice"
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var session: RehearsalSession?
@@ -229,7 +231,7 @@ struct RehearsalView: View {
                 Button("Go to today's step") { dismiss(); onGoToStep() }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
-            Button("Back to Practice") { dismiss() }
+            Button(backTitle) { dismiss() }
                 .typography(.button).foregroundStyle(Palette.inkSecondary)
                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
         }

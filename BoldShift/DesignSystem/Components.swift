@@ -173,35 +173,48 @@ private final class PassThroughWindow: UIWindow {
 private struct ToastView: View {
     let center: ToastCenter
     @State private var drag: CGFloat = 0
+    /// Wider than the gap between the clock and the status icons: the toast moves below the
+    /// status bar instead of sitting at the Dynamic Island, where the icons would draw over it.
+    @State private var wide = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        ZStack {
-            if let toast = center.current {
-                HStack(spacing: Metrics.small) {
-                    SparkleShape().fill(Palette.gold).frame(width: 14, height: 14)
-                    Text(toast.message).typography(.label).foregroundStyle(Palette.onAction).lineLimit(1)
+        GeometryReader { proxy in
+            ZStack {
+                if let toast = center.current {
+                    HStack(spacing: Metrics.small) {
+                        SparkleShape().fill(Palette.gold).frame(width: 14, height: 14)
+                        Text(toast.message).typography(.label).foregroundStyle(Palette.onAction)
+                            .lineLimit(wide ? 2 : 1)
+                            .fixedSize(horizontal: !wide, vertical: wide)
+                    }
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, wide ? 10 : 0)
+                    .frame(minWidth: 126, minHeight: 38)
+                    .frame(maxWidth: wide ? proxy.size.width - 2 * Metrics.pageInset : nil)
+                    .background(Palette.ink, in: Capsule())
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                        if !wide && width > 180 { wide = true }
+                    }
+                    .offset(y: min(0, drag))
+                    .gesture(DragGesture().onChanged { drag = $0.translation.height }.onEnded { value in
+                        if value.translation.height < -12 { center.dismiss(toast) }
+                        drag = 0
+                    })
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .top).combined(with: .opacity))
+                    .task(id: toast.id) {
+                        do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+                        center.dismiss(toast)
+                    }
+                    .onChange(of: toast.id) { _, _ in wide = false }
+                    .accessibilityAddTraits(.isStaticText)
                 }
-                .padding(.horizontal, 18)
-                .frame(minWidth: 126, minHeight: 38)
-                .background(Palette.ink, in: Capsule())
-                .offset(y: min(0, drag))
-                .gesture(DragGesture().onChanged { drag = $0.translation.height }.onEnded { value in
-                    if value.translation.height < -12 { center.dismiss(toast) }
-                    drag = 0
-                })
-                .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .top).combined(with: .opacity))
-                .task(id: toast.id) {
-                    do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
-                    center.dismiss(toast)
-                }
-                .accessibilityAddTraits(.isStaticText)
             }
+            .padding(.top, wide ? proxy.safeAreaInsets.top + 4 : 11)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .ignoresSafeArea()
+            .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: center.current)
         }
-        .padding(.top, 11)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .ignoresSafeArea()
-        .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: center.current)
     }
 }
 

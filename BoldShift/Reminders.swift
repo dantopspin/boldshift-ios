@@ -60,8 +60,9 @@ final class ReminderManager {
                 return
             }
             let content = UNMutableNotificationContent()
-            content.title = "BoldShift"
-            content.body = "A moment for practice, if it suits you."
+            // Exactly what the primer shows: Pip's voice, nothing personal.
+            content.title = String(localized: "Pip is ready when you are")
+            content.body = String(localized: "One small step, at your pace.")
             content.sound = .default
             // No profile, journal, path or streak information in a notification.
             // One stable identifier replaces a prior pending reminder.
@@ -170,10 +171,12 @@ struct ReminderSettingsView: View {
 private struct ReminderPrimer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var shown = 0
+    /// The front card (last) is the real reminder, word for word; the cards behind show no text.
+    /// Reminders never carry progress ("Camp 1 is close"), so the preview doesn't either.
     private let lines: [(String, String)] = [
-        (String(localized: "Pip is ready when you are"), String(localized: "Today's step takes about a minute.")),
-        (String(localized: "Your next step is open"), String(localized: "One small step, at your pace.")),
-        (String(localized: "Camp 1 is close"), String(localized: "Three steps to go. No rush.")),
+        (String(localized: "Pip is ready when you are"), String(localized: "One small step, at your pace.")),
+        (String(localized: "Pip is ready when you are"), String(localized: "One small step, at your pace.")),
+        (String(localized: "Pip is ready when you are"), String(localized: "One small step, at your pace.")),
     ]
 
     var body: some View {
@@ -196,7 +199,7 @@ private struct ReminderPrimer: View {
         }
         .padding(.vertical, Metrics.small)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Example reminder: Pip is ready when you are. Today's step takes about a minute.")
+        .accessibilityLabel("Example reminder: Pip is ready when you are. One small step, at your pace.")
         .task {
             guard !reduceMotion else { shown = lines.count; return }
             for index in 1...lines.count {

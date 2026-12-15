@@ -264,3 +264,26 @@ What the audit found and what fixed it:
 | swiftui-autotest-skill | Covered by Apple's audit plus the large-text pass already done. |
 | bonsai-ui haptics doc | BoldShift uses SwiftUI `sensoryFeedback` through `.haptic`, not UIKit generators, so its window-lookup issues don't apply. |
 | Scrolling tabs video | No paging tabs in the app. |
+
+# Eighth list (2026-12-15): Duolingo's behaviour, not its look
+
+## Built
+
+| Idea | Duolingo source | Result |
+| --- | --- | --- |
+| Practice on the path, not only in a tab | Path redesign (Stories and Tips on the path) | The step sheet has "Rehearse it with Pip first · 3 short parts. Nothing is recorded." It opens the matching rehearsal full screen (onboarding situation, else the path's). Its end offers "Go to today's step", which reopens the step, or "Back to Climb". |
+| End on a win | Sessions end on an achievable beat | "Not today" now ends with a toast: "That's okay. Pip will be here when you're ready." (Rehearsals already end on "Rehearsal done… That counts.") |
+| Mascot as emotional permission | Duo's voice in nudges | The reminder now reads "Pip is ready when you are · One small step, at your pace." Still nothing personal. The primer showed a front card ("Camp 1 is close · Three steps to go") that the app never sends; it now shows the real reminder word for word. |
+
+Found while testing: a toast wider than the gap between the clock and the status icons sat under the status bar text. Wide toasts now drop below the status bar (two lines); short ones keep the island look.
+
+## For later or for ChatGPT
+
+| Idea | Note |
+| --- | --- |
+| A micro-win in onboarding (one private rehearsal before the reveal) | A real product change to the onboarding flow (mockups 8–10), worth a mockup first. |
+| duolingo/halflife-regression | A model for *when* to resurface a revisit. A core decision, alongside swift-fsrs. |
+| Vibecode's interaction rules | Checked: praise holds until dismissed (the completion card), and there are no dead buttons (the audit's tap areas). "No whole-screen fades" conflicts with onboarding's deliberate cross-fades, and "springs under 350 ms" conflicts with the trail camera (0.6 s) and glide (0.9 s), which are scene moves, not control feedback. Kept as they are. |
+| DuoGetStarted idle cues | Pip already has a time-driven idle loop with seven moods; blinking would add motion to a calm screen. |
+
+Left out, as the list itself says: streaks, hearts, leagues, guilt notifications.

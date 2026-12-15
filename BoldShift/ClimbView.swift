@@ -56,6 +56,19 @@ struct ClimbView: View {
     @State private var showingFirstSpark = false
     /// Mockup 36: the summit, once when it's reached and from the summit card after.
     @State private var showingSummit = false
+    /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
+    /// "Go to today's step" at its end reopens the step.
+    @State private var rehearseAfterSheet = false
+    @State private var showingRehearsal = false
+    @State private var stepAfterRehearsal = false
+    private var rehearsalSituation: PracticeSituation {
+        if let preferred = profile.preferredSituation { return preferred }
+        switch path {
+        case .social: return .conversation
+        case .speaking: return .presentation
+        case .assertiveness: return .boundary
+        }
+    }
     @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
     /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
     @State private var campCelebration = 0
@@ -112,7 +125,19 @@ struct ClimbView: View {
                 }
             }
         }
-        .sheet(item: $sheet) { current in
+        .fullScreenCover(isPresented: $showingRehearsal, onDismiss: {
+            if stepAfterRehearsal { stepAfterRehearsal = false; showingStep = true }
+        }) {
+            NavigationStack {
+                RehearsalView(situation: rehearsalSituation, path: path,
+                              today: model.next(for: profile).map { ($0.day, $0.title) },
+                              onGoToStep: { stepAfterRehearsal = true },
+                              backTitle: "Back to Climb")
+            }
+        }
+        .sheet(item: $sheet, onDismiss: {
+            if rehearseAfterSheet { rehearseAfterSheet = false; showingRehearsal = true }
+        }) { current in
             switch current {
             case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
             case .camp(let number):
@@ -144,7 +169,12 @@ struct ClimbView: View {
             // under the buttons; it only scrolls when the content is taller than the screen.
             ScrollView {
                 ChallengeCard(model: model, challenge: challenge, progress: progress,
-                              preference: profile.preference, today: today) { sheet = nil }
+                              preference: profile.preference, today: today,
+                              onClose: { sheet = nil },
+                              onRehearse: {
+                                  rehearseAfterSheet = true
+                                  sheet = nil
+                              })
                     .padding(.horizontal, Metrics.pageInset)
                     .padding(.top, Metrics.large)
                     .padding(.bottom, Metrics.small)
@@ -555,6 +585,9 @@ private struct ChallengeCard: View {
     let preference: StartingPreference
     let today: Int
     var onClose: () -> Void = {}
+    /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
+    var onRehearse: (() -> Void)?
+    @Environment(ToastCenter.self) private var toasts
     @State private var chosen: Variant?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -621,6 +654,24 @@ private struct ChallengeCard: View {
                         }
                     }
                 }
+                if let onRehearse, active == nil {
+                    Button(action: onRehearse) {
+                        HStack(spacing: Metrics.medium) {
+                            IconTile(kind: .practice, path: challenge.path)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("Rehearse it with Pip first").typography(.label).foregroundStyle(Palette.ink)
+                                Text("3 short parts. Nothing is recorded.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            }
+                            Spacer(minLength: 0)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                                .accessibilityHidden(true)
+                        }
+                        .padding(Metrics.medium)
+                        .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                }
                 Text("Only practise in a safe, appropriate setting. You can stop at any time.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 PrimaryButton(title: String(localized: "Start step"), path: challenge.path) {
@@ -628,7 +679,11 @@ private struct ChallengeCard: View {
                     Task { await model.begin(challenge, variant: variant) }
                     onClose()
                 }
-                Button("Not today") { onClose() }
+                Button("Not today") {
+                    onClose()
+                    // End on a kind word, not a closed door.
+                    toasts.show(String(localized: "That's okay. Pip will be here when you're ready."))
+                }
                     .typography(.button)
                     .foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
