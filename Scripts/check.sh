@@ -15,6 +15,8 @@ step "Design lint"
 python3 Scripts/design_lint.py
 step "Lint tests"
 (cd Scripts && python3 test_design_lint.py)
+step "Content language (report)"
+python3 Scripts/content_lint.py | tail -1
 step "Contrast"
 python3 Scripts/test_contrast.py
 step "Core tests"

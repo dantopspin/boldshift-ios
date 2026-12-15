@@ -345,3 +345,29 @@ The flow review's claims, checked against the app:
 | StayFocused (widget / shared UI target split) | For the Live Activity work: keep Live Activity views in a shared folder compiled into both targets. |
 | moodbound-free | Non-clinical language and a support sheet already match "Need more support?". Nothing to add. |
 | swiftui-animation skill, SwiftAnimPlayground, PhaseAnimator video | `withAnimation(_:completionCriteria:_:)` is available if a sequence ever needs strict chaining. Today each beat has its own trigger. |
+
+# Eleventh list (2026-12-15): becomio, content integrity, release prep
+
+## Built
+
+| What | Idea from | Result |
+| --- | --- | --- |
+| A content language lint | voiceover-mastery-ios (curriculum data checks) | The core already validates structure (60 steps a path, unique IDs, non-empty text, versions). `Scripts/content_lint.py` covers language for the curriculum review: 30 findings today. 22 "practice" used as a verb where the app writes "practise", 7 titles over 30 characters, and one "weakness" in a Pip's tip (speaking step 21). No clinical or streak words. Runs in `check.sh` as a report. |
+| App Store screenshots in one command | app-store-screenshots | `Scripts/screenshots.sh <UDID>`: eight screens from the `-seed` states plus a new Debug-only `-tab` argument, with a 9:41 status bar override. Checked: all eight captured cleanly. |
+
+## Ideas from becomio, checked against BoldShift
+
+| Idea | Verdict |
+| --- | --- |
+| Personal start of day | Same as the 3 AM rollover question already open for ChatGPT (`DayPolicy`, core). |
+| Log a step from the notification | Later, with the Live Activity: completing from a notification would skip the rating and note, and it needs the store in the background. |
+| Reminders anchored to a routine ("after my first coffee") | A good fit: an optional cue the person writes, shown in the reminder ("After your first coffee: one small step"). It would be their own words on their Lock Screen. A small addition to `Reminders.swift`. Proposed. |
+| Guilt-free pauses | Not needed: there's no streak to protect. A break already means "Welcome back" and the gentle version. |
+| Immutable history | Already: completions are append-only and validated. |
+
+## Skipped
+
+| Project | Why |
+| --- | --- |
+| GitHub Actions CI / TestFlight workflows | You've chosen manual CI (`[skip ci]`). Revisit when shipping. |
+| iOSAgentSkills, widget-generator skill | Agent prompts; the widget work will follow Apple's documentation and this repo's rules. |

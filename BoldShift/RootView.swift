@@ -110,7 +110,7 @@ struct PrimaryButton: View {
     }
 }
 
-private enum MainTab: Hashable { case climb, practice, growth, you }
+private enum MainTab: String, Hashable { case climb, practice, growth, you }
 struct MainView: View {
     /// "Midnight · Central European Time" rather than a raw identifier like "Europe/Paris".
     static func dayStart(for timezoneID: String) -> String {
@@ -121,7 +121,16 @@ struct MainView: View {
 
     let model: AppModel
     let profile: Profile
-    @State private var tab: MainTab = .climb
+    @State private var tab: MainTab = Self.initialTab
+    /// Debug only: `-tab practice` opens on that tab, for screenshots and checks.
+    private static var initialTab: MainTab {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if let index = arguments.firstIndex(of: "-tab"), arguments.indices.contains(index + 1),
+           let tab = MainTab(rawValue: arguments[index + 1]) { return tab }
+        #endif
+        return .climb
+    }
     @State private var showingPro = false
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
 

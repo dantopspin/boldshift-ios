@@ -107,6 +107,12 @@ xcrun simctl launch booted com.dantopspin.boldshift -seed campLimit
 
 Seeds write to `Application Support/BoldShift-debug/` and never touch real progress. Release builds don't contain this code.
 
+`-tab practice` (or `growth`, `you`) opens on that tab. `Scripts/screenshots.sh <UDID> [folder]` captures eight App Store screenshots from these states with a 9:41 status bar. Use an iPhone Pro Max simulator for the 6.9" size.
+
+### Content checks
+
+`Scripts/content_lint.py` reports pressure or streak words, clinical claims, the "practise" verb spelling, long titles and missing camp names in `Content/content.json`, for the curriculum review. `--strict` fails on any finding.
+
 ### Testing purchases
 
 Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $6.99 (auto-renewable) and Lifetime $39.99 (non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
