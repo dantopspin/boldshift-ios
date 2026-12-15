@@ -1,8 +1,10 @@
-# Handoff: design/final-screens (2026-12-14)
+# Handoff: design/final-screens (updated 2026-12-15)
 
-Branch `design/final-screens` (PR into `feat/product-foundation`). Claude builds UI here; ChatGPT owns the backend on `feat/product-foundation`. Commits carry `[skip ci]`. Mockups: the "BoldShift final screens" canvas artifact (boards 1–36).
+Branch `design/final-screens`, fast-forwarded into `main` on every push. Claude builds UI here; ChatGPT owns the backend on `feat/product-foundation`. Commits carry `[skip ci]`. Mockups: the "BoldShift final screens" canvas artifact (boards 1–36).
 
-Before finishing any change: `python3 Scripts/design_lint.py` (0 problems), `swift test` (67 pass), and an `xcodebuild` of the BoldShift scheme.
+Before finishing any change: `Scripts/check.sh` (lint, lint tests, content lint, contrast, `swift test` with 69 tests, and the app build); add `--audit` for the 11-screen accessibility audit, and set `BOLDSHIFT_DESTINATION="id=<UDID>"` to pick a simulator.
+
+**Open first:** the last full `check.sh --audit` ran before the start and finish flows. Lint and build are clean since then, but run it once, and consider adding the flows to `BoldShiftUITests`.
 
 ## Built and checked on the simulator
 
@@ -11,14 +13,16 @@ Before finishing any change: `python3 Scripts/design_lint.py` (0 problems), `swi
 - Practice, rehearsal engine UI (choose, feedback sheet, private practice, done, leave tray), Growth, journal with filters and "Try gently" revisits.
 - You, paywall (plans only show with StoreKit products), reminders primer, privacy lock, hold-to-erase, support tray, toasts above sheets.
 - Moments: Pip's six expressions (rehearsal follows the engine's expression), Camp 1 reached at the free limit, welcome back after a break, summit celebration.
+- Start and finish flows (`StepFlow.swift`): slide to start; rating → photo and note → success. Checked: photo from the library, the note, the keyboard, confetti, the "Too hard" glow, the camp moment with the quoted note, journal and Growth prints, the Sounds toggle.
 
-Testing a state: launch a Debug build with `-seed campLimit` (or `fresh`, `ready`, `welcomeBack`, `summit`, `recovery`); see README › Testing a moment. Purchases: run from Xcode, which loads `BoldShift.storekit`. Checked 2026-12-15: plans load, buying Lifetime works, and the sheet then confirms ("You're on BoldShift Pro."). Pro owners get a "BoldShift Pro · Active" row in You that opens it (Manage, Restore).
+Testing a state: launch a Debug build with `-seed campLimit` (or `fresh`, `ready`, `campEve`, `welcomeBack`, `summit`, `recovery`; add `-freeTier` or `-tab practice|growth|you`); see README › Testing a moment. Purchases: run from Xcode, which loads `BoldShift.storekit`. Checked 2026-12-15: plans load, buying Lifetime works, and the sheet then confirms ("You're on BoldShift Pro."). Pro owners get a "BoldShift Pro · Active" row in You that opens it (Manage, Restore).
 
 ## Built, not yet seen running
 
 - Forest landscape (camps 4–6), the road glide on a new day, camp fireworks after step 7, the summit opening by itself after step 60, rehearsal faces past the first line.
-- Largest text size (AX5) and Reduce Motion on the new moments.
-- On a real phone only: dictation, Face ID lock, notifications, Siri shortcut, StoreKit sandbox purchase and restore.
+- Largest text size (AX5) and Reduce Motion on the new moments and the step flows.
+- The gentle-version success (small burst), and the sounds heard on a device (the simulator check only confirmed all four load).
+- On a real phone only: dictation, Face ID lock, notifications, Siri shortcut, StoreKit sandbox purchase and restore, "Take photo" (camera).
 
 ## Not built
 
@@ -61,6 +65,7 @@ Findings only; nothing here is fixed yet. P0 first.
 ## For ChatGPT (core)
 
 - **Restore undo: done 2026-12-15 by Claude.** It used to have no undo: `ProgressStore.restoreBackup` replaces the current file outright. Keep the current profile as a retained copy (like the damaged-file recovery copies) before replacing, so a wrong restore can be undone from You › Recovery copies.
+- **Step photos** live in the app target (`AppModel.savePhoto`/`photo`), as `photos/<path>-<step id>.jpg` beside the progress file. Nothing in the core changed. If backups should carry them, that's a format decision for the core.
 - **Daily time** now lasts (`recommendation`: `.gentle` preference suggests gentle every step), with the test `dailyTimeIsALastingDefault`.
 - **The network lint rule** now also scans `Sources/`.
 
@@ -98,13 +103,16 @@ Also built 2026-12-15, later:
 - Sounds (`DesignSystem/Sounds.swift`): four tones synthesised in code (choose, commit, spark, camp), ambient session (silent switch, mixes with music), You › Sounds toggle. Debug seed `campEve`.
 
 Next, in order:
-1. Curriculum review: the 30 `content_lint.py` findings, then `--strict`.
+0. Run `Scripts/check.sh --audit` (see "Open first" above).
+1. Curriculum review: 8 `content_lint.py` findings left (7 long titles, one kept "weakness"), then `--strict`.
 2. ~~Restore undo~~ done: the replaced progress is kept as a recovery copy (test `restoreKeepsTheReplacedProgressAsARecoveryCopy`).
 3. Widget / Live Activity target (App Group snapshot, read-only widget, "today's step" activity; see Dynamic Island use cases above).
 4. Manual VoiceOver pass and on-device checks (dictation, Face ID, notifications, StoreKit sandbox).
 5. Decisions waiting on you:
    - 3 AM day rollover
    - include progress in device backups
+   - photos in JSON backups (a zip, or base64 in the file; today they are left out)
+   - flip-over camp medallions (date reached and that day's note on the back)
    - a "steady yourself" breath before a step
    - onboarding micro-rehearsal
    - golden Pip icon at the summit
