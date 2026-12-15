@@ -217,11 +217,38 @@ struct GrowthView: View {
                  : campsReached >= 8 ? String(localized: "\(60 - progress.completedCount) steps to the summit")
                  : String(localized: "\(away) steps to Camp \(next) · \(name)"))
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            if let note = Self.observation(progress.completions) {
+                HStack(alignment: .firstTextBaseline, spacing: Metrics.small) {
+                    SparkleShape().fill(Palette.gold).frame(width: 11, height: 11).accessibilityHidden(true)
+                    Text(note).typography(.caption).foregroundStyle(Palette.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.top, 2)
+            }
         }
         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .accessibilityElement(children: .combine)
+    }
+
+    /// One quiet, factual line about how the climb has felt, or nothing. It speaks only when
+    /// there is enough to go on (idea from Plyne: say nothing on a weak signal), never grades,
+    /// and never mentions days missed.
+    static func observation(_ completions: [Completion]) -> String? {
+        let recent = Array(completions.suffix(10))
+        let rated = recent.compactMap(\.rating)
+        let gentle = completions.filter { $0.variant == .gentle }.count
+        if rated.count >= 5, !rated.contains(.hard) {
+            return String(localized: "None of your last \(rated.count) rated steps felt too hard.")
+        }
+        if rated.count >= 5, rated.filter({ $0 == .hard }).count * 2 >= rated.count {
+            return String(localized: "Several recent steps felt hard. The gentle version is always there, and it still counts.")
+        }
+        if gentle >= 3 {
+            return String(localized: "You've chosen the gentle version \(gentle) times. Every one of them counts.")
+        }
+        return nil
     }
 
     private func stat(_ value: String, of total: String?, label: LocalizedStringKey) -> some View {

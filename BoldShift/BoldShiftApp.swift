@@ -379,6 +379,8 @@ enum DebugSeed: String, CaseIterable {
                 let on = today - lastDaysAgo - (steps - day)
                 try progress.begin(challenge, variant: .standard, today: on, entitled: true)
                 _ = try progress.complete(challenge, today: on, entitled: true)
+                // The summit has a rated history, so Growth has something to observe.
+                if seed == .summit { try? progress.rate(challengeID: challenge.id, rating: .right) }
             }
         }
         _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)

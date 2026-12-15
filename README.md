@@ -80,6 +80,12 @@ python3 Scripts/test_contrast.py
 xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
 
+Accessibility: `BoldShiftUITests` runs Apple's accessibility audit on 10 screens (each opened with a `-seed` state):
+
+```sh
+xcodebuild test -project BoldShift.xcodeproj -scheme BoldShift -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
+```
+
 New Swift files must be added to `BoldShift.xcodeproj/project.pbxproj` by hand: a file reference, a build file, a group entry and a sources-phase entry.
 
 ### Testing a moment (Debug builds only)
@@ -115,4 +121,4 @@ Release gates still open:
 - a widget / Live Activity target
 - StoreKit sandbox testing with a real sandbox account (local StoreKit testing works)
 - device checks: dictation, Face ID, notifications
-- a full accessibility pass
+- a manual VoiceOver pass (reading order); the automated audit passes on 10 screens

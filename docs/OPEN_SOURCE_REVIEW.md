@@ -237,3 +237,30 @@ Checked against the code first:
 | NotificationService | `Reminders.swift` already replaces its one request by a fixed ID, under strict concurrency. |
 | recall-rail, RolePlayingCore, Clean-architecture-SwiftUI | Core architecture is ChatGPT's area, and `BoldShiftCore` is already pure, `Sendable` and tested. The append-only attempt log is worth mentioning to ChatGPT for revisits. |
 | chain (XcodeGen + CI), EarLiLy, pq-swift's quests, level-map video | XcodeGen is still an open decision. Badges, XP and level maps are ruled out. |
+
+# Seventh list (2026-12-15): accessibility audit and calm insights
+
+## Built
+
+| What | From | Result |
+| --- | --- | --- |
+| Automated accessibility audit | Apple's `performAccessibilityAudit()` (WWDC23); the blueprint suggested in this list | New `BoldShiftUITests` target, 10 screens opened with `-seed`, `continueAfterFailure = true`, one log line per issue naming the element. The first run found 32 issues; all are fixed and all 10 audits pass. Run with `xcodebuild test -scheme BoldShift`. |
+| A gentle observation in Growth | LucasVilela/tend, MolodykhV/Plyne ("say nothing on weak signal") | One quiet line, only with enough data (5+ rated steps in the last 10, or 3+ gentle versions), never a grade, never about missed days. Examples: "None of your last 10 rated steps felt too hard." / "You've chosen the gentle version 4 times. Every one of them counts." It stays silent otherwise. |
+
+What the audit found and what fixed it:
+- The Map button only took taps on its 18 pt icon when unselected (clear background) → `contentShape(Capsule())`.
+- The "Gentle version" link and "Need more support?" were 18 pt tall → 44 pt tap areas that keep the layout.
+- Unpractised calendar days were 16 × 18 pt elements → whole-cell elements.
+- The rehearsal bar was an 8 pt element labelled "Setup progress" → 44 pt, "Rehearsal progress, Part n of 3", and the duplicate "1/3" hidden.
+- Welcome screen: the promise icons had no description → each row reads as one sentence. Icon tiles are hidden from VoiceOver everywhere, and the welcome Pip is labelled "Pip, a small flame".
+
+## Skipped
+
+| Project | Why |
+| --- | --- |
+| tend's in-memory launch arguments | The `-seed` launch states already do this, in a scratch folder. |
+| Plyne's glass triad (Reduce Transparency, Increase Contrast, Reduce Motion) | The only glass is the system tab bar, which handles all three. Custom chips and cards are opaque `Palette` colours. Reduce Motion is covered everywhere. |
+| Plyne's "when sessions usually land" | Completions store the day, not the time, so a reminder-window suggestion would need a core data change. |
+| swiftui-autotest-skill | Covered by Apple's audit plus the large-text pass already done. |
+| bonsai-ui haptics doc | BoldShift uses SwiftUI `sensoryFeedback` through `.haptic`, not UIKit generators, so its window-lookup issues don't apply. |
+| Scrolling tabs video | No paging tabs in the app. |
