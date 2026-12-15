@@ -40,6 +40,7 @@ struct OnboardingView: View {
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
     @State private var showingSupport = false
+    @State private var introScript: RehearsalScript?
 
     var body: some View {
         ZStack {
@@ -56,6 +57,9 @@ struct OnboardingView: View {
         .disabled(model.busy)
         .onChange(of: step) { _, _ in questionFocused = true }
         .supportTray(isPresented: $showingSupport)
+        .fullScreenCover(item: $introScript) { script in
+            RehearsalView(situation: script.situation, path: path, script: script, backTitle: "Back to your climb")
+        }
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
             let scoped = url.startAccessingSecurityScopedResource()
@@ -316,6 +320,11 @@ struct OnboardingView: View {
             .scrollBounceBehavior(.basedOnSize)
             VStack(spacing: Metrics.tight) {
                 PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(variant: .standard) }
+                Button("Try a short rehearsal first") {
+                    introScript = try? RehearsalLibrary.introduction(for: path)
+                }
+                .typography(.button).foregroundStyle(Palette.action(for: path))
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 if firstStep?.supports(.gentle) == true {
                     Button("Start with the gentle version") { finish(variant: .gentle) }
                         .typography(.button)

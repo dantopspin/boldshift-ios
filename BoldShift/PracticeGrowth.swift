@@ -55,6 +55,21 @@ struct PracticeView: View {
                             }
                         }
                     }
+                    VStack(alignment: .leading, spacing: Metrics.small) {
+                        Eyebrow("Try another way").padding(.leading, Metrics.tight)
+                        LazyVGrid(columns: columns, spacing: Metrics.small) {
+                            if let composition = try? RehearsalLibrary.composition(for: suggestion) {
+                                tile(String(localized: "Build a response"), detail: String(localized: "Put a message together"), icon: .write) {
+                                    RehearsalView(situation: suggestion, path: selectedPath, script: composition, today: today, onGoToStep: onClimb)
+                                }
+                            }
+                            if let analysis = try? RehearsalLibrary.situationAnalysis(for: suggestion) {
+                                tile(String(localized: "Explore perspectives"), detail: String(localized: "Consider another explanation"), icon: .practice) {
+                                    RehearsalView(situation: suggestion, path: selectedPath, script: analysis)
+                                }
+                            }
+                        }
+                    }
                 }
                 .padding(.horizontal, Metrics.pageInset)
                 .padding(.bottom, Metrics.large)
@@ -68,8 +83,6 @@ struct PracticeView: View {
     /// Mockup 4: the suggested rehearsal in a gold card with Pip and one button.
     private func suggested(_ situation: PracticeSituation) -> some View {
         suggestedCard(situation)
-            // Caps as one card, like Climb's: "conversation" fits and the title stays above the body.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     private func suggestedCard(_ situation: PracticeSituation) -> some View {
@@ -95,7 +108,13 @@ struct PracticeView: View {
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             NavigationLink("Start rehearsal") {
-                RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                if case .ready(let profile) = model.launch,
+                   let recommendation = try? RehearsalLibrary.recommendation(for: profile) {
+                    RehearsalView(situation: recommendation.script.situation, path: selectedPath,
+                                  script: recommendation.script, today: today, onGoToStep: onClimb)
+                } else {
+                    RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                }
             }
             .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
@@ -181,6 +200,7 @@ struct GrowthView: View {
     let model: AppModel
     let profile: Profile
     @State private var reflection: ReflectionTarget?
+    @State private var showsMonth = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
@@ -192,7 +212,21 @@ struct GrowthView: View {
                     ScreenTitle("Growth", subtitle: path.title)
                     statsCard
                     TimelineView(.periodic(from: .now, by: 60)) { context in
-                        MonthCalendar(model: model, profile: profile, now: context.date)
+                        VStack(alignment: .leading, spacing: Metrics.small) {
+                            if showsMonth {
+                                MonthCalendar(model: model, profile: profile, now: context.date)
+                            } else {
+                                recentWeek(now: context.date)
+                            }
+                            Button(showsMonth ? "Show recent week" : "Show full month") {
+                                showsMonth.toggle()
+                            }
+                            .typography(.button).foregroundStyle(Palette.action(for: path))
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        }
+                        if let recap = MonthlyRecap.previousMonth(profile: profile, now: context.date) {
+                            recapCard(recap)
+                        }
                     }
                     braveMoments
                     journal
@@ -205,6 +239,44 @@ struct GrowthView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
         }
+    }
+
+    private func recentWeek(now: Date) -> some View {
+        let days = model.day(for: profile, date: now).map { Array(progress.recentActivity(endingAt: $0).suffix(7)) } ?? []
+        return VStack(alignment: .leading, spacing: Metrics.small) {
+            Eyebrow("Recent practice")
+            let layout = dynamicTypeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small)) : AnyLayout(HStackLayout(spacing: Metrics.small))
+            layout {
+                ForEach(days) { day in
+                    VStack(spacing: Metrics.tight) {
+                        if let date = model.date(for: profile, day: day.ordinal) {
+                            Text(date, format: .dateTime.weekday(.abbreviated)).typography(.caption)
+                        }
+                        Image(systemName: day.completed ? "sparkle" : "circle")
+                            .foregroundStyle(day.completed ? Palette.goldText : Palette.inkSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityValue(day.completed ? "Practised" : "No step recorded")
+                }
+            }
+        }
+        .padding(Metrics.cardPadding)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    private func recapCard(_ recap: MonthlyRecap) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.small) {
+            Eyebrow("Last month · all paths")
+            Text("\(recap.completedSteps) steps completed").typography(.title)
+            Text("\(recap.activeDays) days with practice · \(recap.campsReached) camps reached")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+            Text("A look back at what you did, not a target to beat.").typography(.caption)
+                .foregroundStyle(Palette.inkSecondary)
+        }
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
     /// "Where you were brave": the photos kept when finishing steps, as a row of prints.

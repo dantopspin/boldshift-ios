@@ -78,10 +78,6 @@ final class AccessibilityAuditTests: XCTestCase {
         let startStep = app.buttons["Start step"]
         wait(for: startStep)
         startStep.tap()
-        let ready = app.buttons["I'm ready"]
-        wait(for: ready)
-        try audit(app)
-        ready.tap()
         let slider = app.buttons["Slide to start"]
         wait(for: slider)
         try audit(app)

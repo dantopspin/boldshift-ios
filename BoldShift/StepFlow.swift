@@ -2,8 +2,8 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// The two moments around a real-world step, each three short screens in one full-screen flow:
-/// starting (ready → commit → off you go) and finishing (how did it go → keep a memory → success).
+/// The two moments around a real-world step, two or three short screens in one full-screen flow:
+/// starting (commit → off you go) and finishing (how did it go → keep a memory → success).
 enum StepFlow: Identifiable {
     case start(Challenge, Variant)
     case finish(Challenge)
@@ -21,6 +21,7 @@ private struct FlowShell<Content: View, Footer: View>: View {
     let page: Int
     let path: Path
     let label: LocalizedStringKey
+    var total = 3
     var showsClose = true
     /// While typing, the footer steps aside so the keyboard never pushes it over the field.
     var hidesFooter = false
@@ -40,7 +41,7 @@ private struct FlowShell<Content: View, Footer: View>: View {
                     }
                     .accessibilityLabel("Close")
                 }
-                SegmentBar(done: page, current: page, path: path, label: label)
+                SegmentBar(done: page, current: page, path: path, total: total, label: label)
             }
             .padding(.horizontal, Metrics.pageInset)
             .padding(.top, Metrics.small)
@@ -73,14 +74,14 @@ struct StartStepFlow: View {
     var practisedLine: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var page = 0
+    @State private var page = 1
+    @State private var starting = false
     @State private var committed = 0
 
     var body: some View {
-        FlowShell(page: page, path: path, label: "Starting the step", showsClose: page < 2, onClose: { dismiss() }) {
+        FlowShell(page: page - 1, path: path, label: "Starting the step", total: 2, showsClose: page < 2 && !starting, onClose: { dismiss() }) {
             Group {
                 switch page {
-                case 0: ready
                 case 1: commit
                 default: offYouGo
                 }
@@ -89,27 +90,27 @@ struct StartStepFlow: View {
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
         } footer: {
             switch page {
-            case 0:
-                Button("I'm ready") { advance(to: 1) }.buttonStyle(PrimaryFillStyle(path: path))
-                Button("Not now") { dismiss() }
-                    .typography(.button).foregroundStyle(Palette.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             case 1:
                 SlideToCommit(title: "Slide to start", path: path) {
+                    guard !starting else { return }
+                    starting = true
                     Task {
-                        // Only celebrate a start that was saved; otherwise back to Climb, where the message shows.
-                        guard await model.begin(challenge, variant: variant) else { dismiss(); return }
+                        let saved = await model.begin(challenge, variant: variant)
+                        starting = false
+                        guard saved else { dismiss(); return }
                         committed += 1
                         advance(to: 2)
                     }
                 }
-                Button("Back") { advance(to: 0) }
+                Button("Not now") { dismiss() }
+                    .disabled(starting)
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             default:
                 Button("Back to my climb") { dismiss() }.buttonStyle(PrimaryFillStyle(path: path))
             }
         }
+        .interactiveDismissDisabled(starting)
         .haptic(.impact(weight: .medium), trigger: committed)
         .sound(.commit, trigger: committed)
     }
@@ -118,27 +119,16 @@ struct StartStepFlow: View {
         withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { page = next }
     }
 
-    private var ready: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            PipView(size: 92, mood: .encouraging)
-            Text("Step \(challenge.day) · \(variant.title) version").typography(.caption).textCase(.uppercase)
-                .tracking(0.5).foregroundStyle(Palette.goldText)
-            Text(challenge.title).typography(.display).fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(challenge.text(for: variant) ?? challenge.description).typography(.body)
-                .foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-            if let practisedLine {
-                card(eyebrow: "The line you practised", text: "\u{201C}\(practisedLine)\u{201D}")
-            }
-            card(eyebrow: "Pip's tip", text: challenge.proTip)
-        }
-    }
-
     private var commit: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
             PipView(size: 120, mood: .curious)
                 .frame(maxWidth: .infinity)
             Text("Make it yours.").typography(.display).accessibilityAddTraits(.isHeader)
+            Text("Step \(challenge.day) · \(variant.title)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            Text(challenge.title).typography(.cardTitle)
+            if let practisedLine {
+                card(eyebrow: "The line you practised", text: practisedLine)
+            }
             Text("When you start, the step is yours to try, at your pace. You can switch to the gentle version or stop at any time, and it still counts as courage.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
             Text("Only practise in a safe, appropriate setting.")
@@ -558,6 +548,16 @@ struct FinishStepFlow: View {
             .padding(.horizontal, 14).padding(.vertical, 8)
             .background(Palette.goldTint, in: Capsule())
             .accessibilityElement(children: .combine)
+            if challenge.day < 60, let next = model.curriculum?.challenge(path: path, day: challenge.day + 1) {
+                VStack(alignment: .leading, spacing: Metrics.tight) {
+                    Eyebrow("Tomorrow")
+                    Text(next.title).typography(.cardTitle)
+                    Text("Your next step opens on the next day.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                .padding(Metrics.medium)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            }
             if case .camp = celebration, let earlierNote {
                 // Proof of growth in their own words.
                 VStack(alignment: .leading, spacing: Metrics.tight) {
@@ -578,7 +578,8 @@ struct FinishStepFlow: View {
     }
 
     private var successLine: LocalizedStringKey {
-        switch celebration {
+        if challenge.day == 60 { return "You reached the summit. Take a moment to notice what you practised." }
+        return switch celebration {
         case .camp: "Seven steps of courage. Pip is brighter, and the next stretch opens tomorrow."
         case .steady: "That took real nerve. Pip will offer a gentler version next time, and that's fine."
         case .gentle: "The gentle version counts in full. You showed up, and Pip is a little brighter."

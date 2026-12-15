@@ -14,8 +14,11 @@ Finish flow uses the single actor transaction. Duplicate finish rejects; invalid
 ## Curriculum
 Seven long titles shortened, one pressure-language finding removed, 43 redundant timing suffixes stripped, IDs/day/XP/variants preserved. Strict content lint requires gentle and alternative. check.sh no longer hides swift test failure behind tail. Manual editorial review still required.
 
-## Remaining approved work
+## Remaining approved work (updated by follow-up below)
 - P0: test real v1→v2 migration, restore/undo/erasure, failed writes, large photo library performance, privacy snapshots, native compilation. Review photo import/cancellation/metadata handling on device.
 - P1: integrate optional onboarding micro-rehearsal and comfort check-in; speaking only with verified on-device speech or private alternative; remove redundant Ready screen and improve success/camp/journal/calendar hierarchy with Claude's UI contracts.
 - P1: read-only generic widget/opt-in Live Activities, deep link through normal authentication. Do not add cross-process writer, lock-screen personal details by default, or unverified app group/signing settings. Widget/Live Activity target, provisioning and real-device lifecycle remain separate.
 - P2: local monthly recap, camp medallions, optional breath cue, summit icon eligibility and approved artwork. Dark palette and complete device/VoiceOver/StoreKit checks prior to release.
+
+## Interaction integration follow-up
+RehearsalView now consumes RehearsalLifecycle and uses render-captured tokens, discards on background, resumes ordinary inactive interruptions, and emits a single completion haptic on transition. Existing branded components retained. Practice exposes composition and situation analysis for the suggested situation and uses adaptive recommendation; all six full dialogues remain accessible. Onboarding reveal offers the optional path-specific intro without changing progress. Start flow skips duplicated Ready screen; two pages retained with accessible slider. Finish has quiet Skip, tomorrow preview and summit-specific copy. Growth defaults to a seven-day strip with expandable month and a derived previous-month recap across paths, no forced modal. UI audit expectations updated. No Xcode execution claimed.

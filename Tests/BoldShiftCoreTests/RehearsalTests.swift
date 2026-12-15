@@ -401,3 +401,24 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     profile.selectedPath = .speaking
     #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .unavailable)
 }
+
+@Test func monthlyRecapUsesHomeMonthAndDoesNotDoubleCountDaysAcrossPaths() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let policy = try DayPolicy(timezoneID: profile.timezoneID)
+    let formatter = ISO8601DateFormatter()
+    let first = try policy.ordinal(at: #require(formatter.date(from: "2026-11-01T00:00:00Z")))
+    for path in [Path.social, .speaking] {
+        for day in 1...7 {
+            let item = try rehearsalTestChallenge(day, path: path)
+            try profile.mutate(path) {
+                try $0.begin(item, variant: .standard, today: first + day - 1, entitled: false)
+                _ = try $0.complete(item, today: first + day - 1, entitled: false)
+            }
+        }
+    }
+    let now = try #require(formatter.date(from: "2026-12-01T00:00:00Z"))
+    let recap = try #require(MonthlyRecap.previousMonth(profile: profile, now: now))
+    #expect(recap.completedSteps == 14)
+    #expect(recap.activeDays == 7)
+    #expect(recap.campsReached == 2)
+}
