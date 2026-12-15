@@ -12,7 +12,7 @@ Before finishing any change: `python3 Scripts/design_lint.py` (0 problems), `swi
 - You, paywall (plans only show with StoreKit products), reminders primer, privacy lock, hold-to-erase, support tray, toasts above sheets.
 - Moments: Pip's six expressions (rehearsal follows the engine's expression), Camp 1 reached at the free limit, welcome back after a break, summit celebration.
 
-Testing a state: seed `Library/Application Support/BoldShift/progress.json` in the app container (completions with `challengeID`, `dayOrdinal`, `variant`, `xp`). Attempts must use `variant: standard, xp: 50` or the store rejects the file.
+Testing a state: launch a Debug build with `-seed campLimit` (or `fresh`, `ready`, `welcomeBack`, `summit`, `recovery`); see README › Testing a moment. Purchases: run from Xcode, which loads `BoldShift.storekit`. Checked 2026-12-15: plans load, buying Lifetime works, and the sheet then confirms ("You're on BoldShift Pro."). Pro owners get a "BoldShift Pro · Active" row in You that opens it (Manage, Restore).
 
 ## Built, not yet seen running
 

@@ -32,9 +32,13 @@ final class AppModel {
     @ObservationIgnored private var store: ProgressStore?
 
     private func storageURL() throws -> URL {
-        try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
-                                    appropriateFor: nil, create: true)
-            .appendingPathComponent("BoldShift/progress.json")
+        let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                  appropriateFor: nil, create: true)
+        #if DEBUG
+        // A seeded launch uses its own scratch file, so real progress is never touched.
+        if let seed = DebugSeed.requested { return support.appendingPathComponent("BoldShift-debug/\(seed.rawValue).json") }
+        #endif
+        return support.appendingPathComponent("BoldShift/progress.json")
     }
 
     func load() async {
@@ -50,6 +54,9 @@ final class AppModel {
             }
             let loaded = try Curriculum.load(Data(contentsOf: url))
             curriculum = loaded
+            #if DEBUG
+            if let seed = DebugSeed.requested { try DebugSeed.write(seed, to: storageURL(), curriculum: loaded) }
+            #endif
             do {
                 let opened = try ProgressStore(url: storageURL(), curriculum: loaded)
                 let snapshot = await opened.snapshot()
@@ -306,3 +313,60 @@ final class AppModel {
         await apply { profile in try profile.mutate(path) { try $0.rate(challengeID: id, rating: rating) } }
     }
 }
+
+#if DEBUG
+/// Debug builds only: launch straight into a moment instead of editing `progress.json` by hand.
+/// Pass `-seed <name>` as a launch argument (Xcode scheme, or `xcrun simctl launch <device>
+/// com.dantopspin.boldshift -seed summit`). Each launch rebuilds the state from scratch in
+/// `Application Support/BoldShift-debug/`, using the app's own progress methods so the file is valid.
+enum DebugSeed: String, CaseIterable {
+    /// No progress yet: onboarding.
+    case fresh
+    /// Three steps done, the last one yesterday: an ordinary day.
+    case ready
+    /// Seven steps done without Pro: the Camp 1 free limit (mockup 34).
+    case campLimit
+    /// Four steps done, the last ten days ago: welcome back (mockup 35).
+    case welcomeBack
+    /// All sixty steps done: the summit (mockup 36).
+    case summit
+    /// An unreadable file: the "couldn't open your climb" recovery screen.
+    case recovery
+
+    static var requested: DebugSeed? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-seed"), arguments.indices.contains(index + 1) else { return nil }
+        return DebugSeed(rawValue: arguments[index + 1])
+    }
+
+    static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
+        let files = FileManager.default
+        try? files.removeItem(at: url.deletingLastPathComponent())
+        try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        if seed == .fresh { return }
+        if seed == .recovery {
+            try Data("not a BoldShift file".utf8).write(to: url)
+            return
+        }
+        let (steps, lastDaysAgo): (Int, Int) = switch seed {
+        case .fresh, .recovery, .ready: (3, 1)
+        case .campLimit: (7, 1)
+        case .welcomeBack: (4, 10)
+        case .summit: (60, 1)
+        }
+        let timezone = TimeZone.current.identifier
+        let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
+        var profile = try Profile(timezoneID: timezone, selectedPath: .social, preference: .standard)
+        try profile.mutate(.social) { progress in
+            for day in 1...steps {
+                guard let challenge = curriculum.challenge(path: .social, day: day) else { throw JourneyError.invalidState }
+                // One step a day, ending `lastDaysAgo` days before today.
+                let on = today - lastDaysAgo - (steps - day)
+                try progress.begin(challenge, variant: .standard, today: on, entitled: true)
+                _ = try progress.complete(challenge, today: on, entitled: true)
+            }
+        }
+        _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
+    }
+}
+#endif

@@ -174,7 +174,7 @@ struct ProView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .top) {
-                    PipView(size: 76)
+                    PipView(size: 76, mood: purchases.hasPro ? .celebrating : .happy)
                     Spacer()
                     Button { dismiss() } label: {
                         Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
@@ -185,9 +185,11 @@ struct ProView: View {
                     .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(completed >= 7 ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
+                    Text(completed >= 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
                         .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
-                    Text("Keep climbing with BoldShift Pro").typography(.display).accessibilityAddTraits(.isHeader)
+                    // Once bought, the sheet confirms instead of selling.
+                    Text(purchases.hasPro ? "You're on BoldShift Pro." : "Keep climbing with BoldShift Pro")
+                        .typography(.display).accessibilityAddTraits(.isHeader)
                 }
                 VStack(alignment: .leading, spacing: 10) {
                     feature(.climb, "All 60 steps on every path")
@@ -199,6 +201,8 @@ struct ProView: View {
                 } else if purchases.hasPro {
                     Label("Pro is active", systemImage: "checkmark.circle.fill")
                         .typography(.label).foregroundStyle(Palette.action(for: path))
+                    Button("Keep climbing") { dismiss() }
+                        .buttonStyle(PrimaryFillStyle(path: path))
                 } else {
                     plans
                 }

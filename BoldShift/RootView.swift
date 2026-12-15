@@ -234,6 +234,21 @@ private struct YouView: View {
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
             }
+            if model.purchases.hasPro {
+                // Pro owners keep a way back to their plan: Manage and Restore live on that sheet.
+                Section {
+                    Button { showingPro = true } label: {
+                        HStack(spacing: Metrics.medium) {
+                            RowLabel(kind: .tent, path: path, title: "BoldShift Pro")
+                            Spacer(minLength: 0)
+                            Text("Active").typography(.caption).foregroundStyle(Palette.goldText)
+                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                                .accessibilityHidden(true)
+                        }
+                    }
+                    .foregroundStyle(Palette.ink)
+                }
+            }
             Section {
                 ForEach(Path.allCases, id: \.self) { item in
                     Button {

@@ -81,7 +81,28 @@ xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -
 
 New Swift files must be added to `BoldShift.xcodeproj/project.pbxproj` by hand: a file reference, a build file, a group entry and a sources-phase entry.
 
-To test a state on the simulator, edit `progress.json` in the app container. A completion has `challengeID`, `dayOrdinal`, `variant` and `xp`. `HANDOFF.md` has the details.
+### Testing a moment (Debug builds only)
+
+Launch with `-seed <state>` to open straight into a moment. The scheme lists them as disabled launch arguments (Edit Scheme › Run › Arguments). From the command line:
+
+```sh
+xcrun simctl launch booted com.dantopspin.boldshift -seed campLimit
+```
+
+| Seed | Opens on |
+| --- | --- |
+| `fresh` | Onboarding |
+| `ready` | An ordinary day, 3 steps done |
+| `campLimit` | Camp 1 reached, the free limit |
+| `welcomeBack` | Back after a 10-day break |
+| `summit` | All 60 steps done |
+| `recovery` | The "couldn't open your climb" screen |
+
+Seeds write to `Application Support/BoldShift-debug/` and never touch real progress. Release builds don't contain this code.
+
+### Testing purchases
+
+Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $6.99 (auto-renewable) and Lifetime $39.99 (non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
 
 ## Status
 
@@ -91,6 +112,6 @@ Release gates still open:
 
 - curriculum review
 - a widget / Live Activity target
-- StoreKit sandbox testing
+- StoreKit sandbox testing with a real sandbox account (local StoreKit testing works)
 - device checks: dictation, Face ID, notifications
 - a full accessibility pass
