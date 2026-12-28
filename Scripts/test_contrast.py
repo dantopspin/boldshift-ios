@@ -30,6 +30,11 @@ class ContrastTests(unittest.TestCase):
         self.assertEqual(set(actions), {"social", "speaking", "assertiveness"})
         for key, value in actions.items():
             self.assertGreaterEqual(contrast(value, color("onAction")), 4.5, key)
+    def test_calendar_date_text(self):
+        for path, tint in paths("tint").items():
+            self.assertGreaterEqual(contrast(paths("action")[path], tint), 4.5, path)
+            self.assertGreaterEqual(contrast(color("inkSecondary"), tint), 4.5, path)
+        self.assertGreaterEqual(contrast(color("inkSecondary"), color("card")), 4.5)
     def test_semantic_colors(self):
         self.assertGreaterEqual(contrast(color("onGold"), color("gold")), 4.5)
         self.assertGreaterEqual(contrast(color("goldText"), color("goldTint")), 4.5)

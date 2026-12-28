@@ -290,6 +290,7 @@ struct GrowthView: View {
         let next = min(campsReached + 1, 8)
         let away = next * 7 - progress.completedCount
         let name = model.curriculum?.campName(path: path, number: next) ?? ""
+        let recap = model.day(for: profile, date: now).map { progress.weeklyRecap(endingAt: $0) }
         return VStack(alignment: .leading, spacing: 14) {
             // Three across, or stacked at accessibility sizes so labels never break mid-word.
             let layout = dynamicTypeSize.isAccessibilitySize
@@ -298,8 +299,8 @@ struct GrowthView: View {
             layout {
                 stat("\(progress.completedCount)", of: "/ 60", label: "steps done")
                 stat("\(campsReached)", of: "/ 8", label: "camps reached")
-                if let today = model.day(for: profile, date: now) {
-                    stat("\(progress.recentStepCount(endingAt: today))", of: nil, label: "steps · last 7 days")
+                if let recap {
+                    stat("\(recap.completedCount)", of: nil, label: "steps · last 7 days")
                 }
             }
             CampBar(done: progress.completedCount, path: path)
@@ -307,13 +308,9 @@ struct GrowthView: View {
                  : campsReached >= 8 ? String(localized: "\(60 - progress.completedCount) steps to the summit")
                  : String(localized: "\(away) steps to Camp \(next) · \(name)"))
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if let note = Self.observation(progress.completions) {
-                HStack(alignment: .firstTextBaseline, spacing: Metrics.small) {
-                    SparkleShape().fill(Palette.gold).frame(width: 11, height: 11).accessibilityHidden(true)
-                    Text(note).typography(.caption).foregroundStyle(Palette.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.top, 2)
+            if let recap, recap.gentleCount + recap.privateCount > 0 || recap.ratedCount > 0 {
+                Divider()
+                weeklyDetails(recap)
             }
         }
         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
@@ -323,23 +320,31 @@ struct GrowthView: View {
         .accessibilityIdentifier("growth.stats")
     }
 
-    /// One quiet, factual line about how the climb has felt, or nothing. It speaks only when
-    /// there is enough to go on (idea from Plyne: say nothing on a weak signal), never grades,
-    /// and never mentions days missed.
-    static func observation(_ completions: [Completion]) -> String? {
-        let recent = Array(completions.suffix(10))
-        let rated = recent.compactMap(\.rating)
-        let gentle = completions.filter { $0.variant == .gentle }.count
-        if rated.count >= 5, !rated.contains(.hard) {
-            return String(localized: "None of your last \(rated.count) rated steps felt too hard.")
+    /// Counts match the seven-day statistic above, not a lifetime trend or a
+    /// psychological score. No additional text when there's nothing to report.
+    private func weeklyDetails(_ recap: WeeklyRecap) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.tight) {
+            if recap.gentleCount + recap.privateCount > 0 {
+                let versions = [
+                    recap.standardCount > 0 ? String(localized: "\(recap.standardCount) standard") : nil,
+                    recap.gentleCount > 0 ? String(localized: "\(recap.gentleCount) gentle") : nil,
+                    recap.privateCount > 0 ? String(localized: "\(recap.privateCount) private") : nil
+                ].compactMap { $0 }.formatted(.list(type: .and))
+                Text("Versions: \(versions)")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if recap.ratedCount > 0 {
+                let ratings = [
+                    recap.easyCount > 0 ? String(localized: "\(recap.easyCount) too easy") : nil,
+                    recap.rightCount > 0 ? String(localized: "\(recap.rightCount) just right") : nil,
+                    recap.hardCount > 0 ? String(localized: "\(recap.hardCount) too hard") : nil
+                ].compactMap { $0 }.formatted(.list(type: .and))
+                Text("Your ratings: \(ratings)")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        if rated.count >= 5, rated.filter({ $0 == .hard }).count * 2 >= rated.count {
-            return String(localized: "Several recent steps felt hard. The gentle version is always there, and it still counts.")
-        }
-        if gentle >= 3 {
-            return String(localized: "You've chosen the gentle version \(gentle) times. Every one of them counts.")
-        }
-        return nil
     }
 
     private func stat(_ value: String, of total: String?, label: LocalizedStringKey) -> some View {
@@ -423,6 +428,7 @@ private struct MonthCalendar: View {
     let now: Date
     /// 0 is this month, −1 the one before.
     @State private var offset = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.locale = .current
@@ -470,45 +476,62 @@ private struct MonthCalendar: View {
         let today = monthOffset == 0 ? calendar.component(.day, from: now) : days + 1
         let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
         let title = shown.formatted(homeStyle(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year()))
-        let sparks = (1...days).filter { day in
-            guard let date = date(for: day, month: shown) else { return false }
-            return model.day(for: profile, date: date).map { practised.contains($0) } ?? false
-        }.count
-        let caption = monthOffset == 0 ? String(localized: "Each practised day gets a spark")
-            : sparks == 1 ? String(localized: "1 practised day") : String(localized: "\(sparks) practised days")
+        let records = (1...days).compactMap { day -> MonthDay? in
+            guard let date = date(for: day, month: shown) else { return nil }
+            let done = model.day(for: profile, date: date).map { practised.contains($0) } ?? false
+            return MonthDay(day: day, date: date, isToday: day == today, isFuture: day > today, done: done)
+        }
+        let sparks = records.filter(\.done).count
+        let caption = sparks == 1 ? String(localized: "1 practised day")
+            : String(localized: "\(sparks) practised days")
         let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center, spacing: Metrics.small) {
+        VStack(alignment: .leading, spacing: Metrics.small) {
+            let headerLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.tight))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Metrics.small))
+            headerLayout {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).typography(.cardTitle)
-                    Text(caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                    if sparks > 0 {
+                        Text(caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 .accessibilityElement(children: .combine)
-                Spacer(minLength: 0)
+                .accessibilityIdentifier("growth.calendar.title")
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if earliest < 0 {
-                    monthButton("chevron.left", label: "Previous month", enabled: monthOffset > earliest) { offset = monthOffset - 1 }
-                    monthButton("chevron.right", label: "Next month", enabled: monthOffset < 0) { offset = monthOffset + 1 }
-                }
-            }
-            LazyVGrid(columns: columns, spacing: 2) {
-                // Seven narrow columns: day numbers stop growing at the largest standard size.
-                // Each cell needs its own identity: header, blanks and days share one grid.
-                ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
-                    Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
-                }
-                ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in Color.clear.frame(height: 40) }
-                ForEach(1...days, id: \.self) { day in
-                    if let date = date(for: day, month: shown) {
-                        let ordinal = model.day(for: profile, date: date)
-                        cell(day: day, today: day == today, future: day > today,
-                             done: ordinal.map { practised.contains($0) } ?? false, date: date)
-                    } else {
-                        Color.clear.frame(height: 40).accessibilityHidden(true)
+                    HStack(spacing: Metrics.tight) {
+                        monthButton("chevron.left", label: "Previous month", enabled: monthOffset > earliest) { offset = monthOffset - 1 }
+                        monthButton("chevron.right", label: "Next month", enabled: monthOffset < 0) { offset = monthOffset + 1 }
                     }
                 }
             }
-            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+            if dynamicTypeSize.isAccessibilitySize {
+                // The grid is read-only; only practised dates and today carry
+                // information. Give them full-width rows instead of capping type.
+                accessibleMonth(records)
+            } else {
+                LazyVGrid(columns: columns, spacing: 2) {
+                    // Each cell needs its own identity: header, blanks and days share one grid.
+                    ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
+                        Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
+                    }
+                    ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in
+                        Color.clear.frame(height: Metrics.minTapTarget).accessibilityHidden(true)
+                    }
+                    ForEach(1...days, id: \.self) { day in
+                        if let record = records.first(where: { $0.day == day }) {
+                            cell(record)
+                        } else {
+                            Color.clear.frame(height: Metrics.minTapTarget).accessibilityHidden(true)
+                        }
+                    }
+                }
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("growth.calendar.grid")
+            }
         }
         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -528,24 +551,71 @@ private struct MonthCalendar: View {
         .accessibilityLabel(label)
     }
 
-    private func cell(day: Int, today: Bool, future: Bool, done: Bool, date: Date) -> some View {
+    private struct MonthDay: Identifiable {
+        let day: Int
+        let date: Date
+        let isToday: Bool
+        let isFuture: Bool
+        let done: Bool
+        var id: Int { day }
+        var status: LocalizedStringKey {
+            if isToday { return done ? "Today, practised" : "Today" }
+            if done { return "Practised" }
+            if isFuture { return "Upcoming" }
+            return ""
+        }
+    }
+
+    private func accessibleMonth(_ records: [MonthDay]) -> some View {
+        let meaningful = records.filter { $0.done || $0.isToday }
+        return VStack(alignment: .leading, spacing: Metrics.medium) {
+            if meaningful.isEmpty {
+                Text("No practised dates in this month.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                ForEach(meaningful) { record in
+                    HStack(alignment: .top, spacing: Metrics.small) {
+                        if record.done {
+                            SparkleShape().fill(Palette.gold)
+                                .frame(width: Metrics.medium, height: Metrics.medium)
+                                .accessibilityHidden(true)
+                        }
+                        VStack(alignment: .leading, spacing: Metrics.tight) {
+                            Text(record.date, format: homeStyle(.dateTime.weekday(.wide).month(.wide).day()))
+                                .typography(.body).fixedSize(horizontal: false, vertical: true)
+                            Text(record.status).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("growth.calendar.day.\(record.day)")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("growth.calendar.list")
+    }
+
+    private func cell(_ record: MonthDay) -> some View {
         VStack(spacing: 1) {
-            Text("\(day)").typography(.caption)
-                .fontWeight(today || done ? .heavy : .semibold)
-                .foregroundStyle(today ? Palette.action(for: profile.selectedPath) : future ? Palette.disabledMark : Palette.inkSecondary)
-            if done {
+            Text("\(record.day)").typography(.caption)
+                .fontWeight(record.isToday || record.done ? .heavy : .semibold)
+                .foregroundStyle(record.isToday ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
+            if record.done {
                 SparkleShape().fill(Palette.gold).frame(width: 9, height: 9)
             }
         }
-        .frame(maxWidth: .infinity, minHeight: 40)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
         // The whole cell is the element, not just its number.
         .contentShape(Rectangle())
         .background {
-            if today || done {
+            if record.isToday || record.done {
                 RoundedRectangle(cornerRadius: Metrics.optionRadius)
                     .fill(Palette.tint(for: profile.selectedPath))
                     .overlay {
-                        if today {
+                        if record.isToday {
                             RoundedRectangle(cornerRadius: Metrics.optionRadius)
                                 .strokeBorder(Palette.fill(for: profile.selectedPath), lineWidth: 2)
                         }
@@ -553,8 +623,9 @@ private struct MonthCalendar: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(date, format: homeStyle(.dateTime.month(.wide).day())))
-        .accessibilityValue(done ? "Practised" : today ? "Today" : "")
+        .accessibilityLabel(Text(record.date, format: homeStyle(.dateTime.month(.wide).day())))
+        .accessibilityValue(Text(record.status))
+        .accessibilityIdentifier("growth.calendar.day.\(record.day)")
     }
 }
 

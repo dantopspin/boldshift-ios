@@ -45,3 +45,7 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 - Serialize entitlement refresh publication, verify transaction product/type, and acknowledge positive transactions only after matching access is present. Subscription grace needs a verified matching current transaction and renewal status. Never acknowledge an unverified or unknown purchase.
 - Maintain the existing StoreKit products, local catalog and native subscription management; no price or App Store Connect changes. Keep personal data available when access expires.
 - Exercise local StoreKit purchase, restore, refund and expiration with a test-only catalog in serial simulator tests. Verify completion retained on actual app relaunch using an isolated Debug seed, and add a large-text onboarding reachability check. Production sandbox and physical-device QA remain mandatory.
+
+## Growth recap follow-up
+- Derive seven-day version and optional rating counts from earned history in the selected path. Recompute on rating edits, path changes, clock changes and relaunch; no storage migration, new scoring, notifications or paid gates. Test boundaries, future exclusion, unrated steps and path independence.
+- Reflow Growth calendar at accessibility sizes and run actual simulator audit/reachability checks with screenshots. Continue to require physical-device VoiceOver and Reduce Motion verification.

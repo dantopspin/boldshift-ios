@@ -24,8 +24,8 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 8), "Screen didn't appear", file: file, line: line)
     }
 
-    private func audit(_ app: XCUIApplication) throws {
-        try app.performAccessibilityAudit { issue in
+    private func audit(_ app: XCUIApplication, types: XCUIAccessibilityAuditType = .all) throws {
+        try app.performAccessibilityAudit(for: types) { issue in
             // The trail scene is decorative and hidden from VoiceOver; its drawn stops and
             // posts are not controls, so contrast checks on its pixels are false positives.
             if issue.auditType == .contrast, issue.element?.identifier == "trailScene" { return true }
@@ -237,11 +237,75 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    private func assertRecap(_ app: XCUIApplication) {
+        let stats = app.descendants(matching: .any).matching(identifier: "growth.stats").firstMatch
+        wait(for: stats)
+        let copy = stats.label
+        XCTAssertNotNil(copy.range(of: #"(?s)(?:^|\D)6\D*?60\D*steps done"#, options: .regularExpression), copy)
+        XCTAssertNotNil(copy.range(of: #"(?s)(?:^|\D)5\D*steps · last 7 days"#, options: .regularExpression), copy)
+        for expected in ["2 standard", "2 gentle",
+                         "1 private", "1 too easy", "2 just right", "1 too hard"] {
+            XCTAssertTrue(copy.contains(expected), "Missing \(expected) in recap: \(copy)")
+        }
+        XCTAssertFalse(copy.contains("2 too hard"), "Older rating must not appear: \(copy)")
+    }
+
+    private func capture(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<8 where !element.exists || !element.isHittable { app.swipeUp() }
+        XCTAssertTrue(element.exists && element.isHittable, "Control not reachable: \(element)")
+    }
+
+    private func checkMonthNavigation(_ app: XCUIApplication, largeText: Bool) {
+        let calendar = app.descendants(matching: .any).matching(identifier: largeText
+            ? "growth.calendar.list" : "growth.calendar.grid").firstMatch
+        let previous = app.buttons["Previous month"]
+        let next = app.buttons["Next month"]
+        reveal(previous, in: app)
+        wait(for: calendar)
+        XCTAssertTrue(previous.isEnabled)
+        XCTAssertFalse(next.isEnabled)
+        previous.tap()
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: next)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        next.tap()
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: next)
+        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 5), .completed)
+    }
+
     func testGrowth() throws {
-        let app = launch("summit")
-        app.tabBars.buttons["Growth"].tap()
-        wait(for: app.staticTexts["steps done"])
+        let app = launch("growthRecap", extraArguments: ["-tab", "growth"])
+        assertRecap(app)
+        capture(app, name: "Growth-default")
         try audit(app)
+        checkMonthNavigation(app, largeText: false)
+        capture(app, name: "Growth-default-calendar")
+        try audit(app, types: [.hitRegion, .textClipped, .sufficientElementDescription])
+    }
+
+    func testGrowthLargeTextCalendar() throws {
+        continueAfterFailure = false
+        for (category, name) in [
+            ("UICTContentSizeCategoryAccessibilityXL", "AX3"),
+            ("UICTContentSizeCategoryAccessibilityXXXL", "AX5")
+        ] {
+            let app = launch("growthRecap", extraArguments: ["-tab", "growth",
+                "-UIPreferredContentSizeCategoryName", category])
+            assertRecap(app)
+            capture(app, name: "Growth-\(name)-recap")
+            checkMonthNavigation(app, largeText: true)
+            XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "growth.calendar.grid").firstMatch.exists,
+                           "Accessibility sizes must not render the capped grid")
+            capture(app, name: "Growth-\(name)-calendar")
+            try audit(app, types: [.hitRegion, .textClipped, .sufficientElementDescription])
+            app.terminate()
+        }
     }
 
     func testReminders() throws {

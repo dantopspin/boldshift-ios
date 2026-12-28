@@ -242,6 +242,36 @@ public struct PracticeDay: Equatable, Identifiable, Sendable {
     public var id: Int { ordinal }
 }
 
+/// Read-only counts from completed steps in a rolling seven-day window.
+/// Ratings are optional observations; a missing rating is never a low score.
+public struct WeeklyRecap: Equatable, Sendable {
+    public private(set) var standardCount = 0
+    public private(set) var gentleCount = 0
+    public private(set) var privateCount = 0
+    public private(set) var easyCount = 0
+    public private(set) var rightCount = 0
+    public private(set) var hardCount = 0
+
+    public var completedCount: Int { standardCount + gentleCount + privateCount }
+    public var ratedCount: Int { easyCount + rightCount + hardCount }
+
+    fileprivate init(completions: [Completion]) {
+        for completion in completions {
+            switch completion.variant {
+            case .standard: standardCount += 1
+            case .gentle: gentleCount += 1
+            case .alternative: privateCount += 1
+            }
+            switch completion.rating {
+            case .easy: easyCount += 1
+            case .right: rightCount += 1
+            case .hard: hardCount += 1
+            case nil: break
+            }
+        }
+    }
+}
+
 public struct JourneyCamp: Identifiable, Equatable, Sendable {
     public let number: Int
     public let firstStep: Int
@@ -312,9 +342,12 @@ public struct PathProgress: Codable, Equatable, Sendable {
     }
     /// Rolling seven local days, not a streak or a target. Future records are
     /// excluded if the clock is behind the most recent completion.
+    public func weeklyRecap(endingAt today: Int) -> WeeklyRecap {
+        guard (-3_000_000...3_000_000).contains(today) else { return WeeklyRecap(completions: []) }
+        return WeeklyRecap(completions: completions.filter { (today - 6...today).contains($0.dayOrdinal) })
+    }
     public func recentStepCount(endingAt today: Int) -> Int {
-        guard (-3_000_000...3_000_000).contains(today) else { return 0 }
-        return completions.filter { (today - 6...today).contains($0.dayOrdinal) }.count
+        weeklyRecap(endingAt: today).completedCount
     }
     public var xp: Int { completions.reduce(0) { $0 + $1.xp } }
     public var longestStreak: Int {

@@ -56,6 +56,8 @@ jobs:
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingWelcomeLargeText \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingCanSkipPrivatePractice \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingBeginsOnlyPreviewedVariant \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowth \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowthLargeTextCalendar \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testRecoveryDoesNotReset \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testStepCompletionPersistsAndGrowthUpdates \
             -only-testing:BoldShiftUITests/StoreKitFlowTests/testLifetimePurchaseRefundAndFreeJournal \

@@ -83,6 +83,49 @@ private func date(_ s: String) throws -> Date {
     #expect(social.recentStepCount(endingAt: Int.max) == 0)
 }
 
+@Test func weeklyRecapCountsOnlyEarnedVariantsAndExplicitRatingsInWindow() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let samples: [(Int, Variant, DifficultyRating?)] = [
+        (9, .standard, .hard), (10, .gentle, .right), (11, .alternative, nil),
+        (14, .standard, .hard), (15, .gentle, .right), (16, .standard, .easy),
+        (17, .alternative, .hard)
+    ]
+    for (index, sample) in samples.enumerated() {
+        let item = try challenge(index + 1)
+        try profile.mutate(.social) {
+            try $0.begin(item, variant: sample.1, today: sample.0, entitled: false)
+            try $0.complete(item, today: sample.0, entitled: false)
+            if let rating = sample.2 { try $0.rate(challengeID: item.id, rating: rating) }
+        }
+    }
+    let before = profile
+    let recap = profile.progress(for: .social).weeklyRecap(endingAt: 16)
+    #expect(recap.completedCount == 5)
+    #expect(recap.standardCount == 2)
+    #expect(recap.gentleCount == 2)
+    #expect(recap.privateCount == 1)
+    #expect(recap.ratedCount == 4)
+    #expect(recap.easyCount == 1)
+    #expect(recap.rightCount == 2)
+    #expect(recap.hardCount == 1)
+    #expect(profile == before)
+    let empty = profile.progress(for: .speaking).weeklyRecap(endingAt: 16)
+    #expect(empty.completedCount == 0 && empty.ratedCount == 0)
+    #expect(profile.progress(for: .social).weeklyRecap(endingAt: Int.min) == empty)
+    #expect(profile.progress(for: .social).weeklyRecap(endingAt: Int.max) == empty)
+    #expect(profile.progress(for: .social).weeklyRecap(endingAt: 24) == empty)
+
+    // A later explicit edit updates the derived recap, but never changes awards.
+    try profile.mutate(.social) { try $0.rate(challengeID: 3, rating: .right) }
+    let edited = profile.progress(for: .social).weeklyRecap(endingAt: 16)
+    #expect(edited.completedCount == 5)
+    #expect(edited.ratedCount == 5 && edited.rightCount == 3)
+    #expect(profile.progress(for: .social).xp == before.progress(for: .social).xp)
+    let nextDay = profile.progress(for: .social).weeklyRecap(endingAt: 17)
+    #expect(nextDay.completedCount == 5 && nextDay.privateCount == 2)
+    #expect(nextDay.gentleCount == 1 && nextDay.hardCount == 2)
+}
+
 @Test func duplicateCompletionAndBackdating() throws {
     var p = PathProgress()
     let first = try challenge(1)

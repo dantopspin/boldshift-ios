@@ -514,6 +514,8 @@ enum DebugSeed: String, CaseIterable {
     case welcomeBack
     /// All sixty steps done: the summit (mockup 36).
     case summit
+    /// Six earned steps, one older than a month and five in the current week.
+    case growthRecap
     /// An unreadable file: the "couldn't open your climb" recovery screen.
     case recovery
 
@@ -541,6 +543,7 @@ enum DebugSeed: String, CaseIterable {
         case .campEve: (6, 1)
         case .welcomeBack: (4, 10)
         case .summit: (60, 1)
+        case .growthRecap: (6, 0)
         }
         let timezone = TimeZone.current.identifier
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
@@ -549,10 +552,17 @@ enum DebugSeed: String, CaseIterable {
             for day in 1...steps {
                 guard let challenge = curriculum.challenge(path: .social, day: day) else { throw JourneyError.invalidState }
                 // One step a day, ending `lastDaysAgo` days before today.
-                let on = today - lastDaysAgo - (steps - day)
-                try progress.begin(challenge, variant: .standard, today: on, entitled: true)
+                let on = seed == .growthRecap && day == 1 ? today - 40 : today - lastDaysAgo - (steps - day)
+                let variant: Variant = seed == .growthRecap
+                    ? [.standard, .gentle, .alternative, .standard, .gentle, .standard][day - 1]
+                    : .standard
+                try progress.begin(challenge, variant: variant, today: on, entitled: true)
                 _ = try progress.complete(challenge, today: on, entitled: true)
-                // The summit has a rated history, so Growth has something to observe.
+                // Explicit ratings include an older hard response and an unrated private step.
+                if seed == .growthRecap {
+                    let ratings: [DifficultyRating?] = [.hard, .right, nil, .hard, .right, .easy]
+                    if let rating = ratings[day - 1] { try progress.rate(challengeID: challenge.id, rating: rating) }
+                }
                 if seed == .summit { try? progress.rate(challengeID: challenge.id, rating: .right) }
                 if seed == .campEve && day == 2 {
                     try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)
