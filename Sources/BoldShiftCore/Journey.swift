@@ -207,6 +207,7 @@ public struct Completion: Codable, Equatable, Sendable {
     public var rating: DifficultyRating?
     public var reflection: String? = nil
     public var mood: ReflectionMood? = nil
+    public var photoID: UUID? = nil
 }
 
 public struct Attempt: Codable, Equatable, Sendable {
@@ -363,12 +364,20 @@ public struct PathProgress: Codable, Equatable, Sendable {
         completions[index].reflection = clean.isEmpty ? nil : clean
         completions[index].mood = mood
     }
+    /// Attach a memory to an earned completion; photos are staged by ProgressStore.
+    public mutating func attachPhoto(challengeID: Int, photoID: UUID) throws {
+        guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }),
+              completions[index].photoID == nil else { throw JourneyError.unavailable }
+        completions[index].photoID = photoID
+    }
+
     func validateTransition(from previous: PathProgress) throws {
         guard path == previous.path, completedCount >= previous.completedCount,
               zip(previous.completions, completions).allSatisfy({ pair in
                   let (old, new) = pair
                   return old.challengeID == new.challengeID && old.dayOrdinal == new.dayOrdinal &&
-                         old.variant == new.variant && old.xp == new.xp
+                         old.variant == new.variant && old.xp == new.xp &&
+                         (old.photoID.map { $0 == new.photoID } ?? true)
               }) else { throw JourneyError.invalidState }
     }
 
@@ -490,9 +499,13 @@ public struct Profile: Codable, Equatable, Sendable {
         }
     }
 
+    public var photoIDs: [UUID] {
+        Path.allCases.flatMap { progress(for: $0).completions.compactMap(\.photoID) }
+    }
+
     func validate() throws {
         _ = try DayPolicy(timezoneID: timezoneID)
-        guard Set(paths.keys) == Set(Path.allCases),
+        guard Set(paths.keys) == Set(Path.allCases), Set(photoIDs).count == photoIDs.count,
               personalPractices.count <= 100, Set(personalPractices.map(\.id)).count == personalPractices.count,
               personalPractices.allSatisfy({ item in
                   !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&

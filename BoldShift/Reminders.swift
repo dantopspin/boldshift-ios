@@ -215,14 +215,8 @@ private struct ReminderPrimer: View {
     var body: some View {
         VStack(spacing: Metrics.small) {
             ZStack(alignment: .top) {
-                ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                    let depth = CGFloat(max(0, shown - 1 - index))
-                    notification(line.0, line.1, behind: depth > 0)
-                        .scaleEffect(1 - depth * 0.05, anchor: .bottom)
-                        .offset(y: depth * 10)
-                        .opacity(index < shown ? 1 - depth * 0.25 : 0)
-                        .offset(y: index < shown ? 0 : -40)
-                        .zIndex(Double(index))
+                ForEach(lines.indices, id: \.self) { index in
+                    previewCard(index)
                 }
             }
             .frame(minHeight: 100, alignment: .top)
@@ -240,6 +234,19 @@ private struct ReminderPrimer: View {
                 withAnimation(Motion.celebrate) { shown = index }
             }
         }
+    }
+
+    private func previewCard(_ index: Int) -> some View {
+        let line = lines[index]
+        let depth = CGFloat(max(0, shown - 1 - index))
+        let scale: CGFloat = 1 - depth * 0.05
+        let opacity: Double = index < shown ? 1 - Double(depth) * 0.25 : 0
+        let entry: CGFloat = index < shown ? 0 : -40
+        return notification(line.0, line.1, behind: depth > 0)
+            .scaleEffect(scale, anchor: .bottom)
+            .offset(y: depth * 10 + entry)
+            .opacity(opacity)
+            .zIndex(Double(index))
     }
 
     private func notification(_ title: String, _ body: String, behind: Bool) -> some View {

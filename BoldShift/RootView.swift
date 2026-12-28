@@ -372,7 +372,7 @@ private struct BackupView: View {
     var body: some View {
         Form {
             Section("Export") {
-                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. Exported files contain private data and are not encrypted by BoldShift.")
+                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. New backups include progress, reflections and saved memory photos. Exported files contain private data and are not encrypted by BoldShift.")
                     .typography(.body)
                 LabeledContent("Last backup") {
                     Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)
@@ -396,7 +396,7 @@ private struct BackupView: View {
                 .listRowSeparator(.hidden)
             }
             Section("Restore") {
-                Text("Restoring replaces current progress. Your current progress is kept in Recovery copies, so a restore can be undone.")
+                Text("Restoring replaces current progress and memory photos. Your current data is kept in Recovery copies, so a restore can be undone. Older backups may not contain photos.")
                     .typography(.body)
                 Button("Choose backup file") { flow = .importing }
                     .buttonStyle(SecondaryFillStyle())

@@ -130,8 +130,6 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
-            // Step photos live beside the progress file; erase takes them too.
-            if let folder = try? photosFolder() { try? FileManager.default.removeItem(at: folder) }
             photoCache.removeAllObjects()
             reminders.disable()
             for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
@@ -274,11 +272,36 @@ final class AppModel {
         }
     }
 
+    /// Publish completion, rating, reflection and photo reference together or not at all.
     @discardableResult
-    func complete(_ challenge: Challenge) async -> Bool {
-        await journeyAction(challenge) { progress, day, entitled in
-            _ = try progress.complete(challenge, today: day, entitled: entitled)
+    func complete(_ challenge: Challenge, rating: DifficultyRating? = nil,
+                  note: String = "", photo: Data? = nil) async -> Bool {
+        guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return false }
+        busy = true
+        defer { busy = false }
+        let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
+        guard !Task.isCancelled else { return false }
+        do {
+            try await store.transactionWithPhoto(photo) { profile, photoID in
+                guard profile.selectedPath == challenge.path,
+                      curriculum.resolved(profile: profile, path: challenge.path, day: challenge.day) == challenge else { throw JourneyError.unavailable }
+                let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+                let entitled = grants.contains { $0.allowsAccess(at: .now) }
+                try profile.mutate(challenge.path) { progress in
+                    guard try progress.complete(challenge, today: day, entitled: entitled) else { throw JourneyError.invalidCompletion }
+                    if let rating { try progress.rate(challengeID: challenge.id, rating: rating) }
+                    if !note.isEmpty { try progress.reflect(challengeID: challenge.id, note: note) }
+                    if let photoID { try progress.attachPhoto(challengeID: challenge.id, photoID: photoID) }
+                }
+            }
+            launch = .ready(await store.snapshot())
+            return true
+        } catch JourneyError.reflectionTooLong {
+            message = String(localized: "This reflection is too long. Shorten it and try again.")
+        } catch {
+            message = String(localized: "Your step could not be saved. Your previous progress is safe.")
         }
+        return false
     }
 
     func deferAttempt(path: Path) async {
@@ -339,6 +362,7 @@ final class AppModel {
         defer { busy = false }
         do {
             try await store.restoreBackup(data)
+            photoCache.removeAllObjects()
             launch = .ready(await store.snapshot())
             return true
         } catch {
@@ -349,53 +373,26 @@ final class AppModel {
 
     // MARK: Step photos
 
-    /// Optional photo proof for a finished step: one JPEG per step, stored beside `progress.json`
-    /// (never inside it), protected, excluded from device backups with its folder, erased with
-    /// local data. Not part of JSON backups.
-    private func photosFolder() throws -> URL {
-        try storageURL().deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true)
-    }
-
-    private func photoURL(path: Path, id: Int) throws -> URL {
-        try photosFolder().appendingPathComponent("\(path.rawValue)-\(id).jpg")
-    }
-
-    func savePhoto(_ data: Data, path: Path, id: Int) -> Bool {
-        do {
-            let url = try photoURL(path: path, id: id)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
-            return true
-        } catch {
-            return false
-        }
-    }
-
-    /// Decoded photos, so lists don't decode a JPEG on every redraw. Cleared on save and remove.
+    /// Memory photos are immutable files referenced by the authoritative completion.
     private let photoCache = NSCache<NSString, UIImage>()
 
+    private func photoID(path: Path, id: Int) -> UUID? {
+        guard case .ready(let profile) = launch else { return nil }
+        return profile.progress(for: path).completions.first(where: { $0.challengeID == id })?.photoID
+    }
+
     func photo(path: Path, id: Int) -> UIImage? {
-        let key = "\(path.rawValue)-\(id)" as NSString
+        guard let photoID = photoID(path: path, id: id), let primary = try? storageURL() else { return nil }
+        let key = photoID.uuidString as NSString
         if let cached = photoCache.object(forKey: key) { return cached }
-        guard let url = try? photoURL(path: path, id: id),
-              let image = UIImage(contentsOfFile: url.path)?.preparingForDisplay() else { return nil }
+        let url = ProgressStore.photoURL(id: photoID, beside: primary)
+        guard let image = UIImage(contentsOfFile: url.path)?.preparingForDisplay() else { return nil }
         photoCache.setObject(image, forKey: key)
         return image
     }
 
-    /// Steps with a photo on this path, newest first.
     func photoSteps(path: Path, in completions: [Completion]) -> [Completion] {
-        completions.reversed().filter { completion in
-            guard let url = try? photoURL(path: path, id: completion.challengeID) else { return false }
-            return FileManager.default.fileExists(atPath: url.path)
-        }
-    }
-
-    func removePhoto(path: Path, id: Int) {
-        photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
-        guard let url = try? photoURL(path: path, id: id) else { return }
-        try? FileManager.default.removeItem(at: url)
+        completions.reversed().filter { $0.photoID != nil }
     }
 
     func rate(path: Path, id: Int, rating: DifficultyRating) async {

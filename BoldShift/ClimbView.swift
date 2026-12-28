@@ -204,6 +204,10 @@ struct ClimbView: View {
                                   flowAfterSheet = .start(challenge, variant)
                                   sheet = nil
                               },
+                              onFinish: {
+                                  flowAfterSheet = .finish(challenge)
+                                  sheet = nil
+                              },
                               onRehearse: {
                                   rehearseAfterSheet = true
                                   sheet = nil
@@ -591,6 +595,7 @@ private struct ChallengeCard: View {
     var onClose: () -> Void = {}
     /// Hands the chosen version to the start flow instead of starting at once.
     var onStart: ((Variant) -> Void)?
+    var onFinish: (() -> Void)?
     /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
     var onRehearse: (() -> Void)?
     @Environment(ToastCenter.self) private var toasts
@@ -622,8 +627,7 @@ private struct ChallengeCard: View {
                 Text("Only practise in a safe, appropriate setting. Stop whenever you need to.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
-                    onClose()
-                    Task { await model.complete(challenge) }
+                    onFinish?()
                 }
                 Button("Stop and choose again") {
                     Task { await model.deferAttempt(path: challenge.path) }

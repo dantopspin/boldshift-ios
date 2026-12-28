@@ -6,7 +6,7 @@ import AVFoundation
 /// left to cancel, 30 s at most. Speech is recognised on this iPhone only; no audio is
 /// recorded or saved, and nothing leaves the device.
 @MainActor @Observable final class Dictation {
-    enum Status: Equatable { case idle, listening, denied }
+    enum Status: Equatable { case idle, requesting, listening, denied }
     private(set) var status: Status = .idle
     private(set) var transcript = ""
     private(set) var seconds = 0
@@ -16,6 +16,9 @@ import AVFoundation
     private var task: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var timer: Task<Void, Never>?
+    private var activeToken: UUID?
+    private var tapInstalled = false
+    private var sessionActive = false
 
     static let limit = 30
     /// Only offered where recognition can run on the device itself. Checked off the main thread.
@@ -23,45 +26,61 @@ import AVFoundation
         await Task.detached(priority: .utility) { SFSpeechRecognizer()?.supportsOnDeviceRecognition == true }.value
     }
 
-    func start() async {
-        guard status == .idle else { return }
+    func start(onTimeout: @escaping @MainActor (String?) -> Void) async {
+        guard status == .idle || status == .denied else { return }
+        let token = UUID()
+        activeToken = token
+        status = .requesting
+        transcript = ""
+        seconds = 0
         if recognizer == nil { recognizer = SFSpeechRecognizer() }
-        guard recognizer?.supportsOnDeviceRecognition == true else { return }
+        guard recognizer?.supportsOnDeviceRecognition == true else { _ = stop(keep: false); return }
         let speech = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
-        guard speech == .authorized, await AVAudioApplication.requestRecordPermission() else {
-            status = .denied
-            return
-        }
+        guard activeToken == token, !Task.isCancelled else { return }
+        guard speech == .authorized else { activeToken = nil; status = .denied; return }
+        let microphone = await AVAudioApplication.requestRecordPermission()
+        guard activeToken == token, !Task.isCancelled else { return }
+        guard microphone else { activeToken = nil; status = .denied; return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
             try session.setActive(true, options: .notifyOthersOnDeactivation)
+            sessionActive = true
             let request = SFSpeechAudioBufferRecognitionRequest()
             request.requiresOnDeviceRecognition = true
             request.shouldReportPartialResults = true
             self.request = request
             let input = engine.inputNode
+            let format = input.outputFormat(forBus: 0)
+            guard format.sampleRate > 0, format.channelCount > 0 else { _ = stop(keep: false); return }
             nonisolated(unsafe) let buffered = request
-            input.installTap(onBus: 0, bufferSize: 1024, format: input.outputFormat(forBus: 0)) { buffer, _ in
+            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in
                 buffered.append(buffer)
             }
+            tapInstalled = true
             engine.prepare()
             try engine.start()
-            transcript = ""
-            seconds = 0
             status = .listening
-            task = recognizer?.recognitionTask(with: request) { [weak self] result, _ in
+            task = recognizer?.recognitionTask(with: request) { [weak self] result, error in
                 let text = result?.bestTranscription.formattedString
-                Task { @MainActor in if let text { self?.transcript = text } }
+                let endedWithError = error != nil
+                Task { @MainActor in
+                    guard let self, self.activeToken == token, self.status == .listening else { return }
+                    if let text { self.transcript = text }
+                    if endedWithError { onTimeout(self.stop(keep: true)) }
+                }
             }
             timer = Task { [weak self] in
                 while true {
                     do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                    guard let self, self.status == .listening else { return }
+                    guard let self, self.activeToken == token, self.status == .listening else { return }
                     self.seconds += 1
-                    if self.seconds >= Self.limit { _ = self.stop(keep: true); return }
+                    if self.seconds >= Self.limit {
+                        onTimeout(self.stop(keep: true))
+                        return
+                    }
                 }
             }
         } catch {
@@ -69,19 +88,30 @@ import AVFoundation
         }
     }
 
-    /// Stops listening and returns the words heard, or nil when cancelled.
+    /// Stop or invalidate a pending authorization. Late recognition callbacks
+    /// cannot change or append text from a dismissed or earlier session.
     @discardableResult func stop(keep: Bool) -> String? {
+        let wasListening = status == .listening
+        activeToken = nil
         timer?.cancel()
+        timer = nil
         if engine.isRunning { engine.stop() }
-        engine.inputNode.removeTap(onBus: 0)
+        if tapInstalled {
+            engine.inputNode.removeTap(onBus: 0)
+            tapInstalled = false
+        }
         request?.endAudio()
         task?.cancel()
         task = nil
         request = nil
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+        if sessionActive {
+            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+            sessionActive = false
+        }
         let heard = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
-        if status == .listening { status = .idle }
-        return keep && !heard.isEmpty ? heard : nil
+        transcript = ""
+        if status != .denied { status = .idle }
+        return keep && wasListening && !heard.isEmpty ? heard : nil
     }
 }
 
@@ -94,11 +124,35 @@ struct DictationButton: View {
     @State private var slide: CGFloat = 0
     @State private var pressed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var startTask: Task<Void, Never>?
     private var cancelling: Bool { slide < -80 }
 
     var body: some View {
         Group { if available { control } }
             .task { available = await Dictation.checkAvailable() }
+            .onDisappear { end(keep: false) }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { end(keep: false) }
+            }
+    }
+
+    private func begin() {
+        guard !pressed else { return }
+        pressed = true
+        startTask = Task {
+            await dictation.start { text in
+                if let text, !cancelling { onText(text) }
+            }
+        }
+    }
+
+    private func end(keep: Bool) {
+        startTask?.cancel()
+        startTask = nil
+        if let text = dictation.stop(keep: keep) { onText(text) }
+        pressed = false
+        slide = 0
     }
 
     @ViewBuilder private var control: some View {
@@ -115,19 +169,18 @@ struct DictationButton: View {
                         .gesture(DragGesture(minimumDistance: 0)
                             .onChanged { value in
                                 if !pressed {
-                                    pressed = true
-                                    Task { await dictation.start() }
+                                    begin()
                                 }
                                 slide = min(0, value.translation.width)
                             }
                             .onEnded { _ in
-                                if let text = dictation.stop(keep: !cancelling) { onText(text) }
-                                pressed = false
-                                slide = 0
+                                end(keep: !cancelling)
                             })
                         .animation(reduceMotion ? nil : Motion.snappy, value: pressed)
                         .accessibilityLabel("Dictate")
-                        .accessibilityHint("Touch and hold to speak your note. Release to add it.")
+                        .accessibilityHint("Double-tap to start or stop dictating. You can also touch and hold to speak.")
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityAction { if pressed { end(keep: true) } else { begin() } }
                     VStack(alignment: .leading, spacing: 2) {
                         if dictation.status == .listening {
                             Text(cancelling ? "Release to cancel" : "Listening · \(dictation.seconds) s of \(Dictation.limit)")
@@ -135,6 +188,8 @@ struct DictationButton: View {
                                 .foregroundStyle(cancelling ? Palette.inkSecondary : Palette.action(for: path))
                             Text(dictation.transcript.isEmpty ? String(localized: "‹ Slide to cancel") : dictation.transcript)
                                 .typography(.caption).foregroundStyle(Palette.inkSecondary).lineLimit(2)
+                        } else if dictation.status == .requesting {
+                            Text("Waiting for permission").typography(.label)
                         } else {
                             Text("Hold to speak").typography(.label)
                             Text(dictation.status == .denied
