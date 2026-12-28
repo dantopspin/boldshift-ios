@@ -225,7 +225,9 @@ private struct YouView: View {
                     .padding(Metrics.cardPadding)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     .accessibilityElement(children: .combine)
-                    if !model.purchases.hasPro {
+                    if !model.purchases.checked {
+                        ProgressView("Checking access").frame(maxWidth: .infinity)
+                    } else if !model.purchases.hasPro {
                         // Button beside the text, or below it at accessibility sizes.
                         let proLayout = dynamicTypeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.medium))
@@ -262,6 +264,7 @@ private struct YouView: View {
                         }
                     }
                     .foregroundStyle(Palette.ink)
+                    .accessibilityIdentifier("you.pro.active")
                 }
             }
             Section {

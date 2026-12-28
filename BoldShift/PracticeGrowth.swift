@@ -320,6 +320,7 @@ struct GrowthView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("growth.stats")
     }
 
     /// One quiet, factual line about how the climb has felt, or nothing. It speaks only when

@@ -19,14 +19,30 @@ public struct ProGrant: Equatable, Sendable {
         self.upgraded = upgraded
         self.gracePeriodExpiration = gracePeriodExpiration
     }
+    private var hasExpectedShape: Bool {
+        switch product {
+        case .monthly: expiration != nil
+        case .lifetime: expiration == nil && gracePeriodExpiration == nil
+        }
+    }
     public func allowsAccess(at date: Date) -> Bool {
-        guard !revoked, !upgraded else { return false }
+        guard hasExpectedShape, !revoked, !upgraded else { return false }
         switch product {
         case .monthly:
             guard let expiration else { return false }
             return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
         case .lifetime: return expiration == nil && gracePeriodExpiration == nil
         }
+    }
+
+    /// The caller must first verify the transaction and reconcile current
+    /// entitlements. A positive transaction is acknowledged only after the
+    /// matching product is actually enabled, not because a different Pro
+    /// product happens to be active. Negative updates can be acknowledged
+    /// after reconciliation; a nominally expired subscription may still be
+    /// in grace, so an unresolved one remains unfinished.
+    public func canFinish(after current: [ProGrant], at date: Date) -> Bool {
+        hasExpectedShape && (revoked || upgraded || current.contains { $0.product == product && $0.allowsAccess(at: date) })
     }
 }
 

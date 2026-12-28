@@ -351,18 +351,26 @@ struct ClimbView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         case .locked:
-            // Mockup 34: the free limit as an arrival at Camp 1, not a wall.
-            momentCard {
-                Text("Camp 1 reached · \(progress.completedCount) steps of courage")
-                    .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("You made it to Camp 1.").typography(.title).fixedSize(horizontal: false, vertical: true)
-                Text("The trail goes on to the summit: \(60 - progress.completedCount) more steps, on every path, with BoldShift Pro. Your sparks and journal stay yours either way.")
-                    .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-                momentButtons {
-                    Button("Practise for free", action: onPractice).buttonStyle(SecondaryFillStyle())
-                } primary: {
-                    Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
+            if !model.purchases.checked {
+                BarCard { ProgressView("Checking access").frame(maxWidth: .infinity) }
+            } else {
+                // First free camp is an achievement. A lapsed subscription
+                // must not imply that someone who went further is back there.
+                let firstCamp = progress.completedCount == 7
+                momentCard {
+                    Text(firstCamp ? String(localized: "Camp 1 reached · 7 steps of courage")
+                         : String(localized: "\(progress.completedCount) steps of courage"))
+                        .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(firstCamp ? "You made it to Camp 1." : "Your progress is still here.")
+                        .typography(.title).fixedSize(horizontal: false, vertical: true)
+                    Text("The trail goes on to the summit: \(60 - progress.completedCount) more steps, on every path, with BoldShift Pro. Your sparks and journal stay yours either way.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+                    momentButtons {
+                        Button("Practise for free", action: onPractice).buttonStyle(SecondaryFillStyle())
+                    } primary: {
+                        Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
+                    }
                 }
             }
         case .ready:

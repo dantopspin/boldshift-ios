@@ -11,15 +11,18 @@ final class PurchaseManager {
     private(set) var checked = false
     private(set) var message: String?
 
-    private var refreshGeneration = 0
+    @ObservationIgnored private var refreshRequest = InteractionRequest()
+    @ObservationIgnored private var refreshTask: Task<Void, Never>?
 
-    var hasPro: Bool {
+    private var forcesFreeTier: Bool {
         #if DEBUG
-        // UI tests launch with -freeTier so a leftover test purchase can't hide the free states.
-        if ProcessInfo.processInfo.arguments.contains("-freeTier") { return false }
+        return ProcessInfo.processInfo.arguments.contains("-freeTier")
+        #else
+        return false
         #endif
-        return grants.contains { $0.allowsAccess(at: .now) }
     }
+
+    var hasPro: Bool { !forcesFreeTier && grants.contains { $0.allowsAccess(at: .now) } }
 
     private static func grant(_ transaction: StoreKit.Transaction, graceUntil: Date? = nil) -> ProGrant? {
         guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
@@ -34,18 +37,22 @@ final class PurchaseManager {
 
     /// No cached UserDefaults entitlement, and never trust a UI unlock flag.
     func verifiedGrants() async -> [ProGrant] {
+        guard !forcesFreeTier else { return [] }
         var result: [ProGrant] = []
+        var graceCandidates = Set<UInt64>()
         for await value in StoreKit.Transaction.currentEntitlements {
             guard case .verified(let transaction) = value,
                   let grant = Self.grant(transaction) else { continue }
             result.append(grant)
+            if grant.product == .monthly, !grant.revoked, !grant.upgraded,
+               grant.expiration != nil, !grant.allowsAccess(at: .now) {
+                graceCandidates.insert(transaction.id)
+            }
         }
-        // Avoid a product/status lookup when a verified current grant suffices.
-        if result.contains(where: { $0.allowsAccess(at: .now) }) { return result }
-        guard !Task.isCancelled else { return result }
-        // The nominal transaction expiration may be past while Apple is
-        // granting billing grace. Trust only signed status/renewal data.
-        // A failed status lookup cannot create an extra grant.
+        // Apple includes subscriptions in grace in currentEntitlements. Only
+        // check signed renewal metadata for an exact current transaction.
+        // A status lookup alone cannot resurrect a refunded or absent grant.
+        guard !graceCandidates.isEmpty, !Task.isCancelled else { return result }
         do {
             let monthly = try await Product.products(for: [ProProduct.monthly.rawValue]).first
             if let subscription = monthly?.subscription {
@@ -53,39 +60,63 @@ final class PurchaseManager {
                     guard status.state == .inGracePeriod,
                           case .verified(let transaction) = status.transaction,
                           case .verified(let renewal) = status.renewalInfo,
+                          graceCandidates.contains(transaction.id),
                           transaction.productID == ProProduct.monthly.rawValue,
+                          renewal.currentProductID == transaction.productID,
                           let expiration = renewal.gracePeriodExpirationDate,
                           let grant = Self.grant(transaction, graceUntil: expiration) else { continue }
                     result.append(grant)
                 }
             }
         } catch {
-            // A normal, verified current entitlement remains usable offline.
+            // No unverified extension to a subscription's expiration.
         }
         return result
     }
 
-    func refresh() async {
-        refreshGeneration += 1
-        let generation = refreshGeneration
-        let result = await verifiedGrants()
-        guard !Task.isCancelled, generation == refreshGeneration else { return }
-        grants = result
-        checked = true
+    /// A single process-level refresh owner. If a purchase/update/foreground
+    /// request arrives during a scan, discard that scan and rerun before
+    /// releasing any waiter. This prevents stale restore/purchase feedback.
+    @discardableResult
+    func refresh() async -> [ProGrant] {
+        _ = refreshRequest.begin()
+        if refreshTask == nil {
+            refreshTask = Task { [weak self] in
+                guard let self else { return }
+                await self.runRefreshLoop()
+            }
+        }
+        await refreshTask?.value
+        return grants
+    }
+
+    private func runRefreshLoop() async {
+        defer { refreshTask = nil }
+        while let token = refreshRequest.current {
+            let result = await verifiedGrants()
+            guard refreshRequest.finish(token) else { continue }
+            grants = result
+            checked = true
+        }
+    }
+
+    private func reconcileVerified(_ transaction: StoreKit.Transaction) async {
+        guard let transactionGrant = Self.grant(transaction), !forcesFreeTier else { return }
+        let current = await refresh()
+        if transactionGrant.canFinish(after: current, at: .now) {
+            await transaction.finish()
+        }
     }
 
     func monitor() async {
         await withTaskGroup(of: Void.self) { group in
-            group.addTask { [weak self] in await self?.refresh() }
+            group.addTask { [weak self] in _ = await self?.refresh() }
             for await update in StoreKit.Transaction.updates {
                 guard !Task.isCancelled else { break }
-                switch update {
-                case .verified(let transaction):
-                    if Self.grant(transaction) != nil { await refresh() }
-                    await transaction.finish()
-                case .unverified(let transaction, _):
-                    // Never grants access, but finishing stops StoreKit re-delivering it on every launch.
-                    await transaction.finish()
+                // Ignore unverified/unknown transactions; acknowledging them
+                // would tell StoreKit a service was delivered when it wasn't.
+                if case .verified(let transaction) = update {
+                    await reconcileVerified(transaction)
                 }
             }
             group.cancelAll()
@@ -108,31 +139,35 @@ final class PurchaseManager {
                         : product.type == .nonConsumable
                 }
             }
-            if products.isEmpty { message = String(localized: "Plans are currently unavailable. You can continue using free features.") }
+            if products.isEmpty {
+                message = String(localized: "Plans are currently unavailable. You can continue using free features.")
+            } else if products.count < ProProduct.allCases.count {
+                message = String(localized: "Some plans are unavailable right now. You can reload them.")
+            }
         } catch {
             message = String(localized: "Plans could not be loaded. Please try again.")
         }
     }
 
     func buy(_ product: Product) async {
-        guard operation == .idle, products.contains(where: { $0.id == product.id }) else { return }
+        guard !forcesFreeTier, operation == .idle,
+              let selected = products.first(where: { $0.id == product.id }) else { return }
         operation = .purchasing
         defer { operation = .idle }
         message = nil
         do {
-            let current = await verifiedGrants()
+            let current = await refresh()
             guard !Task.isCancelled else { return }
             if current.contains(where: { $0.allowsAccess(at: .now) }) { message = String(localized: "You already have active BoldShift Pro access."); return }
-            switch try await product.purchase() {
+            switch try await selected.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification,
-                      transaction.productID == product.id,
+                      transaction.productID == selected.id,
                       Self.grant(transaction) != nil else {
                     message = String(localized: "The purchase could not be verified. No access has been granted.")
                     return
                 }
-                await refresh()
-                await transaction.finish()
+                await reconcileVerified(transaction)
                 if !hasPro { message = String(localized: "Access is not active yet. You can try restoring purchases.") }
             case .pending:
                 message = String(localized: "The purchase is awaiting approval. Access will update when it is confirmed.")
@@ -146,14 +181,16 @@ final class PurchaseManager {
     }
 
     func restore() async {
-        guard operation == .idle else { return }
+        guard !forcesFreeTier, operation == .idle else { return }
         operation = .restoring
         defer { operation = .idle }
         message = nil
         do {
             try await AppStore.sync()
-            await refresh()
-            message = hasPro ? "Your access has been restored." : "No active BoldShift Pro purchase was found."
+            let current = await refresh()
+            message = current.contains(where: { $0.allowsAccess(at: .now) })
+                ? String(localized: "Your access has been restored.")
+                : String(localized: "No active BoldShift Pro purchase was found.")
         } catch {
             message = String(localized: "Purchases could not be restored. Please try again.")
         }
@@ -171,10 +208,9 @@ struct ProView: View {
     @State private var managing = false
     @State private var chosenID: Product.ID?
 
-    private var ordered: [Product] {
-        purchases.products.sorted { a, _ in a.type == .autoRenewable }
-    }
+    private var ordered: [Product] { purchases.products }
     private var chosen: Product? { ordered.first { $0.id == chosenID } ?? ordered.first }
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         ScrollView {
@@ -191,7 +227,7 @@ struct ProView: View {
                     .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                 }
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(completed >= 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
+                    Text(completed == 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
                         .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                     // Once bought, the sheet confirms instead of selling.
                     Text(purchases.hasPro ? "You're on BoldShift Pro." : "Keep climbing with BoldShift Pro")
@@ -215,12 +251,18 @@ struct ProView: View {
                 if let message = purchases.message {
                     Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
-                HStack(spacing: 18) {
+                let footerLayout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: Metrics.small))
+                    : AnyLayout(HStackLayout(spacing: Metrics.medium))
+                footerLayout {
                     Button("Restore") { Task { await purchases.restore() } }
                         .disabled(purchases.operation != .idle)
+                        .frame(minHeight: Metrics.minTapTarget)
                     Button("Manage") { managing = true }
                         .disabled(purchases.operation != .idle)
+                        .frame(minHeight: Metrics.minTapTarget)
                     Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
+                        .frame(minHeight: Metrics.minTapTarget)
                 }
                 .typography(.label)
                 .underline()
@@ -269,15 +311,8 @@ struct ProView: View {
                         .frame(width: 22, height: 22)
                         .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 1) {
-                            HStack(spacing: 6) {
-                                Text(monthly ? "Monthly" : "Lifetime").typography(.label)
-                                if !monthly {
-                                    Text("Best value").typography(.caption).foregroundStyle(Palette.goldText)
-                                        .padding(.horizontal, 7).padding(.vertical, 2)
-                                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
-                                }
-                            }
-                            Text(monthly ? "Cancel anytime" : "Pay once, keep it for good")
+                            Text(monthly ? "Monthly" : "Lifetime").typography(.label)
+                            Text(monthly ? "Cancel anytime" : "One-time purchase")
                                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         }
                         Spacer(minLength: 0)
@@ -291,8 +326,10 @@ struct ProView: View {
                 }
                 .buttonStyle(PressableButtonStyle())
                 .accessibilityAddTraits(on ? .isSelected : [])
+                .accessibilityIdentifier("pro.plan.\(product.id)")
+                .disabled(purchases.operation != .idle)
             }
-            if purchases.products.isEmpty && purchases.operation == .idle {
+            if purchases.products.count < ProProduct.allCases.count && purchases.operation == .idle {
                 Button("Reload plans") { Task { await purchases.loadProducts() } }
                     .buttonStyle(SecondaryFillStyle())
             }

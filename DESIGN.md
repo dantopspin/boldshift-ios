@@ -463,3 +463,7 @@ The widget uses native system typography and adaptive system backgrounds; its ti
 ## 16. Growth accuracy
 - The selected path's stats use total steps, completed camps and steps in the last seven saved-calendar days; the last figure is a rolling observation, never a streak target. The latest journal preview matches the selected path; All entries still opens the cross-path journal.
 - The progress bar starts truly empty and marks the eight camp boundaries at 7, 14, …, 56 out of 60 (summit at 60). Calendar month/day labels and journal export dates use the profile's saved Gregorian timezone, even while travelling.
+
+## 17. Purchase states
+- Show checking access while the initial entitlement scan is unresolved, rather than a false locked state or premature upsell. Lapsed subscribers retain their earned steps and personal journal; the first-camp message only applies at exactly seven steps.
+- Keep monthly then lifetime ordering from the supported catalog, allow partial catalog reload, show StoreKit's actual localized prices, and omit unsupported value comparisons. Prevent plan switching during a pending operation. Restore, Manage and Terms stay reachable with 44 pt minimum height and stack at accessibility text sizes.

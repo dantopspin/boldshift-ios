@@ -40,3 +40,8 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 ## Onboarding and runtime verification follow-up
 - First exercise preview uses the saved seed; setup validates the exact preview against the curriculum before initial persistence. Variant override applies to that attempt only. The three seeded simulator smoke cases cover start later, preview/variant handoff and corruption recovery; broader accessibility, hardware and StoreKit remain release checks.
 - Growth uses the existing completion records to replace the duplicated all-time day metric with a rolling seven-day step count. Its journal preview and calendar match the selected path; camp ticks match the actual seven-stop boundaries and zero progress is empty. Saved civil days are formatted in the home timezone. No additional data or psychological scoring.
+
+## Purchase and runtime validation follow-up
+- Serialize entitlement refresh publication, verify transaction product/type, and acknowledge positive transactions only after matching access is present. Subscription grace needs a verified matching current transaction and renewal status. Never acknowledge an unverified or unknown purchase.
+- Maintain the existing StoreKit products, local catalog and native subscription management; no price or App Store Connect changes. Keep personal data available when access expires.
+- Exercise local StoreKit purchase, restore, refund and expiration with a test-only catalog in serial simulator tests. Verify completion retained on actual app relaunch using an isolated Debug seed, and add a large-text onboarding reachability check. Production sandbox and physical-device QA remain mandatory.

@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// Apple's automated accessibility audit (Xcode 15+, iOS 17+) on each main screen and moment.
 /// Every test opens the app straight into a state with the Debug `-seed` launch argument, so
@@ -11,9 +12,9 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    private func launch(_ seed: String) -> XCUIApplication {
+    private func launch(_ seed: String, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-seed", seed, "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-seed", seed, "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extraArguments
         app.launch()
         return app
     }
@@ -39,6 +40,23 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = launch("fresh")
         wait(for: app.buttons["Get started"])
         try audit(app)
+    }
+
+    func testOnboardingWelcomeLargeText() {
+        continueAfterFailure = false
+        let app = launch("fresh", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        let start = app.buttons["Get started"]
+        wait(for: start)
+        for _ in 0..<4 where !start.isHittable { app.swipeUp() }
+        XCTAssertTrue(start.isHittable)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Welcome-large-text"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        start.tap()
+        wait(for: app.buttons["Continue"])
     }
 
     private func reachFirstExercise(_ app: XCUIApplication) {
@@ -125,8 +143,14 @@ final class AccessibilityAuditTests: XCTestCase {
     /// The start flow (slide to start, off you go) and the finish flow (rating, memory,
     /// success), audited page by page.
     func testStepFlows() throws {
+        _ = try completeStepFlow(auditScreens: true)
+    }
+
+    private func completeStepFlow(auditScreens: Bool) throws -> XCUIApplication {
         let app = launch("ready")
         let start = app.buttons["Start"]
+        let gotIt = app.buttons["Got it"]
+        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
         wait(for: start)
         start.tap()
         let startStep = app.buttons["Start step"]
@@ -135,12 +159,12 @@ final class AccessibilityAuditTests: XCTestCase {
         let slider = app.buttons["Slide to start"]
         wait(for: slider)
         wait(for: app.staticTexts["start.exerciseInstruction"])
-        try audit(app)
+        if auditScreens { try audit(app) }
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         let back = app.buttons["Back to my climb"]
         wait(for: back)
-        try audit(app)
+        if auditScreens { try audit(app) }
         back.tap()
         let didIt = app.buttons["I did it"]
         wait(for: didIt)
@@ -148,7 +172,7 @@ final class AccessibilityAuditTests: XCTestCase {
         // The option reads its title and detail together ("Just right, A good stretch").
         let justRight = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Just right'")).firstMatch
         wait(for: justRight)
-        try audit(app)
+        if auditScreens { try audit(app) }
         justRight.tap()
         app.buttons["Skip"].tap()
         wait(for: app.buttons["Back"])
@@ -159,10 +183,35 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Continue"].tap()
         let finish = app.buttons["Finish step"]
         wait(for: finish)
-        try audit(app)
+        if auditScreens { try audit(app) }
         finish.tap()
         wait(for: app.staticTexts["Step 4, done."])
-        try audit(app)
+        if auditScreens { try audit(app) }
+        return app
+    }
+
+    func testStepCompletionPersistsAndGrowthUpdates() throws {
+        continueAfterFailure = false
+        let app = try completeStepFlow(auditScreens: false)
+        app.buttons["Back to my climb"].tap()
+        wait(for: app.buttons["Practise now"])
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        wait(for: app.tabBars.buttons["Growth"])
+        app.tabBars.buttons["Growth"].tap()
+        let stats = app.descendants(matching: .any).matching(identifier: "growth.stats").firstMatch
+        wait(for: stats)
+        XCTAssertTrue(stats.label.contains("steps · last 7 days"), stats.label)
+        XCTAssertTrue(stats.label.range(of: #"(?s)4.*steps done"#, options: .regularExpression) != nil, stats.label)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Growth-after-completion"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.tabBars.buttons["Climb"].tap()
+        wait(for: app.buttons["Practise now"])
+        XCTAssertFalse(app.buttons["Start"].exists)
+        XCTAssertFalse(app.buttons["I did it"].exists)
     }
 
     func testRecovery() throws {
@@ -210,5 +259,133 @@ final class AccessibilityAuditTests: XCTestCase {
         app.tabBars.buttons["You"].tap()
         wait(for: app.buttons["See plans"])
         try audit(app)
+    }
+}
+
+
+/// These are actual StoreKit 2 transactions in Xcode's local simulator
+/// environment, never live purchases or production App Store credentials.
+/// Run serially: SKTestSession controls the shared local test environment.
+@MainActor
+final class StoreKitFlowTests: XCTestCase {
+    private static let lifetime = "com.dantopspin.boldshift.pro.lifetime"
+    private static let monthly = "com.dantopspin.boldshift.pro.monthly"
+
+    private func session() throws -> SKTestSession {
+        #if targetEnvironment(simulator)
+        let config = try XCTUnwrap(Bundle(for: StoreKitFlowTests.self)
+            .url(forResource: "BoldShift", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: config)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        continueAfterFailure = false
+        return session
+        #else
+        throw XCTSkip("Local StoreKit tests run on an iPhone simulator only.")
+        #endif
+    }
+
+    private func launchCampLimit() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-seed", "campLimit", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        return app
+    }
+
+    private func wait(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 25), "Expected StoreKit UI: \(element)", file: file, line: line)
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        wait(element)
+        for _ in 0..<3 where !element.isHittable { app.swipeUp() }
+        for _ in 0..<3 where !element.isHittable { app.swipeDown() }
+        XCTAssertTrue(element.isHittable, "Expected reachable control: \(element)")
+    }
+
+    func testLifetimePurchaseRefundAndFreeJournal() throws {
+        let session = try session()
+        let app = launchCampLimit()
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+
+        let locked = app.buttons["Keep climbing"]
+        wait(locked)
+        locked.tap()
+        let plan = app.buttons["pro.plan." + Self.lifetime]
+        reveal(plan, in: app)
+
+        let restore = app.buttons["Restore"]
+        reveal(restore, in: app)
+        restore.tap()
+        wait(app.staticTexts["No active BoldShift Pro purchase was found."])
+
+        reveal(plan, in: app)
+        plan.tap()
+        let buy = app.buttons["Continue with Lifetime"]
+        reveal(buy, in: app)
+        buy.tap()
+        wait(app.staticTexts["You're on BoldShift Pro."])
+        let close = app.buttons["Not now"]
+        reveal(close, in: app)
+        close.tap()
+        let start = app.buttons["Start"]
+        wait(start)
+        let gotIt = app.buttons["Got it"]
+        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
+        start.tap()
+        let startStep = app.buttons["Start step"]
+        reveal(startStep, in: app)
+        startStep.tap()
+        let slider = app.buttons["Slide to start"]
+        reveal(slider, in: app)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        let back = app.buttons["Back to my climb"]
+        wait(back)
+        back.tap()
+        wait(app.buttons["I did it"])
+
+        let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == Self.lifetime })
+        try session.refundTransaction(identifier: transaction.identifier)
+        wait(locked)
+        XCTAssertFalse(app.buttons["Start"].exists)
+        XCTAssertFalse(app.buttons["I did it"].exists)
+
+        app.tabBars.buttons["Growth"].tap()
+        let journal = app.buttons["All entries"]
+        reveal(journal, in: app)
+        journal.tap()
+        wait(app.navigationBars["Journal"])
+        XCTAssertFalse(app.staticTexts["No entries here yet. Completed steps appear in the journal; notes are always optional."].exists)
+    }
+
+    func testMonthlyEntitlementRestoreAndExpiry() async throws {
+        let session = try session()
+        defer { session.clearTransactions(); session.resetToDefaultState() }
+        // The local transaction is made outside BoldShift, exercising the
+        // initial current-entitlements scan rather than a mocked UI flag.
+        _ = try await session.buyProduct(identifier: Self.monthly)
+        let app = launchCampLimit()
+        defer { app.terminate() }
+
+        wait(app.buttons["Start"])
+        let gotIt = app.buttons["Got it"]
+        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
+        app.tabBars.buttons["You"].tap()
+        let active = app.buttons["you.pro.active"]
+        reveal(active, in: app)
+        active.tap()
+        wait(app.staticTexts["You're on BoldShift Pro."])
+        let restore = app.buttons["Restore"]
+        reveal(restore, in: app)
+        restore.tap()
+        wait(app.staticTexts["Your access has been restored."])
+
+        try session.expireSubscription(productIdentifier: Self.monthly)
+        app.terminate()
+        app.launch()
+        wait(app.buttons["Keep climbing"])
+        XCTAssertFalse(app.buttons["Start"].exists)
     }
 }

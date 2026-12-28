@@ -53,9 +53,13 @@ jobs:
           xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug \
             -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' \
             -parallel-testing-enabled NO -resultBundlePath Smoke.xcresult CODE_SIGNING_ALLOWED=NO \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingWelcomeLargeText \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingCanSkipPrivatePractice \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingBeginsOnlyPreviewedVariant \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testRecoveryDoesNotReset test
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testRecoveryDoesNotReset \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testStepCompletionPersistsAndGrowthUpdates \
+            -only-testing:BoldShiftUITests/StoreKitFlowTests/testLifetimePurchaseRefundAndFreeJournal \
+            -only-testing:BoldShiftUITests/StoreKitFlowTests/testMonthlyEntitlementRestoreAndExpiry test
       - name: Preserve simulator test result
         if: always()
         uses: actions/upload-artifact@v4

@@ -117,7 +117,12 @@ final class AppModel {
             let loaded = try Curriculum.load(Data(contentsOf: url))
             curriculum = loaded
             #if DEBUG
-            if let seed = DebugSeed.requested { try DebugSeed.write(seed, to: storageURL(), curriculum: loaded) }
+            // A seeded relaunch can verify the exact scratch file just saved
+            // by a UI test. It never falls back to a real progress directory.
+            if let seed = DebugSeed.requested,
+               !ProcessInfo.processInfo.arguments.contains("-preserveSeed") {
+                try DebugSeed.write(seed, to: storageURL(), curriculum: loaded)
+            }
             #endif
             let opened: ProgressStore
             do {

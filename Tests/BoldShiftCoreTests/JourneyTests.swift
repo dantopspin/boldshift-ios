@@ -683,6 +683,48 @@ private func date(_ s: String) throws -> Date {
     #expect(ProGrant(product: .lifetime, expiration: nil).allowsAccess(at: now))
     #expect(ProProduct(rawValue: "unknown") == nil)
 }
+@Test func transactionAcknowledgementRequiresVerifiedProductDelivery() {
+    let now = Date(timeIntervalSince1970: 1000)
+    let activeMonthly = ProGrant(product: .monthly, expiration: now.addingTimeInterval(3600))
+    let lifetime = ProGrant(product: .lifetime, expiration: nil)
+    let expired = ProGrant(product: .monthly, expiration: now)
+    let grace = ProGrant(product: .monthly, expiration: now, gracePeriodExpiration: now.addingTimeInterval(60))
+    let revoked = ProGrant(product: .lifetime, expiration: nil, revoked: true)
+    let upgraded = ProGrant(product: .monthly, expiration: now, upgraded: true)
+    let malformed = ProGrant(product: .monthly, expiration: nil)
+    #expect(!activeMonthly.canFinish(after: [], at: now))
+    #expect(!activeMonthly.canFinish(after: [lifetime], at: now))
+    #expect(!lifetime.canFinish(after: [activeMonthly], at: now))
+    #expect(activeMonthly.canFinish(after: [activeMonthly], at: now))
+    #expect(lifetime.canFinish(after: [lifetime], at: now))
+    #expect(!expired.canFinish(after: [expired], at: now))
+    #expect(expired.canFinish(after: [grace], at: now))
+    #expect(!expired.canFinish(after: [grace], at: now.addingTimeInterval(60)))
+    #expect(revoked.canFinish(after: [], at: now))
+    #expect(upgraded.canFinish(after: [], at: now))
+    #expect(!malformed.canFinish(after: [activeMonthly], at: now))
+}
+
+@Test func proExpiryNeverResetsEarnedJourneyOrPermitsPaidCompletion() throws {
+    var progress = PathProgress(path: .social)
+    for step in 1...7 {
+        let exercise = try challenge(step)
+        try progress.begin(exercise, variant: .standard, today: step, entitled: false)
+        try progress.complete(exercise, today: step, entitled: false)
+    }
+    let paid = try challenge(8)
+    try progress.begin(paid, variant: .gentle, today: 8, entitled: true)
+    let before = progress
+    #expect(throws: JourneyError.locked) {
+        try progress.complete(paid, today: 8, entitled: false)
+    }
+    #expect(progress == before)
+    #expect(progress.completedCount == 7)
+    #expect(progress.availability(today: 8, entitled: false) == .locked)
+    #expect(try progress.complete(paid, today: 8, entitled: true))
+    #expect(progress.completedCount == 8)
+}
+
 @Test func reminderTimeRejectsInvalidValues() {
     #expect(ReminderTime(hour: 0, minute: 0) != nil)
     #expect(ReminderTime(hour: 23, minute: 59) != nil)
