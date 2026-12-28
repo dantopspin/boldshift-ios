@@ -41,7 +41,7 @@ final class AppModel {
 
     /// The only activity identity is a saved current-day attempt.
     var activityKey: String? {
-        guard case .ready(let profile) = launch, let today = day(for: profile),
+        guard !PrivacyLock.persistedEnabled, case .ready(let profile) = launch, let today = day(for: profile),
               let attempt = profile.progress(for: profile.selectedPath).attempt, attempt.dayOrdinal == today else { return nil }
         return "\(profile.selectedPath.rawValue)-\(attempt.challengeID)-\(today)"
     }
@@ -52,6 +52,10 @@ final class AppModel {
     }
 
     func reconcileStepActivity() async {
+        if PrivacyLock.persistedEnabled {
+            await stepActivity.reconcile(keeping: nil)
+            return
+        }
         if case .loading = launch { return }
         #if DEBUG
         guard DebugSeed.requested == nil else { return }

@@ -5,7 +5,8 @@ import LocalAuthentication
 @MainActor @Observable
 final class PrivacyLock {
     private static let key = "privacy.deviceAuthenticationEnabled"
-    private(set) var session = PrivacySession(enabled: UserDefaults.standard.bool(forKey: PrivacyLock.key))
+    static var persistedEnabled: Bool { UserDefaults.standard.bool(forKey: key) }
+    private(set) var session = PrivacySession(enabled: PrivacyLock.persistedEnabled)
     private(set) var error: String?
     @ObservationIgnored private var context: LAContext?
 
@@ -80,7 +81,7 @@ struct PrivacyGate: View {
             }
         }
         .environment(privacy)
-        .onChange(of: privacy.enabled) { _, enabled in
+        .onChange(of: privacy.enabled, initial: true) { _, enabled in
             if enabled { Task { await model.stepActivity.reconcile(keeping: nil) } }
         }
         .onChange(of: scenePhase) { _, phase in

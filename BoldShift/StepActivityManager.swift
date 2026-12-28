@@ -22,7 +22,7 @@ final class StepActivityManager {
 
     /// Only called by an explicit button. A live activity is a cue, never a writer.
     func toggle(key: String, title: String, expiresAt: Date) async throws {
-        guard !busy, expiresAt > .now else { throw JourneyError.unavailable }
+        guard !busy, !PrivacyLock.persistedEnabled, expiresAt > .now else { throw JourneyError.unavailable }
         busy = true
         defer { busy = false }
         await reconcile(keeping: key)
@@ -30,9 +30,9 @@ final class StepActivityManager {
             await reconcile(keeping: nil)
             return
         }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled, !Task.isCancelled else { throw JourneyError.unavailable }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, !PrivacyLock.persistedEnabled, !Task.isCancelled else { throw JourneyError.unavailable }
         let state = StepActivityAttributes.ContentState(title: title, expiresAt: expiresAt)
-        _ = try Activity.request(attributes: StepActivityAttributes(key: key),
+        _ = try Activity<StepActivityAttributes>.request(attributes: StepActivityAttributes(key: key),
                                  content: ActivityContent(state: state, staleDate: expiresAt), pushType: nil)
         activeKey = key
     }

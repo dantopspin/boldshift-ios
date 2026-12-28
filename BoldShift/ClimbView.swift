@@ -132,17 +132,27 @@ struct ClimbView: View {
             .sheet(item: $sheet, onDismiss: sheetDismissed) { sheetContent($0) }
     }
 
-    private var baseScreen: some View {
-        TimelineView(.periodic(from: .now, by: 60)) { context in
+    private var timelineScreen: some View {
+        let schedule: PeriodicTimelineSchedule = .periodic(from: .now, by: 60)
+        return TimelineView(schedule) { context in
             screen(today: model.day(for: profile, date: context.date))
         }
-        .foregroundStyle(Palette.ink)
-        .background(Palette.ground.ignoresSafeArea())
-        .disabled(model.busy)
-        .haptic(.success, trigger: completionFeedback) { old, new in
-            old.path == new.path && new.count == old.count + 1 && cover == nil
-        }
-        .onChange(of: completionFeedback) { old, new in completionChanged(old, new) }
+    }
+
+    private var styledScreen: some View {
+        timelineScreen
+            .foregroundStyle(Palette.ink)
+            .background(Palette.ground.ignoresSafeArea())
+            .disabled(model.busy)
+    }
+
+    private func shouldCelebrate(_ old: CompletionFeedback, _ new: CompletionFeedback) -> Bool {
+        old.path == new.path && new.count == old.count + 1 && cover == nil
+    }
+
+    private var baseScreen: some View {
+        let feedback = styledScreen.haptic(.success, trigger: completionFeedback, condition: shouldCelebrate)
+        return feedback.onChange(of: completionFeedback, initial: false, completionChanged)
     }
 
     private func completionChanged(_ old: CompletionFeedback, _ new: CompletionFeedback) {
