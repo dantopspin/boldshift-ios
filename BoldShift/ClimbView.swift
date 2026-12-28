@@ -51,17 +51,25 @@ struct ClimbView: View {
     /// +1 each time a step is completed on this path; drives the one celebration (DESIGN.md 8.3).
     @State private var celebration = 0
     /// The one-time "Light your first spark" moment after the very first step (mockup 25).
-    @State private var showingFirstSpark = false
+    @State private var firstSparkPending = false
     /// Mockup 36: the summit, once when it's reached and from the summit card after.
-    @State private var showingSummit = false
+    @State private var summitPending = false
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
-    @State private var rehearseAfterSheet = false
-    /// The start and finish flows (StepFlow.swift). Starting goes through the step sheet first.
-    @State private var stepFlow: StepFlow?
-    @State private var flowAfterSheet: StepFlow?
+    private enum ClimbCover: Identifiable {
+        case step(StepFlow), rehearsal, firstSpark, summit
+        var id: String {
+            switch self {
+            case .step(let flow): flow.id
+            case .rehearsal: "rehearsal"
+            case .firstSpark: "first-spark"
+            case .summit: "summit"
+            }
+        }
+    }
+    @State private var cover: ClimbCover?
+    @State private var coverAfterSheet: ClimbCover?
     @State private var finishedFlow = false
-    @State private var showingRehearsal = false
     @State private var stepAfterRehearsal = false
     /// The opening line chosen in that rehearsal, shown on the step until it's done. Memory only.
     @State private var practisedLine: String?
@@ -71,7 +79,7 @@ struct ClimbView: View {
             StartStepFlow(model: model, challenge: challenge, variant: variant, path: path, practisedLine: practisedLine)
         case .finish(let challenge):
             FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
-                           variant: progress.attempt?.variant, earlierNote: earliestNote, campNames: campNames,
+                           variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, earlierNote: earliestNote, campNames: campNames,
                            onFinished: { finishedFlow = true })
         }
     }
@@ -119,6 +127,12 @@ struct ClimbView: View {
     }
 
     var body: some View {
+        baseScreen
+            .fullScreenCover(item: $cover, onDismiss: coverDismissed) { coverContent($0) }
+            .sheet(item: $sheet, onDismiss: sheetDismissed) { sheetContent($0) }
+    }
+
+    private var baseScreen: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in
             screen(today: model.day(for: profile, date: context.date))
         }
@@ -126,68 +140,84 @@ struct ClimbView: View {
         .background(Palette.ground.ignoresSafeArea())
         .disabled(model.busy)
         .haptic(.success, trigger: completionFeedback) { old, new in
-            // The finish flow gives its own feedback; this one is for completions made elsewhere.
-            old.path == new.path && new.count == old.count + 1 && stepFlow == nil
+            old.path == new.path && new.count == old.count + 1 && cover == nil
         }
-        .onChange(of: completionFeedback) { old, new in
-            if old.path == new.path && new.count == old.count + 1 {
-                celebration += 1
-                practisedLine = nil
-                if new.count % 7 == 0 && new.count <= 56 && stepFlow == nil { campCelebration += 1 }
-                // A proud moment, never the Camp 1 free limit: Apple decides whether it shows.
-                if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
-                if new.count == 60 && stepFlow == nil {
-                    Task {
-                        do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
-                        showingSummit = true
-                    }
-                }
-                let total = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                if total == 1 && !firstSparkShown {
-                    firstSparkShown = true
-                    Task {
-                        do { try await Task.sleep(for: .seconds(1.1)) } catch { return }
-                        showingFirstSpark = true
-                    }
-                }
-            }
-        }
-        .fullScreenCover(item: $stepFlow, onDismiss: {
-            guard finishedFlow else { return }
+        .onChange(of: completionFeedback) { old, new in completionChanged(old, new) }
+    }
+
+    private func completionChanged(_ old: CompletionFeedback, _ new: CompletionFeedback) {
+        guard old.path == new.path, new.count == old.count + 1 else { return }
+        celebration += 1
+        practisedLine = nil
+        if new.count % 7 == 0 && new.count <= 56 && cover == nil { campCelebration += 1 }
+        if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
+        if new.count == 60 { summitPending = true }
+        let total = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+        if total == 1 && !firstSparkShown { firstSparkPending = true }
+        presentPendingMoment()
+    }
+
+    private func coverDismissed() {
+        if finishedFlow {
             finishedFlow = false
-            // Land on the calm tomorrow card (its path draws itself), and the summit if reached.
             if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
-            if progress.reachedSummit { showingSummit = true }
-        }) { flow in stepFlowView(flow) }
-        .fullScreenCover(isPresented: $showingRehearsal, onDismiss: {
-            if stepAfterRehearsal { stepAfterRehearsal = false; showingStep = true }
-        }) { rehearsalCover }
-        .sheet(item: $sheet, onDismiss: {
-            if rehearseAfterSheet { rehearseAfterSheet = false; showingRehearsal = true }
-            if let next = flowAfterSheet { flowAfterSheet = nil; stepFlow = next }
-        }) { current in
-            switch current {
-            case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
-            case .camp(let number):
-                CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles) {
-                    sheet = .steps
-                }
-            case .step: stepSheet
-            case .note(let target): ReflectionEditor(model: model, target: target)
-            case .journal:
-                NavigationStack {
-                    JournalView(model: model)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
-                }
-            case .steps:
-                NavigationStack {
-                    ScrollView { AllStepsList(model: model, profile: profile).padding(Metrics.pageInset) }
-                        .brandPage()
-                        .navigationTitle("All steps")
-                        .navigationBarTitleDisplayMode(.inline)
-                        .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
-                }
+        }
+        if stepAfterRehearsal {
+            stepAfterRehearsal = false
+            showingStep = true
+        } else {
+            presentPendingMoment()
+        }
+    }
+
+    private func sheetDismissed() {
+        if let next = coverAfterSheet { coverAfterSheet = nil; cover = next }
+        else { presentPendingMoment() }
+    }
+
+    @ViewBuilder private func coverContent(_ current: ClimbCover) -> some View {
+        switch current {
+        case .step(let flow): stepFlowView(flow)
+        case .rehearsal: rehearsalCover
+        case .firstSpark: FirstSparkView(path: path, completed: progress.completedCount)
+        case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
+        }
+    }
+
+    @ViewBuilder private func sheetContent(_ current: ClimbSheet) -> some View {
+        switch current {
+        case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
+        case .camp(let number):
+            CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles) {
+                sheet = .steps
             }
+        case .step: stepSheet
+        case .note(let target): ReflectionEditor(model: model, target: target)
+        case .journal:
+            NavigationStack {
+                JournalView(model: model)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
+            }
+        case .steps:
+            NavigationStack {
+                ScrollView { AllStepsList(model: model, profile: profile).padding(Metrics.pageInset) }
+                    .brandPage()
+                    .navigationTitle("All steps")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
+            }
+        }
+    }
+
+    private func presentPendingMoment() {
+        guard cover == nil, sheet == nil, coverAfterSheet == nil else { return }
+        if summitPending {
+            summitPending = false
+            if progress.reachedSummit { cover = .summit }
+        } else if firstSparkPending && !firstSparkShown {
+            firstSparkPending = false
+            firstSparkShown = true
+            cover = .firstSpark
         }
     }
 
@@ -201,15 +231,15 @@ struct ClimbView: View {
                               practisedLine: practisedLine,
                               onClose: { sheet = nil },
                               onStart: { variant in
-                                  flowAfterSheet = .start(challenge, variant)
+                                  coverAfterSheet = .step(.start(challenge, variant))
                                   sheet = nil
                               },
                               onFinish: {
-                                  flowAfterSheet = .finish(challenge)
+                                  coverAfterSheet = .step(.finish(challenge))
                                   sheet = nil
                               },
                               onRehearse: {
-                                  rehearseAfterSheet = true
+                                  coverAfterSheet = .rehearsal
                                   sheet = nil
                               })
                     .padding(.horizontal, Metrics.pageInset)
@@ -274,15 +304,10 @@ struct ClimbView: View {
         }
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
-        .coachMarks(active: progress.completedCount >= 1 && sheet == nil && !showingFirstSpark
+        .coachMarks(active: progress.completedCount >= 1 && sheet == nil && cover == nil
                     && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips)
         .onAppear { tipsAllowedFor = tipsKey }
-        .fullScreenCover(isPresented: $showingFirstSpark) {
-            FirstSparkView(path: path, completed: progress.completedCount)
-        }
-        .fullScreenCover(isPresented: $showingSummit) {
-            SummitView(model: model, profile: profile, onPractice: onPractice)
-        }
+
     }
 
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
@@ -303,7 +328,7 @@ struct ClimbView: View {
                         Text("60 steps of courage").typography(.cardTitle).lineLimit(1)
                     }
                     Spacer(minLength: 0)
-                    BarButton(title: String(localized: "Celebrate"), path: path) { showingSummit = true }
+                    BarButton(title: String(localized: "Celebrate"), path: path) { cover = .summit }
                 }
             }
         case .clockBehind:
@@ -392,7 +417,7 @@ struct ClimbView: View {
                     }
                     Spacer(minLength: 0)
                     if active != nil {
-                        BarButton(title: String(localized: "I did it"), path: path) { stepFlow = .finish(challenge) }
+                        BarButton(title: String(localized: "I did it"), path: path) { cover = .step(.finish(challenge)) }
                     } else {
                         BarButton(title: String(localized: "Start"), path: path) { showingStep = true }
                     }
@@ -1349,9 +1374,9 @@ private struct SparkBurst: View {
                            height: size * (index.isMultiple(of: 2) ? 0.14 : 0.09))
                     .keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { spark, t in
                         spark
-                            .offset(x: cos(angle.radians) * size * 0.5 * t, y: sin(angle.radians) * size * 0.5 * t)
-                            .scaleEffect(t == 0 ? 0 : 1.2 - t * 0.6)
-                            .opacity(t == 0 || t >= 1 ? 0 : 1 - t * t)
+                            .offset(x: CGFloat(cos(angle.radians)) * size * 0.5 * t, y: CGFloat(sin(angle.radians)) * size * 0.5 * t)
+                            .scaleEffect(t == 0 ? CGFloat(0) : CGFloat(1.2) - t * 0.6)
+                            .opacity(t == 0 || t >= 1 ? 0 : 1 - Double(t * t))
                     } keyframes: { _ in
                         KeyframeTrack {
                             LinearKeyframe(0, duration: 0.24)

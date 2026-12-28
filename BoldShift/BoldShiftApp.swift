@@ -11,9 +11,16 @@ struct BoldShiftApp: App {
             PrivacyGate(model: model)
                 .preferredColorScheme(.light)
                 .task { await model.purchases.monitor() }
-                .task(id: scenePhase) {
-                    if scenePhase == .active { await model.purchases.refresh() }
+                .onOpenURL { url in
+                    if url.scheme == "boldshift", url.host == "climb" { ClimbRoute.request() }
                 }
+                .task(id: scenePhase) {
+                    if scenePhase == .active {
+                        await model.purchases.refresh()
+                        await model.reconcileStepActivity()
+                    }
+                }
+                .task(id: model.activityReconciliationToken) { await model.reconcileStepActivity() }
         }
     }
 }
@@ -25,11 +32,53 @@ final class AppModel {
     }
     let purchases = PurchaseManager()
     let reminders = ReminderManager()
+    let stepActivity = StepActivityManager()
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
     var message: String?
     @ObservationIgnored private var store: ProgressStore?
+
+    /// The only activity identity is a saved current-day attempt.
+    var activityKey: String? {
+        guard case .ready(let profile) = launch, let today = day(for: profile),
+              let attempt = profile.progress(for: profile.selectedPath).attempt, attempt.dayOrdinal == today else { return nil }
+        return "\(profile.selectedPath.rawValue)-\(attempt.challengeID)-\(today)"
+    }
+
+    var activityReconciliationToken: String {
+        if case .loading = launch { return "loading" }
+        return activityKey ?? "no-active-step"
+    }
+
+    func reconcileStepActivity() async {
+        if case .loading = launch { return }
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return }
+        #endif
+        await stepActivity.reconcile(keeping: activityKey)
+    }
+
+    /// Explicit opt-in: only the curriculum title appears on the Lock Screen.
+    func toggleStepActivity(for challenge: Challenge) async {
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return }
+        #endif
+        guard !busy, case .ready(let profile) = launch, let key = activityKey,
+              let attempt = profile.progress(for: profile.selectedPath).attempt,
+              attempt.challengeID == challenge.id, profile.selectedPath == challenge.path,
+              next(for: profile) == challenge,
+              let zone = TimeZone(identifier: profile.timezoneID) else { return }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        guard let expires = calendar.dateInterval(of: .day, for: .now)?.end else { return }
+        do {
+            try await stepActivity.toggle(key: key, title: challenge.title, expiresAt: expires)
+            await reconcileStepActivity()
+        } catch {
+            message = String(localized: "Live Activities are unavailable. You can still finish your step in BoldShift.")
+        }
+    }
 
     private func storageURL() throws -> URL {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
@@ -57,24 +106,26 @@ final class AppModel {
             #if DEBUG
             if let seed = DebugSeed.requested { try DebugSeed.write(seed, to: storageURL(), curriculum: loaded) }
             #endif
+            let opened: ProgressStore
             do {
-                let opened = try ProgressStore(url: storageURL(), curriculum: loaded)
-                #if DEBUG
-                if DebugSeed.requested == nil, await opened.snapshot().exerciseSeed == nil {
-                    try await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
-                }
-                #else
-                if await opened.snapshot().exerciseSeed == nil {
-                    try await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
-                }
-                #endif
-                let snapshot = await opened.snapshot()
-                // A completed store open must publish its state even if the root
-                // view disappears behind the privacy cover during the await.
-                store = opened
-                launch = .ready(snapshot)
+                opened = try ProgressStore(url: storageURL(), curriculum: loaded)
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
                 launch = .onboarding
+                return
+            }
+            #if DEBUG
+            let enableVariety = DebugSeed.requested == nil
+            #else
+            let enableVariety = true
+            #endif
+            if enableVariety, await opened.snapshot().exerciseSeed == nil {
+                try await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
+            }
+            let snapshot = await opened.snapshot()
+            store = opened
+            launch = .ready(snapshot)
+            if await opened.legacyPhotoIssues > 0 {
+                message = String(localized: "Some older photos could not be migrated. Their original files were kept on this device; new backups include attached photos only.")
             }
         } catch {
             launch = .failed
@@ -141,7 +192,7 @@ final class AppModel {
                 ? "Local data was erased. Try opening BoldShift again."
                 : nil
         } catch {
-            message = String(localized: "Erasure did not finish. Some recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again.")
+            message = String(localized: "Erasure did not finish. Some recovery copies or memory photos may have been deleted. Your active progress was not intentionally replaced. Try again.")
         }
     }
 
@@ -362,6 +413,7 @@ final class AppModel {
         defer { busy = false }
         do {
             try await store.restoreBackup(data)
+            await stepActivity.reconcile(keeping: nil)
             photoCache.removeAllObjects()
             launch = .ready(await store.snapshot())
             return true

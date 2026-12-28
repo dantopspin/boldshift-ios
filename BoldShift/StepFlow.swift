@@ -2,8 +2,7 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// The two moments around a real-world step, each three short screens in one full-screen flow:
-/// starting (ready → commit → off you go) and finishing (how did it go → keep a memory → success).
+/// The moments around a step: commit → off you go, then rating → memory → success.
 enum StepFlow: Identifiable {
     case start(Challenge, Variant)
     case finish(Challenge)
@@ -21,6 +20,7 @@ private struct FlowShell<Content: View, Footer: View>: View {
     let page: Int
     let path: Path
     let label: LocalizedStringKey
+    var totalPages = 3
     var showsClose = true
     /// While typing, the footer steps aside so the keyboard never pushes it over the field.
     var hidesFooter = false
@@ -40,7 +40,7 @@ private struct FlowShell<Content: View, Footer: View>: View {
                     }
                     .accessibilityLabel("Close")
                 }
-                SegmentBar(done: page, current: page, path: path, label: label)
+                SegmentBar(done: page, current: page, path: path, total: totalPages, label: label)
             }
             .padding(.horizontal, Metrics.pageInset)
             .padding(.top, Metrics.small)
@@ -72,74 +72,64 @@ struct StartStepFlow: View {
     let path: Path
     var practisedLine: String?
     @Environment(\.dismiss) private var dismiss
+    @Environment(PrivacyLock.self) private var privacy
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = 0
     @State private var committed = 0
+    @State private var saving = false
 
     var body: some View {
-        FlowShell(page: page, path: path, label: "Starting the step", showsClose: page < 2, onClose: { dismiss() }) {
+        FlowShell(page: page, path: path, label: "Starting the step", totalPages: 2,
+                  showsClose: page == 0 && !saving, onClose: { dismiss() }) {
             Group {
-                switch page {
-                case 0: ready
-                case 1: commit
-                default: offYouGo
-                }
+                if page == 0 { commit } else { offYouGo }
             }
             .id(page)
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
         } footer: {
-            switch page {
-            case 0:
-                Button("I'm ready") { advance(to: 1) }.buttonStyle(PrimaryFillStyle(path: path))
+            if page == 0 {
+                SlideToCommit(title: "Slide to start", path: path) {
+                    guard !saving else { return }
+                    saving = true
+                    Task {
+                        let started = await model.begin(challenge, variant: variant)
+                        saving = false
+                        guard started else { dismiss(); return }
+                        committed += 1
+                        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { page = 1 }
+                    }
+                }
+                .disabled(saving)
                 Button("Not now") { dismiss() }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            case 1:
-                SlideToCommit(title: "Slide to start", path: path) {
-                    Task {
-                        // Only celebrate a start that was saved; otherwise back to Climb, where the message shows.
-                        guard await model.begin(challenge, variant: variant) else { dismiss(); return }
-                        committed += 1
-                        advance(to: 2)
+                    .disabled(saving)
+            } else {
+                if !privacy.enabled {
+                    Button(model.stepActivity.activeKey == model.activityKey ? "Remove Lock Screen cue" : "Keep on Lock Screen") {
+                        Task { await model.toggleStepActivity(for: challenge) }
                     }
+                    .buttonStyle(SecondaryFillStyle())
+                    .disabled(model.stepActivity.busy)
+                    Text("Optional: shows only this exercise’s title on the Lock Screen.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
-                Button("Back") { advance(to: 0) }
-                    .typography(.button).foregroundStyle(Palette.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            default:
                 Button("Back to my climb") { dismiss() }.buttonStyle(PrimaryFillStyle(path: path))
             }
         }
+        .interactiveDismissDisabled(saving)
         .haptic(.impact(weight: .medium), trigger: committed)
         .sound(.commit, trigger: committed)
-    }
-
-    private func advance(to next: Int) {
-        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { page = next }
-    }
-
-    private var ready: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            PipView(size: 92, mood: .encouraging)
-            Text("Step \(challenge.day) · \(variant.title) version").typography(.caption).textCase(.uppercase)
-                .tracking(0.5).foregroundStyle(Palette.goldText)
-            Text(challenge.title).typography(.display).fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            Text(challenge.text(for: variant) ?? challenge.description).typography(.body)
-                .foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-            if let practisedLine {
-                card(eyebrow: "The line you practised", text: "\u{201C}\(practisedLine)\u{201D}")
-            }
-            card(eyebrow: "Pip's tip", text: challenge.proTip)
-        }
     }
 
     private var commit: some View {
         VStack(alignment: .leading, spacing: Metrics.medium) {
             PipView(size: 120, mood: .curious)
                 .frame(maxWidth: .infinity)
-            Text("Make it yours.").typography(.display).accessibilityAddTraits(.isHeader)
-            Text("When you start, the step is yours to try, at your pace. You can switch to the gentle version or stop at any time, and it still counts as courage.")
+            Text("Step \(challenge.day) · \(variant.title) version").typography(.caption)
+                .foregroundStyle(Palette.goldText)
+            Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
+            Text("Try this at your pace. You can choose a gentler version or stop at any time.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
             Text("Only practise in a safe, appropriate setting.")
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -257,6 +247,8 @@ struct FinishStepFlow: View {
     /// A picked photo still loading: Finish waits for it, so it is never silently dropped.
     @State private var loadingPhoto = false
     @State private var photoFailed = false
+    @State private var photoTask: Task<Void, Never>?
+    @State private var photoRequest = UUID()
     @State private var saveFailed = false
     @State private var saving = false
     @State private var sparks = 0
@@ -293,6 +285,10 @@ struct FinishStepFlow: View {
                             .typography(.caption).foregroundStyle(Palette.emberText)
                             .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     }
+                    if note.utf8.count > 16_384 {
+                        Text("Your reflection is too long. Shorten it to finish.")
+                            .typography(.caption).foregroundStyle(Palette.emberText)
+                    }
                     Button(saving ? "Saving…" : loadingPhoto ? "Adding your photo…" : "Finish step") { finish() }
                         .buttonStyle(PrimaryFillStyle(path: path))
                         .disabled(saving || loadingPhoto || note.utf8.count > 16_384)
@@ -324,19 +320,21 @@ struct FinishStepFlow: View {
         .haptic(.impact(flexibility: .soft, intensity: 0.7), trigger: burst) { _, new in new > 0 && celebration == .steady }
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
+            photoTask?.cancel()
+            let request = UUID()
+            photoRequest = request
             loadingPhoto = true
             photoFailed = false
-            Task {
-                if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                    photo = image
-                } else {
-                    photoFailed = true
-                }
-                // Picking the same photo again must fire onChange again.
+            photoTask = Task {
+                let data = try? await item.loadTransferable(type: Data.self)
+                guard !Task.isCancelled, photoRequest == request else { return }
+                if let data, let image = UIImage(data: data) { photo = image }
+                else { photoFailed = true }
                 pickedItem = nil
                 loadingPhoto = false
             }
         }
+        .onDisappear { photoTask?.cancel() }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraPicker { image in photo = image }
                 .ignoresSafeArea()
@@ -634,43 +632,10 @@ struct ConfettiBurst: View {
     var body: some View {
         TimelineView(.animation(paused: start == nil)) { context in
             Canvas { canvas, size in
-                guard let start else { return }
+                guard let start, !colors.isEmpty, pieces > 0 else { return }
                 let t = context.date.timeIntervalSince(start)
-                guard t < duration else { return }
-                for index in 0..<pieces {
-                    // Stable pseudo-random values per piece.
-                    func random(_ salt: Double) -> Double {
-                        let x = sin(Double(index) * 12.9898 + salt * 78.233) * 43_758.5453
-                        return x - x.rounded(.down)
-                    }
-                    // Two cannons low on either side, aimed up and inwards, then a slow paper fall.
-                    let left = index % 2 == 0
-                    let startX = size.width * (left ? 0.05 : 0.95)
-                    // A fan of angles, so the two bursts cover the screen instead of meeting in one column.
-                    let speedX = size.width * (0.08 + 0.6 * random(2)) * (left ? 1 : -1)
-                    let speedY = -size.height * (0.5 + 0.9 * random(3))
-                    let drag = 1.9
-                    let decay = (1 - exp(-drag * t)) / drag
-                    let sway = sin(t * (2 + 2 * random(10)) + random(11) * 6) * 14
-                    let x = startX + speedX * decay + sway
-                    // Paper falls at a slow, near-steady rate once the push has worn off.
-                    let y = size.height * 0.72 + speedY * decay + size.height * (0.12 + 0.06 * random(12)) * t + 0.5 * size.height * 0.05 * t * t
-                    let flip = cos(t * (4 + 6 * random(4)) + random(5) * .pi)
-                    let spin = Angle.radians(t * (2 + 4 * random(6)) * (random(7) > 0.5 ? 1 : -1))
-                    let fade = t > duration - 0.6 ? (duration - t) / 0.6 : 1
-                    var piece = canvas
-                    piece.opacity = fade
-                    piece.translateBy(x: x, y: y)
-                    piece.rotate(by: spin)
-                    piece.scaleBy(x: 1, y: max(0.15, abs(flip)))
-                    let color = colors[Int(random(13) * Double(colors.count)) % colors.count]
-                    let w = 8 + 6 * random(8), h = 12 + 8 * random(9)
-                    switch index % 3 {
-                    case 0: piece.fill(SwiftUI.Path(CGRect(x: -w / 2, y: -h / 2, width: w, height: h)), with: .color(color))
-                    case 1: piece.fill(SwiftUI.Path(ellipseIn: CGRect(x: -w / 2, y: -w / 2, width: w, height: w)), with: .color(color))
-                    default: piece.fill(SparkleShape().path(in: CGRect(x: -h / 2, y: -h / 2, width: h, height: h)), with: .color(color))
-                    }
-                }
+                guard t >= 0, t < duration else { return }
+                for index in 0..<pieces { drawPiece(index, time: t, canvas: canvas, size: size) }
             }
         }
         .onChange(of: trigger) { _, _ in start = .now }
@@ -681,4 +646,40 @@ struct ConfettiBurst: View {
         }
         .accessibilityHidden(true)
     }
+
+    private func drawPiece(_ index: Int, time t: Double, canvas: GraphicsContext, size: CGSize) {
+        func random(_ salt: Double) -> Double {
+            let x = sin(Double(index) * 12.9898 + salt * 78.233) * 43_758.5453
+            return x - x.rounded(.down)
+        }
+        let width = Double(size.width), height = Double(size.height)
+        let left = index % 2 == 0
+        let startX = width * (left ? 0.05 : 0.95)
+        let speedX = width * (0.08 + 0.6 * random(2)) * (left ? 1 : -1)
+        let speedY = -height * (0.5 + 0.9 * random(3))
+        let drag = 1.9
+        let decay = (1 - exp(-drag * t)) / drag
+        let sway = sin(t * (2 + 2 * random(10)) + random(11) * 6) * 14
+        let x = startX + speedX * decay + sway
+        let fall = height * (0.12 + 0.06 * random(12)) * t
+        let gravity = 0.5 * height * 0.05 * t * t
+        let y = height * 0.72 + speedY * decay + fall + gravity
+        let flip = cos(t * (4 + 6 * random(4)) + random(5) * .pi)
+        let spin = Angle.radians(t * (2 + 4 * random(6)) * (random(7) > 0.5 ? 1 : -1))
+        let fade = t > duration - 0.6 ? (duration - t) / 0.6 : 1
+        var piece = canvas
+        piece.opacity = fade
+        piece.translateBy(x: CGFloat(x), y: CGFloat(y))
+        piece.rotate(by: spin)
+        piece.scaleBy(x: 1, y: CGFloat(max(0.15, abs(flip))))
+        let color = colors[Int(random(13) * Double(colors.count)) % colors.count]
+        let w = CGFloat(8 + 6 * random(8)), h = CGFloat(12 + 8 * random(9))
+        let rect = CGRect(x: -w / 2, y: -h / 2, width: w, height: h)
+        switch index % 3 {
+        case 0: piece.fill(SwiftUI.Path(rect), with: .color(color))
+        case 1: piece.fill(SwiftUI.Path(ellipseIn: CGRect(x: -w / 2, y: -w / 2, width: w, height: w)), with: .color(color))
+        default: piece.fill(SparkleShape().path(in: CGRect(x: -h / 2, y: -h / 2, width: h, height: h)), with: .color(color))
+        }
+    }
+
 }

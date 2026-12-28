@@ -34,6 +34,10 @@ struct PracticeView: View {
     private var others: [PracticeSituation] {
         PracticeSituation.allCases.filter { $0 != suggestion }
     }
+    private var summitProfile: Profile? {
+        guard case .ready(let profile) = model.launch, profile.progress(for: profile.selectedPath).reachedSummit else { return nil }
+        return profile
+    }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Two columns, or one at accessibility sizes so titles never break mid-word.
     private var columns: [GridItem] {
@@ -47,6 +51,16 @@ struct PracticeView: View {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
                     prepareCard
                     suggestedCard(suggestion, recommendation: recommendation)
+                    if let profile = summitProfile, let curriculum = model.curriculum {
+                        NavigationLink {
+                            ExtraPracticeView(profile: profile, curriculum: curriculum)
+                        } label: {
+                            RowLabel(kind: .write, path: selectedPath, title: "More to explore")
+                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .padding(Metrics.cardPadding)
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    }
                     VStack(alignment: .leading, spacing: Metrics.small) {
                         Eyebrow("Situations").padding(.leading, Metrics.tight)
                         LazyVGrid(columns: columns, spacing: 10) {
@@ -1031,6 +1045,37 @@ struct PolaroidPhoto: View {
 
 /// Preparation is independent of journey completion and purchases. No answers,
 /// scenario selections or private rehearsal history are written to disk.
+/// The journey remains complete. Extra exercises are private rehearsals, not new awards.
+private struct ExtraPracticeView: View {
+    let profile: Profile
+    let curriculum: Curriculum
+
+    var body: some View {
+        let path = profile.selectedPath
+        let exercises = curriculum.unusedExercises(profile: profile, path: path)
+        List {
+            Section {
+                Text("Your summit stays yours. Explore the exercises you did not meet along the way, without changing your progress.")
+                    .typography(.body)
+            }
+            Section("Private practice") {
+                ForEach(exercises, id: \.id) { exercise in
+                    if let script = try? RehearsalLibrary.extraPractice(challengeID: exercise.id, path: path, profile: profile, curriculum: curriculum) {
+                        NavigationLink {
+                            RehearsalView(situation: script.situation, path: path, script: script)
+                        } label: {
+                            Text(exercise.title).typography(.label)
+                        }
+                        .frame(minHeight: Metrics.minTapTarget)
+                    }
+                }
+            }
+        }
+        .navigationTitle("More to explore")
+        .brandPage()
+    }
+}
+
 private struct PrepareLibraryView: View {
     let path: Path
     let preferred: PracticeSituation

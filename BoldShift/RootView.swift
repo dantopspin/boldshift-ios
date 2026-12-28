@@ -122,6 +122,7 @@ struct MainView: View {
     let model: AppModel
     let profile: Profile
     @State private var tab: MainTab = Self.initialTab
+    @AppStorage(ClimbRoute.key) private var climbRequest = ""
     /// Debug only: `-tab practice` opens on that tab, for screenshots and checks.
     private static var initialTab: MainTab {
         #if DEBUG
@@ -150,6 +151,7 @@ struct MainView: View {
                 NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro) }
             } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
+        .onChange(of: climbRequest) { _, _ in tab = .climb }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
         .environment(\.soundsEnabled, soundsEnabled)

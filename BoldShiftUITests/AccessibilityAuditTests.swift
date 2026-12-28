@@ -84,7 +84,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
-    /// The start flow (ready, slide to start, off you go) and the finish flow (rating, memory,
+    /// The start flow (slide to start, off you go) and the finish flow (rating, memory,
     /// success), audited page by page.
     func testStepFlows() throws {
         let app = launch("ready")
@@ -94,10 +94,6 @@ final class AccessibilityAuditTests: XCTestCase {
         let startStep = app.buttons["Start step"]
         wait(for: startStep)
         startStep.tap()
-        let ready = app.buttons["I'm ready"]
-        wait(for: ready)
-        try audit(app)
-        ready.tap()
         let slider = app.buttons["Slide to start"]
         wait(for: slider)
         try audit(app)

@@ -264,6 +264,17 @@ public extension RehearsalLibrary {
         return PracticeRecommendation(script: source, reason: profile.preferredSituation == nil ? .pathDefault : .preferredSituation)
     }
 
+    /// After the summit, unassigned bank exercises can be practised privately.
+    /// Never creates a journey attempt or awards another completion.
+    static func extraPractice(challengeID: Int, path: Path, profile: Profile, curriculum: Curriculum) throws -> RehearsalScript {
+        guard profile.progress(for: path).reachedSummit,
+              let exercise = curriculum.unusedExercises(profile: profile, path: path).first(where: { $0.id == challengeID }),
+              let prompt = exercise.text(for: .alternative) else { throw JourneyError.unavailable }
+        return try RehearsalScript(id: "extra." + path.rawValue + "." + String(challengeID),
+            situation: defaultSituation(for: path), title: exercise.title,
+            steps: [RehearsalStep(id: "private", prompt: prompt, format: .guidedPractice)])
+    }
+
     /// Only a completed canonical step can be revisited. No entitlement
     /// lookup is needed to read earned history; this private exercise cannot
     /// call a progression mutation or award another completion.

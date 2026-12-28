@@ -2,19 +2,19 @@
 
 **Confidence is a skill. Train it.**
 
-BoldShift is a native iPhone app for building social confidence through small, real-world steps. Each path is a 60-step climb through eight camps to a summit, with one step a day, private rehearsals, and Pip, a small flame that grows with every step you take.
+BoldShift is a native iPhone app for building social confidence through small, real-world steps. Each path is a 60-step climb selected from a 120-exercise bank through eight camps to a summit, with one step a day, private rehearsals, and Pip, a small flame that grows with every step you take.
 
 Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 
 ## The product
 
 - **Three paths:** Social confidence, Public speaking and Assertiveness. You pick one in onboarding.
-- **The climb:** 60 steps, 8 camps (one every 7 steps) and a summit. Every step has a gentle, a standard and an alternative version. The gentle version still counts.
+- **The climb:** 60 steps per path drawn from 360 total exercises, 8 camps (one every 7 steps) and a summit. Every step has a gentle, a standard and an alternative version. The gentle version still counts.
 - **No streak punishment:** there are no deadlines and no missed-day counts. Pip stands for accumulated courage, not for a streak. After a break, Pip welcomes you back and suggests the gentle version.
 - **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. There are no scores and nothing is recorded.
 - **Growth:** sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
 - **Pricing:** the first 7 steps of each path are free (to Camp 1). BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
-- **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`. Backup and restore use a JSON file. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
+- **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`. Backup and restore use a versioned JSON file including attached memory photos. Older backups remain readable. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
 - **Not therapy:** the app teaches skills, and links to support resources ("Need more support?").
 
 ## Screens
@@ -22,7 +22,7 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 | Area | What's there |
 | --- | --- |
 | Onboarding | Welcome; choose a path; Pip's reply; situation and time questions (each skippable); reveal of your climb |
-| Climb | The trail scene, whose landscape changes by camp; today's step and its versions; a three-page start (ready, slide to start, off you go) and finish (rating, an optional photo and note, then a success that matches how it felt: confetti, a warm glow after "Too hard", or a camp moment that quotes your first note); first spark; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
+| Climb | The trail scene, whose landscape changes by camp; today's step and its versions; a two-page start (slide to start, off you go) and finish (rating, an optional photo and note, then a success that matches how it felt: confetti, a warm glow after "Too hard", or a camp moment that quotes your first note); first spark; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
 | Practice | Suggested rehearsal and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
 | Growth | Stats, camps, calendar, "Where you were brave" photo prints, and journal |
 | You | Pro, reminders, haptics and sounds, privacy lock, backup and restore, support, erase data |
@@ -125,8 +125,12 @@ Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $6.99 (auto-rene
 
 Release gates still open:
 
-- curriculum review
-- a widget / Live Activity target
+- independent curriculum review of both banks
+- device verification of the new widget / Live Activity target
 - StoreKit sandbox testing with a real sandbox account (local StoreKit testing works)
 - device checks: dictation, Face ID, notifications
 - a manual VoiceOver pass (reading order); the automated audit passes on 10 screens
+
+
+### December 28 integration branch
+Read `docs/DEC28_HANDOFF.md` for the current integration changes and checks. The existing 60-step journey remains intact; alternate exercises are selected from stable slots and all prior IDs are retained. The widget is a private shortcut; the Live Activity is an explicitly requested read-only Lock Screen cue, not a cross-process writer.

@@ -23,6 +23,7 @@ public actor ProgressStore {
     private let curriculum: Curriculum?
     private var profile: Profile
     private var erased = false
+    public private(set) var legacyPhotoIssues = 0
 
     public init(url: URL, initial: Profile? = nil, curriculum: Curriculum? = nil) throws {
         self.url = url
@@ -45,7 +46,9 @@ public actor ProgressStore {
             let envelope = try Self.decode(data, curriculum: curriculum, external: false)
             var loaded = envelope.profile
             if envelope.version == 1 {
-                loaded = try Self.migrateLegacyPhotos(loaded, at: url)
+                let migrated = try Self.migrateLegacyPhotos(loaded, at: url)
+                loaded = migrated.profile
+                legacyPhotoIssues = migrated.skipped
                 try Self.save(loaded, to: url)
             }
             profile = loaded
@@ -136,21 +139,27 @@ public actor ProgressStore {
         try writeProtected(data, to: target)
     }
 
-    private static func migrateLegacyPhotos(_ original: Profile, at url: URL) throws -> Profile {
+    private static func migrateLegacyPhotos(_ original: Profile, at url: URL) throws -> (profile: Profile, skipped: Int) {
         var candidate = original
+        var skipped = 0
         for path in Path.allCases {
             for completion in original.progress(for: path).completions where completion.photoID == nil {
                 let source = url.deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true)
                     .appendingPathComponent("\(path.rawValue)-\(completion.challengeID).jpg")
                 guard FileManager.default.fileExists(atPath: source.path) else { continue }
-                let data = try boundedRead(at: source, limit: maximumLegacyPhotoBytes)
-                guard validJPEG(data, limit: maximumLegacyPhotoBytes) else { throw JourneyError.invalidState }
+                guard let data = try? boundedRead(at: source, limit: maximumLegacyPhotoBytes),
+                      validJPEG(data, limit: maximumLegacyPhotoBytes) else {
+                    // Preserve the original on disk; a damaged memory cannot block
+                    // otherwise valid progress or be attached to an unrelated step.
+                    skipped += 1
+                    continue
+                }
                 let id = UUID()
                 try installPhoto(data, id: id, beside: url)
                 try candidate.mutate(path) { try $0.attachPhoto(challengeID: completion.challengeID, photoID: id) }
             }
         }
-        return candidate
+        return (candidate, skipped)
     }
 
     /// FileHandle and Data(contentsOf:) report ENOENT with different Cocoa

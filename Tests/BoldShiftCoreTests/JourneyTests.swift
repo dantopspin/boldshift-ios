@@ -944,3 +944,27 @@ private func date(_ s: String) throws -> Date {
     try await store.restoreBackup(recoveryData)
     #expect(await store.snapshot() == migrated)
 }
+
+@Test func summitExtraPracticeLeavesJourneyUnchanged() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard, exerciseSeed: 123)
+    let first = try #require(catalog.candidates(path: .social, day: 1).last)
+    #expect(throws: JourneyError.unavailable) {
+        try RehearsalLibrary.extraPractice(challengeID: first.id, path: .social, profile: profile, curriculum: catalog)
+    }
+    for day in 1...60 {
+        let next = try #require(catalog.resolved(profile: profile, path: .social, day: day))
+        try profile.mutate(.social) {
+            try $0.begin(next, variant: .standard, today: day, entitled: true)
+            _ = try $0.complete(next, today: day, entitled: true)
+        }
+    }
+    let before = profile
+    let remaining = catalog.unusedExercises(profile: profile, path: .social)
+    #expect(remaining.count == 60)
+    let exercise = try #require(remaining.first)
+    let script = try RehearsalLibrary.extraPractice(challengeID: exercise.id, path: .social, profile: profile, curriculum: catalog)
+    #expect(script.steps.count == 1)
+    #expect(profile == before)
+}

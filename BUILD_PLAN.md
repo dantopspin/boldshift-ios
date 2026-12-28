@@ -31,3 +31,8 @@ Later: Rive, optional on-device speech/model, Live Activities and collaborative 
 
 ## Regression guardrails
 Old app lost reflection photos, used UTC calendar days, wiped data on checksum mismatch, installed unused location permissions. Never repeat these. Persist before celebrating, fail closed on corrupt or unsupported storage, don't duplicate completion/XP. Never gate personal data behind purchase. Use owner Git identity when committing locally; ask before push unless explicitly authorized for current work.
+
+## December revival decisions
+- Keep 60 slots per path and eight camps. A second independently authored exercise per slot gives 360 total, 1,080 standard/gentle/private versions. Persist a per-profile selection seed, retain started/deferred assignments, and resolve historical identity by recorded ID. Difficulty adaptation stays with explicit gentle/standard/private variants and does not change the slot's level. A summit unlocks unused exercises as private practices with no second award or reset.
+- V2 JSON export carries memory photos with immutable UUID references. Profile persistence writes the small manifest only; attachments stage before the commit. V1 imports remain supported; a legacy primary migrates known earned photos without attaching stale files to unrelated completions. Large legacy exports can fail explicitly; the source is retained.
+- Widget is a generic native shortcut with no App Group provisioning requirement. Opt-in Live Activity is a read-only Lock Screen cue; it becomes stale at the saved timezone's midnight, and the app ends it on next reconciliation. No cross-process writer, server, or "done" mutation.
