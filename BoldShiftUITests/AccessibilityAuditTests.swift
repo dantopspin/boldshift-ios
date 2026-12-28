@@ -13,7 +13,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     private func launch(_ seed: String) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-seed", seed, "-freeTier"]
+        app.launchArguments = ["-seed", seed, "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         return app
     }
@@ -41,10 +41,11 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
-    func testOnboardingCanSkipPrivatePractice() throws {
-        let app = launch("fresh")
-        wait(for: app.buttons["Get started"])
-        app.buttons["Get started"].tap()
+    private func reachFirstExercise(_ app: XCUIApplication) {
+        let getStarted = app.buttons["Get started"]
+        wait(for: getStarted)
+        if !getStarted.isHittable { app.swipeUp() }
+        getStarted.tap()
         wait(for: app.buttons["Continue"])
         app.buttons["Skip"].tap()
         wait(for: app.staticTexts["Which situation would you like to prepare for first?"])
@@ -55,6 +56,43 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Continue"])
         app.buttons["Skip"].tap()
         wait(for: app.buttons["Start step 1"])
+        wait(for: app.staticTexts["onboarding.firstExerciseInstruction"])
+    }
+
+    func testOnboardingCanSkipPrivatePractice() throws {
+        let app = launch("fresh")
+        reachFirstExercise(app)
+        app.buttons["Start later"].tap()
+        wait(for: app.buttons["Start"])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+    }
+
+    func testOnboardingBeginsOnlyPreviewedVariant() throws {
+        let app = launch("fresh")
+        reachFirstExercise(app)
+        let instruction = app.staticTexts["onboarding.firstExerciseInstruction"]
+        let standard = instruction.label
+        let version = app.descendants(matching: .any).matching(identifier: "onboarding.exerciseVersion").firstMatch
+        wait(for: version)
+        version.tap()
+        let privateVersion = app.buttons["Practise privately"]
+        wait(for: privateVersion)
+        privateVersion.tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", standard), object: instruction)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        let chosenInstruction = instruction.label
+        app.buttons["Start step 1"].tap()
+        wait(for: app.buttons["I did it"])
+        app.buttons["Change or stop"].tap()
+        wait(for: app.staticTexts[chosenInstruction])
+    }
+
+    func testRecoveryDoesNotReset() throws {
+        let app = launch("recovery")
+        wait(for: app.buttons["Try again"])
+        app.buttons["Try again"].tap()
+        wait(for: app.buttons["Try again"])
+        XCTAssertFalse(app.buttons["Get started"].exists)
     }
 
     func testClimbReady() throws {

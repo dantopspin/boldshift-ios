@@ -498,6 +498,29 @@ public struct Profile: Codable, Equatable, Sendable {
         self.exerciseSeed = exerciseSeed
         self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress(path: $0)) })
     }
+    /// Assemble setup and its optional first attempt before the first durable write.
+    /// The exact exercise shown on the reveal must still match the seeded offer.
+    /// Starting later saves only the profile; beginning never grants an award.
+    public static func startingJourney(timezoneID: String, selectedPath: Path,
+                                       preference: StartingPreference, preferredSituation: PracticeSituation?,
+                                       exerciseSeed: UInt64?, preview: Challenge, variant: Variant?,
+                                       curriculum: Curriculum, now: Date) throws -> Profile {
+        var profile = try Profile(timezoneID: timezoneID, selectedPath: selectedPath,
+                                  preference: preference, preferredSituation: preferredSituation,
+                                  exerciseSeed: exerciseSeed)
+        guard curriculum.resolved(profile: profile, path: selectedPath, day: 1) == preview else {
+            throw JourneyError.unavailable
+        }
+        if let variant {
+            let today = try DayPolicy(timezoneID: timezoneID).ordinal(at: now)
+            try profile.mutate(selectedPath) {
+                try $0.begin(preview, variant: variant, today: today, entitled: false)
+            }
+        }
+        try curriculum.validateHistory(profile)
+        return profile
+    }
+
     public mutating func enableExerciseVariety(seed: UInt64) {
         if exerciseSeed == nil { exerciseSeed = seed }
     }

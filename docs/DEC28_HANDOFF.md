@@ -19,3 +19,9 @@ Earlier CI iterations passed 76, 78 and 79 Swift tests; the follow-up adds real 
 - Verify WidgetKit embedding, automatic signing and the Lock Screen/Dynamic Island on an eligible physical device. Stale activity is not guaranteed to be removed at midnight while the app is suspended. No widget progress snapshot or App Group yet; intentionally no extension writes.
 - Dark mode, broader visual polish, localization, deeper personalized scheduling/weekly recap and future full replay journeys remain separate product work. Keep design/final-screens handoff; do not remove the live onboarding/other state models without adapting coverage. Existing tested onboarding prototype remains separate from UI.
 - Confirm legacy migration with actual old JPEGs and low-disk conditions. Exported backups are not encrypted. Recovery copies/orphan blobs intentionally persist until explicit erase (do not promise selective physical deletion of all old copies).
+
+
+## Follow-up: first-step activation and runtime QA
+- Onboarding reveal now shows the real seeded first exercise, native variant selection, exact instruction, safety copy, and the existing journey illustration. Start step 1 persists the initial profile and chosen attempt atomically. Start later writes just the plan, without an attempt or XP. Back returns to time preference; the welcome and summary support scrolling/reflow at larger text sizes.
+- Core regression cases check all three paths and all three variants across a fresh save/reopen, and verify start later plus rejected mismatched previews. No schema or content-bank changes.
+- CI now includes a targeted iPhone simulator UI smoke job with an xcresult artifact, separate from the existing Swift and generic iOS build gates. Inspect the exact latest run for actual runtime results. Automated smoke tests are not a replacement for the broader accessibility audits or physical device checks.

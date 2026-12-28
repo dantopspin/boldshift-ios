@@ -47,6 +47,8 @@ struct OnboardingView: View {
     @State private var path: Path = .social
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
+    @State private var firstVariant: Variant = .standard
+    @State private var saving = false
     @State private var showingSupport = false
     @State private var introSession: RehearsalSession?
 
@@ -63,7 +65,7 @@ struct OnboardingView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
         .tint(Palette.action(for: path))
-        .disabled(model.busy || inspectingBackup)
+        .disabled(model.busy || inspectingBackup || saving)
         .onChange(of: step) { _, _ in questionFocused = true }
         .supportTray(isPresented: $showingSupport)
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
@@ -109,39 +111,47 @@ struct OnboardingView: View {
                                    .init(color: Palette.ground.opacity(0.96), location: 0.62)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
-            // Where Pip is introduced, VoiceOver introduces Pip too.
-            PipView(size: 150)
-                .accessibilityElement(children: .ignore)
-                .accessibilityHidden(false)
-                .accessibilityLabel("Pip, a small flame")
-                .accessibilityAddTraits(.isImage)
-                .padding(.top, Metrics.large * 2)
-            VStack(alignment: .leading, spacing: 14) {
-                Spacer(minLength: 0)
-                Text("BoldShift").typography(.cardTitle)
-                Text("Confidence is a skill.\nTrain it.")
-                    .typography(.display)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($questionFocused)
-                Text("Practise what to say with Pip, then build confidence through small real-world steps.")
-                    .typography(.body)
-                    .foregroundStyle(Palette.inkSecondary)
-                VStack(alignment: .leading, spacing: 10) {
-                    promise(.climb, "60 steps, eight camps, one summit")
-                    promise(.tent, "No deadlines, no streak punishment")
-                    promise(.lock, "Private, saved on this iPhone")
+            // At large accessibility sizes the welcome content scrolls instead of
+            // colliding with the mascot or placing the first action off-screen.
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Metrics.medium) {
+                        PipView(size: 150)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityHidden(false)
+                            .accessibilityLabel("Pip, a small flame")
+                            .accessibilityAddTraits(.isImage)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, Metrics.large)
+                        Spacer(minLength: Metrics.large)
+                        Text("BoldShift").typography(.cardTitle)
+                        Text("Confidence is a skill.\nTrain it.")
+                            .typography(.display)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityFocused($questionFocused)
+                        Text("Practise what to say with Pip, then build confidence through small real-world steps.")
+                            .typography(.body)
+                            .foregroundStyle(Palette.inkSecondary)
+                        VStack(alignment: .leading, spacing: Metrics.small) {
+                            promise(.climb, "60 steps, eight camps, one summit")
+                            promise(.tent, "No deadlines, no streak punishment")
+                            promise(.lock, "Private, saved on this iPhone")
+                        }
+                        .padding(.top, Metrics.tight)
+                        PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
+                            .padding(.top, Metrics.small)
+                        Button("Restore a backup") { importingBackup = true }
+                            .typography(.button)
+                            .foregroundStyle(Palette.action(for: path))
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        footnote
+                    }
+                    .padding(.horizontal, Metrics.pageInset)
+                    .padding(.bottom, Metrics.small)
+                    .frame(minHeight: geometry.size.height, alignment: .bottom)
                 }
-                .padding(.top, Metrics.tight)
-                PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
-                    .padding(.top, Metrics.small)
-                Button("Restore a backup") { importingBackup = true }
-                    .typography(.button)
-                    .foregroundStyle(Palette.action(for: path))
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                footnote
+                .scrollBounceBehavior(.basedOnSize)
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, Metrics.small)
         }
     }
 
@@ -155,17 +165,28 @@ struct OnboardingView: View {
     }
 
     private var footnote: some View {
-        HStack(spacing: 4) {
-            Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
-            Button("Need more support?") { showingSupport = true }
-                .fontWeight(.heavy)
-                .underline()
-                .foregroundStyle(Palette.action(for: path))
-                .frame(minHeight: Metrics.minTapTarget)
-                .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Metrics.tight) {
+                Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
+                supportLink
+            }
+            VStack(spacing: Metrics.tight) {
+                Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
+                supportLink
+            }
         }
         .typography(.caption)
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        .multilineTextAlignment(.center)
+    }
+
+    private var supportLink: some View {
+        Button("Need more support?") { showingSupport = true }
+            .fontWeight(.heavy)
+            .underline()
+            .foregroundStyle(Palette.action(for: path))
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(Rectangle())
     }
 
     // MARK: Questions (mockups 9, 20, 21)
@@ -380,7 +401,18 @@ struct OnboardingView: View {
     // MARK: Reveal (mockup 10)
 
     private var reveal: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            HStack(spacing: Metrics.medium) {
+                Button { move(to: .time) } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.body.weight(.bold))
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+                SegmentBar(done: 3, current: 3, path: path)
+            }
+            .padding(.horizontal, Metrics.pageInset)
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.medium + 4) {
                     Text("Your climb is ready")
@@ -390,35 +422,72 @@ struct OnboardingView: View {
                         .typography(.display)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityFocused($questionFocused)
+                    if let challenge = firstStep {
+                        firstExercise(challenge)
+                    }
                     RevealMountain(path: path)
                         .aspectRatio(354 / 250, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                        .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: 12)
-                    HStack(spacing: Metrics.small) {
-                        stat("60", "steps")
-                        stat("8", "camps")
-                        stat("1", "step a day")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Metrics.small) {
+                            stat("60", "steps")
+                            stat("8", "camps")
+                            stat("1", "step a day")
+                        }
+                        VStack(spacing: Metrics.small) {
+                            stat("60", "steps")
+                            stat("8", "camps")
+                            stat("1", "step a day")
+                        }
                     }
                     Text("Meet Pip, your courage made visible. Pip grows with every step you take. You can change your path and daily time any time in You.")
                         .typography(.body)
                         .foregroundStyle(Palette.inkSecondary)
                 }
                 .padding(.horizontal, Metrics.pageInset)
-                .padding(.top, Metrics.large)
             }
             .scrollBounceBehavior(.basedOnSize)
             VStack(spacing: Metrics.tight) {
-                PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(variant: .standard) }
-                if firstStep?.supports(.gentle) == true {
-                    Button("Start with the gentle version") { finish(variant: .gentle) }
-                        .typography(.button)
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                }
+                PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(startNow: true) }
+                    .disabled(firstStep?.supports(firstVariant) != true)
+                Button("Start later") { finish(startNow: false) }
+                    .typography(.button)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                    .disabled(firstStep == nil)
             }
             .padding(.horizontal, Metrics.pageInset)
             .padding(.bottom, Metrics.small)
         }
+    }
+
+    private func firstExercise(_ challenge: Challenge) -> some View {
+        VStack(alignment: .leading, spacing: Metrics.medium) {
+            Eyebrow("Your first step")
+            Text(challenge.title).typography(.cardTitle)
+                .accessibilityIdentifier("onboarding.firstExerciseTitle")
+            Picker(selection: $firstVariant) {
+                ForEach([Variant.standard, .gentle, .alternative].filter { challenge.supports($0) }, id: \.self) { variant in
+                    Text(variant.title).tag(variant)
+                }
+            } label: {
+                Text("Exercise version")
+            }
+            .pickerStyle(.menu)
+            .tint(Palette.action(for: path))
+            .frame(minHeight: Metrics.minTapTarget)
+            .accessibilityIdentifier("onboarding.exerciseVersion")
+            if let instruction = challenge.text(for: firstVariant) {
+                Text(instruction).typography(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("onboarding.firstExerciseInstruction")
+            }
+            Text("Practise only in a safe, appropriate setting. You can change or stop the step later.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        .padding(Metrics.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
     private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
@@ -442,8 +511,8 @@ struct OnboardingView: View {
         case .path: move(to: .situation)
         case .situation: enterPractice()
         case .practice: leavePractice()
-        case .time: move(to: .reveal)
-        case .reveal: finish(variant: .standard)
+        case .time: enterReveal()
+        case .reveal: finish(startNow: true)
         }
     }
 
@@ -452,7 +521,7 @@ struct OnboardingView: View {
         case .path: move(to: .situation)
         case .situation: situation = nil; enterPractice()
         case .practice: leavePractice()
-        case .time: preference = .standard; move(to: .reveal)
+        case .time: preference = .standard; enterReveal()
         default: advance()
         }
     }
@@ -472,17 +541,25 @@ struct OnboardingView: View {
         withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { step = next }
     }
 
-    /// Saves the plan, then begins Step 1 in the chosen version, so Climb opens ready for "I did it".
-    private func finish(variant: Variant) {
-        guard !model.busy else { return }
-        let chosen = variant == .standard && preference == .gentle ? Variant.gentle : variant
+    private func enterReveal() {
+        guard step == .time else { return }
+        firstVariant = preference == .gentle && firstStep?.supports(.gentle) == true ? .gentle : .standard
+        move(to: .reveal)
+    }
+
+    /// The previewed version and setup are persisted together, or nothing is saved.
+    private func finish(startNow: Bool) {
+        guard step == .reveal, !saving, !model.busy, let preview = firstStep,
+              !startNow || preview.supports(firstVariant) else { return }
+        saving = true
+        let variant: Variant? = startNow ? firstVariant : nil
         Task {
-            await model.finishOnboarding(path: path, situation: situation, preference: preference, exerciseSeed: exerciseSeed)
-            guard case .ready(let profile) = model.launch, let challenge = model.next(for: profile),
-                  challenge.supports(chosen) else { return }
-            await model.begin(challenge, variant: chosen)
+            await model.finishOnboarding(path: path, situation: situation, preference: preference,
+                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant)
+            saving = false
         }
     }
+
 }
 
 // MARK: - Parts
