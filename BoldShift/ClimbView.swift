@@ -664,6 +664,7 @@ private struct ChallengeCard: View {
                 PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
                     onFinish?()
                 }
+                StepCueControl(model: model, challenge: challenge)
                 Button("Stop and choose again") {
                     Task { await model.deferAttempt(path: challenge.path) }
                 }

@@ -379,10 +379,31 @@ public struct PathProgress: Codable, Equatable, Sendable {
                          old.variant == new.variant && old.xp == new.xp &&
                          (old.photoID.map { $0 == new.photoID } ?? true)
               }) else { throw JourneyError.invalidState }
+        // Starting or deferring commits this slot's identity. Only completing it
+        // can release that assignment, including legacy attempts without a stored ID.
+        if let assigned = previous.assignedChallengeID ?? previous.attempt?.challengeID {
+            if completedCount == previous.completedCount {
+                guard (assignedChallengeID ?? attempt?.challengeID) == assigned else { throw JourneyError.invalidState }
+            } else {
+                guard completions[previous.completedCount].challengeID == assigned else { throw JourneyError.invalidState }
+            }
+        }
+    }
+
+    /// Restore-only attachment remapping. Ordinary mutations cannot replace earned photo references.
+    mutating func remapPhotosForRestore(_ mapping: [UUID: UUID]) {
+        for index in completions.indices {
+            if let old = completions[index].photoID, let replacement = mapping[old] {
+                completions[index].photoID = replacement
+            }
+        }
     }
 
     func validate() throws {
-        guard completions.count <= 60, Set(completions.map(\.challengeID)).count == completions.count,
+        guard completions.count <= 60,
+              assignedChallengeID.map({ id in completedCount < 60 && id > 0 &&
+                  !completions.contains(where: { $0.challengeID == id }) &&
+                  (attempt.map { $0.challengeID == id } ?? true) }) ?? true, Set(completions.map(\.challengeID)).count == completions.count,
               completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) && (-3_000_000...3_000_000).contains($0.dayOrdinal) && ($0.reflection?.utf8.count ?? 0) <= 16_384 }),
               zip(completions, completions.dropFirst()).allSatisfy({ $0.0.dayOrdinal < $0.1.dayOrdinal }),
               attempt.map({ a in completions.count < 60 && a.challengeID > 0 && (0...1000).contains(a.xp) && (-3_000_000...3_000_000).contains(a.dayOrdinal) && !completions.contains(where: { $0.challengeID == a.challengeID }) && (completions.last.map { a.dayOrdinal > $0.dayOrdinal } ?? true) }) ?? true
@@ -501,6 +522,14 @@ public struct Profile: Codable, Equatable, Sendable {
 
     public var photoIDs: [UUID] {
         Path.allCases.flatMap { progress(for: $0).completions.compactMap(\.photoID) }
+    }
+
+    /// Used only after explicit restore to avoid overwriting a different local attachment.
+    func remappingPhotosForRestore(_ mapping: [UUID: UUID]) throws -> Profile {
+        var result = self
+        for path in Path.allCases { result.paths[path]?.remapPhotosForRestore(mapping) }
+        try result.validate()
+        return result
     }
 
     func validate() throws {

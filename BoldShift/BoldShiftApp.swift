@@ -41,6 +41,9 @@ final class AppModel {
 
     /// The only activity identity is a saved current-day attempt.
     var activityKey: String? {
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return nil }
+        #endif
         guard !PrivacyLock.persistedEnabled, case .ready(let profile) = launch, let today = day(for: profile),
               let attempt = profile.progress(for: profile.selectedPath).attempt, attempt.dayOrdinal == today else { return nil }
         return "\(profile.selectedPath.rawValue)-\(attempt.challengeID)-\(today)"
@@ -64,20 +67,26 @@ final class AppModel {
     }
 
     /// Explicit opt-in: only the curriculum title appears on the Lock Screen.
-    func toggleStepActivity(for challenge: Challenge) async {
+    func setStepActivity(_ enabled: Bool, for challenge: Challenge) async {
         #if DEBUG
         guard DebugSeed.requested == nil else { return }
         #endif
+        if !enabled {
+            await stepActivity.remove()
+            return
+        }
+        let now = Date.now
         guard !busy, case .ready(let profile) = launch, let key = activityKey,
               let attempt = profile.progress(for: profile.selectedPath).attempt,
               attempt.challengeID == challenge.id, profile.selectedPath == challenge.path,
+              attempt.dayOrdinal == day(for: profile, date: now),
               next(for: profile) == challenge,
               let zone = TimeZone(identifier: profile.timezoneID) else { return }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
-        guard let expires = calendar.dateInterval(of: .day, for: .now)?.end else { return }
+        guard let expires = calendar.dateInterval(of: .day, for: now)?.end else { return }
         do {
-            try await stepActivity.toggle(key: key, title: challenge.title, expiresAt: expires)
+            try await stepActivity.enable(key: key, title: challenge.title, expiresAt: expires)
             await reconcileStepActivity()
         } catch {
             message = String(localized: "Live Activities are unavailable. You can still finish your step in BoldShift.")
@@ -392,11 +401,16 @@ final class AppModel {
     /// Restores a kept copy through the normal restore, so the current progress is kept too.
     func restoreRetainedCopy(id: UUID) async -> Bool {
         guard let store, !busy else { return false }
-        guard let data = try? await store.retainedRecoveryData(id: id) else {
-            message = String(localized: "This copy couldn't be read. Your progress is unchanged.")
+        busy = true
+        defer { busy = false }
+        do {
+            let outcome = try await store.restoreRetainedCopy(id: id)
+            await publishRestore(outcome, from: store)
+            return true
+        } catch {
+            message = String(localized: "This copy couldn't be restored. Your progress is unchanged.")
             return false
         }
-        return await restoreBackup(data)
     }
 
     func removeRetainedRecoveryFile(id: UUID) async throws {
@@ -416,10 +430,8 @@ final class AppModel {
         busy = true
         defer { busy = false }
         do {
-            try await store.restoreBackup(data)
-            await stepActivity.reconcile(keeping: nil)
-            photoCache.removeAllObjects()
-            launch = .ready(await store.snapshot())
+            let outcome = try await store.restoreBackup(data)
+            await publishRestore(outcome, from: store)
             return true
         } catch {
             message = String(localized: "This backup could not be restored. Your previous progress is safe.")
@@ -427,10 +439,25 @@ final class AppModel {
         }
     }
 
+    private func publishRestore(_ outcome: RestoreOutcome, from store: ProgressStore) async {
+        await stepActivity.reconcile(keeping: nil)
+        photoCache.removeAllObjects()
+        launch = .ready(await store.snapshot())
+        if outcome.unavailablePhotoCount > 0 {
+            message = String(localized: "Progress was restored. Some photos in that local copy are unavailable. Their references and remaining files were kept.")
+        } else if outcome.retainedLocalManifest {
+            message = String(localized: "Backup restored. A portable copy of the previous data could not be made, so its progress and local photo references were retained on this device.")
+        }
+    }
+
     // MARK: Step photos
 
     /// Memory photos are immutable files referenced by the authoritative completion.
-    private let photoCache = NSCache<NSString, UIImage>()
+    private let photoCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 32 * 1024 * 1024
+        return cache
+    }()
 
     private func photoID(path: Path, id: Int) -> UUID? {
         guard case .ready(let profile) = launch else { return nil }
@@ -441,9 +468,9 @@ final class AppModel {
         guard let photoID = photoID(path: path, id: id), let primary = try? storageURL() else { return nil }
         let key = photoID.uuidString as NSString
         if let cached = photoCache.object(forKey: key) { return cached }
-        let url = ProgressStore.photoURL(id: photoID, beside: primary)
-        guard let image = UIImage(contentsOfFile: url.path)?.preparingForDisplay() else { return nil }
-        photoCache.setObject(image, forKey: key)
+        guard let thumbnail = ProgressStore.photoPreview(id: photoID, beside: primary) else { return nil }
+        let image = UIImage(cgImage: thumbnail)
+        photoCache.setObject(image, forKey: key, cost: thumbnail.bytesPerRow * thumbnail.height)
         return image
     }
 

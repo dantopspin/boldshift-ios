@@ -1,9 +1,19 @@
 import Foundation
+import ImageIO
+import CoreGraphics
+import UniformTypeIdentifiers
 
 public struct RetainedRecoveryFile: Identifiable, Equatable, Sendable {
     public let id: UUID
     public let byteCount: Int
     public let modifiedAt: Date?
+    /// A validated local manifest retained when a complete portable archive could not be made.
+    public let requiresLocalPhotos: Bool
+}
+
+public struct RestoreOutcome: Equatable, Sendable {
+    public let retainedLocalManifest: Bool
+    public let unavailablePhotoCount: Int
 }
 
 /// Single app-process writer. Do not use from a widget or extension until cross-process coordination exists.
@@ -11,6 +21,10 @@ public actor ProgressStore {
     public static let maximumBackupBytes = 64 * 1024 * 1024
     public static let maximumNewPhotoBytes = 192 * 1024
     private static let maximumLegacyPhotoBytes = 8 * 1024 * 1024
+    // Older renderers used the screen scale (up to 3x 1600 pt). Bound even a tiny
+    // compressed input before ImageIO is allowed to decode it.
+    private static let maximumLegacyPhotoDimension = 4800
+    private static let maximumNewPhotoDimension = 1600
     private static let maximumProfileBytes = 8 * 1024 * 1024
     private enum RecoveryError: Error { case healthyPrimary }
     private struct Header: Decodable { let version: Int }
@@ -77,7 +91,7 @@ public actor ProgressStore {
         guard !erased else { throw JourneyError.unavailable }
         let id = photo.map { _ in UUID() }
         if let photo {
-            guard Self.validJPEG(photo, limit: Self.maximumNewPhotoBytes) else { throw JourneyError.invalidState }
+            guard Self.validJPEG(photo, limit: Self.maximumNewPhotoBytes, maximumDimension: Self.maximumNewPhotoDimension) else { throw JourneyError.invalidState }
         }
         var candidate = profile
         try change(&candidate, id)
@@ -120,8 +134,43 @@ public actor ProgressStore {
         return data
     }
 
-    private static func validJPEG(_ data: Data, limit: Int) -> Bool {
-        (4...limit).contains(data.count) && data.starts(with: [0xff, 0xd8]) && data.suffix(2).elementsEqual([0xff, 0xd9])
+    private static func validJPEG(_ data: Data, limit: Int, maximumDimension: Int = ProgressStore.maximumLegacyPhotoDimension) -> Bool {
+        jpegThumbnail(data, limit: limit, maximumDimension: maximumDimension) != nil
+    }
+
+    private static func jpegThumbnail(_ data: Data, limit: Int, maximumDimension: Int) -> CGImage? {
+        guard (4...limit).contains(data.count), data.starts(with: [0xff, 0xd8]),
+              data.suffix(2).elementsEqual([0xff, 0xd9]),
+              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              (CGImageSourceGetType(source) as String?) == UTType.jpeg.identifier,
+              CGImageSourceGetCount(source) == 1,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+              (1...maximumDimension).contains(width), (1...maximumDimension).contains(height),
+              CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { return nil }
+        // Force a bounded decoder to read the image rather than accepting marker-only bytes.
+        let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maximumNewPhotoDimension,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true
+        ] as CFDictionary)
+        guard CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete else { return nil }
+        return decoded
+    }
+
+    /// Read and validate the local attachment before the UI decodes it.
+    public static func readPhoto(id: UUID, beside primary: URL) throws -> Data {
+        let data = try boundedRead(at: photoURL(id: id, beside: primary), limit: maximumLegacyPhotoBytes)
+        guard validJPEG(data, limit: maximumLegacyPhotoBytes) else { throw JourneyError.invalidState }
+        return data
+    }
+
+    /// Bounded display thumbnail, validated and decoded once.
+    public static func photoPreview(id: UUID, beside primary: URL) -> CGImage? {
+        guard let data = try? boundedRead(at: photoURL(id: id, beside: primary), limit: maximumLegacyPhotoBytes) else { return nil }
+        return jpegThumbnail(data, limit: maximumLegacyPhotoBytes, maximumDimension: maximumLegacyPhotoDimension)
     }
 
     public static func photoURL(id: UUID, beside primary: URL) -> URL {
@@ -198,13 +247,25 @@ public actor ProgressStore {
             try openForReading(at: url).close()
             throw JourneyError.invalidState
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
-            try installPhotos(envelope, at: url)
-            try save(envelope.profile, to: url)
+            let installed = try installPhotos(envelope, at: url)
+            try save(installed, to: url)
         }
     }
 
     public static func validateBackup(_ data: Data, curriculum: Curriculum? = nil) throws -> Profile {
         try decode(data, curriculum: curriculum, external: true).profile
+    }
+
+    /// Read and inspect a user-chosen file away from the UI actor. Keep scoped
+    /// access for the full read, but never grant write authority to this path.
+    public static func inspectBackup(at url: URL, curriculum: Curriculum) async throws -> (data: Data, completed: Int) {
+        try Task.checkCancellation()
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        let data = try readBackup(at: url)
+        let profile = try validateBackup(data, curriculum: curriculum)
+        try Task.checkCancellation()
+        return (data, Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount })
     }
 
     private static func decode(_ data: Data, curriculum: Curriculum?, external: Bool) throws -> Envelope {
@@ -225,26 +286,74 @@ public actor ProgressStore {
         return envelope
     }
 
-    private static func installPhotos(_ envelope: Envelope, at url: URL) throws {
+    private static func installPhotos(_ envelope: Envelope, at url: URL) throws -> Profile {
+        var mapping: [UUID: UUID] = [:]
         for id in envelope.profile.photoIDs {
             guard let data = envelope.photos?[id.uuidString] else { throw JourneyError.invalidState }
-            try installPhoto(data, id: id, beside: url)
+            let target = photoURL(id: id, beside: url)
+            if FileManager.default.fileExists(atPath: target.path),
+               (try? boundedRead(at: target, limit: maximumLegacyPhotoBytes)) != data {
+                // Preserve conflicting bytes (including corrupt files). A restore can
+                // still use the verified incoming image under a fresh immutable ID.
+                let replacement = UUID()
+                try installPhoto(data, id: replacement, beside: url)
+                mapping[id] = replacement
+            } else {
+                try installPhoto(data, id: id, beside: url)
+            }
         }
+        return try envelope.profile.remappingPhotosForRestore(mapping)
     }
 
-    /// Only after explicit user confirmation. Keep the previous snapshot on disk
-    /// until the replacement has been validated and persisted.
-    /// Replaces progress with a valid backup. The current progress is kept first as a retained
-    /// copy (listed in Recovery copies), so restoring the wrong file can be undone.
-    public func restoreBackup(_ data: Data) throws {
+    /// Retain a complete portable copy when possible. If an attachment is missing,
+    /// corrupt or too large, keep the original validated manifest and the unchanged
+    /// attachment directory instead. Local manifests never pass external validation.
+    private func retainCurrent() throws -> Bool {
+        let archive: Data
+        let local: Bool
+        do {
+            archive = try Self.export(profile, at: url, curriculum: curriculum)
+            local = false
+        } catch {
+            try profile.validate()
+            try curriculum?.validateHistory(profile)
+            archive = try Self.manifestData(profile)
+            local = true
+        }
+        try Self.prepareDirectory(for: url)
+        let target = url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(UUID(), local: local))
+        try Self.writeProtected(archive, to: target)
+        return local
+    }
+
+    /// Only after explicit user confirmation. Validate and preserve the current
+    /// snapshot before publishing a replacement; no existing attachment is overwritten.
+    @discardableResult public func restoreBackup(_ data: Data) throws -> RestoreOutcome {
         guard !erased else { throw JourneyError.unavailable }
         let envelope = try Self.decode(data, curriculum: curriculum, external: true)
-        let current = try Self.export(profile, at: url, curriculum: curriculum)
-        try Self.prepareDirectory(for: url)
-        try Self.writeProtected(current, to: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(UUID())))
-        try Self.installPhotos(envelope, at: url)
+        let local = try retainCurrent()
+        let installed = try Self.installPhotos(envelope, at: url)
+        try Self.save(installed, to: url)
+        profile = installed
+        return RestoreOutcome(retainedLocalManifest: local, unavailablePhotoCount: 0)
+    }
+
+    /// Local manifests can restore the earned history and the still-readable
+    /// attachments, including a formerly missing file repaired by a later restore.
+    /// The user is told that unavailable attachments remain unavailable.
+    @discardableResult public func restoreRetainedCopy(id: UUID) throws -> RestoreOutcome {
+        guard let file = try retainedRecoveryFiles().first(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        let data = try retainedRecoveryData(id: id)
+        guard file.requiresLocalPhotos else { return try restoreBackup(data) }
+        let envelope = try Self.decode(data, curriculum: curriculum, external: false)
+        guard envelope.version == 2 else { throw JourneyError.invalidState }
+        let count = envelope.profile.photoIDs.reduce(0) { total, photoID in
+            total + ((try? Self.readPhoto(id: photoID, beside: url)) == nil ? 1 : 0)
+        }
+        let local = try retainCurrent()
         try Self.save(envelope.profile, to: url)
         profile = envelope.profile
+        return RestoreOutcome(retainedLocalManifest: local, unavailablePhotoCount: count)
     }
 
     /// Recovery for an unreadable *existing* primary file. The original is
@@ -268,8 +377,8 @@ public actor ProgressStore {
             .appendingPathComponent(Self.retainedName(UUID()))
         try prepareDirectory(for: url)
         try writeProtected(original, to: retained)
-        try installPhotos(envelope, at: url)
-        try save(envelope.profile, to: url)
+        let installed = try installPhotos(envelope, at: url)
+        try save(installed, to: url)
         return retained
     }
 
@@ -279,26 +388,24 @@ public actor ProgressStore {
         let files = try FileManager.default.contentsOfDirectory(at: url.deletingLastPathComponent(),
                                                                 includingPropertiesForKeys: Array(keys))
         return try files.compactMap { file -> RetainedRecoveryFile? in
-            let name = file.lastPathComponent
-            guard name.hasPrefix("progress-damaged-"), name.hasSuffix(".json"),
-                  let id = UUID(uuidString: String(name.dropFirst("progress-damaged-".count).dropLast(5))),
-                  name == Self.retainedName(id) else { return nil }
+            guard let item = Self.retainedIdentity(file.lastPathComponent) else { return nil }
             let values = try file.resourceValues(forKeys: keys)
             guard values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
-            return RetainedRecoveryFile(id: id, byteCount: values.fileSize ?? 0, modifiedAt: values.contentModificationDate)
+            return RetainedRecoveryFile(id: item.id, byteCount: values.fileSize ?? 0,
+                                        modifiedAt: values.contentModificationDate, requiresLocalPhotos: item.local)
         }.sorted { ($0.modifiedAt ?? .distantPast) > ($1.modifiedAt ?? .distantPast) }
     }
 
     /// The bytes of one retained copy, so it can be restored (through `restoreBackup`, which
     /// validates it and keeps the current progress as a copy first).
     public func retainedRecoveryData(id: UUID) throws -> Data {
-        guard try retainedRecoveryFiles().contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
-        return try Self.readBackup(at: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id)))
+        guard let file = try retainedRecoveryFiles().first(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        return try Self.readBackup(at: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id, local: file.requiresLocalPhotos)))
     }
 
     public func removeRetainedRecoveryFile(id: UUID) throws {
-        guard try retainedRecoveryFiles().contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
-        let file = url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id))
+        guard let item = try retainedRecoveryFiles().first(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        let file = url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(id, local: item.requiresLocalPhotos))
         try FileManager.default.removeItem(at: file)
     }
 
@@ -322,10 +429,7 @@ public actor ProgressStore {
             return
         }
         for file in entries {
-            let name = file.lastPathComponent
-            guard name.hasPrefix("progress-damaged-"), name.hasSuffix(".json"),
-                  let id = UUID(uuidString: String(name.dropFirst("progress-damaged-".count).dropLast(5))),
-                  name == retainedName(id) else { continue }
+            guard retainedIdentity(file.lastPathComponent) != nil else { continue }
             let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
             guard values.isRegularFile == true, values.isSymbolicLink != true else {
                 throw JourneyError.invalidState
@@ -346,13 +450,28 @@ public actor ProgressStore {
         }
     }
 
-    private static func retainedName(_ id: UUID) -> String {
-        "progress-damaged-\(id.uuidString).json"
+    private static func retainedName(_ id: UUID, local: Bool = false) -> String {
+        (local ? "progress-local-" : "progress-damaged-") + id.uuidString + ".json"
+    }
+
+    private static func retainedIdentity(_ name: String) -> (id: UUID, local: Bool)? {
+        for local in [false, true] {
+            let prefix = local ? "progress-local-" : "progress-damaged-"
+            if name.hasPrefix(prefix), name.hasSuffix(".json"),
+               let id = UUID(uuidString: String(name.dropFirst(prefix.count).dropLast(5))),
+               name == retainedName(id, local: local) { return (id, local) }
+        }
+        return nil
+    }
+
+    private static func manifestData(_ profile: Profile) throws -> Data {
+        let data = try JSONEncoder().encode(Envelope(version: 2, profile: profile))
+        guard data.count <= maximumProfileBytes else { throw JourneyError.invalidState }
+        return data
     }
 
     private static func save(_ profile: Profile, to url: URL) throws {
-        let data = try JSONEncoder().encode(Envelope(version: 2, profile: profile))
-        guard data.count <= maximumProfileBytes else { throw JourneyError.invalidState }
+        let data = try manifestData(profile)
         try prepareDirectory(for: url)
         try writeProtected(data, to: url)
     }

@@ -1,6 +1,7 @@
 import PhotosUI
 import SwiftUI
 import UIKit
+import ImageIO
 
 /// The moments around a step: commit → off you go, then rating → memory → success.
 enum StepFlow: Identifiable {
@@ -72,11 +73,11 @@ struct StartStepFlow: View {
     let path: Path
     var practisedLine: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(PrivacyLock.self) private var privacy
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var page = 0
     @State private var committed = 0
     @State private var saving = false
+    @State private var startTask: Task<Void, Never>?
 
     var body: some View {
         FlowShell(page: page, path: path, label: "Starting the step", totalPages: 2,
@@ -91,8 +92,10 @@ struct StartStepFlow: View {
                 SlideToCommit(title: "Slide to start", path: path) {
                     guard !saving else { return }
                     saving = true
-                    Task {
+                    startTask = Task {
+                        guard !Task.isCancelled else { return }
                         let started = await model.begin(challenge, variant: variant)
+                        guard !Task.isCancelled else { return }
                         saving = false
                         guard started else { dismiss(); return }
                         committed += 1
@@ -105,19 +108,12 @@ struct StartStepFlow: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                     .disabled(saving)
             } else {
-                if !privacy.enabled {
-                    Button(model.stepActivity.activeKey == model.activityKey ? "Remove Lock Screen cue" : "Keep on Lock Screen") {
-                        Task { await model.toggleStepActivity(for: challenge) }
-                    }
-                    .buttonStyle(SecondaryFillStyle())
-                    .disabled(model.stepActivity.busy)
-                    Text("Optional: shows only this exercise’s title on the Lock Screen.")
-                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
+                StepCueControl(model: model, challenge: challenge)
                 Button("Back to my climb") { dismiss() }.buttonStyle(PrimaryFillStyle(path: path))
             }
         }
         .interactiveDismissDisabled(saving)
+        .onDisappear { startTask?.cancel() }
         .haptic(.impact(weight: .medium), trigger: committed)
         .sound(.commit, trigger: committed)
     }
@@ -129,6 +125,10 @@ struct StartStepFlow: View {
             Text("Step \(challenge.day) · \(variant.title) version").typography(.caption)
                 .foregroundStyle(Palette.goldText)
             Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
+            Text(challenge.text(for: variant) ?? challenge.description)
+                .typography(.body).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("start.exerciseInstruction")
+            if !challenge.proTip.isEmpty { card(eyebrow: "Pip's tip", text: challenge.proTip) }
             Text("Try this at your pace. You can choose a gentler version or stop at any time.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
             Text("Only practise in a safe, appropriate setting.")
@@ -158,6 +158,31 @@ struct StartStepFlow: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Read-only, optional system cue. Available both after start and for the
+/// active attempt in Climb, so a user can remove it without restarting.
+struct StepCueControl: View {
+    let model: AppModel
+    let challenge: Challenge
+    @Environment(PrivacyLock.self) private var privacy
+
+    var body: some View {
+        if !privacy.enabled, let key = model.activityKey {
+            let enabled = model.stepActivity.activeKey == key
+            VStack(spacing: Metrics.tight) {
+                Button(enabled ? "Remove Lock Screen cue" : "Keep on Lock Screen") {
+                    Task { await model.setStepActivity(!enabled, for: challenge) }
+                }
+                .buttonStyle(SecondaryFillStyle())
+                .disabled(model.stepActivity.busy || model.busy)
+                Text("Optional: shows only this exercise’s title on the Lock Screen.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .task { await model.reconcileStepActivity() }
+        }
     }
 }
 
@@ -245,10 +270,11 @@ struct FinishStepFlow: View {
     @State private var photo: UIImage?
     @State private var showingCamera = false
     /// A picked photo still loading: Finish waits for it, so it is never silently dropped.
-    @State private var loadingPhoto = false
+    private var loadingPhoto: Bool { photoRequest.isActive }
     @State private var photoFailed = false
     @State private var photoTask: Task<Void, Never>?
-    @State private var photoRequest = UUID()
+    @State private var photoRequest = InteractionRequest()
+    @State private var finishTask: Task<Void, Never>?
     @State private var saveFailed = false
     @State private var saving = false
     @State private var sparks = 0
@@ -265,7 +291,7 @@ struct FinishStepFlow: View {
                 Group {
                     switch page {
                     case 0: howItWent
-                    case 1: memory
+                    case 1: memory.disabled(saving)
                     default: success
                     }
                 }
@@ -276,7 +302,7 @@ struct FinishStepFlow: View {
                 case 0:
                     Button("Continue") { advance(to: 1) }
                         .buttonStyle(PrimaryFillStyle(path: path)).disabled(rating == nil)
-                    Button("Skip") { advance(to: 1) }
+                    Button("Skip") { rating = nil; advance(to: 1) }
                         .typography(.button).foregroundStyle(Palette.inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 case 1:
@@ -321,20 +347,23 @@ struct FinishStepFlow: View {
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
             photoTask?.cancel()
-            let request = UUID()
-            photoRequest = request
-            loadingPhoto = true
+            let request = photoRequest.begin()
             photoFailed = false
             photoTask = Task {
+                guard !Task.isCancelled, photoRequest.accepts(request) else { return }
                 let data = try? await item.loadTransferable(type: Data.self)
-                guard !Task.isCancelled, photoRequest == request else { return }
-                if let data, let image = UIImage(data: data) { photo = image }
+                guard !Task.isCancelled, photoRequest.accepts(request) else { return }
+                if let data, let image = Self.preview(data) { photo = image }
                 else { photoFailed = true }
+                photoRequest.finish(request)
                 pickedItem = nil
-                loadingPhoto = false
+                photoTask = nil
             }
         }
-        .onDisappear { photoTask?.cancel() }
+        .onDisappear {
+            cancelPhotoLoad()
+            finishTask?.cancel()
+        }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraPicker { image in photo = image }
                 .ignoresSafeArea()
@@ -381,20 +410,24 @@ struct FinishStepFlow: View {
         saving = true
         saveFailed = false
         noteFocused = false
-        Task {
+        finishTask = Task {
+            guard !Task.isCancelled else { return }
             let data = photo.flatMap(Self.jpeg)
             // Keep optional input available for retry if encoding or saving fails.
             guard (photo == nil || data != nil),
                   await model.complete(challenge, rating: rating, note: note, photo: data) else {
+                guard !Task.isCancelled else { return }
                 saving = false
                 saveFailed = true
                 return
             }
+            guard !Task.isCancelled else { return }
             saving = false
             let before = startCount ?? completedBefore
             sparks = before
             advance(to: 2)
             do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
+            guard !Task.isCancelled else { return }
             burst += 1
             withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { sparks = before + 1 }
             if celebration == .steady && !reduceMotion {
@@ -403,13 +436,38 @@ struct FinishStepFlow: View {
         }
     }
 
+    private func cancelPhotoLoad() {
+        photoRequest.cancel()
+        photoTask?.cancel()
+        photoTask = nil
+        pickedItem = nil
+    }
+
+    /// Downsample picked HEIC/JPEG/PNG without inflating a full-resolution frame.
+    /// Reject very large/invalid inputs and leave the optional memory empty for retry.
+    private static func preview(_ data: Data) -> UIImage? {
+        guard data.count <= 64 * 1024 * 1024,
+              let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = (properties[kCGImagePropertyPixelWidth] as? NSNumber)?.intValue,
+              let height = (properties[kCGImagePropertyPixelHeight] as? NSNumber)?.intValue,
+              (1...16000).contains(width), (1...16000).contains(height), width * height <= 100_000_000,
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
+                  kCGImageSourceCreateThumbnailFromImageAlways: true,
+                  kCGImageSourceCreateThumbnailWithTransform: true,
+                  kCGImageSourceThumbnailMaxPixelSize: 1600,
+                  kCGImageSourceShouldCacheImmediately: true
+              ] as CFDictionary) else { return nil }
+        return UIImage(cgImage: image)
+    }
+
     /// Pixel-bounded JPEG. The cap keeps a full 180-memory backup portable.
     static func jpeg(_ image: UIImage) -> Data? {
         let longest = max(image.size.width, image.size.height)
         guard longest.isFinite, longest > 0 else { return nil }
         for target in [CGFloat(1600), 1200, 900, 640, 320] {
             let scale = min(1, target / longest)
-            let size = CGSize(width: max(1, image.size.width * scale), height: max(1, image.size.height * scale))
+            let size = CGSize(width: max(1, (image.size.width * scale).rounded(.down)), height: max(1, (image.size.height * scale).rounded(.down)))
             let format = UIGraphicsImageRendererFormat()
             format.scale = 1
             format.opaque = true
@@ -478,6 +536,8 @@ struct FinishStepFlow: View {
                     .frame(maxWidth: .infinity).frame(height: 220)
                     .background(Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     .accessibilityLabel("Adding your photo")
+                Button("Cancel photo") { cancelPhotoLoad() }
+                    .buttonStyle(SecondaryFillStyle())
             } else if let photo {
                 ZStack(alignment: .topTrailing) {
                     Image(uiImage: photo).resizable().scaledToFill()
@@ -486,7 +546,7 @@ struct FinishStepFlow: View {
                         .accessibilityLabel("Your photo")
                     Button {
                         self.photo = nil
-                        pickedItem = nil
+                        cancelPhotoLoad()
                     } label: {
                         Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.onAction)
                             .frame(width: 34, height: 34).background(Palette.ink.opacity(0.6), in: Circle())

@@ -365,6 +365,7 @@ private struct BackupView: View {
     @State private var pendingData: Data?
     @State private var pendingCount = 0
     @State private var status: String?
+    @State private var inspectionTask: Task<Void, Never>?
     private func binding(_ value: Flow) -> Binding<Bool> {
         Binding(get: { flow == value }, set: { shown in
             if !shown && flow == value { flow = .idle }
@@ -390,7 +391,7 @@ private struct BackupView: View {
                             flow = .exporting
                         } catch {
                             flow = .idle
-                            status = "Could not prepare a backup."
+                            status = "Could not prepare a complete backup. A memory photo may be missing, unreadable or too large."
                         }
                     }
                 }
@@ -398,7 +399,7 @@ private struct BackupView: View {
                 .listRowSeparator(.hidden)
             }
             Section("Restore") {
-                Text("Restoring replaces current progress and memory photos. Your current data is kept in Recovery copies, so a restore can be undone. Older backups may not contain photos.")
+                Text("Restoring replaces current progress and memory photos. Your current data is kept in Recovery copies. If a full archive cannot be made, its progress and local photo references are retained on this device. Older backups may not contain photos.")
                     .typography(.body)
                 Button("Choose backup file") { flow = .importing }
                     .buttonStyle(SecondaryFillStyle())
@@ -422,18 +423,29 @@ private struct BackupView: View {
         }
         .fileImporter(isPresented: binding(.importing), allowedContentTypes: [.json]) { result in
             flow = .idle
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try ProgressStore.readBackup(at: url)
-                guard let curriculum = model.curriculum else { throw JourneyError.invalidState }
-                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                pendingCount = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                pendingData = data
-                flow = .confirming
-            } catch {
-                status = "This file is not a valid supported BoldShift backup."
+            guard case .success(let url) = result, let curriculum = model.curriculum else { return }
+            flow = .preparing
+            inspectionTask = Task {
+                do {
+                    let inspected = try await ProgressStore.inspectBackup(at: url, curriculum: curriculum)
+                    guard !Task.isCancelled else { return }
+                    pendingCount = inspected.completed
+                    pendingData = inspected.data
+                    flow = .confirming
+                    inspectionTask = nil
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    inspectionTask = nil
+                    flow = .idle
+                    status = "This file is not a valid supported BoldShift backup."
+                }
+            }
+        }
+        .onDisappear {
+            if inspectionTask != nil {
+                inspectionTask?.cancel()
+                inspectionTask = nil
+                if flow == .preparing { flow = .idle }
             }
         }
         .confirmationDialog("Replace current progress?", isPresented: binding(.confirming), titleVisibility: .visible) {
@@ -449,7 +461,7 @@ private struct BackupView: View {
             }
             Button("Cancel", role: .cancel) { pendingData = nil; flow = .idle }
         } message: {
-            Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections, which are kept as a recovery copy.")
+            Text("This backup contains \(pendingCount) completed steps. It replaces current progress and photos. Your previous progress is retained; if a photo is unavailable, its local reference is kept.")
         }
     }
 }
@@ -457,6 +469,8 @@ private struct BackupView: View {
 private struct RecoveryView: View {
     let model: AppModel
     @State private var importing = false
+    @State private var inspecting = false
+    @State private var inspectionTask: Task<Void, Never>?
     @State private var candidate: Data?
     @State private var confirm = false
     @State private var completed = 0
@@ -500,20 +514,29 @@ private struct RecoveryView: View {
         }
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
-        .disabled(model.busy)
+        .disabled(model.busy || inspecting)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try ProgressStore.readBackup(at: url)
-                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                completed = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                candidate = data
-                confirm = true
-            } catch {
-                model.message = String(localized: "This is not a valid supported BoldShift backup.")
+            inspecting = true
+            inspectionTask = Task {
+                do {
+                    let inspected = try await ProgressStore.inspectBackup(at: url, curriculum: curriculum)
+                    guard !Task.isCancelled else { return }
+                    completed = inspected.completed
+                    candidate = inspected.data
+                    confirm = true
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    model.message = String(localized: "This is not a valid supported BoldShift backup.")
+                }
+                inspecting = false
+                inspectionTask = nil
             }
+        }
+        .onDisappear {
+            inspectionTask?.cancel()
+            inspectionTask = nil
+            inspecting = false
         }
         .confirmationDialog("Recover from this backup?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Recover progress") {
@@ -541,7 +564,7 @@ private struct RecoveryCopiesView: View {
     var body: some View {
         List {
             Section {
-                Text("A copy is kept whenever progress is replaced: by restoring a backup, or by recovering an unreadable file. Restoring a copy keeps your current progress as another copy, so it can be undone too. Copies may contain personal information.")
+                Text("Recovery copies keep earlier progress. Local-only copies depend on photo files still on this iPhone, so some photos may be unavailable. Copies may contain private information.")
                     .typography(.body)
             }
             Section("Retained copies") {
@@ -556,7 +579,11 @@ private struct RecoveryCopiesView: View {
                     ForEach(files) { file in
                         HStack {
                             VStack(alignment: .leading, spacing: Metrics.small) {
-                                Text("Recovery copy")
+                                Text(file.requiresLocalPhotos ? "Local progress copy" : "Recovery copy")
+                                if file.requiresLocalPhotos {
+                                    Text("Some photos may be unavailable").typography(.caption)
+                                        .foregroundStyle(Palette.inkSecondary)
+                                }
                                 if let date = file.modifiedAt {
                                     Text(date.formatted(date: .abbreviated, time: .shortened))
                                         .typography(.caption)
@@ -598,8 +625,10 @@ private struct RecoveryCopiesView: View {
                 }
             }
             Button("Cancel", role: .cancel) { toRestore = nil }
-        } message: { _ in
-            Text("It replaces your current progress, which is kept as a new copy.")
+        } message: { file in
+            Text(file.requiresLocalPhotos
+                 ? "This copy depends on local photo files; any unavailable photos remain unavailable. Your current progress is kept as a new copy."
+                 : "It replaces your current progress, which is kept as a new copy.")
         }
         .confirmationDialog("Permanently delete this recovery copy?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete copy", role: .destructive) {

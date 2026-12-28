@@ -20,17 +20,23 @@ final class StepActivityManager {
         }?.attributes.key
     }
 
+    /// Removal is independent of start state. A stale Remove button can never create a cue.
+    func remove() async {
+        guard !busy else { return }
+        busy = true
+        defer { busy = false }
+        await reconcile(keeping: nil)
+    }
+
     /// Only called by an explicit button. A live activity is a cue, never a writer.
-    func toggle(key: String, title: String, expiresAt: Date) async throws {
-        guard !busy, !PrivacyLock.persistedEnabled, expiresAt > .now else { throw JourneyError.unavailable }
+    func enable(key: String, title: String, expiresAt: Date) async throws {
+        guard !busy, !Task.isCancelled, !PrivacyLock.persistedEnabled, expiresAt > .now else { throw JourneyError.unavailable }
         busy = true
         defer { busy = false }
         await reconcile(keeping: key)
-        if activeKey == key {
-            await reconcile(keeping: nil)
-            return
-        }
-        guard ActivityAuthorizationInfo().areActivitiesEnabled, !PrivacyLock.persistedEnabled, !Task.isCancelled else { throw JourneyError.unavailable }
+        if activeKey == key { return }
+        guard ActivityAuthorizationInfo().areActivitiesEnabled, !PrivacyLock.persistedEnabled,
+              !Task.isCancelled, expiresAt > .now else { throw JourneyError.unavailable }
         let state = StepActivityAttributes.ContentState(title: title, expiresAt: expiresAt)
         _ = try Activity<StepActivityAttributes>.request(attributes: StepActivityAttributes(key: key),
                                  content: ActivityContent(state: state, staleDate: expiresAt), pushType: nil)

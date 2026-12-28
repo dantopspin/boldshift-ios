@@ -12,3 +12,6 @@ Editorial gate: realistic duration, contextual consent, accessibility, multiple 
 
 ## Alternate exercise bank (December 28)
 Added 180 newly authored exercises — a second exercise for every one of the 60 slots on each of three paths. Both candidates preserve the slot's difficulty, category and base award; distinct stable IDs and specific gentle/private versions are provided. Strict content lint passes, but the alternate bank has not received independent educational, accessibility, cultural or safety review. That gate remains open before public release.
+
+## Self-review editorial follow-up
+All 180 alternate tips now give exercise-specific guidance (180 distinct tips, enforced by strict lint). Reworked 93 alternate standard instructions and their gentle/private variants to distinguish them from the original slot, using varied contexts, communication supports and practical choices without making an exercise compulsory. All canonical copy and both banks' IDs, slot order, categories, difficulty and XP are unchanged from the revival integration. The development pass does not replace independent qualified content review.

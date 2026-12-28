@@ -1,4 +1,7 @@
 import Foundation
+import CoreGraphics
+import ImageIO
+import UniformTypeIdentifiers
 import Testing
 @testable import BoldShiftCore
 
@@ -12,6 +15,20 @@ private func challenge(_ day: Int, path: Path = .social, variants: Bool = true) 
     ]
     return try JSONDecoder().decode(Challenge.self, from: JSONSerialization.data(withJSONObject: object))
 }
+/// Real generated JPEGs, not marker-only framing bytes or personal photo fixtures.
+private func jpegFixture(width: Int = 8, height: Int = 8, brightness: CGFloat = 0.4) throws -> Data {
+    let context = try #require(CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+        bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+    context.setFillColor(red: brightness, green: 0.25, blue: 0.6, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: CGFloat(width), height: CGFloat(height)))
+    let image = try #require(context.makeImage())
+    let data = NSMutableData()
+    let destination = try #require(CGImageDestinationCreateWithData(data as CFMutableData, UTType.jpeg.identifier as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, image, nil)
+    #expect(CGImageDestinationFinalize(destination))
+    return data as Data
+}
+
 private func date(_ s: String) throws -> Date {
     try #require(ISO8601DateFormatter().date(from: s))
 }
@@ -794,6 +811,10 @@ private func date(_ s: String) throws -> Date {
     #expect(options.count == 360)
     #expect(Set(options.map(\.id)).count == 360)
     #expect(options.allSatisfy { $0.supports(.gentle) && $0.supports(.alternative) })
+    let alternateTips = Path.allCases.flatMap { path in
+        (1...60).compactMap { catalog.candidates(path: path, day: $0).last?.proTip }
+    }
+    #expect(Set(alternateTips).count == 180)
     for path in Path.allCases {
         for day in 1...60 {
             let choices = catalog.candidates(path: path, day: day)
@@ -867,8 +888,7 @@ private func date(_ s: String) throws -> Date {
     try await store.transaction { state in
         try state.mutate(.social) { try $0.begin(first, variant: .standard, today: 10, entitled: false) }
     }
-    // Synthetic JPEG framing bytes; this test covers storage, not UIKit decoding.
-    let bytes = Data([0xff, 0xd8, 0x01, 0xff, 0xd9])
+    let bytes = try jpegFixture()
     do {
         try await store.transactionWithPhoto(bytes) { state, id in
             try state.mutate(.social) {
@@ -926,7 +946,7 @@ private func date(_ s: String) throws -> Date {
     let backup = try JSONEncoder().encode(Legacy(profile: initial))
     let photos = folder.appendingPathComponent("photos")
     try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
-    let bytes = Data([0xff, 0xd8, 0x02, 0xff, 0xd9])
+    let bytes = try jpegFixture(brightness: 0.7)
     try bytes.write(to: photos.appendingPathComponent("introvert-1.jpg"))
     try bytes.write(to: photos.appendingPathComponent("introvert-2.jpg"))
     try backup.write(to: url)
@@ -967,4 +987,172 @@ private func date(_ s: String) throws -> Date {
     let script = try RehearsalLibrary.extraPractice(challengeID: exercise.id, path: .social, profile: profile, curriculum: catalog)
     #expect(script.steps.count == 1)
     #expect(profile == before)
+}
+
+@Test func pendingExerciseCannotBeDiscardedOrReassigned() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let choices = catalog.candidates(path: .social, day: 1)
+    let primary = try #require(choices.first)
+    let alternate = try #require(choices.last)
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    try profile.mutate(.social) { try $0.begin(primary, variant: .standard, today: 10, entitled: false) }
+    try profile.mutate(.social) { $0.deferAttempt() }
+    let before = profile
+    #expect(throws: JourneyError.invalidState) {
+        try profile.mutate(.social) { $0 = PathProgress(path: .social) }
+    }
+    #expect(throws: JourneyError.invalidState) {
+        try profile.mutate(.social) {
+            $0 = PathProgress(path: .social)
+            try $0.begin(alternate, variant: .standard, today: 11, entitled: false)
+        }
+    }
+    #expect(profile == before)
+    try profile.mutate(.social) {
+        try $0.begin(primary, variant: .standard, today: 11, entitled: false)
+        _ = try $0.complete(primary, today: 11, entitled: false)
+    }
+    #expect(profile.progress(for: .social).completedCount == 1)
+    #expect(profile.progress(for: .social).assignedChallengeID == nil)
+}
+
+@Test func queuedAndStaleInteractionRequestsCannotComplete() {
+    var state = InteractionRequest()
+    let queued = state.begin()
+    state.cancel()
+    #expect(!state.accepts(queued))
+    #expect(!state.finish(queued))
+    #expect(!state.isActive)
+    let old = state.begin()
+    let latest = state.begin()
+    #expect(!state.finish(old))
+    #expect(state.accepts(latest))
+    #expect(state.finish(latest))
+    #expect(!state.finish(latest))
+    #expect(!state.isActive)
+}
+
+@Test func invalidOrOversizedJPEGNeverPublishesCompletion() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let first = try challenge(1)
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    try await store.transaction { try $0.mutate(.social) { try $0.begin(first, variant: .standard, today: 10, entitled: false) } }
+    let pending = await store.snapshot()
+    for bad in [Data([0xff, 0xd8, 0x01, 0xff, 0xd9]), try jpegFixture(width: 1601, height: 1)] {
+        await #expect(throws: JourneyError.invalidState) {
+            try await store.transactionWithPhoto(bad) { profile, id in
+                try profile.mutate(.social) {
+                    _ = try $0.complete(first, today: 10, entitled: false)
+                    if let id { try $0.attachPhoto(challengeID: first.id, photoID: id) }
+                }
+            }
+        }
+        #expect(await store.snapshot() == pending)
+    }
+    let valid = try jpegFixture()
+    try await store.transactionWithPhoto(valid) { state, id in
+        try state.mutate(.social) {
+            _ = try $0.complete(first, today: 10, entitled: false)
+            if let id { try $0.attachPhoto(challengeID: first.id, photoID: id) }
+        }
+    }
+    let saved = await store.snapshot()
+    let id = try #require(saved.photoIDs.first)
+    let data = try await store.exportBackup()
+    var envelope = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    for invalid in [Data([0xff, 0xd8, 0x00, 0xff, 0xd9]), try jpegFixture(width: 4801, height: 1)] {
+        envelope["photos"] = [id.uuidString: invalid.base64EncodedString()]
+        #expect(throws: JourneyError.invalidState) {
+            try ProgressStore.validateBackup(JSONSerialization.data(withJSONObject: envelope))
+        }
+    }
+}
+
+@Test func restoreRepairsMissingAndCorruptPhotosWithoutOverwritingOriginalBytes() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let bytes = try jpegFixture()
+    for day in 1...2 {
+        let exercise = try challenge(day)
+        try await store.transactionWithPhoto(bytes) { state, id in
+            try state.mutate(.social) {
+                try $0.begin(exercise, variant: .standard, today: day, entitled: false)
+                _ = try $0.complete(exercise, today: day, entitled: false)
+                if let id { try $0.attachPhoto(challengeID: exercise.id, photoID: id) }
+            }
+        }
+    }
+    let original = await store.snapshot()
+    let first = original.photoIDs[0], second = original.photoIDs[1]
+    let archive = try await store.exportBackup()
+    let missing = ProgressStore.photoURL(id: first, beside: url)
+    let corrupt = ProgressStore.photoURL(id: second, beside: url)
+    try FileManager.default.removeItem(at: missing)
+    let badBytes = Data([0, 1, 2])
+    try badBytes.write(to: corrupt)
+
+    let outcome = try await store.restoreBackup(archive)
+    #expect(outcome.retainedLocalManifest)
+    #expect(outcome.unavailablePhotoCount == 0)
+    let restored = await store.snapshot()
+    #expect(restored.progress(for: .social).completedCount == 2)
+    #expect(restored.photoIDs[0] == first)
+    #expect(restored.photoIDs[1] != second)
+    #expect(try ProgressStore.readPhoto(id: restored.photoIDs[0], beside: url) == bytes)
+    #expect(try ProgressStore.readPhoto(id: restored.photoIDs[1], beside: url) == bytes)
+    #expect(try Data(contentsOf: corrupt) == badBytes)
+    let copies = try await store.retainedRecoveryFiles()
+    let local = try #require(copies.first(where: { $0.requiresLocalPhotos }))
+    let localData = try await store.retainedRecoveryData(id: local.id)
+    #expect(throws: JourneyError.invalidState) { try ProgressStore.validateBackup(localData) }
+    let localOutcome = try await store.restoreRetainedCopy(id: local.id)
+    #expect(!localOutcome.retainedLocalManifest)
+    #expect(localOutcome.unavailablePhotoCount == 1)
+    #expect(await store.snapshot() == original)
+    let copiesAfter = try await store.retainedRecoveryFiles()
+    let portable = try #require(copiesAfter.first(where: { !$0.requiresLocalPhotos }))
+    _ = try await store.restoreRetainedCopy(id: portable.id)
+    #expect(await store.snapshot() == restored)
+    try await store.eraseLocalData()
+    #expect(!FileManager.default.fileExists(atPath: corrupt.path))
+    let remaining = try FileManager.default.contentsOfDirectory(atPath: folder.path)
+    #expect(remaining.isEmpty)
+}
+
+@Test func failedPrimaryWriteLeavesAttemptAndRemovesStagedPhoto() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let initial = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: url, initial: initial)
+    let first = try challenge(1)
+    try await store.transaction { try $0.mutate(.social) { try $0.begin(first, variant: .standard, today: 10, entitled: false) } }
+    let pending = await store.snapshot()
+    let savedPrimary = folder.appendingPathComponent("saved-primary.json")
+    try FileManager.default.moveItem(at: url, to: savedPrimary)
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+    let bytes = try jpegFixture()
+    do {
+        try await store.transactionWithPhoto(bytes) { state, id in
+            try state.mutate(.social) {
+                _ = try $0.complete(first, today: 10, entitled: false)
+                if let id { try $0.attachPhoto(challengeID: first.id, photoID: id) }
+            }
+        }
+        Issue.record("Published completion despite primary write failure")
+    } catch {}
+    #expect(await store.snapshot() == pending)
+    let photos = folder.appendingPathComponent("photos")
+    #expect(try FileManager.default.contentsOfDirectory(atPath: photos.path).isEmpty)
+    try FileManager.default.removeItem(at: url)
+    try FileManager.default.moveItem(at: savedPrimary, to: url)
+    let reopened = try ProgressStore(url: url)
+    #expect(await reopened.snapshot() == pending)
 }

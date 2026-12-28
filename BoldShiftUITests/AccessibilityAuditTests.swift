@@ -96,6 +96,7 @@ final class AccessibilityAuditTests: XCTestCase {
         startStep.tap()
         let slider = app.buttons["Slide to start"]
         wait(for: slider)
+        wait(for: app.staticTexts["start.exerciseInstruction"])
         try audit(app)
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
@@ -110,6 +111,12 @@ final class AccessibilityAuditTests: XCTestCase {
         let justRight = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Just right'")).firstMatch
         wait(for: justRight)
         try audit(app)
+        justRight.tap()
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Back"])
+        app.buttons["Back"].tap()
+        wait(for: app.buttons["Continue"])
+        XCTAssertFalse(app.buttons["Continue"].isEnabled, "Skip must discard the selected rating")
         justRight.tap()
         app.buttons["Continue"].tap()
         let finish = app.buttons["Finish step"]

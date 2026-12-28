@@ -35,6 +35,8 @@ struct OnboardingView: View {
         return UInt64.random(in: 1...UInt64.max)
     }()
     @State private var importingBackup = false
+    @State private var inspectingBackup = false
+    @State private var inspectionTask: Task<Void, Never>?
     private struct BackupCandidate {
         let data: Data
         let completed: Int
@@ -61,21 +63,29 @@ struct OnboardingView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
         .tint(Palette.action(for: path))
-        .disabled(model.busy)
+        .disabled(model.busy || inspectingBackup)
         .onChange(of: step) { _, _ in questionFocused = true }
         .supportTray(isPresented: $showingSupport)
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try ProgressStore.readBackup(at: url)
-                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                let count = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                setupBackup = BackupCandidate(data: data, completed: count)
-            } catch {
-                model.message = String(localized: "This file is not a valid supported BoldShift backup.")
+            inspectingBackup = true
+            inspectionTask = Task {
+                do {
+                    let inspected = try await ProgressStore.inspectBackup(at: url, curriculum: curriculum)
+                    guard !Task.isCancelled else { return }
+                    setupBackup = BackupCandidate(data: inspected.data, completed: inspected.completed)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    model.message = String(localized: "This file is not a valid supported BoldShift backup.")
+                }
+                inspectingBackup = false
+                inspectionTask = nil
             }
+        }
+        .onDisappear {
+            inspectionTask?.cancel()
+            inspectionTask = nil
+            inspectingBackup = false
         }
         .confirmationDialog("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), titleVisibility: .visible, presenting: setupBackup) { candidate in
             Button("Restore progress") {

@@ -2387,28 +2387,28 @@
       {
         "id": 1001,
         "day": 1,
-        "title": "Find a quiet detail",
-        "description": "Choose a neutral object near you and describe one feature in your own words.",
+        "title": "Find a Quiet Detail",
+        "description": "Choose two neutral objects nearby and name one similarity or difference in your own words.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Comparing familiar objects offers a simple way to put an observation into words.",
         "path": "introvert",
-        "gentle": "Name its color or shape privately.",
-        "alternative": "Write one neutral observation."
+        "gentle": "Name one feature of a single object privately.",
+        "alternative": "Write two words describing the objects."
       },
       {
         "id": 1002,
         "day": 2,
-        "title": "A Small Signal",
-        "description": "Offer a wave, nod or another comfortable greeting to someone you know.",
+        "title": "Recognize a Greeting",
+        "description": "If someone you know greets you, acknowledge them in a way that suits you, or observe the exchange privately.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A response need not match the form of the greeting to be respectful.",
         "path": "introvert",
-        "gentle": "Choose a greeting gesture without performing it.",
-        "alternative": "Imagine greeting a familiar person."
+        "gentle": "Notice one familiar greeting.",
+        "alternative": "Write a response you would feel comfortable using."
       },
       {
         "id": 1003,
@@ -2418,7 +2418,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Use the name they actually use, and leave it out if you are uncertain.",
         "path": "introvert",
         "gentle": "Say or sign the name privately.",
         "alternative": "Draft a simple greeting."
@@ -2426,15 +2426,15 @@
       {
         "id": 1004,
         "day": 4,
-        "title": "Notice a Shared Space",
-        "description": "If comfortable, sit in a shared space for a short while and notice what feels manageable.",
+        "title": "Choose an Easy Opening",
+        "description": "Identify one familiar shared setting where you could comfortably greet someone, without needing to enter it today.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A familiar environment can offer a clear context and an easy way to leave.",
         "path": "introvert",
-        "gentle": "Visit the space briefly without interacting.",
-        "alternative": "Choose a place you might visit."
+        "gentle": "Picture a familiar setting.",
+        "alternative": "Write down a place and one possible greeting."
       },
       {
         "id": 1005,
@@ -2444,7 +2444,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Ask about a shared detail that the other person can comfortably answer.",
         "path": "introvert",
         "gentle": "Formulate one short question privately.",
         "alternative": "Write a question and a possible answer."
@@ -2452,54 +2452,54 @@
       {
         "id": 1006,
         "day": 6,
-        "title": "Give Yourself a Moment",
-        "description": "Before replying in an everyday exchange, take a brief comfortable pause.",
+        "title": "Choose a Reply Cue",
+        "description": "Rehearse a brief phrase such as 'Let me think' before answering an imagined everyday question.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A prepared cue gives you words to use while you decide on a reply.",
         "path": "introvert",
-        "gentle": "Try a pause in a private practice reply.",
-        "alternative": "Write a phrase that gives you time."
+        "gentle": "Choose one pause phrase privately.",
+        "alternative": "Write the question and a comfortable pause phrase."
       },
       {
         "id": 1007,
         "day": 7,
-        "title": "Choose a Small Option",
-        "description": "When a safe shared choice arises, name one option you would enjoy.",
+        "title": "Offer Two Choices",
+        "description": "In a low-stakes shared choice, suggest two options you would genuinely be comfortable with.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Only offer options that you are actually willing to accept.",
         "path": "introvert",
         "gentle": "Name two options privately.",
-        "alternative": "Write a sentence starting with your preference."
+        "alternative": "Write a short invitation to choose between them."
       },
       {
         "id": 1008,
         "day": 8,
-        "title": "Leave a Question Open",
-        "description": "In a low-stakes exchange, say you are not sure rather than guessing.",
+        "title": "Ask Where to Check",
+        "description": "When a low-stakes question is outside your knowledge, ask where the answer could be checked, without promising to find it.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "You can be useful by identifying how to check a fact without inventing an answer.",
         "path": "introvert",
-        "gentle": "Practise saying you are unsure privately.",
-        "alternative": "Write a reply that leaves room for uncertainty."
+        "gentle": "Think of a neutral question you cannot answer.",
+        "alternative": "Write 'I'm not sure' and one possible source."
       },
       {
         "id": 1009,
         "day": 9,
-        "title": "Check What You Heard",
-        "description": "Ask whether you understood a simple detail correctly in a comfortable exchange.",
+        "title": "Confirm a Practical Plan",
+        "description": "If someone gives you a simple plan or instruction, repeat one practical detail and invite correction.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Repeat the part that affects the next action rather than the entire message.",
         "path": "introvert",
-        "gentle": "Rephrase a neutral sentence privately.",
-        "alternative": "Write a brief clarification question."
+        "gentle": "Repeat a detail to yourself.",
+        "alternative": "Write an imagined instruction and a confirmation question."
       },
       {
         "id": 1010,
@@ -2509,7 +2509,7 @@
         "difficulty": "easy",
         "baseXP": 150,
         "category": "foundation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A relevant sentence can contribute without turning the exchange into a speech.",
         "path": "introvert",
         "gentle": "Rehearse that sentence alone.",
         "alternative": "Write it in your communication style."
@@ -2517,15 +2517,15 @@
       {
         "id": 1011,
         "day": 11,
-        "title": "Explore a Familiar Place",
-        "description": "Visit a familiar public setting at a comfortable time and notice an easy conversation opening.",
+        "title": "Find a Shared Topic",
+        "description": "Notice one non-personal detail in a familiar public setting that could become a conversation topic; sharing it is optional.",
         "difficulty": "easy",
         "baseXP": 60,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Choose a topic about the setting rather than someone's appearance or private life.",
         "path": "introvert",
-        "gentle": "Look at the setting from a comfortable distance.",
-        "alternative": "Imagine one appropriate opening."
+        "gentle": "Notice a detail from where you are.",
+        "alternative": "Write a neutral opening about the detail."
       },
       {
         "id": 1012,
@@ -2535,7 +2535,7 @@
         "difficulty": "easy",
         "baseXP": 60,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Choose a question with no obligation to buy, agree or follow the recommendation.",
         "path": "introvert",
         "gentle": "Think of a recommendation question.",
         "alternative": "Write the question without sending it."
@@ -2543,28 +2543,28 @@
       {
         "id": 1013,
         "day": 13,
-        "title": "Make Room for Others",
-        "description": "Choose a comfortable spot in a shared space while respecting other people's space.",
+        "title": "Ask About a Shared Seat",
+        "description": "If it's appropriate in a familiar shared setting, ask whether a seat or space is available and accept the answer.",
         "difficulty": "easy",
         "baseXP": 60,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "An available seat is a practical question that can be answered without personal disclosure.",
         "path": "introvert",
-        "gentle": "Notice where you would feel comfortable.",
-        "alternative": "Draw or describe your preferred spot."
+        "gentle": "Identify a comfortable seat privately.",
+        "alternative": "Write a brief question about an available space."
       },
       {
         "id": 1014,
         "day": 14,
-        "title": "Comment on the Present",
-        "description": "Share a neutral observation about a shared activity if it fits naturally.",
+        "title": "Notice a Common Interest",
+        "description": "During a familiar shared activity, name one neutral thing you both appear to be doing or enjoying, without assuming their feelings.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Describe what is observable instead of telling someone how they feel.",
         "path": "introvert",
-        "gentle": "Think of one neutral comment.",
-        "alternative": "Write it as a short message."
+        "gentle": "Name the shared activity privately.",
+        "alternative": "Write an observation about the activity."
       },
       {
         "id": 1015,
@@ -2574,7 +2574,7 @@
         "difficulty": "medium",
         "baseXP": 60,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Naming the particular help makes a thank-you feel specific.",
         "path": "introvert",
         "gentle": "Name something you appreciated privately.",
         "alternative": "Draft one specific thank-you."
@@ -2587,7 +2587,7 @@
         "difficulty": "medium",
         "baseXP": 70,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Follow the part of the story the person has chosen to share.",
         "path": "introvert",
         "gentle": "Practise one follow-up question.",
         "alternative": "Write two possible follow-ups."
@@ -2595,15 +2595,15 @@
       {
         "id": 1017,
         "day": 17,
-        "title": "Return a Greeting",
-        "description": "Respond in a comfortable way when someone greets you or offers a friendly signal.",
+        "title": "Choose a Greeting Back",
+        "description": "Privately compare two comfortable greeting responses and use one if a suitable chance arises.",
         "difficulty": "medium",
         "baseXP": 60,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Having options lets you adapt a greeting to the setting without memorizing a script.",
         "path": "introvert",
-        "gentle": "Choose one response you could use.",
-        "alternative": "Rehearse it privately."
+        "gentle": "Choose a single response.",
+        "alternative": "Write two greeting responses that suit your style."
       },
       {
         "id": 1018,
@@ -2613,7 +2613,7 @@
         "difficulty": "medium",
         "baseXP": 60,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Use what you are already doing as a topic; no new conversation is required.",
         "path": "introvert",
         "gentle": "Identify one common detail.",
         "alternative": "Write one conversation opener."
@@ -2626,7 +2626,7 @@
         "difficulty": "medium",
         "baseXP": 70,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Focus on the effort or result, and avoid assumptions about the person.",
         "path": "introvert",
         "gentle": "Think of one effort worth acknowledging.",
         "alternative": "Draft a respectful compliment."
@@ -2634,28 +2634,28 @@
       {
         "id": 1020,
         "day": 20,
-        "title": "End with Warmth",
-        "description": "Close a low-stakes exchange with a brief goodbye or thanks.",
+        "title": "Signal Your Next Activity",
+        "description": "When an ordinary exchange naturally ends, name your next activity if you wish, then offer a brief goodbye.",
         "difficulty": "medium",
         "baseXP": 150,
         "category": "initiation",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A simple transition can signal that you are available to end the exchange.",
         "path": "introvert",
-        "gentle": "Practise one ending alone.",
-        "alternative": "Write a closing phrase."
+        "gentle": "Choose a natural closing phrase privately.",
+        "alternative": "Write a goodbye that does not invent an excuse."
       },
       {
         "id": 1021,
         "day": 21,
-        "title": "One Exchange at Your Pace",
-        "description": "Try a short, optional exchange in a familiar setting and allow it to end naturally.",
+        "title": "Plan a Two-Line Exchange",
+        "description": "Choose a harmless topic and prepare an opening and a natural closing. Try them with a receptive person if useful.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Planning an ending makes a brief conversation feel complete without a duration target.",
         "path": "introvert",
-        "gentle": "Give one comfortable greeting.",
-        "alternative": "Imagine a short exchange and its ending."
+        "gentle": "Choose just an opening.",
+        "alternative": "Write two short lines for an optional exchange."
       },
       {
         "id": 1022,
@@ -2665,7 +2665,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "An interest question can be open without being intimate.",
         "path": "introvert",
         "gentle": "Choose an interest question privately.",
         "alternative": "Write a low-stakes open question."
@@ -2678,7 +2678,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Offer your own perspective and leave the listener room to differ.",
         "path": "introvert",
         "gentle": "Name your view alone.",
         "alternative": "Write your opinion without defending it."
@@ -2686,41 +2686,41 @@
       {
         "id": 1024,
         "day": 24,
-        "title": "Reply in Your Own Words",
-        "description": "Answer a familiar question naturally without planning every word.",
+        "title": "Answer with a Detail",
+        "description": "Respond to a harmless familiar question with one concrete detail that you actually know, rather than planning an ideal answer.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A concrete detail can make a short answer useful without making it longer.",
         "path": "introvert",
-        "gentle": "Choose one possible short answer.",
-        "alternative": "Write a relaxed response."
+        "gentle": "Name a detail privately.",
+        "alternative": "Write a one-detail response to a familiar question."
       },
       {
         "id": 1025,
         "day": 25,
-        "title": "Ask for a Simpler Example",
-        "description": "When a low-stakes explanation is unclear, request a simple example.",
+        "title": "Ask for a Demonstration",
+        "description": "When a low-stakes process is unclear, ask whether someone can show one part of it, or rehearse the question privately.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A demonstration may clarify an action that is difficult to understand from words alone.",
         "path": "introvert",
-        "gentle": "Think of a clarification phrase.",
-        "alternative": "Write an example request."
+        "gentle": "Choose one part you would like shown.",
+        "alternative": "Write a request for a demonstration."
       },
       {
         "id": 1026,
         "day": 26,
-        "title": "Let the Silence Sit",
-        "description": "Allow a natural pause during a safe conversation rather than filling every gap.",
+        "title": "Check the Pause",
+        "description": "If a safe exchange becomes quiet, take a moment to decide whether to wait, ask a relevant question or end naturally.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "You can decide what a quiet moment calls for instead of assuming it needs more talk.",
         "path": "introvert",
-        "gentle": "Try a brief private pause.",
-        "alternative": "Write a reminder that silence is acceptable."
+        "gentle": "Name one option privately.",
+        "alternative": "Write two ways to respond to a pause."
       },
       {
         "id": 1027,
@@ -2730,7 +2730,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Make the request small enough that an easy no is realistic.",
         "path": "introvert",
         "gentle": "Practise the request alone.",
         "alternative": "Write it with an easy way to decline."
@@ -2738,28 +2738,28 @@
       {
         "id": 1028,
         "day": 28,
-        "title": "Share a Reason",
-        "description": "Add one short reason to a simple answer when you want to.",
+        "title": "Add a Useful Example",
+        "description": "When answering a harmless question, add a concrete example if it makes your meaning clearer.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "An example can explain an answer without adding a lengthy defense.",
         "path": "introvert",
-        "gentle": "Name a reason privately.",
-        "alternative": "Write a one-sentence answer with a reason."
+        "gentle": "Name an example privately.",
+        "alternative": "Write a short answer followed by one example."
       },
       {
         "id": 1029,
         "day": 29,
-        "title": "Tell a Small Story",
-        "description": "Share a short, ordinary detail from your day with a receptive person.",
+        "title": "Tell It in Order",
+        "description": "Share an ordinary event using a beginning and an ending; leave private details out.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A simple sequence helps a listener follow a brief story.",
         "path": "introvert",
-        "gentle": "Choose a neutral detail alone.",
-        "alternative": "Write two sentences about it."
+        "gentle": "Name the first and last detail privately.",
+        "alternative": "Write two short sentences about an imagined ordinary event."
       },
       {
         "id": 1030,
@@ -2769,7 +2769,7 @@
         "difficulty": "medium",
         "baseXP": 150,
         "category": "authenticity",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A neutral reply is information about the exchange, not proof of someone's judgment.",
         "path": "introvert",
         "gentle": "Name two possible neutral explanations.",
         "alternative": "Write what you observed without interpretation."
@@ -2777,15 +2777,15 @@
       {
         "id": 1031,
         "day": 31,
-        "title": "Say What Suits You",
-        "description": "Offer a small preference in a shared decision while leaving room for others.",
+        "title": "Offer a Flexible Preference",
+        "description": "In a harmless shared decision, state an option you like and one aspect you can be flexible about.",
         "difficulty": "medium",
         "baseXP": 90,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Distinguishing your preference from a flexible detail can make a shared choice easier.",
         "path": "introvert",
-        "gentle": "Name the preference privately.",
-        "alternative": "Write a friendly preference sentence."
+        "gentle": "Name an option privately.",
+        "alternative": "Write a preference and a flexible detail."
       },
       {
         "id": 1032,
@@ -2795,7 +2795,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A difference in taste need not become an argument.",
         "path": "introvert",
         "gentle": "Rehearse a respectful difference.",
         "alternative": "Write an optional reply."
@@ -2803,15 +2803,15 @@
       {
         "id": 1033,
         "day": 33,
-        "title": "Name a Learning Interest",
-        "description": "Mention something you would like to learn if someone is interested.",
+        "title": "Ask How to Learn",
+        "description": "Mention a skill you would like to learn and ask a willing person for one beginner-friendly resource, if appropriate.",
         "difficulty": "hard",
         "baseXP": 100,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A specific resource question turns a learning interest into a useful exchange.",
         "path": "introvert",
-        "gentle": "Choose one learning interest privately.",
-        "alternative": "Draft a short explanation."
+        "gentle": "Name a skill privately.",
+        "alternative": "Write a question about one learning resource."
       },
       {
         "id": 1034,
@@ -2821,7 +2821,7 @@
         "difficulty": "medium",
         "baseXP": 90,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Share a discovery because it may be useful, not because it sounds impressive.",
         "path": "introvert",
         "gentle": "Choose one discovery alone.",
         "alternative": "Write a one-sentence share."
@@ -2829,15 +2829,15 @@
       {
         "id": 1035,
         "day": 35,
-        "title": "Make Space for Two Tastes",
-        "description": "In a low-stakes choice, acknowledge that someone may prefer another option.",
+        "title": "Compare Two Tastes",
+        "description": "In an ordinary choice, ask about one reason for another person's different taste, without needing to change your own.",
         "difficulty": "medium",
         "baseXP": 90,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Curiosity about a different taste does not require agreement.",
         "path": "introvert",
-        "gentle": "Rehearse a phrase accepting both views.",
-        "alternative": "Write two compatible preferences."
+        "gentle": "Consider two possible tastes privately.",
+        "alternative": "Write a neutral question about a different preference."
       },
       {
         "id": 1036,
@@ -2847,7 +2847,7 @@
         "difficulty": "medium",
         "baseXP": 90,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Explain one part of a hobby that would be understandable to a newcomer.",
         "path": "introvert",
         "gentle": "Name an enjoyable part privately.",
         "alternative": "Write a short hobby description."
@@ -2855,15 +2855,15 @@
       {
         "id": 1037,
         "day": 37,
-        "title": "Choose What to Share",
-        "description": "Decide whether an ordinary feeling is something you want to mention to someone trusted.",
+        "title": "Set a Sharing Limit",
+        "description": "Before a safe, ordinary conversation, choose one detail you would be comfortable mentioning and one you prefer to keep private.",
         "difficulty": "hard",
         "baseXP": 100,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Choosing what stays private can make it easier to share only what you intend.",
         "path": "introvert",
-        "gentle": "Name the feeling privately, if useful.",
-        "alternative": "Write a private sentence or leave it blank."
+        "gentle": "Choose one topic to keep private.",
+        "alternative": "Write a neutral boundary phrase for personal follow-ups."
       },
       {
         "id": 1038,
@@ -2873,7 +2873,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A narrow feedback question makes the person's reply easier to use.",
         "path": "introvert",
         "gentle": "Choose a question about one detail.",
         "alternative": "Draft a request that can be declined."
@@ -2881,15 +2881,15 @@
       {
         "id": 1039,
         "day": 39,
-        "title": "Share an Unfinished Thought",
-        "description": "Offer a tentative idea in an appropriate, low-stakes discussion.",
+        "title": "Offer a Workable Option",
+        "description": "In a suitable low-stakes discussion, suggest one possible next action and make clear it can be amended.",
         "difficulty": "medium",
         "baseXP": 90,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Describe an action people could consider instead of presenting a tentative idea as settled.",
         "path": "introvert",
-        "gentle": "Think of one rough idea alone.",
-        "alternative": "Write a tentative opening phrase."
+        "gentle": "Name a possible action privately.",
+        "alternative": "Write a brief suggestion that leaves room for change."
       },
       {
         "id": 1040,
@@ -2899,7 +2899,7 @@
         "difficulty": "hard",
         "baseXP": 150,
         "category": "expression",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A concrete reason can help a listener understand what draws you to a topic.",
         "path": "introvert",
         "gentle": "Name one reason privately.",
         "alternative": "Write a short explanation."
@@ -2907,15 +2907,15 @@
       {
         "id": 1041,
         "day": 41,
-        "title": "Offer an Ordinary Update",
-        "description": "Give a brief non-sensitive update to someone who has asked how things are going.",
+        "title": "Share What Changed",
+        "description": "When a receptive person asks how something is going, give a brief non-sensitive update on one change.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Focusing on a change gives an update a clear purpose without disclosing personal details.",
         "path": "introvert",
-        "gentle": "Choose one detail privately.",
-        "alternative": "Draft a two-sentence update."
+        "gentle": "Name one change privately.",
+        "alternative": "Write a short update about an imagined ordinary task."
       },
       {
         "id": 1042,
@@ -2925,7 +2925,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Ask what shaped the other view before deciding whether you agree.",
         "path": "introvert",
         "gentle": "Practise a neutral perspective question.",
         "alternative": "Write one question without assumptions."
@@ -2938,7 +2938,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A small logistical adjustment can help without discussing a private reason.",
         "path": "introvert",
         "gentle": "Identify a manageable change.",
         "alternative": "Write a calm request."
@@ -2946,15 +2946,15 @@
       {
         "id": 1044,
         "day": 44,
-        "title": "Request One Useful Comment",
-        "description": "Ask someone receptive for feedback on a specific, low-stakes skill.",
+        "title": "Ask What Was Clear",
+        "description": "Ask a willing person which part of an ordinary explanation was clear, and if they wish, which part could use more detail.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Feedback about clarity gives you a practical reference without judging your worth.",
         "path": "introvert",
-        "gentle": "Choose one aspect to ask about.",
-        "alternative": "Draft a precise question."
+        "gentle": "Identify one part yourself.",
+        "alternative": "Write a question about clarity in a specific explanation."
       },
       {
         "id": 1045,
@@ -2964,7 +2964,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A common detail offers a natural opening that can end after one response.",
         "path": "introvert",
         "gentle": "Rehearse a short opening privately.",
         "alternative": "Write a greeting about a shared detail."
@@ -2972,15 +2972,15 @@
       {
         "id": 1046,
         "day": 46,
-        "title": "Offer One Group Comment",
-        "description": "Add a brief relevant idea in a small, welcoming group if you wish.",
+        "title": "Build on a Group Idea",
+        "description": "When a welcoming group discusses a harmless topic, add one relevant example to an idea someone has already shared.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Building on a shared idea can make a contribution feel connected to the discussion.",
         "path": "introvert",
-        "gentle": "Prepare one line privately.",
-        "alternative": "Write the idea as a message."
+        "gentle": "Think of a related example privately.",
+        "alternative": "Write a sentence that connects to an imagined group idea."
       },
       {
         "id": 1047,
@@ -2990,7 +2990,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Separate what was actually said from what you inferred.",
         "path": "introvert",
         "gentle": "Identify one assumption alone.",
         "alternative": "Write a clarification with no accusation."
@@ -3003,7 +3003,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Offer two options only when either answer would genuinely be acceptable.",
         "path": "introvert",
         "gentle": "Choose two options privately.",
         "alternative": "Write a question with room for another choice."
@@ -3016,7 +3016,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A small correction can be brief, specific and proportionate to the misunderstanding.",
         "path": "introvert",
         "gentle": "Rehearse a brief acknowledgment.",
         "alternative": "Write a possible repair phrase."
@@ -3024,15 +3024,15 @@
       {
         "id": 1050,
         "day": 50,
-        "title": "End Without Rush",
-        "description": "Conclude a safe conversation when you are ready without inventing an excuse.",
+        "title": "Choose a Closing Point",
+        "description": "Before an optional conversation, decide one point at which you could naturally close it. Use that choice if helpful.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "risk",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A planned stopping point can help you end a conversation without rushing.",
         "path": "introvert",
-        "gentle": "Choose a comfortable closing line.",
-        "alternative": "Write a natural goodbye."
+        "gentle": "Choose a closing phrase privately.",
+        "alternative": "Write a brief closing for an imagined exchange."
       },
       {
         "id": 1051,
@@ -3042,7 +3042,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Mention the action rather than evaluating the person's character.",
         "path": "introvert",
         "gentle": "Recall a small kindness privately.",
         "alternative": "Draft one sentence of gratitude."
@@ -3050,15 +3050,15 @@
       {
         "id": 1052,
         "day": 52,
-        "title": "Correct a Small Detail",
-        "description": "If you made a minor factual slip, calmly correct it in a suitable conversation.",
+        "title": "Clarify an Earlier Answer",
+        "description": "If you gave an incomplete or unclear answer in an ordinary exchange, add one accurate detail later if appropriate.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Adding a detail can be useful without treating a small omission as a personal failing.",
         "path": "introvert",
-        "gentle": "Practise a neutral correction.",
-        "alternative": "Write the corrected sentence."
+        "gentle": "Identify a detail you would add.",
+        "alternative": "Write an imagined clarification of an earlier answer."
       },
       {
         "id": 1053,
@@ -3068,7 +3068,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Ask whether now is a good time before sharing anything personal.",
         "path": "introvert",
         "gentle": "Choose someone and a neutral opening.",
         "alternative": "Write a request you can keep private."
@@ -3081,7 +3081,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Choose a topic that can remain ordinary even if the listener asks follow-ups.",
         "path": "introvert",
         "gentle": "Choose a safe topic alone.",
         "alternative": "Write three words about it."
@@ -3089,15 +3089,15 @@
       {
         "id": 1055,
         "day": 55,
-        "title": "Clarify a Shared Detail",
-        "description": "With a willing person, check a small misunderstanding rather than assigning blame.",
+        "title": "Compare Understandings",
+        "description": "In a safe low-stakes misunderstanding, invite the other person to say what they understood, then clarify your own intended meaning.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Comparing interpretations can help you clarify facts without assigning blame.",
         "path": "introvert",
-        "gentle": "Name the detail you want to clarify.",
-        "alternative": "Draft a neutral question."
+        "gentle": "Privately name two interpretations of a neutral phrase.",
+        "alternative": "Write a neutral question about an imagined misunderstanding."
       },
       {
         "id": 1056,
@@ -3107,7 +3107,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "State the practical change you want instead of guessing the other person's intentions.",
         "path": "introvert",
         "gentle": "Choose one adjustment privately.",
         "alternative": "Write a respectful request."
@@ -3115,15 +3115,15 @@
       {
         "id": 1057,
         "day": 57,
-        "title": "Leave Room for Difference",
-        "description": "In a suitable conversation, acknowledge that agreement is not needed on a harmless topic.",
+        "title": "Find One Shared Point",
+        "description": "If two harmless views differ, identify one point of overlap without requiring agreement on everything.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A small shared point can coexist with unresolved differences.",
         "path": "introvert",
-        "gentle": "Practise accepting another view.",
-        "alternative": "Write a sentence that leaves room for both."
+        "gentle": "Name a possible shared point privately.",
+        "alternative": "Write a sentence acknowledging both a difference and a shared point."
       },
       {
         "id": 1058,
@@ -3133,7 +3133,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Agree on a time and scope that leave both people free to end the check-in.",
         "path": "introvert",
         "gentle": "Choose a low-stakes question privately.",
         "alternative": "Draft the invitation."
@@ -3146,7 +3146,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "Ask one specific question that makes the experienced person's advice usable.",
         "path": "introvert",
         "gentle": "Identify a question privately.",
         "alternative": "Write a respectful request for advice."
@@ -3154,15 +3154,15 @@
       {
         "id": 1060,
         "day": 60,
-        "title": "Choose Your Next Practice",
-        "description": "Choose one communication skill to try again in a safe setting and make a small plan.",
+        "title": "Plan a Social Routine",
+        "description": "Choose one safe, optional communication opportunity you could revisit at a comfortable interval, with no requirement to follow a schedule.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "integration",
-        "proTip": "A small, respectful exchange is enough. You can stop or choose private practice.",
+        "proTip": "A repeatable opportunity lets you revisit a skill without treating missed days as a setback.",
         "path": "introvert",
-        "gentle": "Name one skill you value.",
-        "alternative": "Write a manageable next step."
+        "gentle": "Name one suitable opportunity.",
+        "alternative": "Write a flexible plan with an alternative private option."
       }
     ],
     "speaking": [
@@ -3174,7 +3174,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Name one visible feature before adding an explanation.",
         "path": "speaking",
         "gentle": "Say, sign or write one word about it.",
         "alternative": "Write a short description."
@@ -3187,7 +3187,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Notice what made the phrase understandable instead of rating your performance.",
         "path": "speaking",
         "gentle": "Read a short sentence privately.",
         "alternative": "Underline its clearest words."
@@ -3195,15 +3195,15 @@
       {
         "id": 1103,
         "day": 3,
-        "title": "Choose a Steady Pace",
-        "description": "Deliver one short sentence at a pace that feels comfortable, with no timing target.",
+        "title": "Try a Planned Pause",
+        "description": "Choose one neutral sentence and identify a natural place to pause before delivering it in your own style.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A pause can separate meaning without requiring a specific speaking speed.",
         "path": "speaking",
-        "gentle": "Say or sign half a sentence.",
-        "alternative": "Mark a comfortable pause in writing."
+        "gentle": "Mark one pause privately.",
+        "alternative": "Write a sentence and mark its natural pause."
       },
       {
         "id": 1104,
@@ -3213,7 +3213,7 @@
         "difficulty": "medium",
         "baseXP": 60,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A short break between ideas can help a listener identify the change.",
         "path": "speaking",
         "gentle": "Practise a pause between two words.",
         "alternative": "Write the ideas on separate lines."
@@ -3221,41 +3221,41 @@
       {
         "id": 1105,
         "day": 5,
-        "title": "Find a Comfortable Level",
-        "description": "Try a short phrase at a comfortable volume or use your usual communication support.",
+        "title": "Check Your Setup",
+        "description": "Choose one communication aid or setting that makes a short message easier to deliver, and try a phrase using it.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "The setting or aid is part of accessible communication; it does not diminish the message.",
         "path": "speaking",
-        "gentle": "Choose a comfortable delivery style.",
-        "alternative": "Write the phrase silently."
+        "gentle": "Identify one useful support.",
+        "alternative": "Write a short phrase and the support you would choose."
       },
       {
         "id": 1106,
         "day": 6,
-        "title": "Finish a Thought",
-        "description": "Deliver a short sentence and let it end before adding more.",
+        "title": "End with a Key Word",
+        "description": "Choose a short sentence that finishes with its important word or idea, then try delivering it in your preferred style.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "An intentional ending can leave the main idea clear without adding unnecessary emphasis.",
         "path": "speaking",
-        "gentle": "Try ending a single phrase.",
-        "alternative": "Write a sentence with a clear endpoint."
+        "gentle": "Write two possible endings.",
+        "alternative": "Write a sentence ending in its main idea."
       },
       {
         "id": 1107,
         "day": 7,
-        "title": "Take Time to Answer",
-        "description": "Practise a brief pause before answering a neutral question.",
+        "title": "Name Your Thinking Time",
+        "description": "Rehearse using a phrase that asks for a moment before answering a harmless question.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A short thinking-time phrase can make a pause explicit without apologizing for it.",
         "path": "speaking",
-        "gentle": "Use a short phrase to give yourself time.",
-        "alternative": "Write a sample question and response."
+        "gentle": "Choose one phrase privately.",
+        "alternative": "Write a neutral question and a phrase asking for time."
       },
       {
         "id": 1108,
@@ -3265,7 +3265,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Adjust the setup before practising; comfort is a legitimate part of communication.",
         "path": "speaking",
         "gentle": "Identify a comfortable position.",
         "alternative": "Write a note about helpful supports."
@@ -3278,7 +3278,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Changing the emphasis can change what a listener notices without raising your voice.",
         "path": "speaking",
         "gentle": "Choose the word you want to emphasize.",
         "alternative": "Mark the word on paper."
@@ -3286,15 +3286,15 @@
       {
         "id": 1110,
         "day": 10,
-        "title": "Review a Short Line",
-        "description": "Repeat or reread one line and choose whether to keep or change it.",
+        "title": "Compare Two Versions",
+        "description": "Read or deliver two versions of one short neutral sentence and decide which conveys its meaning more clearly.",
         "difficulty": "medium",
         "baseXP": 150,
         "category": "vocal",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Comparing wording helps you keep the version that suits the message.",
         "path": "speaking",
-        "gentle": "Read it once privately.",
-        "alternative": "Write one possible alternate wording."
+        "gentle": "Choose between two written versions.",
+        "alternative": "Write two ways to express the same idea."
       },
       {
         "id": 1111,
@@ -3304,7 +3304,7 @@
         "difficulty": "easy",
         "baseXP": 60,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Putting your answer first gives listeners a useful point of reference.",
         "path": "speaking",
         "gentle": "Choose one main point alone.",
         "alternative": "Write a one-line answer."
@@ -3317,7 +3317,7 @@
         "difficulty": "medium",
         "baseXP": 70,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose the central event and leave out plot details that do not support it.",
         "path": "speaking",
         "gentle": "Name the main event privately.",
         "alternative": "Write its key points."
@@ -3330,7 +3330,7 @@
         "difficulty": "easy",
         "baseXP": 60,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Describe the tool as if the listener had not seen it before.",
         "path": "speaking",
         "gentle": "Name one function.",
         "alternative": "Write a clear single sentence."
@@ -3338,15 +3338,15 @@
       {
         "id": 1114,
         "day": 14,
-        "title": "Add a Concrete Example",
-        "description": "Explain a harmless idea and include one example that illustrates it.",
+        "title": "Use a Comparison",
+        "description": "Explain one harmless idea by comparing it to a familiar object or activity.",
         "difficulty": "easy",
         "baseXP": 60,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A comparison is useful when it highlights the relevant similarity without overstating it.",
         "path": "speaking",
-        "gentle": "Choose an example alone.",
-        "alternative": "Write the idea beside its example."
+        "gentle": "Choose a comparison privately.",
+        "alternative": "Write an idea and a simple comparison."
       },
       {
         "id": 1115,
@@ -3356,7 +3356,7 @@
         "difficulty": "medium",
         "baseXP": 70,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose an ordinary word that preserves your original meaning.",
         "path": "speaking",
         "gentle": "Choose an alternate word.",
         "alternative": "Write two versions of a sentence."
@@ -3364,28 +3364,28 @@
       {
         "id": 1116,
         "day": 16,
-        "title": "Open and End a Message",
-        "description": "Create a short message with a clear opening and ending.",
+        "title": "Preview the Main Point",
+        "description": "Open a short message by telling the listener what to expect, then close by identifying that point again.",
         "difficulty": "easy",
         "baseXP": 60,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Linking the opening and closing gives the message a coherent shape.",
         "path": "speaking",
-        "gentle": "Choose a simple opening.",
-        "alternative": "Write a beginning and ending."
+        "gentle": "Write a short opening.",
+        "alternative": "Write an opening and a matching closing."
       },
       {
         "id": 1117,
         "day": 17,
-        "title": "Connect a Reason",
-        "description": "Explain a simple choice using one reason that supports it.",
+        "title": "Show Cause and Effect",
+        "description": "Explain a familiar low-stakes process by linking one cause to one observable effect.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Distinguish an actual cause from a guess when explaining why something happens.",
         "path": "speaking",
-        "gentle": "Name a reason alone.",
-        "alternative": "Write the choice and reason."
+        "gentle": "Name a cause or effect privately.",
+        "alternative": "Write a simple cause-and-effect sentence."
       },
       {
         "id": 1118,
@@ -3395,7 +3395,7 @@
         "difficulty": "medium",
         "baseXP": 70,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Order your points by the question they answer or the action they describe.",
         "path": "speaking",
         "gentle": "Arrange two points.",
         "alternative": "Write a three-line outline."
@@ -3403,28 +3403,28 @@
       {
         "id": 1119,
         "day": 19,
-        "title": "Remove an Extra Detail",
-        "description": "Review a short explanation and remove one unnecessary detail if useful.",
+        "title": "Reorder for Clarity",
+        "description": "Review a short explanation and move one background detail after the main point if it makes the meaning clearer.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Changing the order can clarify an idea without removing useful context.",
         "path": "speaking",
-        "gentle": "Identify a detail you could omit.",
-        "alternative": "Write a shorter version."
+        "gentle": "Identify the main point privately.",
+        "alternative": "Write a before-and-after order for two details."
       },
       {
         "id": 1120,
         "day": 20,
-        "title": "Return to Your Point",
-        "description": "Practise returning to the main idea after a small detour in an explanation.",
+        "title": "Use a Signpost",
+        "description": "Rehearse a short phrase that signals you are returning to your main point after an imagined side question.",
         "difficulty": "medium",
         "baseXP": 150,
         "category": "structure",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "An explicit return phrase can make the structure of an explanation easier to follow.",
         "path": "speaking",
-        "gentle": "Name your main idea again.",
-        "alternative": "Write a transition back to it."
+        "gentle": "Choose a signpost phrase.",
+        "alternative": "Write a side question and a return phrase."
       },
       {
         "id": 1121,
@@ -3434,7 +3434,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose a cue you can use without interrupting the flow of your thought.",
         "path": "speaking",
         "gentle": "Identify one useful cue.",
         "alternative": "Write a short cue card."
@@ -3447,7 +3447,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Let the listener know the subject before exploring the details.",
         "path": "speaking",
         "gentle": "Practise an opening sentence alone.",
         "alternative": "Write an opening for a receptive listener."
@@ -3460,7 +3460,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A phrase such as next or for example can make a transition easier to follow.",
         "path": "speaking",
         "gentle": "Choose one signal phrase.",
         "alternative": "Write two connected sentences."
@@ -3468,15 +3468,15 @@
       {
         "id": 1124,
         "day": 24,
-        "title": "Try a Different Rhythm",
-        "description": "Read a neutral sentence with a slightly different pace, if comfortable.",
+        "title": "Adjust a Pause",
+        "description": "Try reading or signing a neutral sentence with an extra pause between its main ideas, if comfortable.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose the pause that makes the meaning easier to follow, rather than a performance target.",
         "path": "speaking",
-        "gentle": "Mark one pause privately.",
-        "alternative": "Write where you would pause."
+        "gentle": "Mark a pause in writing.",
+        "alternative": "Write a sentence with two possible pause positions."
       },
       {
         "id": 1125,
@@ -3486,7 +3486,7 @@
         "difficulty": "hard",
         "baseXP": 90,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A short prepared message can be complete without a long introduction.",
         "path": "speaking",
         "gentle": "Say, sign or write just its opening.",
         "alternative": "Write the full message first."
@@ -3494,15 +3494,15 @@
       {
         "id": 1126,
         "day": 26,
-        "title": "Notice One Useful Detail",
-        "description": "Review a short practice and identify something that made it understandable.",
+        "title": "Compare Listener Cues",
+        "description": "Privately review a communication moment and identify a cue that helped you know whether to clarify or continue.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Use a listener cue as a prompt to check understanding rather than a certain judgment.",
         "path": "speaking",
-        "gentle": "Name one useful feature.",
-        "alternative": "Write one observation about your wording."
+        "gentle": "Name one useful cue privately.",
+        "alternative": "Write an imagined cue and a possible response."
       },
       {
         "id": 1127,
@@ -3512,7 +3512,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Use the form of expression that makes your intended meaning clearest.",
         "path": "speaking",
         "gentle": "Choose whichever style feels easiest.",
         "alternative": "Write two possible phrasings."
@@ -3520,15 +3520,15 @@
       {
         "id": 1128,
         "day": 28,
-        "title": "Close with the Key Point",
-        "description": "End a brief explanation by repeating its key idea in fresh words.",
+        "title": "End with One Next Step",
+        "description": "Finish a brief practical explanation by naming one useful next action or question.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A concrete next action can give a practical explanation a purposeful ending.",
         "path": "speaking",
-        "gentle": "Name the key idea privately.",
-        "alternative": "Write a closing sentence."
+        "gentle": "Name the next action privately.",
+        "alternative": "Write a takeaway that is different from the opening sentence."
       },
       {
         "id": 1129,
@@ -3538,7 +3538,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose a question that connects directly to the topic, not a test of the audience.",
         "path": "speaking",
         "gentle": "Choose one opening question.",
         "alternative": "Write an opening and possible answer."
@@ -3546,15 +3546,15 @@
       {
         "id": 1130,
         "day": 30,
-        "title": "Share a Short Explanation",
-        "description": "Give a manageable explanation of a familiar idea to a willing listener or privately.",
+        "title": "Explain to a Newcomer",
+        "description": "Give a short explanation of a familiar idea as if the listener were new to the subject, or rehearse it privately.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "delivery",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A newcomer may benefit from context that feels obvious to you.",
         "path": "speaking",
-        "gentle": "Deliver the main sentence.",
-        "alternative": "Write three brief points."
+        "gentle": "Name one term a newcomer may need explained.",
+        "alternative": "Write an explanation using everyday language."
       },
       {
         "id": 1131,
@@ -3564,7 +3564,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose a familiar object as a prompt; a simple use is a valid answer.",
         "path": "speaking",
         "gentle": "Name one use privately.",
         "alternative": "Write one sentence about it."
@@ -3577,7 +3577,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Support your answer with one relevant reason and leave room for uncertainty.",
         "path": "speaking",
         "gentle": "Choose a reason on paper.",
         "alternative": "Write a short answer."
@@ -3590,7 +3590,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Describe the discovery without adding details that another person shared privately.",
         "path": "speaking",
         "gentle": "Name the discovery alone.",
         "alternative": "Write two sentences about it."
@@ -3603,7 +3603,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A two-point outline can be enough to return to the subject when needed.",
         "path": "speaking",
         "gentle": "Name one point.",
         "alternative": "Write a quick outline."
@@ -3611,28 +3611,28 @@
       {
         "id": 1135,
         "day": 35,
-        "title": "Find Your Place Again",
-        "description": "Practise pausing and returning to a familiar idea after deliberately setting it aside.",
+        "title": "Keep a Recovery Cue",
+        "description": "Choose a cue word for the main idea before a short explanation. Practise using the cue to resume after a pause.",
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A recovery cue can help you resume without repeating the beginning.",
         "path": "speaking",
-        "gentle": "Rehearse a return phrase.",
-        "alternative": "Write a short restart cue."
+        "gentle": "Choose one cue word privately.",
+        "alternative": "Write a cue and one sentence it points to."
       },
       {
         "id": 1136,
         "day": 36,
-        "title": "Resume After a Break",
-        "description": "Share a few words, pause comfortably, then finish the thought when ready.",
+        "title": "Resume with a Summary",
+        "description": "After a comfortable pause in a short explanation, restate its last useful point briefly before continuing.",
         "difficulty": "medium",
         "baseXP": 85,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A brief recap can reconnect the listener to the thought after a break.",
         "path": "speaking",
-        "gentle": "Practise with one phrase.",
-        "alternative": "Mark a pause and continuation."
+        "gentle": "Choose one restatement privately.",
+        "alternative": "Write a two-part explanation separated by a recap."
       },
       {
         "id": 1137,
@@ -3642,7 +3642,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose how to respond to an interruption without needing to win back the floor.",
         "path": "speaking",
         "gentle": "Choose a phrase to regain your turn.",
         "alternative": "Write a possible interruption and reply."
@@ -3650,15 +3650,15 @@
       {
         "id": 1138,
         "day": 38,
-        "title": "Give a Two-Point Summary",
-        "description": "Summarize two neutral points from a familiar topic using your own words.",
+        "title": "Choose a Takeaway",
+        "description": "Read or consider two ordinary points from a familiar topic and identify the single takeaway that links them.",
         "difficulty": "medium",
         "baseXP": 85,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "The takeaway should connect the points without adding a claim they do not support.",
         "path": "speaking",
-        "gentle": "Summarize just one point.",
-        "alternative": "Write the two points as a list."
+        "gentle": "Name either point privately.",
+        "alternative": "Write two points and their shared takeaway."
       },
       {
         "id": 1139,
@@ -3668,7 +3668,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A quiet or familiar setting may make it easier to concentrate on the message.",
         "path": "speaking",
         "gentle": "Choose the location without practising.",
         "alternative": "Write what would make it comfortable."
@@ -3676,28 +3676,28 @@
       {
         "id": 1140,
         "day": 40,
-        "title": "Say What You Don't Know",
-        "description": "Practise acknowledging uncertainty on a neutral question without inventing an answer.",
+        "title": "Qualify an Answer",
+        "description": "Practise a short answer to a neutral question that distinguishes a known fact from an uncertain detail.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "improvisation",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Qualifying the uncertain part can keep the rest of the answer useful and accurate.",
         "path": "speaking",
-        "gentle": "Choose a short uncertainty phrase.",
-        "alternative": "Write a reply that is honest."
+        "gentle": "Write a phrase acknowledging uncertainty.",
+        "alternative": "Write a known detail and a qualified uncertain detail."
       },
       {
         "id": 1141,
         "day": 41,
-        "title": "Share an Idea with One Person",
-        "description": "If a willing listener is available, share a short prepared idea and let them respond.",
+        "title": "Ask for a Listener Check",
+        "description": "Explain a prepared idea to a willing listener, then ask whether one specific point was understandable.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Checking one point invites useful feedback without putting the listener on the spot.",
         "path": "speaking",
-        "gentle": "Rehearse your opening alone.",
-        "alternative": "Write a brief message for a listener."
+        "gentle": "Privately choose a point to check.",
+        "alternative": "Write a short idea and a clarity question."
       },
       {
         "id": 1142,
@@ -3707,7 +3707,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Try one change at a time so you can tell whether it helps.",
         "path": "speaking",
         "gentle": "Identify a manageable adjustment.",
         "alternative": "Write the old and revised phrase."
@@ -3715,15 +3715,15 @@
       {
         "id": 1143,
         "day": 43,
-        "title": "Review in a Private Way",
-        "description": "Choose a private way to review a sentence, such as reading your own notes.",
+        "title": "Review Without Recording",
+        "description": "Choose one short written outline and check whether each point supports your intended message without recording yourself.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "An outline can support private review without capturing your voice or image.",
         "path": "speaking",
-        "gentle": "Read one line silently.",
-        "alternative": "Write what you would keep."
+        "gentle": "Review one cue word.",
+        "alternative": "Write a two-point outline and underline the main idea."
       },
       {
         "id": 1144,
@@ -3733,7 +3733,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Put actions in the order a newcomer would encounter them.",
         "path": "speaking",
         "gentle": "Name the first step.",
         "alternative": "Write a two-step explanation."
@@ -3741,15 +3741,15 @@
       {
         "id": 1145,
         "day": 45,
-        "title": "Answer a Challenging Prompt",
-        "description": "Privately practise a response to a neutral question that takes a little thought.",
+        "title": "Narrow a Broad Question",
+        "description": "Privately rehearse asking for clarification before answering a broad but harmless question.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A narrower question can make a thoughtful answer more manageable.",
         "path": "speaking",
-        "gentle": "Name one idea in response.",
-        "alternative": "Write a short draft before answering."
+        "gentle": "Choose a clarification phrase.",
+        "alternative": "Write a broad neutral question and a narrower version."
       },
       {
         "id": 1146,
@@ -3759,7 +3759,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Show how the example connects to your reason rather than assuming it is obvious.",
         "path": "speaking",
         "gentle": "Name one reason.",
         "alternative": "Write the reason and example."
@@ -3772,7 +3772,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A prepared point can be offered when the discussion naturally reaches the topic.",
         "path": "speaking",
         "gentle": "Rehearse the point privately.",
         "alternative": "Write it as a message you need not send."
@@ -3785,7 +3785,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A single optional question is enough for this practice.",
         "path": "speaking",
         "gentle": "Choose a sample question alone.",
         "alternative": "Write a question and answer."
@@ -3793,28 +3793,28 @@
       {
         "id": 1149,
         "day": 49,
-        "title": "Correct One Detail Politely",
-        "description": "Practise correcting a small error in an explanation without apologizing excessively.",
+        "title": "Repair a Mixed-Up Order",
+        "description": "Practise correcting the order of two steps in an everyday process without restarting the entire explanation.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Correct the sequence specifically so the listener knows what changed.",
         "path": "speaking",
-        "gentle": "Choose a correction phrase.",
-        "alternative": "Write the corrected detail."
+        "gentle": "Name the correct first step privately.",
+        "alternative": "Write an imagined correction of two reversed steps."
       },
       {
         "id": 1150,
         "day": 50,
-        "title": "Finish a Brief Practice Talk",
-        "description": "Deliver a short talk on a familiar topic privately or for a willing listener.",
+        "title": "Make a Short Recap Talk",
+        "description": "Give a brief recap of a familiar topic using one opening, one key detail and one takeaway, privately or for a receptive listener.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "feedback",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A clear recap can be brief while still giving a listener the necessary context.",
         "path": "speaking",
-        "gentle": "Deliver only the main idea.",
-        "alternative": "Write a beginning, middle and end."
+        "gentle": "Write the takeaway first.",
+        "alternative": "Write three short lines for a recap."
       },
       {
         "id": 1151,
@@ -3824,7 +3824,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A small proposal is clearer when the benefit and next step are distinct.",
         "path": "speaking",
         "gentle": "Name the benefit privately.",
         "alternative": "Write a three-line proposal."
@@ -3837,7 +3837,7 @@
         "difficulty": "hard",
         "baseXP": 130,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Agree on the audience, topic and time before beginning a shared practice.",
         "path": "speaking",
         "gentle": "Rehearse the invitation.",
         "alternative": "Write a polite request."
@@ -3850,7 +3850,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Choose follow-ups that examine different parts of the original explanation.",
         "path": "speaking",
         "gentle": "Prepare one answer.",
         "alternative": "Write two possible questions."
@@ -3858,15 +3858,15 @@
       {
         "id": 1154,
         "day": 54,
-        "title": "Use Your Helpful Notes",
-        "description": "Deliver a short explanation with notes, captions or other supports you prefer.",
+        "title": "Prepare a Visual Cue",
+        "description": "Choose a simple sketch, cue card, caption or other accessible support for a short explanation; use it privately if you prefer.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A support can carry part of the message instead of requiring you to memorize everything.",
         "path": "speaking",
-        "gentle": "Choose one helpful support.",
-        "alternative": "Write a compact outline."
+        "gentle": "Choose one useful cue.",
+        "alternative": "Write or sketch a cue for one idea."
       },
       {
         "id": 1155,
@@ -3876,7 +3876,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Look for a strategy you can carry into another situation.",
         "path": "speaking",
         "gentle": "Recall one useful phrase.",
         "alternative": "Write a short observation."
@@ -3889,7 +3889,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Use an example that helps the listener picture the idea concretely.",
         "path": "speaking",
         "gentle": "Choose one example alone.",
         "alternative": "Write the explanation and example."
@@ -3897,28 +3897,28 @@
       {
         "id": 1157,
         "day": 57,
-        "title": "Revise One Part of a Talk",
-        "description": "Choose one section of a past practice and try a clearer version.",
+        "title": "Compare an Earlier Opening",
+        "description": "Choose the opening of a past practice and try one alternative that names the topic more directly.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Changing the opening can improve orientation without rewriting the entire talk.",
         "path": "speaking",
-        "gentle": "Pick a sentence to revise.",
-        "alternative": "Write the original and revision."
+        "gentle": "Write a new opening only.",
+        "alternative": "Write two openings and identify the clearer topic."
       },
       {
         "id": 1158,
         "day": 58,
-        "title": "Try a Different Safe Context",
-        "description": "Choose a suitable new setting for a short familiar explanation, or rehearse privately.",
+        "title": "Adapt to a New Listener",
+        "description": "Privately rehearse changing one detail of a familiar explanation for a different imagined listener or setting.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Adapt the example or vocabulary while keeping the central meaning accurate.",
         "path": "speaking",
-        "gentle": "Imagine a comfortable setting.",
-        "alternative": "Write an opening for that setting."
+        "gentle": "Choose one detail to adapt.",
+        "alternative": "Write two versions of one sentence for different contexts."
       },
       {
         "id": 1159,
@@ -3928,7 +3928,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "Ask about one part of the explanation that a listener can actually observe.",
         "path": "speaking",
         "gentle": "Choose a feedback question alone.",
         "alternative": "Draft a request that can be declined."
@@ -3936,43 +3936,43 @@
       {
         "id": 1160,
         "day": 60,
-        "title": "Plan Your Next Talk",
-        "description": "Choose a meaningful, manageable presentation topic and outline a small next step.",
+        "title": "Design a Flexible Talk Plan",
+        "description": "Select a topic, an accessible format and a realistic stopping point for a future presentation. You can practise it privately.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "performance",
-        "proTip": "Use the communication style and supports that suit you. There is no required pace.",
+        "proTip": "A flexible plan can support future practice without making a performance compulsory.",
         "path": "speaking",
-        "gentle": "Name a topic privately.",
-        "alternative": "Write two points you want to share."
+        "gentle": "Name a format you enjoy.",
+        "alternative": "Write a three-part plan with a private option."
       }
     ],
     "assertiveness": [
       {
         "id": 1201,
         "day": 1,
-        "title": "Name What Works for You",
-        "description": "Identify and express one small preference in a safe, appropriate context.",
+        "title": "Choose a Default",
+        "description": "Identify a small everyday option that usually suits you, and say or write it as your preference.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A default can make ordinary choices easier without preventing you from reconsidering.",
         "path": "assertiveness",
-        "gentle": "Name it privately.",
-        "alternative": "Write a sentence about your preference."
+        "gentle": "Name one option privately.",
+        "alternative": "Write a short default preference."
       },
       {
         "id": 1202,
         "day": 2,
-        "title": "Make a Tiny Choice",
-        "description": "Choose between two low-stakes options based on what suits you.",
+        "title": "Notice Your Reason",
+        "description": "Choose between two harmless options and privately identify what makes one more suitable for you.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Recognizing the reason can help you distinguish your choice from someone else's preference.",
         "path": "assertiveness",
-        "gentle": "Identify two possible options.",
-        "alternative": "Write the choice you prefer."
+        "gentle": "Name which you prefer.",
+        "alternative": "Write the choice and a reason you do not need to share."
       },
       {
         "id": 1203,
@@ -3982,7 +3982,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Ask for a specific available option and allow a different answer.",
         "path": "assertiveness",
         "gentle": "Say or sign your preference alone.",
         "alternative": "Draft one sentence of preference."
@@ -3990,15 +3990,15 @@
       {
         "id": 1204,
         "day": 4,
-        "title": "Use One Clear Sentence",
-        "description": "State a harmless preference in one sentence without needing to add reasons.",
+        "title": "Lead with Your Preference",
+        "description": "When rehearsing a harmless choice, put your preference first and decide whether any explanation is actually needed.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Putting the preference first can make the meaning direct without being abrupt.",
         "path": "assertiveness",
-        "gentle": "Choose the sentence privately.",
-        "alternative": "Write a clear short preference."
+        "gentle": "Write the preference alone.",
+        "alternative": "Write two versions, with and without a short reason."
       },
       {
         "id": 1205,
@@ -4008,7 +4008,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Choose a time that respects your actual schedule rather than an ideal one.",
         "path": "assertiveness",
         "gentle": "Identify a time privately.",
         "alternative": "Write a possible time suggestion."
@@ -4016,15 +4016,15 @@
       {
         "id": 1206,
         "day": 6,
-        "title": "Pause After Your Choice",
-        "description": "State a small preference and give the other person space to respond.",
+        "title": "Leave Room for a Reply",
+        "description": "After a small optional request, pause long enough for the other person to choose their response.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Giving someone time to reply respects their choice without requiring you to withdraw yours.",
         "path": "assertiveness",
-        "gentle": "Rehearse your preference and pause.",
-        "alternative": "Write a sentence and mark the pause."
+        "gentle": "Privately imagine waiting for a reply.",
+        "alternative": "Write a request that leaves room for a no."
       },
       {
         "id": 1207,
@@ -4034,7 +4034,7 @@
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Ask for an alternative that the person can realistically provide.",
         "path": "assertiveness",
         "gentle": "Choose a small request privately.",
         "alternative": "Write a respectful request."
@@ -4042,28 +4042,28 @@
       {
         "id": 1208,
         "day": 8,
-        "title": "Offer a Gentle Preference",
-        "description": "When asked to choose, name an option you would enjoy while accepting alternatives.",
+        "title": "Offer a Second Choice",
+        "description": "When choosing between harmless alternatives, identify a second option you would also genuinely accept.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A fallback is only useful if it respects what you actually want.",
         "path": "assertiveness",
-        "gentle": "Name an option privately.",
-        "alternative": "Write a short answer."
+        "gentle": "Name two acceptable options privately.",
+        "alternative": "Write a preference and acceptable fallback."
       },
       {
         "id": 1209,
         "day": 9,
-        "title": "State Your First Choice",
-        "description": "In a low-stakes shared decision, identify your first choice without insisting on it.",
+        "title": "Choose Before Asking",
+        "description": "Privately decide your own preference before asking a willing person for theirs in a low-stakes shared choice.",
         "difficulty": "easy",
         "baseXP": 50,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Deciding first can make it easier to notice your own preference while hearing theirs.",
         "path": "assertiveness",
-        "gentle": "Choose an option alone.",
-        "alternative": "Draft a friendly choice sentence."
+        "gentle": "Name your preference privately.",
+        "alternative": "Write two ways to invite the other person's choice."
       },
       {
         "id": 1210,
@@ -4073,7 +4073,7 @@
         "difficulty": "easy",
         "baseXP": 150,
         "category": "clarity",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Talk about your own experience rather than defining someone else's taste.",
         "path": "assertiveness",
         "gentle": "Name your taste privately.",
         "alternative": "Write a sentence starting with your view."
@@ -4081,80 +4081,80 @@
       {
         "id": 1211,
         "day": 11,
-        "title": "Decline a Small Offer",
-        "description": "Say no to a low-stakes optional offer if declining is safe and you want to.",
+        "title": "Decline an Extra Option",
+        "description": "Rehearse declining an optional add-on or extra item that you do not want, in a safe low-stakes context.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Declining an extra option is different from rejecting the person who offered it.",
         "path": "assertiveness",
-        "gentle": "Rehearse one no-thank-you phrase.",
-        "alternative": "Write a polite refusal."
+        "gentle": "Choose an optional item to decline privately.",
+        "alternative": "Write a short refusal for an imagined add-on."
       },
       {
         "id": 1212,
         "day": 12,
-        "title": "Request a Short Pause",
-        "description": "Ask for a moment before answering a non-urgent request.",
+        "title": "Offer a Reply Time",
+        "description": "For an ordinary non-urgent request, name a time when you could realistically consider it and answer, if you wish.",
         "difficulty": "easy",
         "baseXP": 60,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Only propose a reply time you can realistically keep.",
         "path": "assertiveness",
-        "gentle": "Choose a pause phrase.",
-        "alternative": "Write a sentence asking for time."
+        "gentle": "Choose a reply time privately.",
+        "alternative": "Write a phrase asking for time and naming a reply window."
       },
       {
         "id": 1213,
         "day": 13,
-        "title": "Choose Not to Attend",
-        "description": "If you prefer, decline an optional low-stakes invitation without a detailed excuse.",
+        "title": "Decline Without Rescheduling",
+        "description": "Privately rehearse declining a harmless optional invitation without offering a replacement plan unless you want one.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A refusal does not automatically create a new obligation to meet later.",
         "path": "assertiveness",
-        "gentle": "Practise a polite decline.",
-        "alternative": "Draft a reply you need not send."
+        "gentle": "Choose a comfortable refusal phrase.",
+        "alternative": "Write a courteous refusal with no extra commitment."
       },
       {
         "id": 1214,
         "day": 14,
-        "title": "Check a Factual Detail",
-        "description": "Point out or ask about a minor discrepancy calmly when useful.",
+        "title": "Ask for Confirmation",
+        "description": "If a minor practical detail seems wrong, ask the person to confirm it before suggesting a correction.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Checking the detail first avoids treating an uncertain discrepancy as a proven mistake.",
         "path": "assertiveness",
-        "gentle": "Identify the discrepancy alone.",
-        "alternative": "Write a neutral clarification."
+        "gentle": "Identify the detail privately.",
+        "alternative": "Write a neutral confirmation question."
       },
       {
         "id": 1215,
         "day": 15,
-        "title": "Name a Time Limit",
-        "description": "Set a manageable time limit for an optional activity with a willing person.",
+        "title": "Name a Finishing Point",
+        "description": "In an optional shared activity, mention when you would want to stop or leave, if appropriate.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A finishing point can make your availability clearer without needing a personal explanation.",
         "path": "assertiveness",
-        "gentle": "Choose a limit privately.",
-        "alternative": "Write the sentence you would use."
+        "gentle": "Choose a finishing point privately.",
+        "alternative": "Write a short phrase naming when you can finish."
       },
       {
         "id": 1216,
         "day": 16,
-        "title": "Choose a Shared Time",
-        "description": "Suggest a time for a low-stakes shared activity that fits your schedule.",
+        "title": "Offer Two Available Times",
+        "description": "For a low-stakes plan with a willing person, offer two times that actually work for you and invite their preference.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Offer only times you can genuinely accept rather than committing to an inconvenient one.",
         "path": "assertiveness",
-        "gentle": "Find one option privately.",
-        "alternative": "Write a time proposal."
+        "gentle": "Choose one available time privately.",
+        "alternative": "Write two available times and a question."
       },
       {
         "id": 1217,
@@ -4164,7 +4164,7 @@
         "difficulty": "medium",
         "baseXP": 70,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Different tastes can coexist without an explanation of who is right.",
         "path": "assertiveness",
         "gentle": "Practise a respectful sentence.",
         "alternative": "Write two differing perspectives."
@@ -4172,28 +4172,28 @@
       {
         "id": 1218,
         "day": 18,
-        "title": "Keep Your Option Open",
-        "description": "For a non-urgent request, say you will decide later if that suits you.",
+        "title": "Choose a Decision Check",
+        "description": "When considering a non-urgent request, identify one fact you would like to check before answering.",
         "difficulty": "easy",
         "baseXP": 60,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A specific check can give you a useful reason to delay a decision without promising an answer.",
         "path": "assertiveness",
-        "gentle": "Rehearse a phrase asking for time.",
-        "alternative": "Write a possible reply."
+        "gentle": "Name a fact privately.",
+        "alternative": "Write a phrase asking for time to check it."
       },
       {
         "id": 1219,
         "day": 19,
-        "title": "Offer Another Option",
-        "description": "Suggest a manageable alternative to a low-stakes plan while accepting a refusal.",
+        "title": "Suggest a Smaller Version",
+        "description": "If a harmless shared plan feels too large, propose a smaller version while accepting that others may decline.",
         "difficulty": "medium",
         "baseXP": 70,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Changing the scope can create an option without turning a request into a demand.",
         "path": "assertiveness",
-        "gentle": "Choose an alternative privately.",
-        "alternative": "Write the alternative as a question."
+        "gentle": "Name a smaller option privately.",
+        "alternative": "Write a manageable alternative to an imagined plan."
       },
       {
         "id": 1220,
@@ -4203,7 +4203,7 @@
         "difficulty": "hard",
         "baseXP": 150,
         "category": "boundaries",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Share the amount of information appropriate to the relationship and situation.",
         "path": "assertiveness",
         "gentle": "Practise a brief refusal.",
         "alternative": "Write a reply with no private details."
@@ -4211,15 +4211,15 @@
       {
         "id": 1221,
         "day": 21,
-        "title": "Restate a Simple Choice",
-        "description": "In a safe exchange, calmly repeat a preference once or choose to leave the topic.",
+        "title": "Choose a Final Reply",
+        "description": "Rehearse closing a harmless repeated request with one clear phrase and the option to leave the topic.",
         "difficulty": "hard",
         "baseXP": 90,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A final reply can be respectful without opening another round of negotiation.",
         "path": "assertiveness",
-        "gentle": "Rehearse one restatement.",
-        "alternative": "Write a sentence ending the topic."
+        "gentle": "Choose a final phrase privately.",
+        "alternative": "Write a statement that ends an imagined repeated request."
       },
       {
         "id": 1222,
@@ -4229,7 +4229,7 @@
         "difficulty": "hard",
         "baseXP": 90,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Notice signals such as a rushed deadline without assuming someone's motives.",
         "path": "assertiveness",
         "gentle": "Name one sign of pressure.",
         "alternative": "Write a pause phrase for later."
@@ -4237,15 +4237,15 @@
       {
         "id": 1223,
         "day": 23,
-        "title": "Close a Low-Stakes Topic",
-        "description": "End an optional discussion when you wish, using a brief and courteous phrase.",
+        "title": "Offer a Topic Change",
+        "description": "If you want to leave a safe optional discussion, suggest a neutral topic change or say you prefer to end it.",
         "difficulty": "hard",
         "baseXP": 90,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A topic change is an option, not a requirement to keep the exchange going.",
         "path": "assertiveness",
-        "gentle": "Practise a closing line alone.",
-        "alternative": "Write a phrase that ends the topic."
+        "gentle": "Choose a topic change privately.",
+        "alternative": "Write a sentence ending or changing a discussion."
       },
       {
         "id": 1224,
@@ -4255,7 +4255,7 @@
         "difficulty": "hard",
         "baseXP": 90,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Practise a reply without committing to use it in an unsafe situation.",
         "path": "assertiveness",
         "gentle": "Choose one reply or exit.",
         "alternative": "Write a short boundary phrase."
@@ -4263,15 +4263,15 @@
       {
         "id": 1225,
         "day": 25,
-        "title": "Phrase a Calm Request",
-        "description": "Choose wording for an ordinary request in a communication style that suits you.",
+        "title": "Prepare a Specific Request",
+        "description": "Write or rehearse one ordinary request that names the action you would like rather than a general complaint.",
         "difficulty": "medium",
         "baseXP": 80,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "An observable action gives someone a clearer choice about whether they can help.",
         "path": "assertiveness",
-        "gentle": "Name one request alone.",
-        "alternative": "Write a clear non-demanding sentence."
+        "gentle": "Choose one action privately.",
+        "alternative": "Write the request in your own communication style."
       },
       {
         "id": 1226,
@@ -4281,7 +4281,7 @@
         "difficulty": "hard",
         "baseXP": 90,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Notice what would reduce discomfort before deciding whether to discuss it.",
         "path": "assertiveness",
         "gentle": "Name an adjustment.",
         "alternative": "Write a note about what feels workable."
@@ -4294,7 +4294,7 @@
         "difficulty": "hard",
         "baseXP": 90,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Describe the space you need in practical terms and respect the person's response.",
         "path": "assertiveness",
         "gentle": "Choose a phrase privately.",
         "alternative": "Write a short request."
@@ -4302,15 +4302,15 @@
       {
         "id": 1228,
         "day": 28,
-        "title": "Check Your Available Time",
-        "description": "Before agreeing to an optional task, consider your time and offer a realistic answer.",
+        "title": "Choose a Smaller Commitment",
+        "description": "Consider an optional request and privately decide whether a smaller commitment would suit you, before making any offer.",
         "difficulty": "hard",
         "baseXP": 90,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A smaller commitment is useful only when you have the time and energy to keep it.",
         "path": "assertiveness",
-        "gentle": "Check one commitment privately.",
-        "alternative": "Write a possible yes, no or later response."
+        "gentle": "Name the part you could manage.",
+        "alternative": "Write a possible limited offer or refusal."
       },
       {
         "id": 1229,
@@ -4320,7 +4320,7 @@
         "difficulty": "medium",
         "baseXP": 80,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "State the practical need so someone can decide whether they can help.",
         "path": "assertiveness",
         "gentle": "Identify the need alone.",
         "alternative": "Write it as a request."
@@ -4333,7 +4333,7 @@
         "difficulty": "hard",
         "baseXP": 150,
         "category": "enforcement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Look for a choice that is feasible for both people, not a perfect compromise.",
         "path": "assertiveness",
         "gentle": "Name two options privately.",
         "alternative": "Write a possible compromise."
@@ -4341,15 +4341,15 @@
       {
         "id": 1231,
         "day": 31,
-        "title": "Disagree Without Debate",
-        "description": "In a safe, harmless topic, share a different view without trying to win the discussion.",
+        "title": "Disagree on One Point",
+        "description": "In a safe harmless difference of views, identify the particular point you disagree with rather than rejecting the entire idea.",
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Focusing on one point can make a disagreement more precise and proportionate.",
         "path": "assertiveness",
-        "gentle": "Rehearse a single sentence.",
-        "alternative": "Write a respectful disagreement."
+        "gentle": "Name one differing point privately.",
+        "alternative": "Write a sentence distinguishing that point from the rest."
       },
       {
         "id": 1232,
@@ -4359,7 +4359,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Acknowledging a point does not require agreeing with it.",
         "path": "assertiveness",
         "gentle": "Name the two views privately.",
         "alternative": "Write a sentence acknowledging both."
@@ -4367,28 +4367,28 @@
       {
         "id": 1233,
         "day": 33,
-        "title": "Propose a Small Change",
-        "description": "Offer a manageable alternative to a shared task or plan and leave room for a reply.",
+        "title": "Offer a Trial Option",
+        "description": "Propose a small reversible change to a low-stakes shared task, if the others are comfortable trying it.",
         "difficulty": "medium",
         "baseXP": 90,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A reversible trial gives people room to see whether an option helps.",
         "path": "assertiveness",
-        "gentle": "Choose one alternative.",
-        "alternative": "Write a simple proposal."
+        "gentle": "Name one reversible change privately.",
+        "alternative": "Write a trial suggestion and a way to reconsider it."
       },
       {
         "id": 1234,
         "day": 34,
-        "title": "Clarify What You Mean",
-        "description": "When your meaning is unclear in a safe context, restate your point in other words.",
+        "title": "Clarify the Scope",
+        "description": "When a harmless preference is misunderstood, explain which part matters to you and which part is flexible.",
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Clarifying scope can prevent an ordinary preference from sounding like an inflexible demand.",
         "path": "assertiveness",
-        "gentle": "Write a clearer phrase privately.",
-        "alternative": "Write an original and revised sentence."
+        "gentle": "Name the part that matters privately.",
+        "alternative": "Write a preference with one flexible detail."
       },
       {
         "id": 1235,
@@ -4398,7 +4398,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Use the words, signs or communication aid that make the request natural for you.",
         "path": "assertiveness",
         "gentle": "Choose a comfortable phrase.",
         "alternative": "Write two ways to communicate it."
@@ -4411,7 +4411,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Choose a moment to request a turn, with the option of returning to it later.",
         "path": "assertiveness",
         "gentle": "Rehearse a turn-taking phrase.",
         "alternative": "Write a sentence asking for a turn."
@@ -4419,15 +4419,15 @@
       {
         "id": 1237,
         "day": 37,
-        "title": "Take Space After a Difference",
-        "description": "Choose a comfortable pause after a low-stakes disagreement instead of resolving everything immediately.",
+        "title": "Choose When to Return",
+        "description": "After an imagined low-stakes disagreement, decide whether and when you would be willing to revisit the topic.",
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "You can leave a topic closed unless returning to it makes sense for you.",
         "path": "assertiveness",
-        "gentle": "Name a pause option.",
-        "alternative": "Write a safe way to end the exchange."
+        "gentle": "Name a possible pause privately.",
+        "alternative": "Write a phrase offering to revisit later, if safe."
       },
       {
         "id": 1238,
@@ -4437,7 +4437,7 @@
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Consider feedback as information that you can consider and decide how to use.",
         "path": "assertiveness",
         "gentle": "Identify one useful element.",
         "alternative": "Write a private decision."
@@ -4445,15 +4445,15 @@
       {
         "id": 1239,
         "day": 39,
-        "title": "Pause a Rushed Decision",
-        "description": "If a non-urgent choice feels rushed, request time or decline to decide then.",
+        "title": "Ask for the Missing Detail",
+        "description": "If a non-urgent choice feels rushed, identify the information you would want before deciding, or choose not to decide.",
         "difficulty": "hard",
         "baseXP": 100,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Missing information can be a reason to pause without needing to justify every choice.",
         "path": "assertiveness",
-        "gentle": "Rehearse a pause phrase.",
-        "alternative": "Write a response you can use later."
+        "gentle": "Name one missing detail privately.",
+        "alternative": "Write a question about an imagined rushed decision."
       },
       {
         "id": 1240,
@@ -4463,7 +4463,7 @@
         "difficulty": "hard",
         "baseXP": 150,
         "category": "disagreement",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Explain one relevant reason and leave the other person free to disagree.",
         "path": "assertiveness",
         "gentle": "Choose a reason privately.",
         "alternative": "Write a preference and reason."
@@ -4471,15 +4471,15 @@
       {
         "id": 1241,
         "day": 41,
-        "title": "Ask Clearly for One Thing",
-        "description": "Make a specific, manageable request in a safe setting, accepting that it may be declined.",
+        "title": "Name a Concrete Outcome",
+        "description": "In a safe, optional request, describe what outcome would help you and let the other person propose how to achieve it.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Naming the outcome leaves room for alternatives that meet the same need.",
         "path": "assertiveness",
-        "gentle": "Choose one request alone.",
-        "alternative": "Write one respectful sentence."
+        "gentle": "Name the desired outcome privately.",
+        "alternative": "Write a request about one practical outcome."
       },
       {
         "id": 1242,
@@ -4489,7 +4489,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Describe how the change might help the shared task rather than assigning fault.",
         "path": "assertiveness",
         "gentle": "Name one useful change.",
         "alternative": "Write a neutral suggestion."
@@ -4497,15 +4497,15 @@
       {
         "id": 1243,
         "day": 43,
-        "title": "Describe an Observation",
-        "description": "In an appropriate conversation, describe a small behavior objectively and suggest a change if useful.",
+        "title": "Separate Fact and Request",
+        "description": "Privately rehearse describing one ordinary observable behavior, then a specific optional change, without guessing the person's motives.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Keeping facts and requests separate can reduce confusion about what you are asking for.",
         "path": "assertiveness",
-        "gentle": "Identify the observable detail.",
-        "alternative": "Write an observation without labels."
+        "gentle": "Write the fact alone.",
+        "alternative": "Write two separate sentences: an observation and a request."
       },
       {
         "id": 1244,
@@ -4515,7 +4515,7 @@
         "difficulty": "hard",
         "baseXP": 110,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Choose a contact who is actually responsible for the information you need.",
         "path": "assertiveness",
         "gentle": "Identify a question alone.",
         "alternative": "Draft a factual question."
@@ -4523,67 +4523,67 @@
       {
         "id": 1245,
         "day": 45,
-        "title": "Give One Specific Suggestion",
-        "description": "Offer a constructive suggestion to a receptive person about a low-stakes shared task.",
+        "title": "Ask Before Suggesting",
+        "description": "Ask whether a receptive person wants one practical suggestion about an ordinary task; if they decline, leave it there.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Asking first gives the other person a real choice about receiving feedback.",
         "path": "assertiveness",
-        "gentle": "Choose a suggestion privately.",
-        "alternative": "Write a respectful feedback phrase."
+        "gentle": "Rehearse the consent question privately.",
+        "alternative": "Write a question asking whether feedback is welcome."
       },
       {
         "id": 1246,
         "day": 46,
-        "title": "Name a Manageable Limit",
-        "description": "When appropriate, state a small personal limit with a trusted person and consider their response.",
+        "title": "Name Your Availability",
+        "description": "With a trusted person in a safe setting, state one ordinary time or availability limit you would like them to know.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "An availability limit can be practical information rather than a judgment of the relationship.",
         "path": "assertiveness",
-        "gentle": "Choose a limit privately.",
-        "alternative": "Write a sentence that names the limit."
+        "gentle": "Choose one availability detail privately.",
+        "alternative": "Write a sentence explaining your available time."
       },
       {
         "id": 1247,
         "day": 47,
-        "title": "Ask for a Small Help",
-        "description": "Request practical help from someone who can comfortably say no.",
+        "title": "Ask for Specific Help",
+        "description": "Ask a willing person for one specific, optional piece of assistance, with an easy way to decline.",
         "difficulty": "medium",
         "baseXP": 100,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Describe the exact assistance so the person can assess whether they have capacity.",
         "path": "assertiveness",
-        "gentle": "Identify the request alone.",
-        "alternative": "Write a question with room to decline."
+        "gentle": "Identify the particular help privately.",
+        "alternative": "Write a brief request and a way to accept a no."
       },
       {
         "id": 1248,
         "day": 48,
-        "title": "Accept a Different Answer",
-        "description": "If a low-stakes request is declined, acknowledge the response and consider another option.",
+        "title": "Choose an Alternative After No",
+        "description": "After an ordinary imagined request is declined, consider a different option that does not pressure the person to reconsider.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Finding another option can respect a refusal while supporting your own needs.",
         "path": "assertiveness",
-        "gentle": "Rehearse accepting a refusal.",
-        "alternative": "Write an acknowledgment and an alternative."
+        "gentle": "Name another option privately.",
+        "alternative": "Write a response accepting the no and one alternate plan."
       },
       {
         "id": 1249,
         "day": 49,
-        "title": "Send a Considerate Follow-Up",
-        "description": "If appropriate, follow up once on a non-urgent shared matter, allowing time for a response.",
+        "title": "Clarify the Follow-Up Time",
+        "description": "Rehearse asking when it would be appropriate to follow up on a non-urgent shared matter, rather than repeatedly checking.",
         "difficulty": "hard",
         "baseXP": 110,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A mutually suitable follow-up reduces uncertainty without creating pressure.",
         "path": "assertiveness",
-        "gentle": "Draft a short check-in.",
-        "alternative": "Write a message you need not send."
+        "gentle": "Choose a reasonable follow-up time privately.",
+        "alternative": "Write a brief message asking about a suitable follow-up."
       },
       {
         "id": 1250,
@@ -4593,7 +4593,7 @@
         "difficulty": "hard",
         "baseXP": 150,
         "category": "advocacy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Separate the useful part of feedback from judgments you do not find helpful.",
         "path": "assertiveness",
         "gentle": "Name a useful detail or set it aside.",
         "alternative": "Write what you choose to do."
@@ -4606,7 +4606,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Choose a safe topic where stating your view has no consequential cost.",
         "path": "assertiveness",
         "gentle": "Rehearse the view privately.",
         "alternative": "Write a respectful statement."
@@ -4619,7 +4619,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A private exit phrase gives you an option without requiring confrontation.",
         "path": "assertiveness",
         "gentle": "Choose a short exit phrase.",
         "alternative": "Write a plan to pause or leave."
@@ -4627,15 +4627,15 @@
       {
         "id": 1253,
         "day": 53,
-        "title": "Agree on One Action",
-        "description": "In a cooperative low-stakes task, propose one concrete next action and check whether it fits everyone.",
+        "title": "Check Who Will Do What",
+        "description": "For a harmless cooperative task, clarify one next action and who is comfortable taking it, without assigning it without consent.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A clear next action includes agreement about responsibility, not just the task itself.",
         "path": "assertiveness",
-        "gentle": "Name a next action privately.",
-        "alternative": "Write an optional proposal."
+        "gentle": "Name one action privately.",
+        "alternative": "Write a question about who is available for the action."
       },
       {
         "id": 1254,
@@ -4645,7 +4645,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "You can choose differently from a group or decline to state a preference.",
         "path": "assertiveness",
         "gentle": "Name your preference alone.",
         "alternative": "Write an answer you may keep private."
@@ -4653,15 +4653,15 @@
       {
         "id": 1255,
         "day": 55,
-        "title": "Offer Feedback with Consent",
-        "description": "Ask whether a willing person would welcome one practical suggestion on a low-stakes task.",
+        "title": "Offer One Observable Example",
+        "description": "If someone welcomes feedback on an ordinary task, share a single observable example and ask if it is useful.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "An observable example is easier to consider than a broad evaluation.",
         "path": "assertiveness",
-        "gentle": "Rehearse asking permission.",
-        "alternative": "Write the request and suggestion privately."
+        "gentle": "Choose one observation privately.",
+        "alternative": "Write a specific observation rather than a personal judgment."
       },
       {
         "id": 1256,
@@ -4671,7 +4671,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Explain the intended meaning without speculating about the listener's motives.",
         "path": "assertiveness",
         "gentle": "Name the clarification alone.",
         "alternative": "Write a neutral correction."
@@ -4684,7 +4684,7 @@
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Inviting the other person's needs is compatible with stating your own.",
         "path": "assertiveness",
         "gentle": "Think of one mutual option.",
         "alternative": "Write an open question."
@@ -4692,41 +4692,41 @@
       {
         "id": 1258,
         "day": 58,
-        "title": "Choose a Safe Way to Respond",
-        "description": "Privately consider a difficult but low-stakes exchange and choose a pause, reply or exit that suits you.",
+        "title": "Prepare Two Safe Replies",
+        "description": "Privately prepare two responses to a harmless uncomfortable exchange: a brief reply and a way to end it if you prefer.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "Having alternatives can help you choose in context without committing to a confrontation.",
         "path": "assertiveness",
-        "gentle": "Name one safe choice.",
-        "alternative": "Write a response you need not use."
+        "gentle": "Choose one option privately.",
+        "alternative": "Write a reply and a separate exit phrase."
       },
       {
         "id": 1259,
         "day": 59,
-        "title": "Prepare for a Small Decision",
-        "description": "List two manageable choices for an ordinary decision and decide what matters to you.",
+        "title": "Rank Two Decision Factors",
+        "description": "For an ordinary optional decision, identify which of two practical factors matters more to you today.",
         "difficulty": "hard",
         "baseXP": 120,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A decision factor is a guide for this choice, not a permanent rule for every situation.",
         "path": "assertiveness",
-        "gentle": "Name one criterion privately.",
-        "alternative": "Write the choices and your preference."
+        "gentle": "Name one factor privately.",
+        "alternative": "Write two factors and a flexible preference."
       },
       {
         "id": 1260,
         "day": 60,
-        "title": "Choose Your Next Boundary",
-        "description": "Identify one ordinary boundary or request you want to practise again at your pace.",
+        "title": "Plan a Boundary Practice",
+        "description": "Choose one ordinary boundary skill to revisit and name a safe context or private alternative where you could practise it.",
         "difficulty": "hard",
         "baseXP": 150,
         "category": "autonomy",
-        "proTip": "Keep your choices and other people’s choices in view. It is fine to pause or defer.",
+        "proTip": "A boundary practice can be repeated at your pace without needing a consequential real-world test.",
         "path": "assertiveness",
-        "gentle": "Choose one skill privately.",
-        "alternative": "Write a small next step."
+        "gentle": "Name a boundary skill privately.",
+        "alternative": "Write a flexible practice plan with an option to defer."
       }
     ]
   }

@@ -16,7 +16,7 @@ import AVFoundation
     private var task: SFSpeechRecognitionTask?
     private var request: SFSpeechAudioBufferRecognitionRequest?
     private var timer: Task<Void, Never>?
-    private var activeToken: UUID?
+    private var lifecycle = InteractionRequest()
     private var tapInstalled = false
     private var sessionActive = false
 
@@ -26,23 +26,34 @@ import AVFoundation
         await Task.detached(priority: .utility) { SFSpeechRecognizer()?.supportsOnDeviceRecognition == true }.value
     }
 
-    func start(onTimeout: @escaping @MainActor (String?) -> Void) async {
-        guard status == .idle || status == .denied else { return }
-        let token = UUID()
-        activeToken = token
+    /// Reserve synchronously during the gesture, before the Task can be scheduled.
+    func reserve() -> UUID? {
+        guard status == .idle || status == .denied else { return nil }
+        let token = lifecycle.begin()
         status = .requesting
         transcript = ""
         seconds = 0
+        return token
+    }
+
+    private func stillCurrent(_ token: UUID) -> Bool {
+        guard lifecycle.accepts(token) else { return false }
+        if Task.isCancelled { _ = stop(keep: false); return false }
+        return true
+    }
+
+    func start(token: UUID, onTimeout: @escaping @MainActor (String?) -> Void) async {
+        guard stillCurrent(token) else { return }
         if recognizer == nil { recognizer = SFSpeechRecognizer() }
         guard recognizer?.supportsOnDeviceRecognition == true else { _ = stop(keep: false); return }
         let speech = await withCheckedContinuation { continuation in
             SFSpeechRecognizer.requestAuthorization { continuation.resume(returning: $0) }
         }
-        guard activeToken == token, !Task.isCancelled else { return }
-        guard speech == .authorized else { activeToken = nil; status = .denied; return }
+        guard stillCurrent(token) else { return }
+        guard speech == .authorized else { lifecycle.cancel(); status = .denied; return }
         let microphone = await AVAudioApplication.requestRecordPermission()
-        guard activeToken == token, !Task.isCancelled else { return }
-        guard microphone else { activeToken = nil; status = .denied; return }
+        guard stillCurrent(token) else { return }
+        guard microphone else { lifecycle.cancel(); status = .denied; return }
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
@@ -65,17 +76,17 @@ import AVFoundation
             status = .listening
             task = recognizer?.recognitionTask(with: request) { [weak self] result, error in
                 let text = result?.bestTranscription.formattedString
-                let endedWithError = error != nil
+                let ended = error != nil || result?.isFinal == true
                 Task { @MainActor in
-                    guard let self, self.activeToken == token, self.status == .listening else { return }
+                    guard let self, self.lifecycle.accepts(token), self.status == .listening else { return }
                     if let text { self.transcript = text }
-                    if endedWithError { onTimeout(self.stop(keep: true)) }
+                    if ended { onTimeout(self.stop(keep: true)) }
                 }
             }
             timer = Task { [weak self] in
                 while true {
                     do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                    guard let self, self.activeToken == token, self.status == .listening else { return }
+                    guard let self, self.lifecycle.accepts(token), self.status == .listening else { return }
                     self.seconds += 1
                     if self.seconds >= Self.limit {
                         onTimeout(self.stop(keep: true))
@@ -92,7 +103,7 @@ import AVFoundation
     /// cannot change or append text from a dismissed or earlier session.
     @discardableResult func stop(keep: Bool) -> String? {
         let wasListening = status == .listening
-        activeToken = nil
+        lifecycle.cancel()
         timer?.cancel()
         timer = nil
         if engine.isRunning { engine.stop() }
@@ -123,6 +134,8 @@ struct DictationButton: View {
     @State private var available = false
     @State private var slide: CGFloat = 0
     @State private var pressed = false
+    @State private var holding = false
+    @State private var pressRequest = InteractionRequest()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var startTask: Task<Void, Never>?
@@ -130,24 +143,44 @@ struct DictationButton: View {
 
     var body: some View {
         Group { if available { control } }
-            .task { available = await Dictation.checkAvailable() }
-            .onDisappear { end(keep: false) }
+            .task {
+                let supported = await Dictation.checkAvailable()
+                if !Task.isCancelled { available = supported }
+            }
+            .onDisappear { end(keep: false); holding = false }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .background { end(keep: false) }
+                if phase == .background { end(keep: false); holding = false }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in
+                if notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.began.rawValue {
+                    end(keep: false)
+                }
             }
     }
 
     private func begin() {
-        guard !pressed else { return }
+        guard !pressed, let token = dictation.reserve() else { return }
+        let press = pressRequest.begin()
         pressed = true
         startTask = Task {
-            await dictation.start { text in
+            await dictation.start(token: token) { text in
+                guard pressRequest.finish(press) else { return }
                 if let text, !cancelling { onText(text) }
+                pressed = false
+                slide = 0
+                startTask = nil
+            }
+            // Permission denial/unavailable audio also ends this particular press.
+            if !Task.isCancelled, dictation.status != .listening, pressRequest.finish(press) {
+                pressed = false
+                slide = 0
+                startTask = nil
             }
         }
     }
 
     private func end(keep: Bool) {
+        pressRequest.cancel()
         startTask?.cancel()
         startTask = nil
         if let text = dictation.stop(keep: keep) { onText(text) }
@@ -168,13 +201,15 @@ struct DictationButton: View {
                         .offset(x: max(slide, -100))
                         .gesture(DragGesture(minimumDistance: 0)
                             .onChanged { value in
-                                if !pressed {
+                                if !holding {
+                                    holding = true
                                     begin()
                                 }
                                 slide = min(0, value.translation.width)
                             }
                             .onEnded { _ in
                                 end(keep: !cancelling)
+                                holding = false
                             })
                         .animation(reduceMotion ? nil : Motion.snappy, value: pressed)
                         .accessibilityLabel("Dictate")
