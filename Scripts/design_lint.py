@@ -12,6 +12,7 @@ RULES = [
     ("raw-haptics", r"\.sensoryFeedback\(|UIImpactFeedbackGenerator|UINotificationFeedbackGenerator|CHHapticEngine", "Haptics.swift", "Use the centralized preference-aware haptic modifier."),
     ("raw-type", r"\.system\(size:|Font\.custom\(|\.font\(\.custom\(", "Typography.swift", "Use scalable Typography tokens."),
     ("raw-radius", r"cornerRadius:\s*\d|\.cornerRadius\(\d", "Metrics.swift", "Use Metrics."),
+    ("private-sheet-chrome", r"\bUIDropShadowView\b|sheetPresentationController\?\.containerView", None, "Use native SwiftUI presentation APIs; do not mutate UIKit sheet chrome."),
     ("tap-gesture", r"\.onTapGesture\s*(?:\{|\()", None, "Use an accessible Button."),
     ("legacy-ui", r"\bNavigationView\b|\.foregroundColor\(|Task\.sleep\(nanoseconds:|DispatchQueue\.main\.asyncAfter", None, "Use modern SwiftUI or structured concurrency."),
     ("unsafe-numeric-motion", r"\.contentTransition\(\s*\.numericText\(", None, "Guard numeric transitions with Reduce Motion."),

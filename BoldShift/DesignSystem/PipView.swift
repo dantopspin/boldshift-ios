@@ -10,14 +10,16 @@ struct PipView: View {
     var size: CGFloat
     var mood: Mood = .happy
     var glow = true
-    /// The idle flicker and hop from DESIGN.md 8.2. Off under Reduce Motion.
-    var idle = true
+    /// Opt in only on the uncovered main trail and welcome moment. All other
+    /// poses (including cards, sheets and illustrations) are static by default.
+    var idle = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// Low Power Mode pauses the idle loop too: it runs whenever Climb is on screen.
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var visible = false
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
-        let moving = idle && !reduceMotion && !lowPower && mood != .resting
+        let moving = idle && visible && scenePhase == .active && !reduceMotion && !lowPower && mood != .resting
         // Time-driven idle motion: it never animates layout, so Pip stays put in
         // scroll views and sheets. Paused (static) when it shouldn't move.
         TimelineView(.animation(minimumInterval: 1 / 30, paused: !moving)) { context in
@@ -40,6 +42,8 @@ struct PipView: View {
         .frame(width: size, height: size)
         // Pip is the brand's companion, drawn beside text that carries the meaning.
         .accessibilityHidden(true)
+        .onAppear { visible = true }
+        .onDisappear { visible = false }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
             lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
         }

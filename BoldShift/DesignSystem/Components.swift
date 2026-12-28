@@ -1,101 +1,56 @@
 import SwiftUI
 
 // Adapted from the adopted Kavsoft samples (Reference/Kavsoft/README.md), in BoldShift's
-// tokens: SystemTray + DynamicHeightSheet + BPConcentricRectangle (tray), SheetsPort
-// (floating sheets before iOS 26), DynamicIslandToast (toast), TWTextEffect (typewriter),
+// tokens: SystemTray + DynamicHeightSheet (tray, now native sheet geometry),
+// DynamicIslandToast (toast), TWTextEffect (typewriter),
 // CDialog (hold to confirm), BFireworks (camp fireworks) and HView + ShowcaseView (coach marks).
 
-// MARK: - Tray: a floating sheet inset from the edges that fits its content
+// MARK: - Tray: a native sheet that fits its content
 
 extension View {
-    /// A compact floating tray for small decisions (DESIGN.md 10.9, SystemTray).
+    /// A compact native decision sheet, with a full-height scrolling fallback.
     func traySheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         sheet(isPresented: isPresented) { TrayContainer(content: content) }
     }
 
-    /// Full sheets float inset with rounded corners on iOS 18–25, as iOS 26 does (SheetsPort).
+    /// Use the OS sheet surface and corner geometry, not a second floating card
+    /// or lookups into UIKit's private sheet view hierarchy.
     @ViewBuilder func floatingSheetStyle() -> some View {
         if #available(iOS 26, *) {
             self
         } else {
             self
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.trayRadius))
-                .clipShape(RoundedRectangle(cornerRadius: Metrics.trayRadius))
-                .padding(.horizontal, Metrics.trayInset)
-                .presentationBackground(.clear)
+                .presentationBackground(Palette.card)
+                .presentationCornerRadius(Metrics.trayRadius)
         }
     }
-}
-
-/// Only the pre-iOS 26 tray calls this; newer systems use native sheet geometry.
-private func trayShape() -> some Shape {
-    RoundedRectangle(cornerRadius: Metrics.trayRadius)
 }
 
 private struct TrayContainer<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @State private var height: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var detents: Set<PresentationDetent> {
+        if dynamicTypeSize.isAccessibilitySize { return [.large] }
+        return height > 0 ? [.height(height)] : [.medium]
+    }
 
     var body: some View {
-        if #available(iOS 26, *) {
-            // iOS 26+: a short sheet already floats inset with concentric corners, so the
-            // sheet itself is the tray, on the brand white.
+        ScrollView {
             content()
-                .padding(Metrics.cardPadding + 6)
+                .padding(Metrics.cardPadding + Metrics.tight)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                .frame(maxHeight: .infinity, alignment: .top)
-                .foregroundStyle(Palette.ink)
-                .presentationDetents(height > 0 ? [.height(height)] : [.medium])
-                .presentationBackground(Palette.card)
-                .presentationDragIndicator(.hidden)
-                .animation(reduceMotion ? nil : Motion.smooth, value: height)
-        } else {
-            // iOS 18–25: a white card inset from the edges (SystemTray).
-            content()
-                .padding(Metrics.cardPadding + 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.card, in: trayShape())
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                .padding(.horizontal, Metrics.trayInset)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .foregroundStyle(Palette.ink)
-                .presentationDetents(height > 0 ? [.height(height + Metrics.trayInset)] : [.medium])
-                .presentationBackground(.clear)
-                .presentationDragIndicator(.hidden)
-                .background(ClearSheetChrome())
-                .animation(reduceMotion ? nil : Motion.smooth, value: height)
         }
-    }
-}
-
-/// Removes the system sheet's own background and shadow behind a tray, so only the
-/// floating card shows (SystemTray's RemoveSheetShadow). Uses public UIKit only.
-private struct ClearSheetChrome: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIView { ChromeView() }
-    func updateUIView(_ uiView: UIView, context: Context) {}
-
-    final class ChromeView: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let controller = sequence(first: self as UIResponder) { $0.next }.compactMap { $0 as? UIViewController }.first
-                if #available(iOS 26, *), let container = controller?.sheetPresentationController?.containerView {
-                    container.subviews.forEach { $0.backgroundColor = .clear }
-                }
-                var view: UIView? = superview
-                while let current = view {
-                    if String(describing: type(of: current)) == "UIDropShadowView" {
-                        current.layer.shadowColor = UIColor.clear.cgColor
-                        break
-                    }
-                    view = current.superview
-                }
-            }
-        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Palette.ink)
+        .presentationDetents(detents)
+        .presentationBackground(Palette.card)
+        .presentationDragIndicator(dynamicTypeSize.isAccessibilitySize ? .visible : .automatic)
+        .floatingSheetStyle()
+        .animation(reduceMotion ? nil : Motion.smooth, value: height)
     }
 }
 
@@ -168,48 +123,72 @@ private final class PassThroughWindow: UIWindow {
 
 private struct ToastView: View {
     let center: ToastCenter
-    @State private var drag: CGFloat = 0
+    @GestureState private var drag: CGFloat? = nil
+    private struct Lifetime: Equatable {
+        let id: UUID
+        let dragging: Bool
+    }
     /// Wider than the gap between the clock and the status icons: the toast moves below the
     /// status bar instead of sitting at the Dynamic Island, where the icons would draw over it.
     @State private var wide = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let expanded = wide || dynamicTypeSize.isAccessibilitySize
         GeometryReader { proxy in
             ZStack {
                 if let toast = center.current {
                     HStack(spacing: Metrics.small) {
                         SparkleShape().fill(Palette.gold).frame(width: 14, height: 14)
+                            .accessibilityHidden(true)
                         Text(toast.message).typography(.label).foregroundStyle(Palette.onAction)
-                            .lineLimit(wide ? 2 : 1)
-                            .fixedSize(horizontal: !wide, vertical: wide)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : expanded ? 2 : 1)
+                            .fixedSize(horizontal: !expanded, vertical: expanded)
                     }
                     .padding(.horizontal, 18)
-                    .padding(.vertical, wide ? 10 : 0)
+                    .padding(.vertical, expanded ? 10 : 0)
                     .frame(minWidth: 126, minHeight: 38)
-                    .frame(maxWidth: wide ? proxy.size.width - 2 * Metrics.pageInset : nil)
+                    .frame(maxWidth: expanded ? proxy.size.width - 2 * Metrics.pageInset : nil)
                     .background(Palette.ink, in: Capsule())
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         if !wide && width > 180 { wide = true }
                     }
-                    .offset(y: min(0, drag))
-                    .gesture(DragGesture().onChanged { drag = $0.translation.height }.onEnded { value in
-                        if value.translation.height < -12 { center.dismiss(toast) }
-                        drag = 0
-                    })
+                    .offset(y: min(0, drag ?? 0))
+                    .gesture(DragGesture(coordinateSpace: .global)
+                        .updating($drag) { value, state, transaction in
+                            transaction.animation = nil
+                            state = value.translation.height
+                        }
+                        .onEnded { value in
+                            // A notification dismissal changes no saved data. A deliberate
+                            // fast flick can dismiss it, unlike slide-to-start.
+                            let moved = -value.translation.height
+                            let projected = -value.predictedEndTranslation.height
+                            if moved >= Metrics.toastDismissDistance ||
+                                (moved >= Metrics.medium && projected >= Metrics.toastFlickDistance) {
+                                center.dismiss(toast)
+                            }
+                        })
+                    .animation(reduceMotion || drag != nil ? nil : Motion.snappy, value: drag)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .top).combined(with: .opacity))
-                    .task(id: toast.id) {
-                        do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+                    .task(id: Lifetime(id: toast.id, dragging: drag != nil)) {
+                        // Do not expire the notice under the user's finger. Restart the
+                        // short timeout on release or system gesture cancellation.
+                        guard drag == nil else { return }
+                        do { try await Task.sleep(for: .seconds(dynamicTypeSize.isAccessibilitySize ? Motion.accessibleToastDuration : Motion.toastDuration)) } catch { return }
+                        guard !Task.isCancelled else { return }
                         center.dismiss(toast)
                     }
                     .onChange(of: toast.id) { _, _ in wide = false }
                     .accessibilityAddTraits(.isStaticText)
+                    .accessibilityAction(named: Text("Dismiss notification")) { center.dismiss(toast) }
                 }
             }
-            .padding(.top, wide ? proxy.safeAreaInsets.top + 4 : 11)
+            .padding(.top, expanded ? proxy.safeAreaInsets.top + 4 : 11)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .ignoresSafeArea()
-            .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: center.current)
+            .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: center.current)
         }
     }
 }
@@ -376,7 +355,7 @@ extension View {
     }
 
     /// Shows the marks not yet seen, in order, one at a time. `seen` stores their ids.
-    func coachMarks(active: Bool, seen: Binding<String>) -> some View {
+    func coachMarks(active: Bool, seen: Binding<String>, onVisibilityChange: @escaping (Bool) -> Void = { _ in }) -> some View {
         overlayPreferenceValue(CoachMarkKey.self) { marks in
             GeometryReader { geometry in
                 let pending = marks.values.filter { !seen.wrappedValue.split(separator: ",").contains(Substring($0.0.id)) }
@@ -385,6 +364,8 @@ extension View {
                     CoachMarkOverlay(mark: mark, rect: geometry[anchor], size: geometry.size) {
                         seen.wrappedValue += (seen.wrappedValue.isEmpty ? "" : ",") + mark.id
                     }
+                    .onAppear { onVisibilityChange(true) }
+                    .onDisappear { onVisibilityChange(false) }
                 }
             }
         }

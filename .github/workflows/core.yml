@@ -54,6 +54,8 @@ jobs:
             -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' \
             -parallel-testing-enabled NO -resultBundlePath Smoke.xcresult CODE_SIGNING_ALLOWED=NO \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingWelcomeLargeText \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testSupportTrayDefault \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testSupportTrayLargeText \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingCanSkipPrivatePractice \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingBeginsOnlyPreviewedVariant \
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testClimbLargeTextCanCompleteStep \

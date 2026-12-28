@@ -12,6 +12,10 @@ enum Motion {
     static let walk = Animation.spring(duration: 0.8, bounce: 0)
     /// Reduce Motion replacement for camera moves: opacity only, 0.2 s (DESIGN.md §8.4).
     static let crossFade = Animation.spring(duration: 0.20, bounce: 0)
+    /// A transient notice stays longer at accessibility sizes; a live drag
+    /// pauses the timer in the toast view.
+    static let toastDuration: Double = 2.4
+    static let accessibleToastDuration: Double = 6
     /// Hold-to-confirm: the fill runs linearly for the whole hold.
     static let holdDuration: Double = 1.6
     static let hold = Animation.linear(duration: holdDuration)

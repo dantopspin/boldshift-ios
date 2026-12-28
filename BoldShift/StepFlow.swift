@@ -73,7 +73,6 @@ struct StartStepFlow: View {
     let path: Path
     var practisedLine: String?
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var page = 0
     @State private var committed = 0
@@ -87,7 +86,7 @@ struct StartStepFlow: View {
                 if page == 0 { commit } else { offYouGo }
             }
             .id(page)
-            .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+            .transition(.opacity)
         } footer: {
             if page == 0 {
                 if dynamicTypeSize.isAccessibilitySize {
@@ -125,7 +124,7 @@ struct StartStepFlow: View {
             saving = false
             guard started else { dismiss(); return }
             committed += 1
-            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { page = 1 }
+            withAnimation(Motion.crossFade) { page = 1 }
         }
     }
 
@@ -203,18 +202,21 @@ private struct SlideToCommit: View {
     let title: LocalizedStringKey
     let path: Path
     let onCommit: () -> Void
-    @State private var offset: CGFloat = 0
+    // GestureState resets on system cancellation as well as on a normal lift.
+    @GestureState private var translation: CGFloat? = nil
     @State private var done = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private let knob: CGFloat = 56
+    @Environment(\.isEnabled) private var enabled
+    private let knob = Metrics.slideKnob
 
     var body: some View {
         GeometryReader { geometry in
-            let travel = max(0, geometry.size.width - knob - 8)
+            let travel = max(0, geometry.size.width - knob - Metrics.small)
+            let offset = done ? travel : min(max(0, translation ?? 0), travel)
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.tint(for: path))
                 Capsule().fill(Palette.fill(for: path).opacity(0.25))
-                    .frame(width: knob + 8 + offset)
+                    .frame(width: knob + Metrics.small + offset)
                 Text(title).typography(.button).foregroundStyle(Palette.action(for: path))
                     .frame(maxWidth: .infinity)
                     .opacity(1 - Double(offset / max(travel, 1)) * 0.8)
@@ -227,30 +229,30 @@ private struct SlideToCommit: View {
                     .padding(4)
                     .offset(x: offset)
                     .gesture(
-                        DragGesture()
-                            .onChanged { value in
-                                guard !done else { return }
-                                offset = min(max(0, value.translation.width), travel)
+                        DragGesture(coordinateSpace: .global)
+                            .updating($translation) { value, state, transaction in
+                                guard enabled, !done else { return }
+                                transaction.animation = nil
+                                state = value.translation.width
                             }
-                            .onEnded { _ in
-                                guard !done else { return }
-                                if offset > travel * 0.85 {
-                                    offset = travel
-                                    done = true
-                                    onCommit()
-                                } else {
-                                    withAnimation(reduceMotion ? nil : Motion.snappy) { offset = 0 }
-                                }
+                            .onEnded { value in
+                                // Use the actual release position, never projected momentum:
+                                // an accidental flick must not start a real-world exercise.
+                                guard enabled, !done, travel > 0,
+                                      value.translation.width > travel * Metrics.slideCommitFraction else { return }
+                                done = true
+                                onCommit()
                             }
                     )
             }
+            .animation(reduceMotion || translation != nil || done ? nil : Motion.snappy, value: offset)
         }
-        .frame(height: knob + 8)
+        .frame(height: knob + Metrics.small)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(.isButton)
         .accessibilityAction {
-            guard !done else { return }
+            guard enabled, !done else { return }
             done = true
             onCommit()
         }
@@ -307,7 +309,7 @@ struct FinishStepFlow: View {
                     }
                 }
                 .id(page)
-                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
+                .transition(.opacity)
             } footer: {
                 switch page {
                 case 0:
@@ -413,7 +415,7 @@ struct FinishStepFlow: View {
 
     private func advance(to next: Int) {
         noteFocused = false
-        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { page = next }
+        withAnimation(Motion.crossFade) { page = next }
     }
 
     private func finish() {

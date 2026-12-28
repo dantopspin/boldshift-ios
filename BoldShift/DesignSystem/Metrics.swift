@@ -20,7 +20,6 @@ enum Metrics {
     static let optionCardRadius: CGFloat = 18
     static let buttonLip: CGFloat = 4
     static let trayRadius: CGFloat = 36
-    static let trayInset: CGFloat = 10
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
     static let practicePip: CGFloat = 64
@@ -29,4 +28,10 @@ enum Metrics {
     static let posterHeight: CGFloat = 640
     static let posterGlyph: CGFloat = 116
     static let pressedScale: CGFloat = 0.97
+    // A subtle non-motion press state that retains AA contrast on brand surfaces.
+    static let pressedOpacity: Double = 0.95
+    static let slideKnob: CGFloat = 56
+    static let slideCommitFraction: CGFloat = 0.85
+    static let toastDismissDistance: CGFloat = 24
+    static let toastFlickDistance: CGFloat = 56
 }

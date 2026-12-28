@@ -116,7 +116,7 @@ struct OnboardingView: View {
             GeometryReader { geometry in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Metrics.medium) {
-                        PipView(size: 150)
+                        PipView(size: 150, idle: !showingSupport && !importingBackup && setupBackup == nil && !inspectingBackup && model.message == nil)
                             .accessibilityElement(children: .ignore)
                             .accessibilityHidden(false)
                             .accessibilityLabel("Pip, a small flame")

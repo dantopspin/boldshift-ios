@@ -4,6 +4,8 @@ import SwiftUI
 struct ClimbView: View {
     let model: AppModel
     let profile: Profile
+    /// Tab selection is explicit because hidden TabView content may remain mounted.
+    var isActive = true
     /// Opens the Practice tab, from the "next step tomorrow" card.
     var onPractice: () -> Void = {}
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
@@ -107,6 +109,7 @@ struct ClimbView: View {
     @State private var campCelebration = 0
     /// Ids of the one-time Climb tips already seen (HView / ShowcaseView).
     @AppStorage("climb.seenTips") private var seenTips = ""
+    @State private var coachVisible = false
     /// Tips show only for the state Climb was opened in: an action here (start, finish,
     /// change version) holds them until the next visit, so they never cover what you just did.
     @State private var tipsAllowedFor: String?
@@ -330,6 +333,7 @@ struct ClimbView: View {
             // Full-bleed trail behind the title and the bars, as in the mockup.
             JourneyCamera(progress: progress, path: path, today: today,
                           stepTitles: stepTitles, celebration: celebration,
+                          pipIdle: isActive && sheet == nil && cover == nil && coverAfterSheet == nil && !coachVisible && model.message == nil,
                           pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)"
                               && progress.completions.last?.dayOrdinal == $0 } ?? false,
                           floor: panelTop,
@@ -353,7 +357,8 @@ struct ClimbView: View {
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
         .coachMarks(active: progress.completedCount >= 1 && sheet == nil && cover == nil
-                    && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips)
+                    && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips,
+                    onVisibilityChange: { coachVisible = $0 })
         .onAppear { tipsAllowedFor = tipsKey }
 
     }
@@ -669,18 +674,19 @@ private struct BarButton: View {
     let path: Path
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.isEnabled) private var enabled
     var body: some View {
         Button(action: action) {
             Text(title).typography(.button)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(Palette.onAction)
+                .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
                 .padding(.horizontal, 20)
                 .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Metrics.small : 0)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 48)
-                .background(Palette.action(for: path), in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+                .background(enabled ? Palette.action(for: path) : Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
                 .background(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: Metrics.buttonRadius)
-                        .fill(Palette.actionDeep(for: path)).offset(y: Metrics.buttonLip)
+                        .fill(enabled ? Palette.actionDeep(for: path) : Palette.hairline).offset(y: Metrics.buttonLip)
                 }
                 .padding(.bottom, Metrics.buttonLip)
         }
@@ -888,6 +894,7 @@ private struct JourneyCamera: View {
     let today: Int?
     var stepTitles: [String] = []
     var celebration = 0
+    var pipIdle = false
     var pipResting = false
     var floor: CGFloat = .infinity
     /// The free steps are done: the front platform is Camp 1 (mockup 34).
@@ -902,7 +909,7 @@ private struct JourneyCamera: View {
 
     var body: some View {
         ZStack {
-            TrailScene(progress: progress, path: path, celebration: celebration, pipResting: pipResting, floor: floor,
+            TrailScene(progress: progress, path: path, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
                        doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
                        stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit)
                 .ignoresSafeArea()
@@ -941,6 +948,7 @@ struct TrailScene: View {
     let path: Path
     var showsPip = true
     var celebration = 0
+    var pipIdle = false
     /// Pip sleeps on the next stop until tomorrow (mockup 17).
     var pipResting = false
     /// Window y of the top of the bottom card. When the card is taller than the mockup's,
@@ -1074,7 +1082,7 @@ struct TrailScene: View {
                     // Leaping toward the next stop after Done's card (mockup 3), resting on it after (mockup 17).
                     let k = (ahead ? (pipResting ? 1.0 : 1.25) : campLimit ? 1.35 : 1.5) * CGFloat(progress.pipScale)
                     let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : campLimit ? (196, 598) : (220, 598)
-                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood)
+                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, idle: pipIdle)
                         .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
                             pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
                                 .offset(y: hop.lift * 40 * k * s)

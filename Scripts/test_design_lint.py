@@ -13,6 +13,10 @@ class LintTests(unittest.TestCase):
     def test_reduce_motion(self):
         self.assertFalse(lint_source(".transition(reduceMotion ? .opacity : .scale)", "BoldShift/App.swift"))
         self.assertTrue(lint_source(".transition(.scale)", "BoldShift/App.swift"))
+    def test_private_sheet_chrome(self):
+        self.assertTrue(lint_source('if String(describing: type(of: current)) == "UIDropShadowView" {', "BoldShift/Features/Sheet.swift"))
+        self.assertTrue(lint_source("let container = controller.sheetPresentationController?.containerView", "BoldShift/Features/Sheet.swift"))
+        self.assertFalse(lint_source(".presentationCornerRadius(Metrics.trayRadius)", "BoldShift/Features/Sheet.swift"))
     def test_raw_haptics(self):
         self.assertTrue(lint_source(".sensoryFeedback(.success, trigger: done)", "BoldShift/App.swift"))
     def test_network(self):

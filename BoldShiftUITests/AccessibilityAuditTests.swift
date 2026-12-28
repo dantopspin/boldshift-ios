@@ -59,6 +59,34 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Continue"])
     }
 
+    func testSupportTrayDefault() {
+        checkSupportTray(extraArguments: [], name: "default")
+    }
+
+    func testSupportTrayLargeText() {
+        checkSupportTray(extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ], name: "AX5")
+    }
+
+    private func checkSupportTray(extraArguments: [String], name: String) {
+        continueAfterFailure = false
+        let app = launch("fresh", extraArguments: extraArguments)
+        let support = app.buttons["Need more support?"]
+        reveal(support, in: app)
+        support.tap()
+        let dismiss = app.buttons["Got it"]
+        reveal(dismiss, in: app)
+        capture(app, name: "Support-tray-\(name)-actions")
+        dismiss.tap()
+        let start = app.buttons["Get started"]
+        reveal(start, in: app)
+        XCTAssertFalse(dismiss.exists)
+        XCTAssertTrue(start.isEnabled)
+        start.tap()
+        wait(for: app.buttons["Continue"])
+    }
+
     private func reachFirstExercise(_ app: XCUIApplication) {
         let getStarted = app.buttons["Get started"]
         wait(for: getStarted)
@@ -207,6 +235,15 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: slider)
         wait(for: app.staticTexts["start.exerciseInstruction"])
         if auditScreens { try audit(app) }
+        // A short drag must settle back without starting. The subsequent
+        // deliberate drag must still be accepted, proving a cancelled attempt
+        // does not leave the slider or durable state stuck.
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.5)))
+        wait(for: slider)
+        XCTAssertTrue(slider.isHittable)
+        XCTAssertFalse(app.buttons["Back to my climb"].exists, "A partial slide must not commit")
+        capture(app, name: "Slide-short-drag-cancelled")
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         let back = app.buttons["Back to my climb"]

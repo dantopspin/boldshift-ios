@@ -52,3 +52,8 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 
 ## Climb large-text layout
 - Reflow Climb at AX sizes using existing step presentation and durable start/finish actions. Keep normal trail and slide interaction unchanged. Use a native button for the AX start ritual, expose the existing all-steps list, and test a full AX5 completion. No change to entitlement gates, persistence or curriculum.
+
+## Interaction craft follow-up
+- Consolidate the existing button feedback, apply identical short cross-fades to internal step pages in both directions, use cancellation-safe real-position slide tracking, and improve transient toast gestures. No new runtime dependency or change to the step's actual commitment, cancellation, completion or billing boundaries.
+- Native sheet geometry replaces the pre-iOS 26 inset/shadow workaround. Scroll compact overflow and use a large accessible tray. Pause idle Pip outside the active uncovered journey/welcome; preserve the brand artwork and earned celebration behavior.
+- Add actual palette contrast checks for pressed Reduce Motion state, short-drag-then-commit regression, and default/AX5 support tray interaction screenshots. Physical-device motion, old-runtime sheet geometry, VoiceOver, Reduce Motion, and visual inspection remain release gates.
