@@ -234,16 +234,20 @@ final class AppModel {
         try? DayPolicy(timezoneID: profile.timezoneID).ordinal(at: date)
     }
 
-    /// The inverse of `day(for:)`: noon, local time, on that day number (days since 1 Jan 1970).
+    /// Render the stored civil day in the user's saved home timezone.
     func date(for profile: Profile, day: Int) -> Date? {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        guard let zone = TimeZone(identifier: profile.timezoneID),
-              let midnight = utc.date(byAdding: .day, value: day, to: Date(timeIntervalSince1970: 0)) else { return nil }
-        let parts = utc.dateComponents([.year, .month, .day], from: midnight)
-        var local = Calendar(identifier: .gregorian)
-        local.timeZone = zone
-        return local.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 12))
+        try? DayPolicy(timezoneID: profile.timezoneID).date(for: day)
+    }
+
+    func formattedDate(for profile: Profile, day: Int) -> String? {
+        guard let date = date(for: profile, day: day),
+              let zone = TimeZone(identifier: profile.timezoneID) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        var style = Date.FormatStyle(date: .long, time: .omitted)
+        style.calendar = calendar
+        style.timeZone = zone
+        return date.formatted(style)
     }
 
     func next(for profile: Profile) -> Challenge? {

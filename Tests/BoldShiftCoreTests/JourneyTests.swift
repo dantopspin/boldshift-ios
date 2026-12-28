@@ -43,6 +43,46 @@ private func date(_ s: String) throws -> Date {
     let d = try ny.ordinal(at: date("2026-03-09T04:00:00Z"))
     #expect(d == c + 1)
 }
+@Test func civilDayRoundTripAcrossDSTAndTimezones() throws {
+    for zone in ["Asia/Aqtobe", "America/New_York", "Pacific/Kiritimati", "Pacific/Honolulu"] {
+        let policy = try DayPolicy(timezoneID: zone)
+        for instant in ["2026-03-08T04:30:00Z", "2026-03-08T07:30:00Z",
+                        "2026-11-01T05:30:00Z", "2026-12-31T23:59:00Z"] {
+            let ordinal = try policy.ordinal(at: date(instant))
+            let noon = try policy.date(for: ordinal)
+            #expect(try policy.ordinal(at: noon) == ordinal)
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try #require(TimeZone(identifier: zone))
+            #expect(calendar.component(.hour, from: noon) == 12)
+        }
+    }
+    // Samoa skipped 30 December 2011; never silently label it as the next day.
+    let utc = try DayPolicy(timezoneID: "GMT")
+    let skipped = try utc.ordinal(at: date("2011-12-30T12:00:00Z"))
+    let apia = try DayPolicy(timezoneID: "Pacific/Apia")
+    #expect(throws: JourneyError.invalidDate) { try apia.date(for: skipped) }
+}
+
+@Test func recentStepCountUsesSevenInclusiveDaysAndSelectedPath() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    for (step, day) in [10, 13, 16, 17, 21].enumerated() {
+        let item = try challenge(step + 1)
+        try profile.mutate(.social) {
+            try $0.begin(item, variant: .standard, today: day, entitled: false)
+            try $0.complete(item, today: day, entitled: false)
+        }
+    }
+    let social = profile.progress(for: .social)
+    #expect(social.recentStepCount(endingAt: 16) == 3)
+    #expect(social.recentStepCount(endingAt: 17) == 3)
+    #expect(social.recentStepCount(endingAt: 21) == 3)
+    #expect(social.recentStepCount(endingAt: 28) == 0)
+    #expect(social.recentStepCount(endingAt: 9) == 0)
+    #expect(profile.progress(for: .speaking).recentStepCount(endingAt: 21) == 0)
+    #expect(social.completedCount == 5)
+    #expect(social.recentStepCount(endingAt: Int.max) == 0)
+}
+
 @Test func duplicateCompletionAndBackdating() throws {
     var p = PathProgress()
     let first = try challenge(1)

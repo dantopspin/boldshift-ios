@@ -39,3 +39,4 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 
 ## Onboarding and runtime verification follow-up
 - First exercise preview uses the saved seed; setup validates the exact preview against the curriculum before initial persistence. Variant override applies to that attempt only. The three seeded simulator smoke cases cover start later, preview/variant handoff and corruption recovery; broader accessibility, hardware and StoreKit remain release checks.
+- Growth uses the existing completion records to replace the duplicated all-time day metric with a rolling seven-day step count. Its journal preview and calendar match the selected path; camp ticks match the actual seven-stop boundaries and zero progress is empty. Saved civil days are formatted in the home timezone. No additional data or psychological scoring.

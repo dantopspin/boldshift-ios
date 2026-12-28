@@ -197,6 +197,24 @@ public struct DayPolicy: Sendable {
         guard (-3_000_000...3_000_000).contains(n) else { throw JourneyError.invalidDate }
         return n
     }
+
+    /// A representative local noon for a stored day, independent of the
+    /// device's current calendar or timezone. Reject nonexistent civil days.
+    public func date(for ordinal: Int) throws -> Date {
+        guard (-3_000_000...3_000_000).contains(ordinal),
+              let zone = TimeZone(identifier: timezoneID) else { throw JourneyError.invalidDate }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        guard let midnight = utc.date(byAdding: .day, value: ordinal, to: Date(timeIntervalSince1970: 0)) else {
+            throw JourneyError.invalidDate
+        }
+        let parts = utc.dateComponents([.year, .month, .day], from: midnight)
+        var local = Calendar(identifier: .gregorian)
+        local.timeZone = zone
+        guard let result = local.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 12)),
+              try self.ordinal(at: result) == ordinal else { throw JourneyError.invalidDate }
+        return result
+    }
 }
 
 public struct Completion: Codable, Equatable, Sendable {
@@ -291,6 +309,12 @@ public struct PathProgress: Codable, Equatable, Sendable {
         return (today - 27...today).map {
             PracticeDay(ordinal: $0, completed: completedDays.contains($0))
         }
+    }
+    /// Rolling seven local days, not a streak or a target. Future records are
+    /// excluded if the clock is behind the most recent completion.
+    public func recentStepCount(endingAt today: Int) -> Int {
+        guard (-3_000_000...3_000_000).contains(today) else { return 0 }
+        return completions.filter { (today - 6...today).contains($0.dayOrdinal) }.count
     }
     public var xp: Int { completions.reduce(0) { $0 + $1.xp } }
     public var longestStreak: Int {

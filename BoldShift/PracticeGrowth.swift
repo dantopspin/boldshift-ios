@@ -233,9 +233,11 @@ struct GrowthView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.medium + 4) {
                     ScreenTitle("Growth", subtitle: path.title)
-                    statsCard
                     TimelineView(.periodic(from: .now, by: 60)) { context in
-                        MonthCalendar(model: model, profile: profile, now: context.date)
+                        VStack(spacing: Metrics.medium + 4) {
+                            statsCard(now: context.date)
+                            MonthCalendar(model: model, profile: profile, now: context.date)
+                        }
                     }
                     braveMoments
                     journal
@@ -283,9 +285,8 @@ struct GrowthView: View {
     }
 
     private var campsReached: Int { progress.camps.filter { $0.reached && !$0.isSummit }.count }
-    private var daysPractised: Int { Set(progress.completions.map(\.dayOrdinal)).count }
 
-    private var statsCard: some View {
+    private func statsCard(now: Date) -> some View {
         let next = min(campsReached + 1, 8)
         let away = next * 7 - progress.completedCount
         let name = model.curriculum?.campName(path: path, number: next) ?? ""
@@ -297,7 +298,9 @@ struct GrowthView: View {
             layout {
                 stat("\(progress.completedCount)", of: "/ 60", label: "steps done")
                 stat("\(campsReached)", of: "/ 8", label: "camps reached")
-                stat("\(daysPractised)", of: nil, label: "days practised")
+                if let today = model.day(for: profile, date: now) {
+                    stat("\(progress.recentStepCount(endingAt: today))", of: nil, label: "steps · last 7 days")
+                }
             }
             CampBar(done: progress.completedCount, path: path)
             Text(progress.reachedSummit ? String(localized: "Summit reached. Look how far you've come.")
@@ -350,8 +353,7 @@ struct GrowthView: View {
     }
 
     private var latest: ReflectionTarget? {
-        let all = Path.allCases.flatMap { item in profile.progress(for: item).completions.map { ReflectionTarget(path: item, completion: $0) } }
-        return all.max { $0.completion.dayOrdinal < $1.completion.dayOrdinal }
+        progress.completions.last.map { ReflectionTarget(path: path, completion: $0) }
     }
 
     private var journal: some View {
@@ -394,14 +396,17 @@ struct CampBar: View {
     let path: Path
     var body: some View {
         GeometryReader { geometry in
+            let fraction = CGFloat(max(0, min(done, 60))) / 60
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.track)
-                ForEach(1..<8, id: \.self) { camp in
-                    Capsule().fill(Palette.hairline).frame(width: 2, height: 14)
-                        .offset(x: geometry.size.width * CGFloat(camp) / 8 - 1)
+                if fraction > 0 {
+                    Capsule().fill(Palette.fill(for: path))
+                        .frame(width: geometry.size.width * fraction)
                 }
-                Capsule().fill(Palette.fill(for: path))
-                    .frame(width: max(8, geometry.size.width * CGFloat(done) / 60))
+                ForEach(PathProgress(path: path).camps.filter { !$0.isSummit }) { camp in
+                    Capsule().fill(Palette.hairline).frame(width: 2, height: 14)
+                        .offset(x: geometry.size.width * CGFloat(camp.lastStep) / 60 - 1)
+                }
             }
         }
         .frame(height: 8)
@@ -418,7 +423,9 @@ private struct MonthCalendar: View {
     /// 0 is this month, −1 the one before.
     @State private var offset = 0
     private var calendar: Calendar {
-        var value = Calendar.current
+        var value = Calendar(identifier: .gregorian)
+        value.locale = .current
+        value.firstWeekday = Calendar.current.firstWeekday
         value.timeZone = TimeZone(identifier: profile.timezoneID) ?? .current
         return value
     }
@@ -428,27 +435,45 @@ private struct MonthCalendar: View {
     private var earliest: Int {
         guard let first = profile.progress(for: profile.selectedPath).completions.first,
               let firstDate = model.date(for: profile, day: first.dayOrdinal) else { return 0 }
-        let months = calendar.dateComponents([.month], from: calendar.dateInterval(of: .month, for: firstDate)!.start,
-                                             to: calendar.dateInterval(of: .month, for: now)!.start).month ?? 0
+        guard let firstMonth = calendar.dateInterval(of: .month, for: firstDate),
+              let currentMonth = calendar.dateInterval(of: .month, for: now) else { return 0 }
+        let months = calendar.dateComponents([.month], from: firstMonth.start, to: currentMonth.start).month ?? 0
         return -max(0, months)
     }
 
+    private var monthOffset: Int { max(earliest, min(0, offset)) }
+
+    private func date(for day: Int, month: Date) -> Date? {
+        let components = calendar.dateComponents([.year, .month], from: month)
+        guard let value = calendar.date(from: DateComponents(year: components.year, month: components.month, day: day, hour: 12)),
+              calendar.component(.day, from: value) == day,
+              calendar.component(.month, from: value) == components.month else { return nil }
+        return value
+    }
+
+    private func homeStyle(_ format: Date.FormatStyle) -> Date.FormatStyle {
+        var style = format
+        style.calendar = calendar
+        style.timeZone = calendar.timeZone
+        return style
+    }
+
     var body: some View {
-        let shown = calendar.date(byAdding: .month, value: offset, to: now) ?? now
+        let shown = calendar.date(byAdding: .month, value: monthOffset, to: now) ?? now
         let month = calendar.dateInterval(of: .month, for: shown)!
         let days = calendar.range(of: .day, in: .month, for: shown)!.count
         let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
         let symbols = calendar.veryShortStandaloneWeekdaySymbols
         let ordered = Array(symbols[(calendar.firstWeekday - 1)...] + symbols[..<(calendar.firstWeekday - 1)])
         // In an earlier month every day is past, and none is today.
-        let today = offset == 0 ? calendar.component(.day, from: now) : days + 1
+        let today = monthOffset == 0 ? calendar.component(.day, from: now) : days + 1
         let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
-        let title = shown.formatted(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year())
+        let title = shown.formatted(homeStyle(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year()))
         let sparks = (1...days).filter { day in
-            let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
-            return model.day(for: profile, date: date.addingTimeInterval(12 * 3600)).map { practised.contains($0) } ?? false
+            guard let date = date(for: day, month: shown) else { return false }
+            return model.day(for: profile, date: date).map { practised.contains($0) } ?? false
         }.count
-        let caption = offset == 0 ? String(localized: "Each practised day gets a spark")
+        let caption = monthOffset == 0 ? String(localized: "Each practised day gets a spark")
             : sparks == 1 ? String(localized: "1 practised day") : String(localized: "\(sparks) practised days")
         let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
         VStack(alignment: .leading, spacing: 10) {
@@ -461,8 +486,8 @@ private struct MonthCalendar: View {
                 .accessibilityElement(children: .combine)
                 Spacer(minLength: 0)
                 if earliest < 0 {
-                    monthButton("chevron.left", label: "Previous month", enabled: offset > earliest) { offset -= 1 }
-                    monthButton("chevron.right", label: "Next month", enabled: offset < 0) { offset += 1 }
+                    monthButton("chevron.left", label: "Previous month", enabled: monthOffset > earliest) { offset = monthOffset - 1 }
+                    monthButton("chevron.right", label: "Next month", enabled: monthOffset < 0) { offset = monthOffset + 1 }
                 }
             }
             LazyVGrid(columns: columns, spacing: 2) {
@@ -473,10 +498,13 @@ private struct MonthCalendar: View {
                 }
                 ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in Color.clear.frame(height: 40) }
                 ForEach(1...days, id: \.self) { day in
-                    let date = calendar.date(byAdding: .day, value: day - 1, to: month.start)!
-                    let ordinal = model.day(for: profile, date: date.addingTimeInterval(12 * 3600))
-                    cell(day: day, today: day == today, future: day > today,
-                         done: ordinal.map { practised.contains($0) } ?? false, date: date)
+                    if let date = date(for: day, month: shown) {
+                        let ordinal = model.day(for: profile, date: date)
+                        cell(day: day, today: day == today, future: day > today,
+                             done: ordinal.map { practised.contains($0) } ?? false, date: date)
+                    } else {
+                        Color.clear.frame(height: 40).accessibilityHidden(true)
+                    }
                 }
             }
             .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -484,6 +512,8 @@ private struct MonthCalendar: View {
         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .onChange(of: profile.selectedPath) { _, _ in offset = 0 }
+        .onChange(of: earliest) { _, _ in offset = monthOffset }
     }
 
     private func monthButton(_ symbol: String, label: LocalizedStringKey, enabled: Bool, action: @escaping () -> Void) -> some View {
@@ -522,7 +552,7 @@ private struct MonthCalendar: View {
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(date, format: .dateTime.month(.wide).day()))
+        .accessibilityLabel(Text(date, format: homeStyle(.dateTime.month(.wide).day())))
         .accessibilityValue(done ? "Practised" : today ? "Today" : "")
     }
 }
@@ -713,7 +743,7 @@ struct JournalView: View {
             for completion in completions {
                 let index = ordered.firstIndex { $0.id == completion.challengeID }
                 let title = index.map { ordered[$0].title } ?? ""
-                var facts = [model.date(for: profile, day: completion.dayOrdinal)?.formatted(date: .long, time: .omitted) ?? "",
+                var facts = [model.formattedDate(for: profile, day: completion.dayOrdinal) ?? "",
                              String(localized: "\(completion.variant.title) version")]
                 switch completion.rating {
                 case .easy: facts.append(String(localized: "Too easy"))
