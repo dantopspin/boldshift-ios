@@ -74,6 +74,7 @@ struct StartStepFlow: View {
     var practisedLine: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var page = 0
     @State private var committed = 0
     @State private var saving = false
@@ -89,20 +90,14 @@ struct StartStepFlow: View {
             .transition(reduceMotion ? .opacity : .asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity), removal: .opacity))
         } footer: {
             if page == 0 {
-                SlideToCommit(title: "Slide to start", path: path) {
-                    guard !saving else { return }
-                    saving = true
-                    startTask = Task {
-                        guard !Task.isCancelled else { return }
-                        let started = await model.begin(challenge, variant: variant)
-                        guard !Task.isCancelled else { return }
-                        saving = false
-                        guard started else { dismiss(); return }
-                        committed += 1
-                        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { page = 1 }
-                    }
+                if dynamicTypeSize.isAccessibilitySize {
+                    Button("Start step", action: commitStart)
+                        .buttonStyle(PrimaryFillStyle(path: path))
+                        .disabled(saving)
+                } else {
+                    SlideToCommit(title: "Slide to start", path: path, onCommit: commitStart)
+                        .disabled(saving)
                 }
-                .disabled(saving)
                 Button("Not now") { dismiss() }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
@@ -116,6 +111,22 @@ struct StartStepFlow: View {
         .onDisappear { startTask?.cancel() }
         .haptic(.impact(weight: .medium), trigger: committed)
         .sound(.commit, trigger: committed)
+    }
+
+    /// The native large-text button and the normal slide share the exact
+    /// same durable start boundary. Neither changes the saved variant.
+    private func commitStart() {
+        guard !saving else { return }
+        saving = true
+        startTask = Task {
+            guard !Task.isCancelled else { return }
+            let started = await model.begin(challenge, variant: variant)
+            guard !Task.isCancelled else { return }
+            saving = false
+            guard started else { dismiss(); return }
+            committed += 1
+            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { page = 1 }
+        }
     }
 
     private var commit: some View {

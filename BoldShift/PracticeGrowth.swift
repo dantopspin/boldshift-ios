@@ -297,10 +297,10 @@ struct GrowthView: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small))
                 : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.small))
             layout {
-                stat("\(progress.completedCount)", of: "/ 60", label: "steps done")
-                stat("\(campsReached)", of: "/ 8", label: "camps reached")
+                stat("\(progress.completedCount)", of: "/ 60", label: "steps done", id: "steps")
+                stat("\(campsReached)", of: "/ 8", label: "camps reached", id: "camps")
                 if let recap {
-                    stat("\(recap.completedCount)", of: nil, label: "steps · last 7 days")
+                    stat("\(recap.completedCount)", of: nil, label: "steps · last 7 days", id: "week")
                 }
             }
             CampBar(done: progress.completedCount, path: path)
@@ -316,7 +316,7 @@ struct GrowthView: View {
         .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("growth.stats")
     }
 
@@ -333,6 +333,7 @@ struct GrowthView: View {
                 Text("Versions: \(versions)")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("growth.recap.versions")
             }
             if recap.ratedCount > 0 {
                 let ratings = [
@@ -343,11 +344,12 @@ struct GrowthView: View {
                 Text("Your ratings: \(ratings)")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("growth.recap.ratings")
             }
         }
     }
 
-    private func stat(_ value: String, of total: String?, label: LocalizedStringKey) -> some View {
+    private func stat(_ value: String, of total: String?, label: LocalizedStringKey, id: String) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(value).typography(.title)
@@ -355,6 +357,8 @@ struct GrowthView: View {
             }
             Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("growth.stat.\(id)")
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
@@ -471,7 +475,8 @@ private struct MonthCalendar: View {
         let days = calendar.range(of: .day, in: .month, for: shown)!.count
         let lead = (calendar.component(.weekday, from: month.start) - calendar.firstWeekday + 7) % 7
         let symbols = calendar.veryShortStandaloneWeekdaySymbols
-        let ordered = Array(symbols[(calendar.firstWeekday - 1)...] + symbols[..<(calendar.firstWeekday - 1)])
+        let names = calendar.standaloneWeekdaySymbols
+        let ordered = (0..<7).map { (calendar.firstWeekday - 1 + $0) % 7 }
         // In an earlier month every day is past, and none is today.
         let today = monthOffset == 0 ? calendar.component(.day, from: now) : days + 1
         let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
@@ -493,13 +498,13 @@ private struct MonthCalendar: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).typography(.cardTitle)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("growth.calendar.title")
                     if sparks > 0 {
                         Text(caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("growth.calendar.title")
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if earliest < 0 {
                     HStack(spacing: Metrics.tight) {
@@ -515,8 +520,9 @@ private struct MonthCalendar: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 2) {
                     // Each cell needs its own identity: header, blanks and days share one grid.
-                    ForEach(Array(ordered.enumerated()).map { (1000 + $0.offset, $0.element) }, id: \.0) { index, symbol in
-                        Text(symbol).typography(.caption).foregroundStyle(Palette.inkSecondary).accessibilityHidden(true)
+                    ForEach(ordered.map { 1000 + $0 }, id: \.self) { index in
+                        Text(symbols[index - 1000]).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .accessibilityLabel(Text(names[index - 1000]))
                     }
                     ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in
                         Color.clear.frame(height: Metrics.minTapTarget).accessibilityHidden(true)
@@ -603,12 +609,15 @@ private struct MonthCalendar: View {
             Text("\(record.day)").typography(.caption)
                 .fontWeight(record.isToday || record.done ? .heavy : .semibold)
                 .foregroundStyle(record.isToday ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
+                .accessibilityLabel(Text(record.date, format: homeStyle(.dateTime.weekday(.wide).month(.wide).day())))
+                .accessibilityValue(Text(record.status))
+                .accessibilityIdentifier("growth.calendar.day.\(record.day)")
             if record.done {
                 SparkleShape().fill(Palette.gold).frame(width: 9, height: 9)
+                    .accessibilityHidden(true)
             }
         }
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-        // The whole cell is the element, not just its number.
         .contentShape(Rectangle())
         .background {
             if record.isToday || record.done {
@@ -622,10 +631,6 @@ private struct MonthCalendar: View {
                     }
             }
         }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(record.date, format: homeStyle(.dateTime.month(.wide).day())))
-        .accessibilityValue(Text(record.status))
-        .accessibilityIdentifier("growth.calendar.day.\(record.day)")
     }
 }
 

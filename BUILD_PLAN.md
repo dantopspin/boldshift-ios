@@ -49,3 +49,6 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 ## Growth recap follow-up
 - Derive seven-day version and optional rating counts from earned history in the selected path. Recompute on rating edits, path changes, clock changes and relaunch; no storage migration, new scoring, notifications or paid gates. Test boundaries, future exclusion, unrated steps and path independence.
 - Reflow Growth calendar at accessibility sizes and run actual simulator audit/reachability checks with screenshots. Continue to require physical-device VoiceOver and Reduce Motion verification.
+
+## Climb large-text layout
+- Reflow Climb at AX sizes using existing step presentation and durable start/finish actions. Keep normal trail and slide interaction unchanged. Use a native button for the AX start ritual, expose the existing all-steps list, and test a full AX5 completion. No change to entitlement gates, persistence or curriculum.

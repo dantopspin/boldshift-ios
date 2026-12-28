@@ -117,6 +117,7 @@ struct ClimbView: View {
     @AppStorage("review.askedVersion") private var reviewAskedVersion = ""
     @Environment(\.requestReview) private var requestReview
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var path: Path { profile.selectedPath }
     private var campName: String? { model.curriculum?.campName(path: path, number: progress.currentCamp) }
@@ -260,7 +261,8 @@ struct ClimbView: View {
             .scrollBounceBehavior(.basedOnSize)
             .background(Palette.card)
             .floatingSheetStyle()
-            .presentationDetents(stepSheetHeight > 0 ? [.height(stepSheetHeight)] : [.large])
+            .presentationDetents(dynamicTypeSize.isAccessibilitySize || stepSheetHeight <= 0
+                                 ? [.large] : [.height(stepSheetHeight)])
             .presentationDragIndicator(.visible)
         }
     }
@@ -286,7 +288,43 @@ struct ClimbView: View {
         (1...8).map { model.curriculum?.campName(path: path, number: $0) ?? "" }
     }
 
-    private func screen(today: Int?) -> some View {
+    @ViewBuilder private func screen(today: Int?) -> some View {
+        if dynamicTypeSize.isAccessibilitySize {
+            accessibleScreen(today: today)
+        } else {
+            trailScreen(today: today)
+        }
+    }
+
+    /// Preserve the real step actions and earned progress without forcing
+    /// an accessibility-size title and card into the trail's fixed viewport.
+    private func accessibleScreen(today: Int?) -> some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.large) {
+                ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
+                            subtitleAction: { sheet = .camp(min(progress.currentCamp, 8)) })
+                bottomPanel(today: today)
+                VStack(alignment: .leading, spacing: Metrics.medium) {
+                    PipView(size: Metrics.practicePip * CGFloat(progress.pipScale),
+                            mood: progress.reachedSummit ? .celebrating : .happy,
+                            glow: false, idle: false)
+                    Text("\(progress.completedCount) of 60 steps done")
+                        .typography(.cardTitle).fixedSize(horizontal: false, vertical: true)
+                    CampBar(done: progress.completedCount, path: path)
+                    Button("All steps") { showingSteps = true }
+                        .buttonStyle(SecondaryFillStyle())
+                }
+                .padding(Metrics.cardPadding)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            }
+            .padding(.horizontal, Metrics.pageInset)
+            .padding(.vertical, Metrics.medium)
+        }
+        .accessibilityIdentifier("climb.accessible")
+    }
+
+    private func trailScreen(today: Int?) -> some View {
         ZStack(alignment: .top) {
             Palette.skyTop.ignoresSafeArea()
             // Full-bleed trail behind the title and the bars, as in the mockup.
@@ -335,7 +373,8 @@ struct ClimbView: View {
                 BarCard {
                     VStack(alignment: .leading, spacing: 2) {
                         Text("All 8 camps · Step 60").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
-                        Text("60 steps of courage").typography(.cardTitle).lineLimit(1)
+                        Text("60 steps of courage").typography(.cardTitle)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     }
                     Spacer(minLength: 0)
                     BarButton(title: String(localized: "Celebrate"), path: path) { cover = .summit }
@@ -414,7 +453,9 @@ struct ClimbView: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(active == nil ? stepEyebrow(challenge.day) : String(localized: "Step \(challenge.day) · \(active!.variant.title) version"))
                             .typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
-                        Text(challenge.title).typography(.cardTitle).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(challenge.title).typography(.cardTitle)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.85)
                         // Daily time 2 minutes (or a recent "too hard") makes gentle the suggestion.
                         let suggestsGentle = challenge.supports(.gentle)
                             && progress.recommendation(today: today, preference: profile.preference) == .gentle
@@ -429,7 +470,7 @@ struct ClimbView: View {
                         // A 44 pt tap area that takes only 30 pt of the card's height.
                         .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
                         .contentShape(Rectangle())
-                        .padding(.vertical, -7)
+                        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -7)
                         .coachMark(CoachMark(id: "gentle", order: 2, title: String(localized: "A gentler version, any day"),
                                              message: String(localized: "Every step has a smaller version. Pick it whenever today calls for it. It still counts.")))
                     }
@@ -452,13 +493,17 @@ struct ClimbView: View {
                 IconTile(kind: .clock, path: path)
                 VStack(alignment: .leading, spacing: 0) {
                     Eyebrow("Next step opens tomorrow")
-                    Text(next ?? String(localized: "Your next step")).typography(.cardTitle).lineLimit(1)
+                    Text(next ?? String(localized: "Your next step")).typography(.cardTitle)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
             }
             Text("One step a day keeps it light. Want to practise in the meantime?")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Metrics.small) {
+            let actions = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: Metrics.small))
+                : AnyLayout(HStackLayout(spacing: Metrics.small))
+            actions {
                 Button("Open journal") { showingJournal = true }
                     .buttonStyle(SecondaryFillStyle())
                 Button("Practise now", action: onPractice)
@@ -495,9 +540,15 @@ struct ClimbView: View {
     /// Two buttons side by side, stacked when large text needs the width.
     private func momentButtons<A: View, B: View>(@ViewBuilder _ secondary: () -> A, @ViewBuilder primary: () -> B) -> some View {
         let secondary = secondary(), primary = primary()
-        return ViewThatFits(in: .horizontal) {
-            HStack(spacing: Metrics.small) { secondary; primary }
-            VStack(spacing: Metrics.small) { primary; secondary }
+        return Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(spacing: Metrics.small) { primary; secondary }
+            } else {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: Metrics.small) { secondary; primary }
+                    VStack(spacing: Metrics.small) { primary; secondary }
+                }
+            }
         }
         .padding(.top, Metrics.tight)
     }
@@ -506,8 +557,6 @@ struct ClimbView: View {
     private func momentCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: Metrics.small + 2) { content() }
             .lineLimit(nil)
-            // It shares the screen with the trail and tab bar: past this size the buttons fall off screen.
-            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .padding(Metrics.cardPadding)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -544,7 +593,10 @@ struct ClimbView: View {
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
             if let last = progress.completions.last {
                 Eyebrow("How challenging was it? · Optional")
-                HStack(spacing: Metrics.small) {
+                let choices = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: Metrics.small))
+                    : AnyLayout(HStackLayout(spacing: Metrics.small))
+                choices {
                     ForEach([DifficultyRating.easy, .right, .hard], id: \.self) { rating in
                         let on = last.rating == rating
                         Button {
@@ -552,7 +604,8 @@ struct ClimbView: View {
                         } label: {
                             Text(rating == .easy ? "Too easy" : rating == .right ? "Just right" : "Too hard")
                                 .typography(.caption)
-                                .lineLimit(1).minimumScaleFactor(0.8)
+                                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                                .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
                                 .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                                 .background(on ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
@@ -564,7 +617,7 @@ struct ClimbView: View {
                     }
                 }
                 .haptic(.selection, trigger: last.rating)
-                HStack(spacing: Metrics.small) {
+                choices {
                     Button(last.reflection == nil ? "Add a note" : "Edit note") {
                         noteTarget = ReflectionTarget(path: path, completion: last)
                     }
@@ -598,8 +651,12 @@ struct ClimbView: View {
 /// The floating bar above the tab bar (DESIGN.md 9, Today bar).
 private struct BarCard<Content: View>: View {
     @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
-        HStack(spacing: Metrics.medium) { content }
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.medium))
+            : AnyLayout(HStackLayout(spacing: Metrics.medium))
+        layout { content }
             .padding(.vertical, 14).padding(.leading, 16).padding(.trailing, 12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -611,12 +668,15 @@ private struct BarButton: View {
     let title: String
     let path: Path
     let action: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         Button(action: action) {
             Text(title).typography(.button)
+                .multilineTextAlignment(.center)
                 .foregroundStyle(Palette.onAction)
                 .padding(.horizontal, 20)
-                .frame(minHeight: 48)
+                .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Metrics.small : 0)
+                .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 48)
                 .background(Palette.action(for: path), in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
                 .background(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: Metrics.buttonRadius)
