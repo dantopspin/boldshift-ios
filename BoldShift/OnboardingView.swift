@@ -28,6 +28,12 @@ private enum SetupStep: Int, Comparable {
 struct OnboardingView: View {
     let model: AppModel
     @State private var step: SetupStep = .welcome
+    @State private var exerciseSeed: UInt64? = {
+        #if DEBUG
+        if DebugSeed.requested != nil { return nil }
+        #endif
+        return UInt64.random(in: 1...UInt64.max)
+    }()
     @State private var importingBackup = false
     private struct BackupCandidate {
         let data: Data
@@ -415,7 +421,7 @@ struct OnboardingView: View {
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }
 
-    private var firstStep: Challenge? { model.curriculum?.ordered(path).first }
+    private var firstStep: Challenge? { model.curriculum?.offered(path: path, day: 1, seed: exerciseSeed) }
 
     // MARK: Navigation
 
@@ -461,7 +467,7 @@ struct OnboardingView: View {
         guard !model.busy else { return }
         let chosen = variant == .standard && preference == .gentle ? Variant.gentle : variant
         Task {
-            await model.finishOnboarding(path: path, situation: situation, preference: preference)
+            await model.finishOnboarding(path: path, situation: situation, preference: preference, exerciseSeed: exerciseSeed)
             guard case .ready(let profile) = model.launch, let challenge = model.next(for: profile),
                   challenge.supports(chosen) else { return }
             await model.begin(challenge, variant: chosen)

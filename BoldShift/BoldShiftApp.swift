@@ -59,6 +59,15 @@ final class AppModel {
             #endif
             do {
                 let opened = try ProgressStore(url: storageURL(), curriculum: loaded)
+                #if DEBUG
+                if DebugSeed.requested == nil, await opened.snapshot().exerciseSeed == nil {
+                    try await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
+                }
+                #else
+                if await opened.snapshot().exerciseSeed == nil {
+                    try await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
+                }
+                #endif
                 let snapshot = await opened.snapshot()
                 // A completed store open must publish its state even if the root
                 // view disappears behind the privacy cover during the await.
@@ -72,13 +81,13 @@ final class AppModel {
         }
     }
 
-    func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference) async {
+    func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference, exerciseSeed: UInt64? = nil) async {
         guard !busy, case .onboarding = launch, let curriculum else { return }
         busy = true
         defer { busy = false }
         do {
             let profile = try Profile(timezoneID: TimeZone.current.identifier, selectedPath: path,
-                                      preference: preference, preferredSituation: situation)
+                                      preference: preference, preferredSituation: situation, exerciseSeed: exerciseSeed)
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
             let snapshot = await opened.snapshot()
@@ -173,7 +182,7 @@ final class AppModel {
 
     func next(for profile: Profile) -> Challenge? {
         let path = profile.selectedPath
-        return curriculum?.challenge(path: path, day: profile.progress(for: path).completedCount + 1)
+        return curriculum?.resolved(profile: profile, path: path, day: profile.progress(for: path).completedCount + 1)
     }
 
     @discardableResult
@@ -249,7 +258,8 @@ final class AppModel {
         let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
         guard !Task.isCancelled else { return false }
         return await commit({ profile in
-            guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
+            guard profile.selectedPath == challenge.path,
+                  curriculum.resolved(profile: profile, path: challenge.path, day: challenge.day) == challenge else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             let entitled = grants.contains { $0.allowsAccess(at: .now) }
             try profile.mutate(challenge.path) { progress in try action(&progress, day, entitled) }

@@ -264,7 +264,7 @@ struct GrowthView: View {
     }
 
     private func caption(for completion: Completion) -> String {
-        let step = (model.curriculum?.ordered(path).firstIndex { $0.id == completion.challengeID } ?? 0) + 1
+        let step = model.curriculum?.exercise(path: path, id: completion.challengeID)?.day ?? 0
         return String(localized: "Step \(step)")
     }
 
@@ -519,10 +519,10 @@ private struct JournalCard: View {
     let profile: Profile
     let target: ReflectionTarget
     private var title: String {
-        model.curriculum?.ordered(target.path).first { $0.id == target.completion.challengeID }?.title ?? ""
+        model.curriculum?.exercise(path: target.path, id: target.completion.challengeID)?.title ?? ""
     }
     private var step: Int {
-        (model.curriculum?.ordered(target.path).firstIndex { $0.id == target.completion.challengeID } ?? 0) + 1
+        model.curriculum?.exercise(path: target.path, id: target.completion.challengeID)?.day ?? 0
     }
     private var when: String {
         let today = model.day(for: profile)
@@ -582,7 +582,7 @@ struct JournalView: View {
     }
 
     private func step(_ target: ReflectionTarget) -> Int {
-        (model.curriculum?.ordered(target.path).firstIndex { $0.id == target.completion.challengeID } ?? 0) + 1
+        model.curriculum?.exercise(path: target.path, id: target.completion.challengeID)?.day ?? 0
     }
 
     private var groups: [Group] {
@@ -694,7 +694,7 @@ struct JournalView: View {
         for path in Path.allCases {
             let completions = profile.progress(for: path).completions
             guard !completions.isEmpty else { continue }
-            let ordered = curriculum.ordered(path)
+            let ordered = curriculum.resolvedOrder(profile: profile, path: path)
             lines += ["## \(path.title)", ""]
             for completion in completions {
                 let index = ordered.firstIndex { $0.id == completion.challengeID }

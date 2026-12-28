@@ -270,7 +270,7 @@ public extension RehearsalLibrary {
     static func revisit(challengeID: Int, path: Path, profile: Profile, curriculum: Curriculum) throws -> RehearsalScript {
         let progress = profile.progress(for: path)
         guard let index = progress.completions.firstIndex(where: { $0.challengeID == challengeID }),
-              let challenge = curriculum.challenge(path: path, day: index + 1),
+              let challenge = curriculum.resolved(profile: profile, path: path, day: index + 1),
               challenge.id == challengeID,
               let alternative = challenge.text(for: .alternative)
         else { throw JourneyError.unavailable }

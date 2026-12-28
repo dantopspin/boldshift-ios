@@ -27,13 +27,9 @@ extension View {
     }
 }
 
-/// Concentric with the device corners on iOS 26 (ConcentricRectangle), a fixed radius before.
-private func trayShape() -> AnyShape {
-    if #available(iOS 26, *) {
-        AnyShape(ConcentricRectangle(corners: .concentric(minimum: .fixed(Metrics.trayRadius)), isUniform: true))
-    } else {
-        AnyShape(RoundedRectangle(cornerRadius: Metrics.trayRadius))
-    }
+/// Only the pre-iOS 26 tray calls this; newer systems use native sheet geometry.
+private func trayShape() -> some Shape {
+    RoundedRectangle(cornerRadius: Metrics.trayRadius)
 }
 
 private struct TrayContainer<Content: View>: View {

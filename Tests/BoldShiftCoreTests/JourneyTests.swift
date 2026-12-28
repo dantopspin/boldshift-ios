@@ -786,3 +786,70 @@ private func date(_ s: String) throws -> Date {
     #expect(await store.snapshot() == replaced)
     #expect(try await store.retainedRecoveryFiles().count == 2)
 }
+
+@Test func expandedCatalogKeepsEverySlotAndAwardStable() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let options = Path.allCases.flatMap { path in (1...60).flatMap { catalog.candidates(path: path, day: $0) } }
+    #expect(options.count == 360)
+    #expect(Set(options.map(\.id)).count == 360)
+    #expect(options.allSatisfy { $0.supports(.gentle) && $0.supports(.alternative) })
+    for path in Path.allCases {
+        for day in 1...60 {
+            let choices = catalog.candidates(path: path, day: day)
+            #expect(choices.count == 2)
+            #expect(choices.first?.baseXP == choices.last?.baseXP)
+            #expect(choices.first?.difficulty == choices.last?.difficulty)
+            #expect(Set((1...32).compactMap { catalog.offered(path: path, day: day, seed: UInt64($0))?.id }).count == 2)
+        }
+    }
+}
+
+@Test func variedExercisePersistsAcrossDeferralAndRestore() async throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let seed = try #require((1...32).map(UInt64.init).first { catalog.offered(path: .social, day: 1, seed: $0)?.id != 1 })
+    let profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard, exerciseSeed: seed)
+    let alternate = try #require(catalog.resolved(profile: profile, path: .social, day: 1))
+    #expect(alternate.id != 1)
+    let store = try ProgressStore(url: url, initial: profile, curriculum: catalog)
+    try await store.transaction { state in
+        try state.mutate(.social) { progress in
+            try progress.begin(alternate, variant: .gentle, today: 10, entitled: false)
+            progress.deferAttempt()
+        }
+    }
+    let reopened = try ProgressStore(url: url, curriculum: catalog)
+    let deferred = await reopened.snapshot()
+    #expect(deferred.progress(for: .social).attempt == nil)
+    #expect(catalog.resolved(profile: deferred, path: .social, day: 1) == alternate)
+    try await reopened.transaction { state in
+        try state.mutate(.social) { progress in
+            try progress.begin(alternate, variant: .gentle, today: 11, entitled: false)
+            _ = try progress.complete(alternate, today: 11, entitled: false)
+        }
+    }
+    let backup = try await reopened.exportBackup()
+    let restored = try ProgressStore.validateBackup(backup, curriculum: catalog)
+    #expect(restored.exerciseSeed == seed)
+    #expect(catalog.resolved(profile: restored, path: .social, day: 1) == alternate)
+    #expect(restored.progress(for: .social).completedCount == 1)
+    #expect(catalog.unusedExercises(profile: restored, path: .social).count == 119)
+}
+
+@Test func legacyAttemptSurvivesVarietyMigration() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let original = try #require(catalog.challenge(path: .social, day: 1))
+    try profile.mutate(.social) { try $0.begin(original, variant: .standard, today: 10, entitled: false) }
+    profile.enableExerciseVariety(seed: 123)
+    profile.enableExerciseVariety(seed: 999)
+    try profile.mutate(.social) { $0.deferAttempt() }
+    #expect(profile.exerciseSeed == 123)
+    #expect(catalog.resolved(profile: profile, path: .social, day: 1) == original)
+    try catalog.validateHistory(profile)
+}

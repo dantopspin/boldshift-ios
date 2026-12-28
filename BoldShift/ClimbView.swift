@@ -221,7 +221,7 @@ struct ClimbView: View {
         }
     }
 
-    private var stepTitles: [String] { model.curriculum?.ordered(path).map(\.title) ?? [] }
+    private var stepTitles: [String] { model.curriculum?.resolvedOrder(profile: profile, path: path).map(\.title) ?? [] }
 
     private func celebrationShowing(today: Int?) -> Bool {
         guard let today, progress.completions.last?.dayOrdinal == today else { return false }
@@ -1308,7 +1308,7 @@ private struct AllStepsList: View {
     private func stepRow(_ step: Int) -> some View {
         let done = step <= progress.completedCount
         let current = step == progress.completedCount + 1
-        let title = model.curriculum?.challenge(path: profile.selectedPath, day: step)?.title ?? "Step \(step)"
+        let title = model.curriculum?.resolved(profile: profile, path: profile.selectedPath, day: step)?.title ?? "Step \(step)"
         return HStack(alignment: .top, spacing: Metrics.medium) {
             Image(systemName: done ? "checkmark.circle.fill" : current ? "circle.inset.filled" : "circle")
                 .foregroundStyle(done ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)

@@ -223,7 +223,7 @@ public struct JourneyPracticeHandoff: Equatable, Sendable {
     }
     public func phase(profile: Profile, curriculum: Curriculum, today: Int, entitled: Bool) -> Phase {
         guard profile.selectedPath == path,
-              curriculum.challenge(path: path, day: step)?.id == challengeID else { return .unavailable }
+              curriculum.resolved(profile: profile, path: path, day: step)?.id == challengeID else { return .unavailable }
         let progress = profile.progress(for: path)
         if let completion = progress.completions.first(where: { $0.challengeID == challengeID }) {
             return .reflect(completion)
@@ -240,7 +240,7 @@ public struct JourneyPracticeHandoff: Equatable, Sendable {
     /// The returned session cannot initiate an attempt.
     public func preparation(profile: Profile, curriculum: Curriculum, today: Int, entitled: Bool) throws -> RehearsalScript {
         guard phase(profile: profile, curriculum: curriculum, today: today, entitled: entitled) == .preview(.ready),
-              let challenge = curriculum.challenge(path: path, day: step),
+              let challenge = curriculum.resolved(profile: profile, path: path, day: step),
               let alternative = challenge.text(for: .alternative) else { throw JourneyError.unavailable }
         return try RehearsalScript(id: "prepare." + path.rawValue + "." + String(challengeID),
             situation: RehearsalLibrary.defaultSituation(for: path), title: challenge.title,

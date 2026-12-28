@@ -26,9 +26,9 @@ TITLE_MAX = 30  # the Climb card shows the title on one line
 def main() -> int:
     data = json.loads((ROOT / "Content/content.json").read_text())
     findings = []
-    for path, items in data["challenges"].items():
+    for path, items in [(path, items) for bank in ("challenges", "alternateChallenges") for path, items in data.get(bank, {}).items()]:
         for item in items:
-            where = f"{path} step {item['day']}"
+            where = f"{path} step {item['day']} · exercise {item['id']}"
             for field in FIELDS:
                 text = item.get(field) or ""
                 for name, pattern, why in RULES:
@@ -36,8 +36,9 @@ def main() -> int:
                         findings.append(f"{where} · {field}: {name} \"{match.group(0)}\" — {why}")
             if len(item["title"]) > TITLE_MAX:
                 findings.append(f"{where} · title: {len(item['title'])} characters (\"{item['title']}\") — over {TITLE_MAX}, may shrink on the Climb card.")
-            if not item.get("gentle"):
-                findings.append(f"{where}: no gentle version.")
+            for variant in ("gentle", "alternative"):
+                if not item.get(variant):
+                    findings.append(f"{where}: no {variant} version.")
     for path, names in data["pathWeekNames"].items():
         for camp in range(1, 9):
             if not (names.get(str(camp)) or "").strip():
