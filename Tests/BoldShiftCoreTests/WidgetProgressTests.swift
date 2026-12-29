@@ -40,3 +40,15 @@ import Testing
     let changed = try #require(WidgetProgressSnapshot(generatedAt: now, homeDayEndsAt: end, sparks: 4, doneToday: true))
     #expect(!snapshot.matches(changed))
 }
+
+@Test func privacyAndAccessoryFamiliesRemoveTheEntireWidgetProjection() throws {
+    let now = Date(timeIntervalSince1970: 1_800_000_000)
+    for done in [true, false] {
+        let snapshot = try #require(WidgetProgressSnapshot(generatedAt: now, homeDayEndsAt: now.addingTimeInterval(3600), sparks: 12, doneToday: done))
+        let display = try #require(snapshot.display(at: now))
+        #expect(display.visible(familyAllowsProgress: true, privacyRedacted: false) == display)
+        #expect(display.visible(familyAllowsProgress: true, privacyRedacted: true) == nil)
+        #expect(display.visible(familyAllowsProgress: false, privacyRedacted: false) == nil)
+        #expect(display.visible(familyAllowsProgress: false, privacyRedacted: true) == nil)
+    }
+}

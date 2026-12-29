@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import Testing
 @testable import BoldShiftCore
 
@@ -112,11 +113,96 @@ private struct Saved {
     let saved = Saved(); defer { saved.clean() }
     try await saved.start().transaction { $0.selectedPath = .speaking }
     var file = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: saved.copy)) as? [String: Any])
-    #expect(file["version"] as? Int == 3)
-    file["version"] = 2
+    #expect(file["version"] as? Int == 4)
+    file["version"] = 3
     try JSONSerialization.data(withJSONObject: file).write(to: saved.copy)
     try Data("not json".utf8).write(to: saved.url)
     let store = try saved.open()
     #expect(await store.openedSecondCopy)
     #expect(await store.snapshot().selectedPath == .speaking)
+}
+
+/// Simulates an interrupted copy refresh while the new primary was already committed.
+@Test func aFencedStaleCopyNeverOpensOrStartsOver() async throws {
+    let saved = Saved(); defer { saved.clean() }
+    let store = try saved.start()
+    try await store.setPerson(name: "Old name", goal: "", portrait: .keep)
+    let stale = try Data(contentsOf: saved.copy)
+    try await store.setPerson(name: "", goal: "", portrait: .remove)
+    let current = try Data(contentsOf: saved.url)
+    try stale.write(to: saved.copy)
+    let pending = ProgressStore.pendingCopyURL(for: saved.url)
+    try Data(SHA256.hash(data: current)).write(to: pending)
+    // A valid primary repairs the stale copy.
+    let reopened = try saved.open()
+    #expect(await reopened.snapshot().person.isEmpty)
+    #expect(try Data(contentsOf: saved.copy) == current)
+    #expect(!FileManager.default.fileExists(atPath: pending.path))
+    // The same interrupted state, with the primary missing or damaged, must fail closed.
+    try stale.write(to: saved.copy)
+    try Data(SHA256.hash(data: current)).write(to: pending)
+    try FileManager.default.removeItem(at: saved.url)
+    #expect(throws: JourneyError.invalidState) { try saved.start() }
+    #expect(!FileManager.default.fileExists(atPath: saved.url.path))
+    try Data("damaged".utf8).write(to: saved.url)
+    #expect(throws: (any Error).self) { try saved.open() }
+    #expect(try Data(contentsOf: saved.copy) == stale)
+}
+
+@Test func matchingFenceAllowsRecoveryAfterCopyWasCommitted() async throws {
+    let saved = Saved(); defer { saved.clean() }
+    let store = try saved.start()
+    try await store.setPerson(name: "Sam", goal: "", portrait: .keep)
+    let bytes = try Data(contentsOf: saved.copy)
+    let pending = ProgressStore.pendingCopyURL(for: saved.url)
+    try Data(SHA256.hash(data: bytes)).write(to: pending)
+    try FileManager.default.removeItem(at: saved.url)
+    let recovered = try saved.open()
+    #expect(await recovered.openedSecondCopy)
+    #expect(await recovered.snapshot().person.name == "Sam")
+    #expect(!FileManager.default.fileExists(atPath: pending.path))
+}
+
+@Test func eraseAlsoClearsAnInterruptedCopyFence() async throws {
+    let saved = Saved(); defer { saved.clean() }
+    let store = try saved.start()
+    let pending = ProgressStore.pendingCopyURL(for: saved.url)
+    try Data(repeating: 1, count: 32).write(to: pending)
+    try await store.eraseLocalData()
+    #expect(!FileManager.default.fileExists(atPath: pending.path))
+    #expect(throws: CocoaError.self) { try saved.open() }
+}
+
+@Test func aLegacySecondCopyWithAMissingPortraitCanExportAgain() async throws {
+    struct V3: Encodable { let version = 3; let profile: Profile }
+    let saved = Saved(); defer { saved.clean() }
+    let store = try saved.start()
+    var old = await store.snapshot()
+    try old.setPerson(Person(name: "Sam", goal: "Speak up", photoID: UUID()))
+    try JSONEncoder().encode(V3(profile: old)).write(to: saved.copy)
+    try Data("damaged".utf8).write(to: saved.url)
+    let recovered = try saved.open()
+    #expect(await recovered.recoveredMissingPortrait)
+    #expect(await recovered.snapshot().person == Person(name: "Sam", goal: "Speak up"))
+    let backup = try await recovered.exportBackup()
+    #expect(try ProgressStore.validateBackup(backup).person == Person(name: "Sam", goal: "Speak up"))
+}
+
+@Test func explicitlyChosenBackupCanRecoverAMissingPrimaryWithAStaleFence() async throws {
+    let saved = Saved(); defer { saved.clean() }
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let c = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let store = try saved.start()
+    let stale = try Data(contentsOf: saved.copy)
+    try await store.setPerson(name: "Sam", goal: "", portrait: .keep)
+    let backup = try await store.exportBackup()
+    let current = try Data(contentsOf: saved.url)
+    try stale.write(to: saved.copy)
+    try Data(SHA256.hash(data: current)).write(to: ProgressStore.pendingCopyURL(for: saved.url))
+    try FileManager.default.removeItem(at: saved.url)
+    #expect(throws: JourneyError.invalidState) { try saved.open() }
+    _ = try ProgressStore.recoverDamagedPrimary(at: saved.url, from: backup, curriculum: c)
+    let recovered = try saved.open()
+    #expect(await recovered.snapshot().person.name == "Sam")
+    #expect(!FileManager.default.fileExists(atPath: ProgressStore.pendingCopyURL(for: saved.url).path))
 }

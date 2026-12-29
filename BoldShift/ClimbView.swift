@@ -364,7 +364,8 @@ struct ClimbView: View {
         } else if let camp = flagPending {
             flagPending = nil
             if profile.campFlag(path: path, camp: camp) == nil { cover = .flag(camp) }
-        } else if let day = profile.event?.eventDay, eventAsked != day, case .after = eventPhase(model.day(for: profile)) {
+        } else if let day = profile.event?.eventDay, eventAsked != day,
+                  case .after(let days) = eventPhase(model.day(for: profile)), days <= 7 {
             // Once by itself; the line under the title keeps the question for a week.
             eventAsked = day
             askedThisVisit = true

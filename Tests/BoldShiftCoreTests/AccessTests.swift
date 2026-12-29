@@ -81,3 +81,23 @@ private func calendar(_ zone: String) -> Calendar {
     let older = try #require(local.date(from: DateComponents(year: 1999, month: 3, day: 1)))
     #expect(ReminderPlan.Tone.allCases.contains(ReminderPlan.tone(for: older, calendar: local)))
 }
+
+@Test func soundCuesNeverOvertakeRecordingOrItsNextOwner() {
+    var gate = AudioCueGate()
+    let first = UUID(), second = UUID()
+    #expect(gate.allowsCue)
+    let began = gate.beginRecording(owner: first)
+    #expect(began && !gate.allowsCue)
+    let overlapped = gate.beginRecording(owner: second)
+    #expect(!overlapped)
+    gate.endRecording(owner: second)
+    #expect(!gate.allowsCue)
+    gate.endRecording(owner: first)
+    #expect(gate.allowsCue)
+    let beganAgain = gate.beginRecording(owner: second)
+    #expect(beganAgain)
+    gate.endRecording(owner: first)
+    #expect(!gate.allowsCue)
+    gate.endRecording(owner: second)
+    #expect(gate.allowsCue)
+}

@@ -39,6 +39,12 @@ public struct WidgetProgressSnapshot: Codable, Equatable, Sendable {
         /// After the saved home-day boundary, only historical earned progress
         /// can be shown; we cannot assert a fresh day's completion state.
         public let doneToday: Bool?
+
+        /// All visible elements (including pose and backdrop) derive from the
+        /// same filtered projection. Nil is the generic shortcut.
+        public func visible(familyAllowsProgress: Bool, privacyRedacted: Bool) -> Self? {
+            familyAllowsProgress && !privacyRedacted ? self : nil
+        }
     }
 
     public var expiresAt: Date { generatedAt.addingTimeInterval(Self.maximumAge) }

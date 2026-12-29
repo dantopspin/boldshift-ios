@@ -19,6 +19,13 @@ public enum EventPhase: Equatable, Sendable {
 /// history, photos and backups follow the same rules as every other step.
 public struct EventPlan: Codable, Equatable, Sendable {
     public static let maximumLineBytes = 600
+    public static let maximumLineCharacters = 140
+
+    /// Shared by setup and new plan creation; count the trimmed sentence, never cut a grapheme.
+    public static func acceptsLine(_ line: String) -> Bool {
+        let clean = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !clean.isEmpty && clean.count <= maximumLineCharacters && clean.utf8.count <= maximumLineBytes
+    }
     public let situation: PracticeSituation
     public let worry: EventWorry?
     /// The day of the event in the home timezone. Nil means "later, or not sure".
@@ -124,8 +131,10 @@ public extension Curriculum {
     func eventPlan(situation: PracticeSituation, worry: EventWorry?, eventDay: Int?, today: Int,
                    firstStep: Int = 1, line: String? = nil) -> EventPlan? {
         guard let climb = eventClimbs?[situation.rawValue], (1...60).contains(firstStep) else { return nil }
-        if let eventDay, eventDay < today { return nil }
+        guard (-3_000_000...3_000_000).contains(today),
+              eventDay.map({ (-3_000_000...3_000_000).contains($0) && $0 >= today }) ?? true else { return nil }
         let clean = line?.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let clean, !clean.isEmpty, !EventPlan.acceptsLine(clean) { return nil }
         let steps = climb.plan(worry: worry, daysLeft: eventDay.map { $0 - today }).prefix(61 - firstStep)
         let plan = EventPlan(situation: situation, worry: worry, eventDay: eventDay, path: climb.path,
                              firstStep: firstStep, challengeIDs: steps.map(\.id),
@@ -145,7 +154,8 @@ public extension Curriculum {
     /// An event added after setup: the steps they haven't done yet, from the next place on its path.
     /// Nil while another one is still coming up. Someone who has done them all keeps the countdown.
     func addedEvent(for profile: Profile, situation: PracticeSituation, worry: EventWorry?, eventDay: Int?, today: Int) -> EventPlan? {
-        guard profile.eventPhase(today: today) == nil, eventDay.map({ $0 >= today }) ?? true,
+        guard (-3_000_000...3_000_000).contains(today), profile.eventPhase(today: today) == nil,
+              eventDay.map({ (-3_000_000...3_000_000).contains($0) && $0 >= today }) ?? true,
               let climb = eventClimbs?[situation.rawValue], let first = climb.steps.first else { return nil }
         let place = min(profile.progress(for: climb.path).completedCount + 1, 60)
         let blank = EventPlan(situation: situation, worry: worry, eventDay: eventDay, path: climb.path,
@@ -156,13 +166,16 @@ public extension Curriculum {
     /// The same event on another day, or with no day yet. Finished steps stay finished, a step
     /// already begun stays next, and the rest are chosen again for the days that are left.
     func movedEvent(of profile: Profile, to eventDay: Int?, today: Int) -> EventPlan? {
-        guard let plan = profile.event, plan.outcome == nil, eventDay.map({ $0 >= today }) ?? true else { return nil }
+        guard (-3_000_000...3_000_000).contains(today), let plan = profile.event, plan.isValid,
+              plan.outcome == nil, eventDay.map({ (-3_000_000...3_000_000).contains($0) && $0 >= today }) ?? true
+        else { return nil }
         return refilled(plan, profile: profile, eventDay: eventDay, until: eventDay, today: today)
     }
 
     /// Days went by without a step: the plan that still fits, or nil when nothing needs to change.
     func refittedEvent(of profile: Profile, today: Int) -> EventPlan? {
-        guard let plan = profile.event, plan.outcome == nil, let day = plan.eventDay else { return nil }
+        guard (-3_000_000...3_000_000).contains(today), let plan = profile.event, plan.isValid,
+              plan.outcome == nil, let day = plan.eventDay else { return nil }
         let progress = profile.progress(for: plan.path)
         let left = max(day - today - (progress.completions.last?.dayOrdinal == today ? 1 : 0), 0)
         guard plan.lastStep - progress.completedCount > left else { return nil }
@@ -217,9 +230,10 @@ public extension Curriculum {
 }
 
 public extension Profile {
-    /// Nil on the everyday climb, once it's over, and a week after a day nobody told us about.
+    /// After a week, return to the everyday heading if nothing remains to manage.
+    /// If preparation is still pending, keep a quiet way to move or close the event.
     func eventPhase(today: Int) -> EventPhase? {
-        guard let event, event.outcome == nil else { return nil }
+        guard (-3_000_000...3_000_000).contains(today), let event, event.isValid, event.outcome == nil else { return nil }
         guard let day = event.eventDay else {
             return progress(for: event.path).completedCount < event.lastStep ? .unscheduled : nil
         }
@@ -227,7 +241,7 @@ public extension Profile {
         case 1...: return .counting(days: day - today)
         case 0: return .today
         case -7 ... -1: return .after(days: today - day)
-        default: return nil
+        default: return eventStepsLeft > 0 ? .after(days: today - day) : nil
         }
     }
     /// The plan's steps still to do.
@@ -257,7 +271,7 @@ public extension Profile {
     /// First launch with an event: the setup, the climb and, once it's done, the first step
     /// go into one profile, so there is one write and no half-finished state.
     static func startingEvent(timezoneID: String, exerciseSeed: UInt64?, plan: EventPlan,
-                              firstStep done: (expected: Nerves, felt: Nerves)?,
+                              firstStep done: (expected: Nerves?, felt: Nerves?)?,
                               curriculum: Curriculum, now: Date) throws -> Profile {
         var profile = try Profile(timezoneID: timezoneID, selectedPath: plan.path, preference: .standard,
                                   preferredSituation: plan.situation, exerciseSeed: exerciseSeed)
@@ -269,7 +283,7 @@ public extension Profile {
             try profile.mutate(plan.path) {
                 try $0.begin(step, variant: .standard, today: today, entitled: false, expected: done.expected)
                 try $0.complete(step, today: today, entitled: false)
-                try $0.recordNerves(challengeID: step.id, felt: done.felt)
+                if let felt = done.felt { try $0.recordNerves(challengeID: step.id, felt: felt) }
             }
         }
         try curriculum.validateHistory(profile)

@@ -117,10 +117,13 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(app.buttons["Back to my climb"].exists)
     }
 
+    /// The Climb's one-time tips come first on a clean install and cover the line these tests tap.
+    private static let tipsSeen = ["-climb.seenTips", "gentle"]
+
     /// The Climb counts down, and moving the date says what changes before it's saved.
     func testEventCountdown() throws {
         continueAfterFailure = false
-        let app = launch("event")
+        let app = launch("event", extraArguments: Self.tipsSeen)
         let line = app.buttons["5 days to go"]
         wait(for: line)
         XCTAssertTrue(app.staticTexts["Your presentation"].exists)
@@ -155,7 +158,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// On the day there's one thing to do, and it isn't a step.
     func testEventDay() throws {
         continueAfterFailure = false
-        let app = launch("eventDay")
+        let app = launch("eventDay", extraArguments: Self.tipsSeen)
         wait(for: app.staticTexts["Say your opening line"])
         XCTAssertTrue(app.staticTexts["Today's the day"].exists)
         try audit(app)
@@ -174,7 +177,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// The day after asks by itself once; the line under the title keeps the question.
     func testEventAfter() throws {
         continueAfterFailure = false
-        let app = launch("eventAfter")
+        let app = launch("eventAfter", extraArguments: Self.tipsSeen)
         wait(for: app.buttons["Better than I thought"])
         try audit(app)
         app.buttons["It was moved"].tap()
@@ -196,7 +199,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testEventLargeText() throws {
         continueAfterFailure = false
         let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        var app = launch("event", extraArguments: large)
+        var app = launch("event", extraArguments: large + Self.tipsSeen)
         wait(for: app.buttons["5 days to go"])
         capture(app, name: "Large-event-climb")
         app.buttons["5 days to go"].tap()
@@ -207,12 +210,12 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.staticTexts["When is it now?"])
         capture(app, name: "Large-event-move")
         app.terminate()
-        app = launch("eventDay", extraArguments: large)
+        app = launch("eventDay", extraArguments: large + Self.tipsSeen)
         wait(for: app.staticTexts["Say your opening line"])
         reveal(app.buttons["Start"], in: app)
         capture(app, name: "Large-event-day")
         app.terminate()
-        app = launch("eventAfter", extraArguments: large)
+        app = launch("eventAfter", extraArguments: large + Self.tipsSeen)
         wait(for: app.staticTexts["How did it go?"])
         reveal(app.buttons["It was moved"], in: app)
         capture(app, name: "Large-event-after")
@@ -341,6 +344,36 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Very"].tap()
         wait(for: app.staticTexts["Harder than you guessed. You still did it."])
         try audit(app)
+    }
+
+    /// Completing the first step never requires disclosing feelings.
+    func testPresentationFirstWinWithoutNervesRatings() throws {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        wait(for: app.buttons["Get started"])
+        app.buttons["Get started"].tap()
+        wait(for: app.buttons["A presentation"])
+        app.buttons["A presentation"].tap()
+        wait(for: app.buttons["Later, or not sure"])
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Take the first step"])
+        app.buttons["Take the first step"].tap()
+        wait(for: app.staticTexts["How nervous are you?"])
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["I said it"])
+        app.buttons["I said it"].tap()
+        wait(for: app.staticTexts["How did it feel?"])
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.staticTexts["You did it."])
+        XCTAssertFalse(app.staticTexts["You guessed"].exists)
+        XCTAssertFalse(app.buttons["Back"].exists)
+        try audit(app)
+        app.buttons["Continue"].tap()
+        wait(for: app.staticTexts["When should Pip knock?"])
     }
 
     /// Later saves the climb without a step; the first one waits on the trail with its words.

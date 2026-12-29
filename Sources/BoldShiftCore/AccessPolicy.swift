@@ -133,3 +133,21 @@ public struct PlansFacts: Equatable, Sendable {
         wentBetter = better >= 2 && better * 2 > checks.count ? better : nil
     }
 }
+
+/// The shared local audio session has one recording owner. Optional playback
+/// never interrupts a recording, and a late teardown cannot release another owner.
+public struct AudioCueGate: Sendable {
+    private var owner: UUID?
+    public init() {}
+    public var allowsCue: Bool { owner == nil }
+
+    public mutating func beginRecording(owner token: UUID) -> Bool {
+        guard owner == nil else { return false }
+        owner = token
+        return true
+    }
+
+    public mutating func endRecording(owner token: UUID) {
+        if owner == token { owner = nil }
+    }
+}

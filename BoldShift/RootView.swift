@@ -52,6 +52,7 @@ extension Variant {
 struct RootView: View {
     @Bindable var model: AppModel
     @State private var toasts = ToastCenter()
+    @AppStorage("soundsEnabled") private var soundsEnabled = true
     private var isLoading: Bool { if case .loading = model.launch { true } else { false } }
     var body: some View {
         ZStack {
@@ -69,6 +70,10 @@ struct RootView: View {
         // The launch picture fades into the app instead of being swapped for it.
         .animation(Motion.crossFade, value: isLoading)
         .toastHost(toasts)
+        .environment(\.soundsEnabled, soundsEnabled)
+        .task(id: soundsEnabled) {
+            if soundsEnabled { await SoundPlayer.shared.prepare() }
+        }
         .task {
             if case .loading = model.launch { await model.load() }
         }
