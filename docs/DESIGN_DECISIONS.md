@@ -2,6 +2,18 @@
 
 A running list of taste and design choices that were not in the owner's request, with the other options. Newest work first.
 
+## Switching paths, boards 73–75 (2026-12-29, drawn, waiting for approval)
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 34 | Tapping the title on the Climb opens your trails | A fifth button; swiping sideways; only in You | The title already names the path, and the round arrow shows it can be tapped |
+| 35 | Choosing a trail goes there at once | A Go button; a preview page | Nothing is lost by switching |
+| 36 | The view slides sideways across one landscape | A fade; zoom out to a map and back in; flying through clouds | It feels like the next mountain over |
+| 37 | Pip hops across while the land moves | Pip walks; Pip waits on the new trail | One clear thing to follow |
+| 38 | About a second, and a tap skips it | Two or three seconds; not skippable | It must not get tiring |
+| 39 | Pip names the last step you did there | Days away; a plain welcome | Reminds without counting absence |
+| 40 | Each trail has a small mountain in its colour | Coloured dots; one icon per path | Shows it's a place, and ties to the Climb |
+
 ## Visible buttons (2026-12-29)
 
 | # | Decision | Other options | Why |
