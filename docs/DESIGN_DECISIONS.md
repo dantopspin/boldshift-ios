@@ -298,9 +298,15 @@ The first spark and the widgets (boards 122 to 125):
 | 199 | Built (142): the sleeping z's are light at night | Keep them dark, like Pip's outline | They sit on the night itself and disappeared |
 | 200 | Built (144): the preview in the app follows the phone too | Always show the light widget | It should show what will be on their Home Screen |
 | 201 | Built: Pip's speed lines and floor line are light at night too, like the z's | Fix only the z's | They had disappeared for the same reason |
-| 202 | Drawn (145): until the day, the Climb is titled "Your presentation" with "5 days to go" under it | Keep "Public speaking, step 3 of 60" and add a countdown chip | It is why they opened the app; a chip is one more thing to read |
-| 203 | Drawn (145): the countdown is plain text in the usual grey, never red or bigger as the day nears | A ring; a colour that warms up | It should inform, not press |
-| 204 | Drawn (146): tapping it shows each day left as a stone, with a flag on the day | Open the date picker at once; a list of steps | You see that it fits, in one look |
-| 205 | Drawn (147): the button says the new date, and one line says what changes | Save on tap; a page listing the new steps | No stray taps, and no surprise |
-| 206 | Drawn (148): on the day, the only step is the opening line, once | The next step as usual; nothing at all | Something small and known, right before |
-| 207 | Drawn (149): the day after asks one question, once, with "It was moved" as the way out | Remove the event silently; ask on the same evening | It closes the story, and catches a date nobody updated |
+| 202 | Built (145): until the day, the Climb is titled "Your presentation" with "5 days to go" under it | Keep "Public speaking, step 3 of 60" and add a countdown chip | It is why they opened the app; a chip is one more thing to read |
+| 203 | Built (145): the countdown is plain text in the usual grey, never red or bigger as the day nears | A ring; a colour that warms up | It should inform, not press |
+| 204 | Built (146): tapping it shows each day left as a stone, with a flag on the day | Open the date picker at once; a list of steps | You see that it fits, in one look |
+| 205 | Built (147): the button says the new date, and one line says what changes | Save on tap; a page listing the new steps | No stray taps, and no surprise |
+| 206 | Built (148): on the day, the only step is the opening line, once | The next step as usual; nothing at all | Something small and known, right before |
+| 207 | Built (149): the day after asks one question, once, with "It was moved" as the way out | Remove the event silently; ask on the same evening | It closes the story, and catches a date nobody updated |
+| 208 | Built: "It's not happening" asks once before taking it off | Take it off at once with an Undo message | It ends the plan, and there's no way yet to add an event back |
+| 209 | Built: after "How did it go?", one short page: "You did it.", also when it was harder | Close at once; ask for a note | They did the hard thing; one line is enough |
+| 210 | Built: once the opening line is said, the ordinary step comes back | Hide steps for the rest of the day | Someone who wants to keep going can |
+| 211 | Built: the question after the event stays under the title for a week | Until it's answered; only that one time | Easy to answer later, and it doesn't nag |
+| 212 | Built: without a date, the line says "Add a date" | No line at all | One quiet way to start the countdown |
+| 213 | Built: the camp guide moved to All steps while an event is on | Two lines under the title | The title keeps one thing to tap |

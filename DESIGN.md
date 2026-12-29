@@ -665,3 +665,15 @@ The climb is built in the core (`EventClimb.plan`): one step a day for the days 
 - Lines beside Pip (the sleeping z's, speed lines, the floor) are `pipAir`, light at night, because they sit on the page and not on Pip.
 - Always light: the shared camp poster. Always dark: the Live Activity.
 - `Scripts/test_contrast.py` checks both modes; `testMainPagesAtNight` audits the four tabs.
+
+## 29. Counting down to the day (boards 145-149)
+
+Until a real event is over it names the Climb on its own path: "Your presentation", with the days left as the quiet line under it. The countdown stays small and grey; it informs, it never presses.
+
+- **The line opens one small sheet** (`EventSheet`): the days left as stones with a flag on the day, "Change the date", and a quiet "It's not happening", which asks first. While it does, the camp guide is reached from All steps, "Camps".
+- **Moving it** says what changes before it's saved: "10 days to go. 5 more small steps." If the new plan goes past the free steps, "The first 7 steps are free." is said there too.
+- **The rules are in the core** (`EventClimb.swift`). Finished steps stay finished, a step already begun stays next, and the rest are chosen again for the days left. Days without a step shorten the plan by themselves; the full run-through is the last to go. Nothing says a day was missed.
+- **On the day** the card asks for the opening line, once, out loud (`OpeningLineView`). It isn't a step: nothing is counted or saved, and it's free. Afterwards the ordinary step is there for whoever wants it.
+- **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back. "It was moved" goes to the calendar.
+- At the two largest text sizes the title stops growing, because "presentation" would break in the middle.
+- Debug seeds: `event`, `eventDay`, `eventAfter`.

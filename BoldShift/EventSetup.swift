@@ -335,12 +335,17 @@ struct EventSetupView: View {
 
 // MARK: - When
 
-/// This week and next, one tap on the day. At large text sizes the days become a list.
-private struct EventCalendar: View {
+/// This week and the next ones, one tap on the day. At large text sizes the days become a list.
+struct EventCalendar: View {
     let today: Int
     let timezoneID: String
     let selected: Int?
     let path: Path
+    var weeks = 2
+    /// The date it had before, outlined.
+    var was: Int?
+    /// Setup shows the answer for a moment and moves on; the sheet waits for its button.
+    var moves = true
     let onChoose: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var tapped: Int?
@@ -364,16 +369,18 @@ private struct EventCalendar: View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: Space.beside) {
-                    ForEach(today..<(firstDay + 14), id: \.self) { day in
+                    ForEach(today..<(firstDay + weeks * 7), id: \.self) { day in
                         ChoiceRow(title: spoken(day), selected: isOn(day), path: path) { tap(day) }
                     }
                 }
+            } else if !moves {
+                grid
             } else {
                 grid.padding(.horizontal, Inset.row).padding(.vertical, Inset.card).cardSurface()
             }
         }
-        .haptic(.choose, trigger: tapped) { _, new in new != nil }
-        .sound(.choose, trigger: tapped) { _, new in new != nil }
+        .haptic(.choose, trigger: moves ? tapped : selected) { _, new in new != nil }
+        .sound(.choose, trigger: moves ? tapped : selected) { _, new in new != nil }
         .task(id: tapped) {
             guard let tapped else { return }
             do { try await Task.sleep(for: .seconds(Motion.answerPause)) } catch { return }
@@ -383,6 +390,7 @@ private struct EventCalendar: View {
     }
 
     private func tap(_ day: Int) {
+        guard moves else { onChoose(day); return }
         guard tapped == nil else { return }
         tapped = day
     }
@@ -394,7 +402,7 @@ private struct EventCalendar: View {
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .accessibilityHidden(true)
             }
-            ForEach(firstDay..<(firstDay + 14), id: \.self) { day in
+            ForEach(firstDay..<(firstDay + weeks * 7), id: \.self) { day in
                 if day < today {
                     number(day).foregroundStyle(Palette.disabledMark).accessibilityHidden(true)
                 } else {
@@ -404,9 +412,9 @@ private struct EventCalendar: View {
                             .background(isOn(day) ? Palette.action(for: path) : .clear,
                                         in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
                             .overlay {
-                                if day == today && !isOn(day) {
+                                if day == (was ?? today) && !isOn(day) {
                                     RoundedRectangle(cornerRadius: Metrics.chipCardRadius)
-                                        .strokeBorder(Palette.hairline, lineWidth: Stroke.selected)
+                                        .strokeBorder(was == nil ? Palette.hairline : Palette.accent(for: path), lineWidth: Stroke.selected)
                                 }
                             }
                             .contentShape(Rectangle())

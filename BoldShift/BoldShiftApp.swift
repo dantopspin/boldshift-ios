@@ -552,7 +552,7 @@ final class AppModel {
             routeHolds.removeAll()
             invalidatePhotoCache()
             reminders.disable()
-            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey, Self.widgetAskedKey] {
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey, Self.widgetAskedKey] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()
@@ -691,6 +691,20 @@ final class AppModel {
     }
 
     /// "Show me the other exercise" on the step page; the choice is kept until the step is started.
+    /// A new day for the event, or none yet. The steps still to do are chosen again.
+    func moveEvent(to day: Int?) async -> Bool {
+        guard let curriculum else { return false }
+        return await apply { profile in
+            let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.moveEvent(to: day, today: today, curriculum: curriculum)
+        }
+    }
+    func closeEvent(_ outcome: EventOutcome) async -> Bool { await apply { try $0.closeEvent(outcome) } }
+    /// Days without a step make the plan shorter. Nothing is written when it still fits.
+    func refitEvent(for profile: Profile, today: Int) async {
+        guard !busy, let curriculum, curriculum.refittedEvent(of: profile, today: today) != nil else { return }
+        await apply { $0.refitEvent(today: today, curriculum: curriculum) }
+    }
     func swapNextExercise(path: Path) async {
         guard let curriculum else { return }
         await apply { try $0.swapNextExercise(path: path, curriculum: curriculum) }
@@ -964,6 +978,8 @@ enum DebugSeed: String, CaseIterable {
     case welcomeBack
     /// 24 and 45 steps done, to see the climb's forest and snow. Without Pro both show the locked card.
     case forest, snow
+    /// A presentation in five days, today and yesterday (boards 145, 148 and 149).
+    case event, eventDay, eventAfter
     /// All sixty steps done: the summit (mockup 36).
     case summit
     /// Six earned steps, one older than a month and five in the current week.
@@ -980,7 +996,7 @@ enum DebugSeed: String, CaseIterable {
     static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
         // Per-day screen flags from earlier runs would hide moments (a closed completion card,
         // a glide already played), so every seeded launch starts from a clean slate.
-        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.firstSparkShown", ReminderManager.offeredKey, AppModel.widgetAskedKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "climb.firstSparkShown", ReminderManager.offeredKey, AppModel.widgetAskedKey] { UserDefaults.standard.removeObject(forKey: key) }
         let files = FileManager.default
         try? files.removeItem(at: url.deletingLastPathComponent())
         try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -990,7 +1006,7 @@ enum DebugSeed: String, CaseIterable {
             return
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
-        case .fresh, .recovery, .ready: (3, 1)
+        case .fresh, .recovery, .ready, .event, .eventDay, .eventAfter: (3, 1)
         case .firstStep: (0, 1)
         case .campLimit: (7, 1)
         case .campEve: (6, 1)
@@ -1002,6 +1018,22 @@ enum DebugSeed: String, CaseIterable {
         }
         let timezone = TimeZone.current.identifier
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
+        if [.event, .eventDay, .eventAfter].contains(seed) {
+            let start = today - (seed == .event ? 2 : seed == .eventDay ? 5 : 6)
+            guard let plan = curriculum.eventPlan(situation: .presentation, worry: .judged,
+                                                  eventDay: start + (seed == .event ? 7 : 5), today: start) else { throw JourneyError.invalidState }
+            var profile = try Profile.startingEvent(timezoneID: timezone, exerciseSeed: 7, plan: plan, firstStep: (.quite, .little),
+                                                    curriculum: curriculum, now: DayPolicy(timezoneID: timezone).date(for: start))
+            for day in 2...(seed == .event ? 2 : 5) {
+                guard let step = curriculum.resolved(profile: profile, path: plan.path, day: day) else { throw JourneyError.invalidState }
+                try profile.mutate(plan.path) {
+                    try $0.begin(step, variant: .standard, today: start + day - 1, entitled: false)
+                    try $0.complete(step, today: start + day - 1, entitled: false)
+                }
+            }
+            _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
+            return
+        }
         var profile = try Profile(timezoneID: timezone, selectedPath: .social, preference: .standard)
         try profile.mutate(.social) { progress in
             for day in stride(from: 1, through: steps, by: 1) {

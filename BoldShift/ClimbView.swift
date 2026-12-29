@@ -19,7 +19,7 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, moment, reminder, widget, note(ReflectionTarget), camp(Int), flag(Int)
+        case step, steps, pro, moment, reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
@@ -30,6 +30,7 @@ struct ClimbView: View {
             case .flag(let number): "flag-\(number)"
             case .reminder: "reminder"
             case .widget: "widget"
+            case .event: "event"
             case .note(let target): "note-\(target.id)"
             }
         }
@@ -65,11 +66,12 @@ struct ClimbView: View {
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
     private enum ClimbCover: Identifiable {
-        case step(StepFlow), rehearsal, summit, flag(Int)
+        case step(StepFlow), rehearsal, summit, flag(Int), openingLine(String)
         var id: String {
             switch self {
             case .step(let flow): flow.id
             case .rehearsal: "rehearsal"
+            case .openingLine: "openingLine"
             case .summit: "summit"
             case .flag(let number): "flag-\(number)"
             }
@@ -119,6 +121,10 @@ struct ClimbView: View {
     @State private var widgetAskPending = false
     @State private var askedThisVisit = false
     @State private var widgetSheetHeight: CGFloat = 0
+    @State private var eventSheetHeight: CGFloat = 0
+    /// The event's day, once its opening line was said on it, and once "How did it go?" was shown.
+    @AppStorage("climb.eventLineSaid") private var eventLineSaid = 0
+    @AppStorage("climb.eventAsked") private var eventAsked = 0
     @Environment(\.scenePhase) private var scenePhase
     /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
     @State private var campCelebration = 0
@@ -142,6 +148,31 @@ struct ClimbView: View {
 
     private var path: Path { profile.selectedPath }
     private var campName: String? { model.curriculum?.campName(path: path, number: progress.currentCamp) }
+    /// While a real event is coming up, it names the Climb on its own path.
+    private func eventPhase(_ today: Int?) -> EventPhase? {
+        guard profile.event?.path == path else { return nil }
+        return today.flatMap { profile.eventPhase(today: $0) }
+    }
+    /// On the day: only the opening line, once. Not over a step just finished or still to finish.
+    private func openingLine(today: Int) -> String? {
+        guard eventPhase(today) == .today, let event = profile.event, eventLineSaid != event.eventDay,
+              !celebrationShowing(today: today), progress.attempt?.dayOrdinal != today,
+              let line = model.curriculum?.openingLine(of: event), model.next(for: profile)?.say != line else { return nil }
+        return line
+    }
+    @ViewBuilder private func screenTitle(today: Int?) -> some View {
+        if let phase = eventPhase(today) {
+            ScreenTitle(phase.heading.title, subtitle: phase.heading.line, subtitleAction: {
+                if case .after = phase { sheet = .event(.after) } else { sheet = .event(.days) }
+            })
+            // At the two largest sizes "presentation" is wider than the page and would break in the middle.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility3)
+        } else {
+            // The line under the title opens the current camp's guide (mockup 27).
+            ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
+                        subtitleAction: { sheet = .camp(min(progress.completedCount / 7 + 1, 8)) })
+        }
+    }
     private var subtitle: String {
         if progress.reachedSummit { return String(localized: "Summit reached") }
         let step = String(localized: "Step \(progress.completedCount + 1) of 60")
@@ -198,7 +229,13 @@ struct ClimbView: View {
     private var timelineScreen: some View {
         let schedule: PeriodicTimelineSchedule = .periodic(from: .now, by: 60)
         return TimelineView(schedule) { context in
-            screen(today: model.day(for: profile, date: context.date))
+            let today = model.day(for: profile, date: context.date)
+            screen(today: today)
+                .task(id: EventCheck(today: today, busy: model.busy, active: isActive)) {
+                    guard isActive, !model.busy, let today else { return }
+                    await model.refitEvent(for: profile, today: today)
+                    presentPendingMoment()
+                }
         }
     }
 
@@ -208,6 +245,9 @@ struct ClimbView: View {
             .background(Palette.ground.ignoresSafeArea())
             .disabled(model.busy)
     }
+
+    /// A new day, or a save that just ended: does the plan still fit, and is there a question to ask?
+    private struct EventCheck: Equatable { let today: Int?; let busy: Bool; let active: Bool }
 
     private func shouldCelebrate(_ old: CompletionFeedback, _ new: CompletionFeedback) -> Bool {
         old.path == new.path && new.count == old.count + 1 && cover == nil
@@ -253,6 +293,8 @@ struct ClimbView: View {
         switch current {
         case .step(let flow): stepFlowView(flow)
         case .rehearsal: rehearsalCover
+        case .openingLine(let line):
+            OpeningLineView(line: line, path: path) { eventLineSaid = profile.event?.eventDay ?? 0 }
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }
@@ -276,6 +318,12 @@ struct ClimbView: View {
             WidgetSparksOffer(model: model, path: path, state: model.widgetState(for: profile), onHeight: { widgetSheetHeight = $0 })
                 .presentationDetents(dynamicTypeSize.isAccessibilitySize || widgetSheetHeight <= 0
                                      ? [.large] : [.height(widgetSheetHeight)])
+        case .event(let page):
+            if let today = model.day(for: profile) {
+                EventSheet(model: model, profile: profile, today: today, page: page, onHeight: { eventSheetHeight = $0 })
+                    .presentationDetents(dynamicTypeSize.isAccessibilitySize || eventSheetHeight <= 0
+                                         ? [.large] : [.height(eventSheetHeight)])
+            }
         case .note(let target): ReflectionEditor(model: model, target: target)
         case .moment: BraveMomentSheet(model: model, path: path)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
@@ -285,7 +333,15 @@ struct ClimbView: View {
                     .brandPage()
                     .navigationTitle("All steps")
                     .navigationBarTitleDisplayMode(.inline)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
+                    .toolbar {
+                        // The line under the title opens the event for now, so the camps are reached from here.
+                        if eventPhase(model.day(for: profile)) != nil {
+                            ToolbarItem(placement: .cancellationAction) {
+                                Button("Camps") { sheet = .camp(min(progress.currentCamp, 8)) }
+                            }
+                        }
+                        ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } }
+                    }
             }
         }
     }
@@ -303,6 +359,11 @@ struct ClimbView: View {
         } else if let camp = flagPending {
             flagPending = nil
             if profile.campFlag(path: path, camp: camp) == nil { cover = .flag(camp) }
+        } else if let day = profile.event?.eventDay, eventAsked != day, case .after = eventPhase(model.day(for: profile)) {
+            // Once by itself; the line under the title keeps the question for a week.
+            eventAsked = day
+            askedThisVisit = true
+            sheet = .event(.after)
         } else if reminderOfferPending {
             reminderOfferPending = false
             Task {
@@ -392,8 +453,7 @@ struct ClimbView: View {
     private func accessibleScreen(today: Int?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.peer) {
-                ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
-                            subtitleAction: { sheet = .camp(min(progress.currentCamp, 8)) })
+                screenTitle(today: today)
                 bottomPanel(today: today)
                 VStack(alignment: .leading, spacing: Space.beside) {
                     PipView(size: PipSize.small * CGFloat(progress.pipScale),
@@ -431,10 +491,9 @@ struct ClimbView: View {
                           pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)"
                               && progress.completions.last?.dayOrdinal == $0 } ?? false,
                           floor: panelTop,
+                          eventDay: today.flatMap { openingLine(today: $0) } != nil,
                           campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false)
-            // The line under the title opens the current camp's guide (mockup 27).
-            ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
-                        subtitleAction: { sheet = .camp(min(progress.completedCount / 7 + 1, 8)) })
+            screenTitle(today: today)
                 .padding(.horizontal, Inset.page)
                 .padding(.top, Space.close)
             if !reduceMotion && isActive && cover == nil && sheet == nil {
@@ -458,10 +517,24 @@ struct ClimbView: View {
     }
 
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
-        if let today {
+        if let today, let line = openingLine(today: today) {
+            openingLineCard(line)
+        } else if let today {
             challengeSection(today: today)
         } else {
             BarCard { Text("Today's date couldn't be worked out. Your progress is safe.").typography(.body) }
+        }
+    }
+
+    private func openingLineCard(_ line: String) -> some View {
+        BarCard {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text("Before you go in").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                Text("Say your opening line").typography(.cardTitle)
+                Text("Once, out loud. One minute.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            Spacer(minLength: 0)
+            BarButton(title: String(localized: "Start"), path: path) { cover = .openingLine(line) }
         }
     }
 
@@ -1152,12 +1225,15 @@ private struct JourneyCamera: View {
     var pipIdle = false
     var pipResting = false
     var floor: CGFloat = .infinity
+    /// The event is today and its opening line is still to be said.
+    var eventDay = false
     /// The free steps are done: the front platform is Camp 1 (mockup 34).
     var campLimit = false
     @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pipMood: PipView.Mood {
+        if eventDay { return .determined }
         if campLimit || progress.reachedSummit { return .celebrating }
         guard let today else { return .happy }
         return progress.pipState(today: today) == .returning && !startedToday ? .welcoming : .happy
@@ -1194,6 +1270,7 @@ private struct JourneyCamera: View {
 
     private var pipMessage: String {
         guard let today else { return "One step at a time." }
+        if eventDay { return String(localized: "You've practised this.") }
         if let arrivalLine, today != progress.completions.last?.dayOrdinal, !progress.reachedSummit { return arrivalLine }
         switch progress.pipState(today: today) {
         case .firstStep: return "Every climb starts somewhere."

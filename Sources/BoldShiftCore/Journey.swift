@@ -127,7 +127,7 @@ public struct Curriculum: Decodable, Sendable {
            let id = progress.assignedChallengeID ?? progress.attempt?.challengeID {
             return placed(profile: profile, path: path, id: id, day: day)
         }
-        if let plan = profile.event, plan.path == path, let step = eventStep(plan, at: day) { return step }
+        if let plan = profile.event, plan.outcome == nil, plan.path == path, let step = eventStep(plan, at: day) { return step }
         let first = offered(path: path, day: day, seed: profile.exerciseSeed)
         guard profile.swappedDay(for: path) == day else { return first }
         return candidates(path: path, day: day).first { $0.id != first?.id } ?? first

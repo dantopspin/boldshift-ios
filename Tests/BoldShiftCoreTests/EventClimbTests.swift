@@ -165,3 +165,118 @@ private func started(_ plan: EventPlan, _ c: Curriculum) throws -> Profile {
     #expect(try c.endsWithRunThrough(plan(.forgetting, 1)) == nil)
     #expect(try c.endsWithRunThrough(plan(.forgetting, 2)) == true)
 }
+
+// MARK: - The day moves, days are missed, and it ends
+
+private func planned(_ worry: EventWorry?, daysLeft: Int?, _ c: Curriculum) throws -> Profile {
+    let day = try today()
+    return try started(#require(c.eventPlan(situation: .presentation, worry: worry, eventDay: daysLeft.map { day + $0 }, today: day, line: "Good morning.")), c)
+}
+private func finishNext(_ profile: inout Profile, on day: Int, _ c: Curriculum) throws {
+    let step = try #require(c.resolved(profile: profile, path: .speaking, day: profile.progress(for: .speaking).completedCount + 1))
+    try profile.mutate(.speaking) {
+        try $0.begin(step, variant: .standard, today: day, entitled: true)
+        try $0.complete(step, today: day, entitled: true)
+    }
+    try c.validateHistory(profile)
+}
+private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
+    let done = profile.progress(for: .speaking).completedCount
+    return (0..<profile.eventStepsLeft).compactMap { c.resolved(profile: profile, path: .speaking, day: done + 1 + $0)?.title }
+}
+
+@Test func countdownFollowsTheCalendar() throws {
+    let c = try catalog(), day = try today()
+    var profile = try planned(nil, daysLeft: 5, c)
+    #expect(profile.eventPhase(today: day) == .counting(days: 5))
+    #expect(profile.eventPhase(today: day + 5) == .today)
+    #expect(profile.eventPhase(today: day + 6) == .after(days: 1))
+    #expect(profile.eventPhase(today: day + 13) == nil)
+    try profile.closeEvent(.better)
+    #expect(profile.eventPhase(today: day + 6) == nil && profile.event?.outcome == .better)
+    #expect(throws: JourneyError.self) { try profile.closeEvent(.harder) }
+    #expect(throws: JourneyError.self) { try profile.moveEvent(to: day + 9, today: day, curriculum: c) }
+}
+
+@Test func movingItKeepsWhatIsDoneAndRefillsTheRest() throws {
+    let c = try catalog(), day = try today()
+    var profile = try planned(.judged, daysLeft: 6, c)
+    try finishNext(&profile, on: day + 1, c)
+    let before = profile.progress(for: .speaking), left = profile.eventStepsLeft
+    #expect(left == 4)
+    try profile.moveEvent(to: day + 11, today: day + 2, curriculum: c)
+    #expect(profile.progress(for: .speaking) == before && profile.eventStepsLeft == 9)
+    let ids = Set(before.completions.map(\.challengeID))
+    #expect(Array(profile.event?.challengeIDs.prefix(2) ?? []) == before.completions.map(\.challengeID))
+    #expect(ids.isDisjoint(with: profile.event?.challengeIDs.dropFirst(2) ?? []))
+    #expect(upcoming(profile, c).contains("All of it, no stopping"))
+    // The words they wrote stay with the step they were written for.
+    #expect(c.resolved(profile: profile, path: .speaking, day: 1)?.say == "Good morning.")
+    try profile.moveEvent(to: day + 3, today: day + 2, curriculum: c)
+    #expect(upcoming(profile, c) == ["All of it, no stopping"])
+    #expect(throws: JourneyError.self) { try profile.moveEvent(to: day + 1, today: day + 2, curriculum: c) }
+    try profile.moveEvent(to: nil, today: day + 2, curriculum: c)
+    #expect(profile.eventPhase(today: day + 2) == .unscheduled && profile.eventStepsLeft == 7)
+    try profile.validate(); try c.validateHistory(profile)
+    #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile)) == profile)
+}
+
+@Test func missedDaysShortenThePlanAndKeepTheRunThrough() throws {
+    let c = try catalog(), day = try today()
+    for worry in EventWorry.allCases + [nil] {
+        for length in 1...13 {
+            var profile = try planned(worry, daysLeft: length, c)
+            let first = profile
+            profile.refitEvent(today: day, curriculum: c)
+            #expect(profile == first)
+            for now in (day + 1)...(day + length + 2) {
+                profile.refitEvent(today: now, curriculum: c)
+                let days = day + length - now
+                #expect(profile.eventStepsLeft <= max(days, 0))
+                if days > 0 && length > 1 { #expect(upcoming(profile, c).contains("All of it, no stopping")) }
+                let once = profile
+                profile.refitEvent(today: now, curriculum: c)
+                #expect(profile == once)
+                try profile.validate(); try c.validateHistory(profile)
+            }
+        }
+    }
+}
+
+@Test func aStepAlreadyBegunStaysNextWhenThePlanChanges() throws {
+    let c = try catalog(), day = try today()
+    var profile = try planned(nil, daysLeft: 6, c)
+    let begun = try #require(c.resolved(profile: profile, path: .speaking, day: 2))
+    try profile.mutate(.speaking) { try $0.begin(begun, variant: .standard, today: day + 1, entitled: false) }
+    let previous = profile
+    try profile.moveEvent(to: day + 3, today: day + 1, curriculum: c)
+    try profile.validateTransition(from: previous); try c.validateHistory(profile)
+    #expect(upcoming(profile, c) == [begun.title, "All of it, no stopping"])
+    try profile.moveEvent(to: day + 1, today: day + 1, curriculum: c)
+    #expect(upcoming(profile, c) == [begun.title])
+}
+
+@Test func afterwardsTheEverydayStepsCarryOnAndANewDateBringsItsStepsBack() throws {
+    let c = try catalog(), day = try today()
+    var profile = try planned(nil, daysLeft: 2, c)
+    try finishNext(&profile, on: day + 1, c)
+    // An ordinary step on the day itself, then the date turns out to have moved.
+    try finishNext(&profile, on: day + 2, c)
+    #expect(profile.progress(for: .speaking).completions.last?.challengeID == c.offered(path: .speaking, day: 3, seed: 7)?.id)
+    var over = profile
+    try over.closeEvent(.cancelled)
+    #expect(over.progress(for: .speaking) == profile.progress(for: .speaking))
+    #expect(c.resolved(profile: over, path: .speaking, day: 4)?.id == c.offered(path: .speaking, day: 4, seed: 7)?.id)
+    try profile.moveEvent(to: day + 6, today: day + 3, curriculum: c)
+    #expect(profile.eventStepsLeft == 3)
+    while profile.eventStepsLeft > 0 { try finishNext(&profile, on: day + 6 - profile.eventStepsLeft, c) }
+    try profile.validate()
+}
+
+@Test func plansSavedBeforeTheCountdownStillOpen() throws {
+    let c = try catalog()
+    let profile = try planned(.shaking, daysLeft: 5, c)
+    let data = try JSONEncoder().encode(profile)
+    #expect(!String(decoding: data, as: UTF8.self).contains("outcome"))
+    #expect(try JSONDecoder().decode(Profile.self, from: data) == profile)
+}

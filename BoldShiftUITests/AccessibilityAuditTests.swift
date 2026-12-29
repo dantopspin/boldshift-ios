@@ -117,6 +117,107 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(app.buttons["Back to my climb"].exists)
     }
 
+    /// The Climb counts down, and moving the date says what changes before it's saved.
+    func testEventCountdown() throws {
+        continueAfterFailure = false
+        let app = launch("event")
+        let line = app.buttons["5 days to go"]
+        wait(for: line)
+        XCTAssertTrue(app.staticTexts["Your presentation"].exists)
+        try audit(app)
+        line.tap()
+        wait(for: app.buttons["Change the date"])
+        try audit(app)
+        app.buttons["Change the date"].tap()
+        wait(for: app.staticTexts["When is it now?"])
+        XCTAssertTrue(app.buttons["Keep this date"].exists)
+        app.buttons["event.day.10"].tap()
+        wait(for: app.staticTexts["10 days to go. 5 more small steps., The first 7 steps are free."])
+        // The same calendar fills the page, and is audited whole, in testPresentationSetup.
+        try audit(app, overList: true)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Move it to'")).firstMatch.tap()
+        wait(for: app.buttons["10 days to go"])
+        app.buttons["10 days to go"].tap()
+        wait(for: app.buttons["It's not happening"])
+        capture(app, name: "Event-ten-days")
+        app.buttons["It's not happening"].tap()
+        wait(for: app.staticTexts["Take it off your climb?"])
+        try audit(app)
+        app.buttons["Keep it"].tap()
+        wait(for: app.buttons["It's not happening"])
+        app.buttons["It's not happening"].tap()
+        wait(for: app.buttons["Take it off"])
+        app.buttons["Take it off"].tap()
+        wait(for: app.staticTexts["Public speaking"])
+        XCTAssertFalse(app.staticTexts["Your presentation"].exists)
+    }
+
+    /// On the day there's one thing to do, and it isn't a step.
+    func testEventDay() throws {
+        continueAfterFailure = false
+        let app = launch("eventDay")
+        wait(for: app.staticTexts["Say your opening line"])
+        XCTAssertTrue(app.staticTexts["Today's the day"].exists)
+        try audit(app)
+        app.buttons["Start"].tap()
+        wait(for: app.buttons["I said it"])
+        try audit(app)
+        app.buttons["I said it"].tap()
+        wait(for: app.staticTexts["You're ready."])
+        try audit(app)
+        app.buttons["I'm going in"].tap()
+        XCTAssertTrue(app.staticTexts["Say your opening line"].waitForNonExistence(timeout: 5))
+        wait(for: app.staticTexts["Today's the day"])
+        capture(app, name: "Event-day-said")
+    }
+
+    /// The day after asks by itself once; the line under the title keeps the question.
+    func testEventAfter() throws {
+        continueAfterFailure = false
+        let app = launch("eventAfter")
+        wait(for: app.buttons["Better than I thought"])
+        try audit(app)
+        app.buttons["It was moved"].tap()
+        wait(for: app.staticTexts["When is it now?"])
+        XCTAssertFalse(app.buttons["Pick a day"].isEnabled)
+        capture(app, name: "Event-moved-after")
+        app.swipeDown(velocity: .fast)
+        wait(for: app.buttons["How did it go?"])
+        app.buttons["How did it go?"].tap()
+        wait(for: app.buttons["Harder than I thought"])
+        app.buttons["Harder than I thought"].tap()
+        wait(for: app.staticTexts["You did it."])
+        try audit(app)
+        app.buttons["Back to my climb"].tap()
+        wait(for: app.staticTexts["Public speaking"])
+        XCTAssertFalse(app.buttons["Better than I thought"].exists)
+    }
+
+    func testEventLargeText() throws {
+        continueAfterFailure = false
+        let large = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var app = launch("event", extraArguments: large)
+        wait(for: app.buttons["5 days to go"])
+        capture(app, name: "Large-event-climb")
+        app.buttons["5 days to go"].tap()
+        wait(for: app.buttons["Change the date"])
+        reveal(app.buttons["Change the date"], in: app)
+        capture(app, name: "Large-event-days")
+        app.buttons["Change the date"].tap()
+        wait(for: app.staticTexts["When is it now?"])
+        capture(app, name: "Large-event-move")
+        app.terminate()
+        app = launch("eventDay", extraArguments: large)
+        wait(for: app.staticTexts["Say your opening line"])
+        reveal(app.buttons["Start"], in: app)
+        capture(app, name: "Large-event-day")
+        app.terminate()
+        app = launch("eventAfter", extraArguments: large)
+        wait(for: app.staticTexts["How did it go?"])
+        reveal(app.buttons["It was moved"], in: app)
+        capture(app, name: "Large-event-after")
+    }
+
     /// Back keeps the answers, their own line replaces ours, and a harder step gets its credit.
     func testPresentationBackOwnLineAndHarder() throws {
         continueAfterFailure = false
