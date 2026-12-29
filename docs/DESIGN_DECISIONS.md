@@ -178,3 +178,15 @@ A new drawing style for Pip (boards 104–114, drawn, approved by the owner on 2
 | 109 | Resting Pip keeps its full colour | Dimmed, as before | Half-closed eyes and the z's already say it |
 | 110 | On short screens Pip shrinks first | Everything scrolls | The answers matter more |
 | 111 | App icon: only Pip's face, large, on the sky and mountains | Whole body; plain colour | Reads at Home Screen size |
+
+Launch, and the plan being made (boards 115–121, drawn, waiting for the owner):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 112 | Launch: Pip's face over the hills, like the app icon | Only Pip on yellow (117); today's plain colour | The icon seems to open into the app |
+| 113 | Pip hops once while the app opens, and is cut short if it's ready sooner | A fixed animation | Launch never waits for decoration |
+| 114 | The plan is made after the last question, before the climb is shown | At the very end, after the first win | It explains the climb; after the win it would only delay |
+| 115 | Every line is something the app really does with an answer | General lines such as "Analysing your profile" | True, and it shows the answers mattered |
+| 116 | Each line turns from a task into a fact when done | A percentage or one bar | Something to read, not only to wait for |
+| 117 | Each line lights a stone and Pip hops onto it | Only a list | It's the climb itself, in small |
+| 118 | About 4 seconds, a tap skips it, then it moves on alone | Longer; a Continue button | The plan is really made at once, so this must stay short |
