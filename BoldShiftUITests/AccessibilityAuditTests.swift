@@ -257,6 +257,36 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    /// Completing the first step never requires disclosing feelings.
+    func testPresentationFirstWinWithoutNervesRatings() throws {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        wait(for: app.buttons["Get started"])
+        app.buttons["Get started"].tap()
+        wait(for: app.buttons["A presentation"])
+        app.buttons["A presentation"].tap()
+        wait(for: app.buttons["Later, or not sure"])
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Take the first step"])
+        app.buttons["Take the first step"].tap()
+        wait(for: app.staticTexts["How nervous are you?"])
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["I said it"])
+        app.buttons["I said it"].tap()
+        wait(for: app.staticTexts["How did it feel?"])
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.staticTexts["You did it."])
+        XCTAssertFalse(app.staticTexts["You guessed"].exists)
+        XCTAssertFalse(app.buttons["Back"].exists)
+        try audit(app)
+        app.buttons["Continue"].tap()
+        wait(for: app.staticTexts["When should Pip knock?"])
+    }
+
     /// Later saves the climb without a step; the first one waits on the trail with its words.
     func testPresentationStartLater() throws {
         continueAfterFailure = false

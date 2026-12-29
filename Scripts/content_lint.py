@@ -66,8 +66,15 @@ def main() -> int:
     # Steps for a real event are specific or they're nothing: words to say, two other
     # versions, and none of the hedges that make an instruction vague.
     for situation, climb in data.get("eventClimbs", {}).items():
-        for item in climb["steps"] + [step for steps in climb["worries"].values() for step in steps]:
+        steps = climb["steps"]
+        worries = climb["worries"]
+        if len(steps) != 9 or set(worries) != {"forgetting", "shaking", "judged", "questions"} or any(len(group) != 3 for group in worries.values()):
+            findings.append(f"{situation} climb: expected nine core steps and four three-step worry groups.")
+        for item in steps + [step for group in worries.values() for step in group]:
             where = f"{situation} climb · {item['id']}"
+            if item["id"] in ids:
+                findings.append(f"{where}: duplicate exercise ID.")
+            ids.add(item["id"])
             for field in ("title", "description", "say", "gentle", "alternative"):
                 text = item.get(field) or ""
                 if not text.strip():

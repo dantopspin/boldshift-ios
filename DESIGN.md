@@ -674,6 +674,13 @@ Until a real event is over it names the Climb on its own path: "Your presentatio
 - **Moving it** says what changes before it's saved: "10 days to go. 5 more small steps." If the new plan goes past the free steps, "The first 7 steps are free." is said there too.
 - **The rules are in the core** (`EventClimb.swift`). Finished steps stay finished, a step already begun stays next, and the rest are chosen again for the days left. Days without a step shorten the plan by themselves; the full run-through is the last to go. Nothing says a day was missed.
 - **On the day** the card asks for the opening line, once, out loud (`OpeningLineView`). It isn't a step: nothing is counted or saved, and it's free. Afterwards the ordinary step is there for whoever wants it.
-- **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back. "It was moved" goes to the calendar.
+- **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back when no preparation remains. If steps are still pending, keep the quiet question so the user can move or close the event; never auto-present it after the first week. "It was moved" goes to the calendar.
 - At the two largest text sizes the title stops growing, because "presentation" would break in the middle.
 - Debug seeds: `event`, `eventDay`, `eventAfter`.
+
+### Reliability and accessibility refinements
+
+- Both first-presentation nerves questions have a quiet Skip action. With either answer absent, the saved first win says "You did it." without inventing a comparison.
+- A custom opening line is limited to 140 extended grapheme clusters and 600 UTF-8 bytes after trimming. Keep oversized text visible with a short instruction and disable Use this line until it fits; never cut a grapheme or enter an empty rehearsal.
+- A private or Lock Screen widget uses the generic shortcut state for words, Pip pose and backdrop together. Optional progress is never fetched for an accessory family.
+- Optional sound cues use the ambient session, respect the silent switch and the user's sound preference throughout onboarding and the app. They are silent during recording and when inactive; the first uncached cue can be silent rather than arriving late. No animation or interaction waits on audio preparation.

@@ -191,7 +191,10 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     #expect(profile.eventPhase(today: day) == .counting(days: 5))
     #expect(profile.eventPhase(today: day + 5) == .today)
     #expect(profile.eventPhase(today: day + 6) == .after(days: 1))
-    #expect(profile.eventPhase(today: day + 13) == nil)
+    #expect(profile.eventPhase(today: day + 13) == .after(days: 8))
+    var missed = profile
+    missed.refitEvent(today: day + 13, curriculum: c)
+    #expect(missed.eventStepsLeft == 0 && missed.eventPhase(today: day + 13) == nil)
     try profile.closeEvent(.better)
     #expect(profile.eventPhase(today: day + 6) == nil && profile.event?.outcome == .better)
     #expect(throws: JourneyError.self) { try profile.closeEvent(.harder) }
@@ -279,4 +282,95 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     let data = try JSONEncoder().encode(profile)
     #expect(!String(decoding: data, as: UTF8.self).contains("outcome"))
     #expect(try JSONDecoder().decode(Profile.self, from: data) == profile)
+}
+
+@Test func firstWinCanSkipEitherOrBothNervesQuestions() throws {
+    let c = try catalog(), day = try today()
+    let plan = try #require(c.eventPlan(situation: .presentation, worry: nil, eventDay: day + 4, today: day))
+    let choices: [(Nerves?, Nerves?)] = [(nil, nil), (.quite, nil), (nil, .little), (.quite, .little)]
+    for (expected, felt) in choices {
+        let profile = try Profile.startingEvent(timezoneID: "Asia/Shanghai", exerciseSeed: 7, plan: plan,
+                                                firstStep: (expected, felt), curriculum: c, now: now)
+        let first = try #require(profile.progress(for: .speaking).completions.first)
+        #expect(first.expected == expected && first.felt == felt)
+        #expect(profile.progress(for: .speaking).completedCount == 1)
+        #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile)) == profile)
+    }
+}
+
+@Test func openingLineValidationHandlesMultiscalarCharactersAndEmptyText() throws {
+    let c = try catalog(), day = try today()
+    let oversized = String(repeating: "👨‍👩‍👧‍👦", count: 60)
+    #expect(oversized.count <= EventPlan.maximumLineCharacters && oversized.utf8.count > EventPlan.maximumLineBytes)
+    #expect(!EventPlan.acceptsLine(oversized))
+    #expect(c.eventPlan(situation: .presentation, worry: nil, eventDay: nil, today: day, line: oversized) == nil)
+    #expect(!EventPlan.acceptsLine("  \n "))
+    #expect(!EventPlan.acceptsLine(String(repeating: "a", count: 141)))
+    let valid = String(repeating: "你", count: 140)
+    #expect(EventPlan.acceptsLine(valid))
+    let plan = try #require(c.eventPlan(situation: .presentation, worry: nil, eventDay: nil, today: day, line: "  " + valid))
+    #expect(c.openingLine(of: plan) == valid)
+    #expect(c.eventPlan(situation: .presentation, worry: nil, eventDay: Int.max, today: Int.min) == nil)
+}
+
+@Test func eventHistoryMustMatchItsCurrentSlotAndCannotReofferAnEarnedID() throws {
+    let c = try catalog(), day = try today()
+    let plan = try #require(c.eventPlan(situation: .presentation, worry: nil, eventDay: day + 4, today: day))
+    var profile = try started(plan, c)
+    let wrong = try #require(c.eventStep(plan, at: 3))
+    let bad = try #require(c.eventChallenge(id: wrong.id, path: .speaking, day: 2, line: nil))
+    try profile.mutate(.speaking) { try $0.begin(bad, variant: .standard, today: day + 1, entitled: false) }
+    #expect(throws: JourneyError.invalidState) { try c.validateHistory(profile) }
+    profile = try started(plan, c)
+    profile.event = EventPlan(situation: .presentation, worry: nil, eventDay: nil, path: .speaking,
+                              firstStep: 2, challengeIDs: [plan.challengeIDs[0]], line: nil)
+    #expect(throws: JourneyError.invalidState) { try c.validateHistory(profile) }
+    // No event plan at all cannot authorize event-only history.
+    profile.event = nil
+    #expect(throws: JourneyError.invalidState) { try c.validateHistory(profile) }
+}
+
+@Test func aClosedPlanKeepsABegunStepThenUsesOrdinarySlots() throws {
+    let c = try catalog(), day = try today()
+    var profile = try planned(nil, daysLeft: 6, c)
+    let begun = try #require(c.resolved(profile: profile, path: .speaking, day: 2))
+    try profile.mutate(.speaking) { try $0.begin(begun, variant: .standard, today: day + 1, entitled: false) }
+    try profile.closeEvent(.cancelled)
+    try c.validateHistory(profile)
+    try finishNext(&profile, on: day + 1, c)
+    try finishNext(&profile, on: day + 2, c)
+    #expect(profile.progress(for: .speaking).completions.last?.challengeID == c.offered(path: .speaking, day: 3, seed: 7)?.id)
+}
+
+@Test func anUnstartedPastEventStillHasAQuietWayToCloseOrMoveIt() throws {
+    let c = try catalog(), day = try today()
+    let plan = try #require(c.eventPlan(situation: .presentation, worry: nil, eventDay: day + 2, today: day))
+    var profile = try Profile.startingEvent(timezoneID: "Asia/Shanghai", exerciseSeed: nil, plan: plan, firstStep: nil, curriculum: c, now: now)
+    profile.refitEvent(today: day + 15, curriculum: c)
+    #expect(profile.eventPhase(today: day + 15) == .after(days: 13))
+    try profile.moveEvent(to: day + 20, today: day + 15, curriculum: c)
+    #expect(profile.eventPhase(today: day + 15) == .counting(days: 5))
+    try profile.closeEvent(.cancelled)
+    #expect(profile.eventPhase(today: day + 15) == nil)
+    try c.validateHistory(profile)
+}
+
+@Test func versionThreeEventAndPersonMigrateTogether() async throws {
+    struct V3: Encodable { let version = 3; let profile: Profile }
+    let c = try catalog()
+    var profile = try planned(.judged, daysLeft: 4, c)
+    try profile.setPerson(Person(name: "Sam", goal: "Speak clearly"))
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let old = try JSONEncoder().encode(V3(profile: profile))
+    try old.write(to: url)
+    let store = try ProgressStore(url: url, curriculum: c)
+    #expect(await store.snapshot() == profile)
+    let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    #expect(json["version"] as? Int == 4)
+    #expect(try ProgressStore.validateBackup(old, curriculum: c) == profile)
+    let archive = try await store.exportBackup()
+    #expect(try ProgressStore.validateBackup(archive, curriculum: c) == profile)
 }

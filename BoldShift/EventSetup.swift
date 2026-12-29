@@ -175,6 +175,7 @@ struct EventSetupView: View {
     @State private var made = false
     @State private var editingLine = false
     @State private var wins = 0
+    @State private var invalidPlan = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var timezoneID: String { TimeZone.current.identifier }
@@ -197,6 +198,11 @@ struct EventSetupView: View {
         .sound(.spark, trigger: wins)
         .sheet(isPresented: $editingLine) {
             OwnLineTray(line: line ?? "", path: path) { line = $0 }
+        }
+        .alert("Your climb could not be made", isPresented: $invalidPlan) {
+            Button("Try again") { line = nil; move(to: .worry) }
+        } message: {
+            Text("Keep Pip's line or choose another worry.")
         }
     }
 
@@ -235,8 +241,16 @@ struct EventSetupView: View {
                 }
             }
         case .plan:
-            if let plan { EventPlanView(plan: plan, today: today, timezoneID: timezoneID, onBack: { move(to: .worry) },
-                                        onStart: { move(to: .guess) }, onLater: { save(nil) }) }
+            if let plan {
+                EventPlanView(plan: plan, today: today, timezoneID: timezoneID, onBack: { move(to: .worry) },
+                              onStart: { move(to: .guess) }, onLater: { save(nil) })
+            } else {
+                AskPage(done: 2, total: 3, path: path, onBack: { move(to: .worry) }) {
+                    AnyView(title("Your climb could not be made"))
+                } answers: {
+                    PrimaryButton(title: String(localized: "Try again"), path: path) { line = nil; move(to: .worry) }
+                }
+            }
         case .guess:
             AskPage(done: 0, total: 4, path: path, onBack: { move(to: .plan) }, mood: nil) {
                 AnyView(VStack(spacing: Space.section) {
@@ -249,6 +263,7 @@ struct EventSetupView: View {
                 })
             } answers: {
                 nerves(guess) { guess = $0; move(to: .say) }
+                QuietButton(title: "Skip") { guess = nil; move(to: .say) }
             }
         case .say:
             AskPage(done: 1, total: 4, path: path, onBack: { move(to: .guess) }, mood: .speaking, pipSize: PipSize.hero) {
@@ -267,21 +282,25 @@ struct EventSetupView: View {
                 AnyView(title("How did it feel?"))
             } answers: {
                 nerves(felt) { value in
-                    guard let guess else { return }
                     felt = value
                     save((guess, value))
                 }
+                QuietButton(title: "Skip") { felt = nil; save((guess, nil)) }
             }
         case .proof:
-            if let guess, let felt {
-                // Already saved: nothing to go back to.
-                AskPage(done: 4, total: 4, path: path, mood: felt > guess ? .relieved : .celebrating, pipSize: PipSize.hero) {
-                    AnyView(proof(guess, felt))
-                } answers: {
-                    PrimaryButton(title: String(localized: "Continue"), path: path) { model.enterClimb() }
-                }
+            // Already saved: nothing to go back to. Ratings are optional.
+            AskPage(done: 4, total: 4, path: path, mood: proofMood, pipSize: PipSize.hero) {
+                if let guess, let felt { return AnyView(proof(guess, felt)) }
+                return AnyView(title("You did it."))
+            } answers: {
+                PrimaryButton(title: String(localized: "Continue"), path: path) { model.enterClimb() }
             }
         }
+    }
+
+    private var proofMood: PipView.Mood {
+        if let guess, let felt, felt > guess { return .relieved }
+        return .celebrating
     }
 
     private func showPlan() { move(to: made || plan == nil ? .plan : .making) }
@@ -324,8 +343,8 @@ struct EventSetupView: View {
     }
 
     /// With a first step it stays here for the win; "Start later" goes straight to the trail.
-    private func save(_ first: (expected: Nerves, felt: Nerves)?) {
-        guard let plan else { return }
+    private func save(_ first: (expected: Nerves?, felt: Nerves?)?) {
+        guard let plan else { invalidPlan = true; return }
         Task {
             guard await model.finishEventSetup(plan: plan, exerciseSeed: exerciseSeed, firstStep: first) else { return }
             if first == nil { model.enterClimb() } else { move(to: .proof); wins += 1 }
@@ -564,15 +583,21 @@ private struct OwnLineTray: View {
                     .submitLabel(.done)
                     .onChange(of: line) { _, new in
                         if new.hasSuffix("\n") { line = String(new.dropLast()); focused = false }
-                        if line.count > 140 { line = String(line.prefix(140)) }
+                        // Do not silently truncate pasted text or split a complex character.
                     }
                     .padding(Inset.row)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
                     .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
                     .accessibilityLabel("Your first sentence")
-                PrimaryButton(title: String(localized: "Use this line"), path: path) { onUse(clean); dismiss() }
-                    .disabled(clean.isEmpty)
-                    .opacity(clean.isEmpty ? 0.5 : 1)
+                if !clean.isEmpty && !EventPlan.acceptsLine(clean) {
+                    Text("Make your line a little shorter.").typography(.label).foregroundStyle(Palette.inkSecondary)
+                }
+                PrimaryButton(title: String(localized: "Use this line"), path: path) {
+                    guard EventPlan.acceptsLine(clean) else { return }
+                    onUse(clean); dismiss()
+                }
+                .disabled(!EventPlan.acceptsLine(clean))
+                .opacity(EventPlan.acceptsLine(clean) ? 1 : 0.5)
                 QuietButton(title: "Keep Pip's line") { onUse(nil); dismiss() }
             }
             .padding(.horizontal, Inset.page)

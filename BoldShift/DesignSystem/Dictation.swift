@@ -19,6 +19,7 @@ import AVFoundation
     private var lifecycle = InteractionRequest()
     private var tapInstalled = false
     private var sessionActive = false
+    private var recordingOwner: UUID?
 
     static let limit = 30
     /// Only offered where recognition can run on the device itself. Checked off the main thread.
@@ -54,6 +55,8 @@ import AVFoundation
         let microphone = await AVAudioApplication.requestRecordPermission()
         guard stillCurrent(token) else { return }
         guard microphone else { lifecycle.cancel(); status = .denied; return }
+        guard SoundPlayer.shared.beginRecording(owner: token) else { _ = stop(keep: false); return }
+        recordingOwner = token
         do {
             let session = AVAudioSession.sharedInstance()
             try session.setCategory(.record, mode: .measurement, options: .duckOthers)
@@ -118,6 +121,10 @@ import AVFoundation
         if sessionActive {
             try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
             sessionActive = false
+        }
+        if let owner = recordingOwner {
+            SoundPlayer.shared.endRecording(owner: owner)
+            recordingOwner = nil
         }
         let heard = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         transcript = ""

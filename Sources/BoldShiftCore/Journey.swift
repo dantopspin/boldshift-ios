@@ -158,25 +158,43 @@ public struct Curriculum: Decodable, Sendable {
     /// Validate historical identity, not current award values or difficulty copy.
     public func validateHistory(_ profile: Profile) throws {
         if let plan = profile.event {
-            guard eventClimbs?[plan.situation.rawValue]?.path == plan.path,
-                  plan.challengeIDs.allSatisfy({ eventChallenge(id: $0, path: plan.path, day: 1, line: nil) != nil })
-            else { throw JourneyError.invalidState }
+            guard plan.isValid, let climb = eventClimbs?[plan.situation.rawValue], climb.path == plan.path else {
+                throw JourneyError.invalidState
+            }
+            let own = Set(climb.all.map(\.id))
+            let progress = profile.progress(for: plan.path)
+            let begun = progress.assignedChallengeID ?? progress.attempt?.challengeID
+            // Rescheduling may put a new segment after an already-started ordinary
+            // step. It may not create an unexplained gap or reoffer an earned ID.
+            let latestFirstStep = progress.completedCount + 1 + (begun.map { own.contains($0) ? 0 : 1 } ?? 0)
+            guard plan.firstStep <= latestFirstStep,
+                  plan.challengeIDs.allSatisfy(own.contains) else { throw JourneyError.invalidState }
+            for (offset, id) in plan.challengeIDs.enumerated() {
+                let slot = plan.firstStep + offset
+                if let earned = progress.completions.firstIndex(where: { $0.challengeID == id }) {
+                    guard earned + 1 == slot else { throw JourneyError.invalidState }
+                }
+                if plan.outcome == nil, slot <= progress.completedCount {
+                    guard progress.completions[slot - 1].challengeID == id else { throw JourneyError.invalidState }
+                }
+            }
         }
         for path in Path.allCases {
             let progress = profile.progress(for: path)
             for (index, completion) in progress.completions.enumerated() {
-                guard slot(path: path, day: index + 1, holds: completion.challengeID) else {
+                guard slot(profile: profile, path: path, day: index + 1, holds: completion.challengeID, earned: true) else {
                     throw JourneyError.invalidState
                 }
             }
             if let assigned = progress.assignedChallengeID {
-                guard slot(path: path, day: progress.completedCount + 1, holds: assigned) else {
+                guard slot(profile: profile, path: path, day: progress.completedCount + 1, holds: assigned, earned: false) else {
                     throw JourneyError.invalidState
                 }
             }
             if let attempt = progress.attempt {
                 let day = progress.completedCount + 1
-                guard let expected = candidates(path: path, day: day).first(where: { $0.id == attempt.challengeID })
+                guard slot(profile: profile, path: path, day: day, holds: attempt.challengeID, earned: false),
+                      let expected = candidates(path: path, day: day).first(where: { $0.id == attempt.challengeID })
                         ?? eventChallenge(id: attempt.challengeID, path: path, day: day, line: nil),
                       progress.assignedChallengeID.map({ $0 == attempt.challengeID }) ?? true,
                       expected.supports(attempt.variant),
@@ -186,8 +204,16 @@ public struct Curriculum: Decodable, Sendable {
         }
     }
 
-    private func slot(path: Path, day: Int, holds id: Int) -> Bool {
-        candidates(path: path, day: day).contains { $0.id == id } || eventChallenge(id: id, path: path, day: day, line: nil) != nil
+    private func slot(profile: Profile, path: Path, day: Int, holds id: Int, earned: Bool) -> Bool {
+        let plan = profile.event.flatMap { $0.path == path ? $0 : nil }
+        if let plan, let planned = plan.challengeID(at: day), plan.outcome == nil { return id == planned }
+        if candidates(path: path, day: day).contains(where: { $0.id == id }) { return true }
+        guard let plan, let climb = eventClimbs?[plan.situation.rawValue], climb.all.contains(where: { $0.id == id }) else {
+            return false
+        }
+        // Closed plans keep an already-begun event step. Earlier earned event
+        // segments can precede the current segment after moving a date.
+        return plan.challengeID(at: day) == id || (earned && day < plan.firstStep && !plan.challengeIDs.contains(id))
     }
 
     public static func load(_ data: Data) throws -> Self {

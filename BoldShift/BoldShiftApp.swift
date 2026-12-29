@@ -444,7 +444,11 @@ final class AppModel {
             loadRevisitPreferences()
             publishProfile(snapshot)
             if await opened.openedSecondCopy {
-                message = String(localized: "BoldShift's main file couldn't be read, so it opened the second copy it keeps. Check that your last step is there.")
+                if await opened.recoveredMissingPortrait {
+                    message = String(localized: "BoldShift opened its second copy. Your profile picture could not be recovered; you can add it again. Check that your last step is there.")
+                } else {
+                    message = String(localized: "BoldShift's main file couldn't be read, so it opened the second copy it keeps. Check that your last step is there.")
+                }
             } else if await opened.legacyPhotoIssues > 0 {
                 message = String(localized: "Some older photos could not be migrated. Their original files were kept on this device; new backups include attached photos only.")
             }
@@ -477,7 +481,7 @@ final class AppModel {
 
     /// Setup for an event, saved in one write. The win still has to be shown, so the
     /// climb opens with `enterClimb()`; if the app closes before that, nothing is lost.
-    func finishEventSetup(plan: EventPlan, exerciseSeed: UInt64?, firstStep: (expected: Nerves, felt: Nerves)?) async -> Bool {
+    func finishEventSetup(plan: EventPlan, exerciseSeed: UInt64?, firstStep: (expected: Nerves?, felt: Nerves?)?) async -> Bool {
         guard !busy, case .onboarding = launch, savedSetup == nil, let curriculum else { return false }
         busy = true
         defer { busy = false }

@@ -2,13 +2,18 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
+private extension WidgetFamily {
+    var allowsPersonalProgress: Bool { self == .systemSmall || self == .systemMedium }
+}
+
 private struct TodayEntry: TimelineEntry {
     let date: Date
     var progress: WidgetProgressSnapshot.Display? = nil
 
     /// After midnight the day's state is unknown, and "Ready when you are" is true either way.
-    func state(hidden: Bool = false) -> WidgetCard.State {
-        guard let progress, !hidden else { return .shortcut }
+    func state(family: WidgetFamily, privacyRedacted: Bool) -> WidgetCard.State {
+        guard let progress = progress?.visible(familyAllowsProgress: family.allowsPersonalProgress,
+                                              privacyRedacted: privacyRedacted) else { return .shortcut }
         return progress.doneToday == true ? .done(sparks: progress.sparks) : .waiting(sparks: progress.sparks)
     }
 }
@@ -17,11 +22,11 @@ private struct TodayProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayEntry { TodayEntry(date: .now) }
     func getSnapshot(in context: Context, completion: @escaping (TodayEntry) -> Void) {
         let now = Date.now
-        completion(TodayEntry(date: now, progress: context.isPreview ? nil : snapshot()?.display(at: now)))
+        completion(TodayEntry(date: now, progress: context.isPreview || !context.family.allowsPersonalProgress ? nil : snapshot()?.display(at: now)))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
         let now = Date.now
-        guard let snapshot = snapshot() else {
+        guard context.family.allowsPersonalProgress, let snapshot = snapshot() else {
             completion(Timeline(entries: [TodayEntry(date: now)], policy: .never))
             return
         }
@@ -51,7 +56,16 @@ private struct TodayWidgetView: View {
     @Environment(\.redactionReasons) private var redactionReasons
     @Environment(\.widgetFamily) private var family
     @Environment(\.widgetRenderingMode) private var rendering
+    private var state: WidgetCard.State {
+        entry.state(family: family, privacyRedacted: redactionReasons.contains(.privacy))
+    }
     var body: some View {
+        content
+            .containerBackground(for: .widget) {
+                WidgetCard.Backdrop(state: state).privacySensitive(state != .shortcut)
+            }
+    }
+    @ViewBuilder private var content: some View {
         switch family {
         case .accessoryCircular:
             ZStack {
@@ -68,8 +82,9 @@ private struct TodayWidgetView: View {
             }
             .accessibilityElement(children: .combine)
         default:
-            WidgetCard(state: entry.state(hidden: redactionReasons.contains(.privacy)), wide: family == .systemMedium,
+            WidgetCard(state: state, wide: family == .systemMedium,
                        silhouette: rendering != .fullColor)
+                .privacySensitive(state != .shortcut)
                 .widgetAccentable()
         }
     }
@@ -88,7 +103,6 @@ private struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetProgressSnapshot.widgetKind, provider: TodayProvider()) { entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(for: .widget) { WidgetCard.Backdrop(state: entry.state()) }
                 .widgetURL(StepSurface.stepURL)
         }
         .configurationDisplayName("Today's step")
