@@ -1,5 +1,6 @@
 import SwiftUI
 import Observation
+import WidgetKit
 
 @main
 struct BoldShiftApp: App {
@@ -32,6 +33,8 @@ struct BoldShiftApp: App {
                 }
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
+                    // Reconcile the disposable snapshot on foreground as well as on a durable write.
+                    model.refreshWidgetProgress()
                     // At launch `monitor` checks purchases and the token below handles the rest.
                     if case .loading = model.launch { return }
                     await model.purchases.refresh()
@@ -79,6 +82,187 @@ final class AppModel {
     func releaseRoute(_ id: UUID) { routeHolds.remove(id) }
     func clearRequest() { climbRequest = nil }
     @ObservationIgnored private var store: ProgressStore?
+
+    /// This is a device display preference, not a rehearsal history or part of
+    /// the progress archive. Debug seeds never read or change real preferences.
+    private(set) var revisitPreferences = RevisitPreferences()
+
+    private func revisitURL() throws -> URL {
+        try storageURL().deletingLastPathComponent().appendingPathComponent("revisit-preferences.json")
+    }
+
+    private func loadRevisitPreferences() {
+        guard !isSeeded, let url = try? revisitURL(),
+              let size = try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= 32_768 else {
+            revisitPreferences = .init()
+            return
+        }
+        revisitPreferences = RevisitPreferences.read(try? Data(contentsOf: url))
+    }
+
+    private func saveRevisitPreferences(_ value: RevisitPreferences) {
+        if isSeeded { revisitPreferences = value; return }
+        do {
+            let bytes = try JSONEncoder().encode(value)
+            guard bytes.count <= 32_768 else { throw JourneyError.invalidState }
+            // The ProgressStore's directory is protected and excluded from backup.
+            try bytes.write(to: revisitURL(), options: [.atomic, .completeFileProtection])
+            revisitPreferences = value
+        } catch {
+            message = String(localized: "Your suggestion preference could not be saved. Please try again.")
+        }
+    }
+
+    func chooseRevisit(_ decision: RevisitPreferences.Decision, step: RevisitSuggestion) {
+        guard !busy, case .ready(let profile) = launch, profile.selectedPath == step.path,
+              let today = day(for: profile) else { return }
+        var changed = revisitPreferences
+        if changed.choose(decision, step: step, progress: profile.progress(for: step.path), today: today) {
+            saveRevisitPreferences(changed)
+        }
+    }
+
+    func resetRevisits(path: Path) {
+        guard !busy, case .ready(let profile) = launch, profile.selectedPath == path else { return }
+        var changed = revisitPreferences
+        changed.reset(path: path)
+        saveRevisitPreferences(changed)
+    }
+
+    private func clearRevisitPreferences() {
+        revisitPreferences = .init()
+        guard !isSeeded, let url = try? revisitURL(),
+              FileManager.default.fileExists(atPath: url.path) else { return }
+        do { try FileManager.default.removeItem(at: url) }
+        catch {
+            do { try Data().write(to: url, options: [.atomic, .completeFileProtection]) }
+            catch { message = String(localized: "Suggestion preferences could not be cleared. Please try again.") }
+        }
+    }
+
+    // MARK: Home Screen snapshot
+
+    private static let widgetProgressKey = "widget.progressOptIn.v1"
+    private(set) var widgetProgressEnabled = UserDefaults.standard.bool(forKey: "widget.progressOptIn.v1")
+    @ObservationIgnored private var lastWidgetSnapshot: WidgetProgressSnapshot?
+
+    private var isSeeded: Bool {
+        #if DEBUG
+        return DebugSeed.requested != nil
+        #else
+        return false
+        #endif
+    }
+
+    var widgetProgressAvailable: Bool {
+        !isSeeded && WidgetProgressSnapshot.fileURL() != nil
+    }
+
+    /// The app writes one small derived file; no primary data is ever shared.
+    /// A widget can be enabled even with all-zero progress, but never behind app lock.
+    func setWidgetProgress(_ enabled: Bool) {
+        guard !isSeeded else { return }
+        if !enabled {
+            disableWidgetProgress()
+            return
+        }
+        guard !busy, !PrivacyLock.persistedEnabled, case .ready = launch, widgetProgressAvailable else {
+            message = String(localized: "Progress widgets are unavailable. You can still use the private shortcut.")
+            return
+        }
+        widgetProgressEnabled = true
+        UserDefaults.standard.set(true, forKey: Self.widgetProgressKey)
+        refreshWidgetProgress()
+    }
+
+    /// Also called when the app lock is enabled. Disabling lock does not opt in again.
+    func disableWidgetProgress() {
+        guard !isSeeded else { return }
+        let hadOptIn = widgetProgressEnabled || UserDefaults.standard.bool(forKey: Self.widgetProgressKey)
+        widgetProgressEnabled = false
+        UserDefaults.standard.removeObject(forKey: Self.widgetProgressKey)
+        if !removeWidgetSnapshot(forceReload: hadOptIn) {
+            message = String(localized: "The widget could not be cleared. Remove it from your Home Screen and try again.")
+        }
+    }
+
+    /// Only clears the projection, never progress or the user's preference.
+    @discardableResult private func removeWidgetSnapshot(forceReload: Bool = false) -> Bool {
+        lastWidgetSnapshot = nil
+        guard let url = WidgetProgressSnapshot.fileURL() else {
+            if forceReload { WidgetCenter.shared.reloadTimelines(ofKind: WidgetProgressSnapshot.widgetKind) }
+            return !forceReload
+        }
+        let existed = FileManager.default.fileExists(atPath: url.path)
+        if existed {
+            do { try FileManager.default.removeItem(at: url) }
+            catch {
+                // A corrupt/empty projection is also safely rendered as generic.
+                do { try Data().write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
+                catch {
+                    WidgetCenter.shared.reloadTimelines(ofKind: WidgetProgressSnapshot.widgetKind)
+                    return false
+                }
+            }
+        }
+        if existed || forceReload { WidgetCenter.shared.reloadTimelines(ofKind: WidgetProgressSnapshot.widgetKind) }
+        return true
+    }
+
+    func refreshWidgetProgress(now: Date = .now) {
+        guard !isSeeded else { return }
+        if PrivacyLock.persistedEnabled {
+            disableWidgetProgress()
+            return
+        }
+        guard widgetProgressEnabled else { _ = removeWidgetSnapshot(); return }
+        // Loading is not evidence that history is missing. Leave the last
+        // snapshot in place during a normal successful launch.
+        if case .loading = launch { return }
+        guard case .ready(let profile) = launch,
+              let today = day(for: profile, date: now),
+              let zone = TimeZone(identifier: profile.timezoneID) else {
+            _ = removeWidgetSnapshot(forceReload: true)
+            return
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        let steps = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
+        let done = Path.allCases.contains { profile.progress(for: $0).completions.last?.dayOrdinal == today }
+        guard let end = calendar.dateInterval(of: .day, for: now)?.end,
+              let snapshot = WidgetProgressSnapshot(generatedAt: now, homeDayEndsAt: end, completedSteps: steps, doneToday: done),
+              let file = WidgetProgressSnapshot.fileURL() else {
+            disableWidgetProgress()
+            return
+        }
+        // Bounded freshness, no writes or timeline reload on unrelated journal edits.
+        if let last = lastWidgetSnapshot, last.matches(snapshot),
+           last.display(at: now) != nil, now.timeIntervalSince(last.generatedAt) < 12 * 60 * 60,
+           FileManager.default.fileExists(atPath: file.path) { return }
+        do {
+            var folder = file.deletingLastPathComponent()
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                attributes: [.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication])
+            var values = URLResourceValues()
+            values.isExcludedFromBackup = true
+            try folder.setResourceValues(values)
+            let data = try JSONEncoder().encode(snapshot)
+            guard data.count <= WidgetProgressSnapshot.maximumBytes else { throw JourneyError.invalidState }
+            try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+            lastWidgetSnapshot = snapshot
+            WidgetCenter.shared.reloadTimelines(ofKind: WidgetProgressSnapshot.widgetKind)
+        } catch {
+            disableWidgetProgress()
+            if message == nil {
+                message = String(localized: "The progress widget could not be updated. The private shortcut is still available.")
+            }
+        }
+    }
+
+    private func publishProfile(_ profile: Profile) {
+        launch = .ready(profile)
+        refreshWidgetProgress()
+    }
 
     /// The only activity identity is a saved current-day attempt.
     var activityKey: String? {
@@ -203,6 +387,8 @@ final class AppModel {
                 }.value
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
                 launch = .onboarding
+                // A settings-only restore is not consent to publish a new profile.
+                disableWidgetProgress()
                 return
             }
             #if DEBUG
@@ -215,12 +401,14 @@ final class AppModel {
             }
             let snapshot = await opened.snapshot()
             store = opened
-            launch = .ready(snapshot)
+            loadRevisitPreferences()
+            publishProfile(snapshot)
             if await opened.legacyPhotoIssues > 0 {
                 message = String(localized: "Some older photos could not be migrated. Their original files were kept on this device; new backups include attached photos only.")
             }
         } catch {
             launch = .failed
+            refreshWidgetProgress()
         }
     }
 
@@ -238,7 +426,8 @@ final class AppModel {
             // intermediate ready profile and race a second begin operation.
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
-            launch = .ready(await opened.snapshot())
+            clearRevisitPreferences()
+            publishProfile(await opened.snapshot())
         } catch {
             message = String(localized: "Your setup could not be saved. Please try again.")
         }
@@ -253,7 +442,8 @@ final class AppModel {
             try ProgressStore.installBackup(at: url, from: data, curriculum: curriculum)
             let opened = try ProgressStore(url: url, curriculum: curriculum)
             store = opened
-            launch = .ready(await opened.snapshot())
+            clearRevisitPreferences()
+            publishProfile(await opened.snapshot())
             return true
         } catch {
             message = String(localized: "The backup could not be installed. Existing progress has not been replaced.")
@@ -277,6 +467,9 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
+            message = nil
+            clearRevisitPreferences()
+            disableWidgetProgress()
             clearRequest()
             routeHolds.removeAll()
             invalidatePhotoCache()
@@ -286,9 +479,9 @@ final class AppModel {
             }
             privacy.resetAfterErase()
             launch = curriculum == nil ? .failed : .onboarding
-            message = curriculum == nil
-                ? "Local data was erased. Try opening BoldShift again."
-                : nil
+            if message == nil, curriculum == nil {
+                message = "Local data was erased. Try opening BoldShift again."
+            }
         } catch {
             message = String(localized: "Erasure did not finish. Some recovery copies or memory photos may have been deleted. Your active progress was not intentionally replaced. Try again.")
         }
@@ -303,7 +496,8 @@ final class AppModel {
             _ = try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: curriculum)
             let opened = try ProgressStore(url: url, curriculum: curriculum)
             store = opened
-            launch = .ready(await opened.snapshot())
+            clearRevisitPreferences()
+            publishProfile(await opened.snapshot())
             return true
         } catch {
             message = String(localized: "Recovery could not complete. The original file has not been silently reset.")
@@ -347,7 +541,7 @@ final class AppModel {
     private func commit(_ change: @escaping @Sendable (inout Profile) throws -> Void, to store: ProgressStore) async -> Bool {
         do {
             try await store.transaction(change)
-            launch = .ready(await store.snapshot())
+            publishProfile(await store.snapshot())
             return true
         } catch JourneyError.alreadyCompletedToday {
             message = String(localized: "You have already completed a step today.")
@@ -485,7 +679,7 @@ final class AppModel {
                     if let photoID { try progress.attachPhoto(challengeID: challenge.id, photoID: photoID) }
                 }
             }
-            launch = .ready(await store.snapshot())
+            publishProfile(await store.snapshot())
             return true
         } catch JourneyError.reflectionTooLong {
             message = String(localized: "This reflection is too long. Shorten it and try again.")
@@ -510,7 +704,7 @@ final class AppModel {
             try await store.transaction { profile in
                 try profile.mutate(path) { try $0.reflect(challengeID: id, note: note, mood: mood) }
             }
-            launch = .ready(await store.snapshot())
+            publishProfile(await store.snapshot())
             return true
         } catch JourneyError.reflectionTooLong {
             message = String(localized: "This reflection is too long. Shorten it and try again.")
@@ -569,7 +763,8 @@ final class AppModel {
     private func publishRestore(_ outcome: RestoreOutcome, from store: ProgressStore) async {
         await stepActivity.reconcile(keeping: nil)
         invalidatePhotoCache()
-        launch = .ready(await store.snapshot())
+        clearRevisitPreferences()
+        publishProfile(await store.snapshot())
         if outcome.unavailablePhotoCount > 0 {
             message = String(localized: "Progress was restored. Some photos in that local copy are unavailable. Their references and remaining files were kept.")
         } else if outcome.retainedLocalManifest {

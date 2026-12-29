@@ -246,6 +246,17 @@ public struct PracticeRecommendation: Equatable, Sendable {
     public let step: Challenge?
 }
 public extension RehearsalLibrary {
+    static func compatibleSituation(_ preferred: PracticeSituation?, for path: Path) -> PracticeSituation? {
+        guard let preferred else { return nil }
+        switch (path, preferred) {
+        case (.social, .conversation), (.social, .group), (.social, .call),
+             (.speaking, .presentation), (.speaking, .group), (.speaking, .call), (.speaking, .interview),
+             (.assertiveness, .boundary), (.assertiveness, .group), (.assertiveness, .call):
+            return preferred
+        default: return nil
+        }
+    }
+
     /// Match the exercise by stable identity, not its position. A broad exercise can
     /// use the situation chosen by the person; an explicit subject takes precedence.
     static func situation(for step: Challenge, preferred: PracticeSituation? = nil) -> PracticeSituation {
@@ -254,21 +265,20 @@ public extension RehearsalLibrary {
         case (.social, 31...32), (.social, 37), (.social, 43), (.social, 54),
              (.social, 1031...1032), (.social, 1037), (.social, 1043), (.social, 1054): return .boundary
         case (.speaking, 132), (.speaking, 140), (.speaking, 145), (.speaking, 148), (.speaking, 153),
-             (.speaking, 1132), (.speaking, 1140), (.speaking, 1145), (.speaking, 1148), (.speaking, 1153): return .interview
+             (.speaking, 1132), (.speaking, 1140), (.speaking, 1145), (.speaking, 1148), (.speaking, 1153):
+            // Question-and-answer exercises fit an interview if the person chose one.
+            // Otherwise they support speaking in front of an audience.
+            return preferred == .interview ? .interview : .presentation
         case (.speaking, 147), (.speaking, 1147): return .group
+        // Explicit talks and presentations are not generic phone calls or interviews.
+        case (.speaking, 118), (.speaking, 130), (.speaking, 134), (.speaking, 150...151), (.speaking, 160),
+             (.speaking, 1118), (.speaking, 1130), (.speaking, 1134), (.speaking, 1150...1151), (.speaking, 1160): return .presentation
         case (.assertiveness, 231...233), (.assertiveness, 236), (.assertiveness, 240), (.assertiveness, 254),
              (.assertiveness, 1231...1233), (.assertiveness, 1236), (.assertiveness, 1240), (.assertiveness, 1254): return .group
         case (.assertiveness, 211...224), (.assertiveness, 227...229), (.assertiveness, 246), (.assertiveness, 252),
              (.assertiveness, 1211...1224), (.assertiveness, 1227...1229), (.assertiveness, 1246), (.assertiveness, 1252): return .boundary
         default:
-            guard let preferred else { return defaultSituation(for: step.path) }
-            switch (step.path, preferred) {
-            case (.social, .conversation), (.social, .group), (.social, .call),
-                 (.speaking, .presentation), (.speaking, .group), (.speaking, .call), (.speaking, .interview),
-                 (.assertiveness, .boundary), (.assertiveness, .group), (.assertiveness, .call):
-                return preferred
-            default: return defaultSituation(for: step.path)
-            }
+            return compatibleSituation(preferred, for: step.path) ?? defaultSituation(for: step.path)
         }
     }
 
@@ -277,21 +287,21 @@ public extension RehearsalLibrary {
     /// starting preference or last hard rating suggests a shorter rehearsal,
     /// never a mandatory change to difficulty or a journey award.
     static func recommendation(for profile: Profile, today: Int? = nil, step: Challenge? = nil) throws -> PracticeRecommendation {
-        let situation = step.map { self.situation(for: $0, preferred: profile.preferredSituation) } ?? profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
+        let matchedStep = step.flatMap { $0.path == profile.selectedPath ? $0 : nil }
+        let preferred = compatibleSituation(profile.preferredSituation, for: profile.selectedPath)
+        let situation = matchedStep.map { self.situation(for: $0, preferred: preferred) } ?? preferred ?? defaultSituation(for: profile.selectedPath)
         let progress = profile.progress(for: profile.selectedPath)
         let source = try script(for: situation)
-        let returning = today.map { day in
-            (-3_000_000...3_000_000).contains(day) &&
-            (progress.completions.last.map { day - $0.dayOrdinal > 1 } ?? false)
-        } ?? false
-        let recentRating = progress.completions.suffix(3).compactMap(\.rating).last
-        let nervous = progress.completions.last.map { $0.rating == nil && $0.felt == .very } ?? false
-        if returning || profile.preference == .gentle || recentRating == .hard || nervous {
+        let suggestion = progress.suggestion(today: today ?? Int.max, preference: profile.preference)
+        // An explicit private or gentle pace, a break or recent expressed difficulty
+        // can offer one shorter part. An abandoned attempt is not a difficulty rating.
+        let returning = suggestion.reason == .returning
+        if suggestion.variant != .standard {
             let guided = try RehearsalScript(id: "short." + situation.rawValue + ".v1",
                 situation: situation, title: source.title, steps: Array(source.steps.suffix(1)))
-            return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice, step: step)
+            return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice, step: matchedStep)
         }
-        return PracticeRecommendation(script: source, reason: situation == profile.preferredSituation ? .preferredSituation : .pathDefault, step: step)
+        return PracticeRecommendation(script: source, reason: situation == preferred ? .preferredSituation : .pathDefault, step: matchedStep)
     }
 
     /// After the summit, unassigned bank exercises can be practised privately.
@@ -316,7 +326,7 @@ public extension RehearsalLibrary {
               let alternative = challenge.text(for: .alternative)
         else { throw JourneyError.unavailable }
         return try RehearsalScript(id: "revisit." + path.rawValue + "." + String(challengeID),
-            situation: defaultSituation(for: path), title: challenge.title, steps: [
+            situation: situation(for: challenge, preferred: compatibleSituation(profile.preferredSituation, for: path)), title: challenge.title, steps: [
                 RehearsalStep(id: "private", prompt: alternative, format: .guidedPractice)
             ])
     }

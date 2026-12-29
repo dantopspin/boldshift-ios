@@ -143,12 +143,18 @@ final class ReminderManager {
         return await authorizationStatus(UNUserNotificationCenter.current()) != UNAuthorizationStatus.denied.rawValue
     }
 
-    /// The notification text: Pip's line, with the person's own routine cue in front when set
-    /// (anchor cue idea from becomio). Shared by scheduling and the settings preview.
-    static func body(cue: String) -> String {
-        let cue = cue.trimmingCharacters(in: .whitespacesAndNewlines).trimmingCharacters(in: CharacterSet(charactersIn: ".:"))
-        return cue.isEmpty ? String(localized: "One small step, at your pace.")
-            : String(localized: "\(cue). One small step, at your pace.")
+    /// Only user-authorized routine text and generic, low-pressure copy.
+    /// The preview shows one example; the four templates rotate by local day.
+    static func body(cue: String, tone: ReminderPlan.Tone = .smallStep) -> String {
+        let cue = String(cue.prefix(cueLimit)).trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: ".:"))
+        let line: String = switch tone {
+        case .smallStep: String(localized: "One small step, at your pace.")
+        case .privatePractice: String(localized: "A private rehearsal is always an option.")
+        case .welcome: String(localized: "Pip is here whenever you're ready.")
+        case .ownPace: String(localized: "Take a moment for yourself, if now is a good time.")
+        }
+        return cue.isEmpty ? line : String(localized: "\(cue). \(line)")
     }
     static let cueLimit = 40
 
@@ -159,20 +165,22 @@ final class ReminderManager {
     }
 
     private static func signature(_ dates: [Date], cue: String) -> String {
-        dates.map { String($0.timeIntervalSince1970) }.joined(separator: ",") + "|" + cue
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return dates.map { "\($0.timeIntervalSince1970):\(ReminderPlan.tone(for: $0, calendar: calendar).rawValue)" }
+            .joined(separator: ",") + "|" + cue
     }
 
     private static func requests(dates: [Date], cue: String, bank: ReminderBank, token: String) -> [UNNotificationRequest] {
-        let content = UNMutableNotificationContent()
-        // Exactly what the primer shows, plus a non-personal generation token.
-        content.title = String(localized: "Pip is ready when you are")
-        content.body = body(cue: cue)
-        content.sound = .default
-        content.categoryIdentifier = categoryID
-        content.userInfo = [tokenKey: token]
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         return zip(bank.dailyIDs, dates).map { id, date in
+            let content = UNMutableNotificationContent()
+            content.title = String(localized: "Pip is ready when you are")
+            content.body = body(cue: cue, tone: ReminderPlan.tone(for: date, calendar: calendar))
+            content.sound = .default
+            content.categoryIdentifier = categoryID
+            content.userInfo = [tokenKey: token]
             var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
             parts.calendar = calendar
             return UNNotificationRequest(identifier: id, content: content,
@@ -494,7 +502,7 @@ struct ReminderSettingsView: View {
                 }
             }
             Section("Daily reminder") {
-                Text("Pip stays quiet on days you've done your step. After two weeks away, reminders stop until you open BoldShift again.")
+                Text("Pip changes the wording, not the time you choose. Reminders stay quiet on days you've done your step and stop after two weeks away.")
                     .typography(.body)
                 DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
                 VStack(alignment: .leading, spacing: Space.tight) {
@@ -507,13 +515,13 @@ struct ReminderSettingsView: View {
                             if new.count > ReminderManager.cueLimit { cue = String(new.prefix(ReminderManager.cueLimit)) }
                         }
                         .frame(minHeight: Metrics.minTapTarget)
-                    Text("Something you already do each day. Your words appear in the reminder, on your Lock Screen.")
+                    Text("Something you already do each day. Your words appear on your Lock Screen, so avoid private details.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, Space.tight)
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    Text("Your reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                    Text("Example reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
                     Text("Pip is ready when you are").typography(.label)
                     Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
@@ -585,78 +593,35 @@ struct ReminderSettingsView: View {
     }
 }
 
-/// Notification priming (adapted from CompactNotificationView): three of Pip's reminders drop
-/// in once, so people see what they're agreeing to before iOS asks. Static under Reduce Motion.
+/// Show exactly one sample before the system prompt. The copy rotation is
+/// intentionally not an animated carousel or a claim about three notifications.
 private struct ReminderPrimer: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var shown = 0
-    /// The front card (last) is the real reminder, word for word; the cards behind show no text.
-    /// Reminders never carry progress ("Camp 1 is close"), so the preview doesn't either.
-    /// The reminder's body, cue included, so the preview always matches what will arrive.
     var message = ReminderManager.body(cue: "")
-    private var lines: [(String, String)] {
-        Array(repeating: (String(localized: "Pip is ready when you are"), message), count: 3)
-    }
 
     var body: some View {
         VStack(spacing: Space.close) {
-            ZStack(alignment: .top) {
-                ForEach(lines.indices, id: \.self) { index in
-                    previewCard(index)
+            HStack(spacing: Space.beside) {
+                PipView(size: PipSize.mini, glow: false, idle: false)
+                    .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    HStack {
+                        Text("BoldShift").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        Spacer()
+                        Text("now").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    Text("Pip is ready when you are").typography(.label)
+                    Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .frame(minHeight: 100, alignment: .top)
-            // The cards behind peek out below the front one; keep the caption clear of them.
-            .padding(.bottom, Space.peer)
+            .padding(Inset.row)
+            .cardSurface()
+            .accessibilityElement(children: .combine)
             Text("One gentle nudge a day, at the time you choose.")
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
         }
         .padding(.vertical, Space.close)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Example reminder: Pip is ready when you are. \(message)")
-        .task {
-            guard !reduceMotion else { shown = lines.count; return }
-            for index in 1...lines.count {
-                do { try await Task.sleep(for: .seconds(index == 1 ? 0.3 : 0.7)) } catch { return }
-                withAnimation(Motion.celebrate) { shown = index }
-            }
-        }
-    }
-
-    private func previewCard(_ index: Int) -> some View {
-        let line = lines[index]
-        let depth = CGFloat(max(0, shown - 1 - index))
-        let scale: CGFloat = 1 - depth * 0.05
-        let opacity: Double = index < shown ? 1 - Double(depth) * 0.25 : 0
-        let entry: CGFloat = index < shown ? 0 : -40
-        return notification(line.0, line.1, behind: depth > 0)
-            .scaleEffect(scale, anchor: .bottom)
-            .offset(y: depth * 10 + entry)
-            .opacity(opacity)
-            .zIndex(Double(index))
-    }
-
-    private func notification(_ title: String, _ body: String, behind: Bool) -> some View {
-        HStack(spacing: Space.beside) {
-            PipView(size: PipSize.mini, glow: false, idle: false)
-                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-            VStack(alignment: .leading, spacing: Space.tight) {
-                HStack {
-                    Text("BoldShift").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    Spacer()
-                    Text("now").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
-                Text(title).typography(.label)
-                // Two lines, like a real notification, so a routine cue isn't cut off.
-                Text(body).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        // Cards behind the front one are plain, so no text peeks out under it.
-        .opacity(behind ? 0 : 1)
-        .padding(Inset.row)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius + 4))
-        .elevation(.raised)
     }
 }

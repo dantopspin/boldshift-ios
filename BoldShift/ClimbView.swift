@@ -308,6 +308,7 @@ struct ClimbView: View {
                                   sheet = nil
                               },
                               rehearsalTitle: rehearsalRecommendation?.script.title,
+                              rehearsalPartCount: rehearsalRecommendation?.script.steps.count,
                               onSwap: model.curriculum?.otherExercise(profile: profile, path: path) == nil ? nil : {
                                   // The line rehearsed for the first exercise belongs to that one.
                                   practisedLine = nil
@@ -405,7 +406,7 @@ struct ClimbView: View {
                         subtitleAction: { sheet = .camp(min(progress.completedCount / 7 + 1, 8)) })
                 .padding(.horizontal, Inset.page)
                 .padding(.top, Space.close)
-            if !reduceMotion {
+            if !reduceMotion && isActive && cover == nil && sheet == nil {
                 CampFireworks(path: path, trigger: campCelebration).ignoresSafeArea()
             }
         }
@@ -633,8 +634,10 @@ struct ClimbView: View {
             ? "Gentle is going well. Next time the full step is here if you want it."
             : "Good. Your next step stays at this pace."
         case .easy: next == .gentle
-            ? "Noted. If the next one feels easy too, we'll suggest the full version."
-            : "Noted. You're ready for the full version."
+            ? "Noted. You can keep going gently or choose another version."
+            : next == .alternative
+            ? "Noted. Private practice is still available next time."
+            : "Noted. The full version is here if you want it."
         }
     }
 
@@ -809,6 +812,7 @@ private struct ChallengeCard: View {
     var onFinish: (() -> Void)?
     /// The rehearsal on this step's subject, named on its row.
     var rehearsalTitle: String?
+    var rehearsalPartCount: Int?
     /// "Show me the other exercise": every step has two, and starting one settles it.
     var onSwap: (() -> Void)?
     /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
@@ -841,6 +845,7 @@ private struct ChallengeCard: View {
         case .dailyTime: "You chose 2 minutes a day, so this is the short version."
         case .gentleGoingWell: "Gentle is going well. The full step is here if you want it."
         case .stayingGentle: "Your last step was gentle, so Pip keeps this one gentle too."
+        case .stayingPrivate: "You chose private practice last time. You can keep that version or choose another."
         case .usual: nil
         }
     }
@@ -988,7 +993,8 @@ private struct ChallengeCard: View {
                 VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Rehearse this with Pip first").typography(.label).foregroundStyle(Palette.ink)
                     Group {
-                        if let rehearsalTitle { Text("\(rehearsalTitle) · 3 parts") }
+                        if let rehearsalTitle {
+                            Text(rehearsalPartCount == 1 ? String(localized: "\(rehearsalTitle) · 1 part") : String(localized: "\(rehearsalTitle) · \(rehearsalPartCount ?? 3) parts")) }
                         else { Text("3 short parts. Nothing is recorded.") }
                     }
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -1687,31 +1693,37 @@ private struct Hop {
 
 /// Eight small gold sparks that fly out from Pip once, then fade (DESIGN.md 8.3).
 /// Camps get the bigger fireworks; a daily step gets only this.
-private struct SparkBurst: View {
+struct SparkBurst: View {
     let trigger: Int
     let size: CGFloat
+    var particles = Motion.sparkCount
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
         ZStack {
-            ForEach(0..<8, id: \.self) { index in
-                let angle = Angle.degrees(Double(index) * 45 - 90)
-                SparkleShape()
-                    .fill(Palette.gold)
-                    .frame(width: size * (index.isMultiple(of: 2) ? 0.14 : 0.09),
-                           height: size * (index.isMultiple(of: 2) ? 0.14 : 0.09))
-                    .keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { spark, t in
-                        spark
-                            .offset(x: CGFloat(cos(angle.radians)) * size * 0.5 * t, y: CGFloat(sin(angle.radians)) * size * 0.5 * t)
-                            .scaleEffect(t == 0 ? CGFloat(0) : CGFloat(1.2) - t * 0.6)
-                            .opacity(t == 0 || t >= 1 ? 0 : 1 - Double(t * t))
-                    } keyframes: { _ in
-                        KeyframeTrack {
-                            LinearKeyframe(0, duration: 0.24)
-                            SpringKeyframe(1, duration: 0.70)
+            if scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled {
+                ForEach(0..<particles, id: \.self) { index in
+                    let angle = Angle.degrees(Double(index) * 360 / Double(max(1, particles)) - 90)
+                    SparkleShape()
+                        .fill(Palette.gold)
+                        .frame(width: size * (index.isMultiple(of: 2) ? 0.14 : 0.09),
+                               height: size * (index.isMultiple(of: 2) ? 0.14 : 0.09))
+                        .keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { spark, t in
+                            spark
+                                .offset(x: CGFloat(cos(angle.radians)) * size * 0.5 * t, y: CGFloat(sin(angle.radians)) * size * 0.5 * t)
+                                .scaleEffect(t == 0 ? CGFloat(0) : CGFloat(1.2) - t * 0.6)
+                                .opacity(t == 0 || t >= 1 ? 0 : 1 - Double(t * t))
+                        } keyframes: { _ in
+                            KeyframeTrack {
+                                LinearKeyframe(0, duration: 0.24)
+                                SpringKeyframe(1, duration: 0.70)
+                            }
                         }
-                    }
+                }
             }
         }
         .frame(width: size, height: size)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
@@ -2048,7 +2060,7 @@ private struct SummitView: View {
                         context.fill(near, with: .color(Palette.snowNear))
                     }
                     PipView(size: pip, mood: .celebrating)
-                        .background { SparkBurst(trigger: burst, size: pip * 1.6) }
+                        .background { SparkBurst(trigger: burst, size: pip * 1.6, particles: Motion.summitSparkCount) }
                         .position(x: peak.x, y: peak.y - pip * 0.37)
                 }
             }
@@ -2083,10 +2095,10 @@ private struct SummitView: View {
         .padding(.bottom, Space.close)
         .foregroundStyle(Palette.ink)
         .background(LinearGradient(colors: [Palette.sunrise, Palette.goldTint, Palette.ground], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
-        .haptic(.finish, trigger: burst) { _, new in new > 0 }
+        .signatureHaptic(.summit, trigger: burst) { _, new in new > 0 }
         .task {
-            guard !reduceMotion else { return }
             do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
+            guard !Task.isCancelled, burst == 0 else { return }
             burst += 1
         }
     }

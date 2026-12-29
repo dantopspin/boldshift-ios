@@ -356,9 +356,11 @@ struct CampFireworks: View {
     let trigger: Int
     @State private var start: Date?
     private let duration = 2.2
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: start == nil)) { context in
+        TimelineView(.animation(minimumInterval: Motion.celebrationFrameInterval, paused: start == nil || scenePhase != .active || reduceMotion)) { context in
             Canvas { canvas, size in
                 guard let start else { return }
                 let elapsed = context.date.timeIntervalSince(start)
@@ -385,7 +387,11 @@ struct CampFireworks: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: trigger) { _, _ in start = .now }
+        .onChange(of: trigger) { _, _ in
+            if scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled { start = .now }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { start = nil } }
+        .onChange(of: reduceMotion) { _, reduced in if reduced { start = nil } }
         .task(id: start) {
             guard start != nil else { return }
             do { try await Task.sleep(for: .seconds(duration)) } catch { return }

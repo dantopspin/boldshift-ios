@@ -1484,6 +1484,11 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     try check([(.gentle, .right), (.gentle, nil)], .gentle, .stayingGentle)
     // Two minutes a day was a choice, so "just right" doesn't argue with it.
     try check([(.gentle, .right), (.gentle, .right)], time: .gentle, .gentle, .dailyTime)
+    try check([(.alternative, .easy), (.alternative, .easy)], .alternative, .stayingPrivate)
+    try check([(.alternative, .hard)], .gentle, .feltHard)
+    try check([(.alternative, .easy)], time: .gentle, .gentle, .dailyTime)
+    try check([(.alternative, .easy)], after: 3, .gentle, .returning)
+    try check([(.alternative, .easy), (.gentle, .easy)], .gentle, .stayingGentle)
 }
 @Test func otherExerciseSwapsBackAndIsSettledByStarting() throws {
     let curriculum = try bundledCurriculum()

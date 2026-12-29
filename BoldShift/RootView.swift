@@ -203,6 +203,7 @@ private struct YouView: View {
     @Environment(ToastCenter.self) private var toasts
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    @Environment(PrivacyLock.self) private var privacy
     private var path: Path { profile.selectedPath }
 
     /// Dot, title, count and a tick on the current one in one row; at accessibility sizes the
@@ -337,6 +338,18 @@ private struct YouView: View {
                     RowLabel(kind: .sound, path: path, title: "Sounds")
                 }
                 .accessibilityHint("Quiet sounds when you start and finish a step. They follow the silent switch.")
+                if model.widgetProgressAvailable {
+                    Toggle(isOn: Binding(get: { model.widgetProgressEnabled && !privacy.enabled },
+                                         set: { model.setWidgetProgress($0) })) {
+                        RowLabel(kind: .climb, path: path, title: "Progress widget")
+                    }
+                    .disabled(privacy.enabled || model.busy)
+                    .accessibilityIdentifier("you.widget.progress")
+                    Text(privacy.enabled ? "App lock keeps the widget private."
+                         : "Show your total completed steps and Pip's growth on the Home Screen. Lock Screen widgets stay private.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 LabeledContent {
                     Text(MainView.dayStart(for: profile.timezoneID)).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 } label: {
