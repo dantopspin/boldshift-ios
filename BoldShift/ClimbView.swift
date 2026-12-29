@@ -1835,9 +1835,12 @@ private struct CampGuide: View {
                 VStack(spacing: Space.beside) {
                     Button("Got it") { dismiss() }
                         .buttonStyle(PrimaryFillStyle(path: path))
-                    Button("All 60 steps", action: onAllSteps)
-                        .typography(.button).foregroundStyle(Palette.inkSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                    Button(action: onAllSteps) {
+                        Text("All 60 steps")
+                            .typography(.button).foregroundStyle(Palette.inkSecondary)
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                            .contentShape(Rectangle())
+                    }
                 }
             }
             .padding(.horizontal, Inset.page)

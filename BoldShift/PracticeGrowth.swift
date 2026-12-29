@@ -668,13 +668,16 @@ private struct MonthCalendar: View {
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("growth.calendar.grid")
-                Button(showsMonth ? "Show this week" : "Show the month") {
+                Button {
                     offset = 0
                     withAnimation(Motion.change(reduceMotion)) { showsMonth.toggle() }
+                } label: {
+                    // The whole row takes the tap, not only the words.
+                    Text(showsMonth ? "Show this week" : "Show the month")
+                        .typography(.label).foregroundStyle(Palette.action(for: profile.selectedPath))
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        .contentShape(Rectangle())
                 }
-                .typography(.label).foregroundStyle(Palette.action(for: profile.selectedPath))
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                .contentShape(Rectangle())
             }
         }
         .padding(Inset.card)

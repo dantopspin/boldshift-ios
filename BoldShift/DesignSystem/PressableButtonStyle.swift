@@ -20,7 +20,8 @@ private struct PressFeedback: ViewModifier {
 
 struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.modifier(PressFeedback(pressed: configuration.isPressed))
+        // The whole label takes the tap. Without this, blank space inside a row ignores it.
+        configuration.label.contentShape(Rectangle()).modifier(PressFeedback(pressed: configuration.isPressed))
     }
 }
 

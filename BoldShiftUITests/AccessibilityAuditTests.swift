@@ -374,7 +374,8 @@ final class AccessibilityAuditTests: XCTestCase {
         if auditScreens { try audit(app) }
         finish.tap()
         wait(for: app.staticTexts["Step 4, done."])
-        wait(for: app.staticTexts["Better than you guessed"])
+        // Headings are drawn in capitals, and the label follows.
+        wait(for: app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Better than you guessed")).firstMatch)
         XCTAssertEqual(app.staticTexts["success.days"].label, "4 days in a row")
         if auditScreens { try audit(app) }
         return app
@@ -446,7 +447,7 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(app.buttons["All 60 steps"], in: app)
         app.buttons["All 60 steps"].tap()
         wait(for: app.navigationBars["All steps"])
-        let camp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Camp 1'")).firstMatch
+        let camp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Camp 1' AND value == 'Collapsed'")).firstMatch
         wait(for: camp)
         camp.tap()
         let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '2. '")).firstMatch

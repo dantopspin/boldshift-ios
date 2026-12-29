@@ -172,6 +172,8 @@ struct NervesCard: View {
                     line(check)
                 }
                 .accessibilityElement(children: .ignore)
+                // Something to read, not to tap.
+                .accessibilityAddTraits(.isStaticText)
                 .accessibilityLabel("Step \(check.step)")
                 .accessibilityValue("Your guess: \(check.guess.long). Really: \(check.felt.long).")
             }
