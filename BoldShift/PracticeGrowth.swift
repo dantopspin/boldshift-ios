@@ -1135,7 +1135,7 @@ struct ReflectionEditor: View {
                 }
             }
             .interactiveDismissDisabled(saving || hasChanges)
-            .confirmationDialog("Discard unsaved changes?", isPresented: $discarding, titleVisibility: .visible) {
+            .alert("Discard unsaved changes?", isPresented: $discarding) {
                 Button("Discard", role: .destructive) { dismiss() }
                 Button("Keep editing", role: .cancel) {}
             }
@@ -1201,7 +1201,7 @@ private struct PersonalPracticeView: View {
         }
         .navigationTitle("Personal exercises")
         .brandPage()
-        .confirmationDialog("Remove this exercise?", isPresented: $confirming, titleVisibility: .visible) {
+        .alert("Remove this exercise?", isPresented: $confirming) {
             Button("Remove", role: .destructive) {
                 if let id = pendingDelete?.id {
                     Task { await model.removePersonalPractice(id: id) }
@@ -1287,7 +1287,7 @@ private struct SkillCheckInView: View {
         }
         .navigationTitle("Skill check-in")
         .brandPage()
-        .confirmationDialog("Remove this check-in?", isPresented: $confirming, titleVisibility: .visible) {
+        .alert("Remove this check-in?", isPresented: $confirming) {
             Button("Remove", role: .destructive) {
                 if let id = deleting?.id {
                     Task { await model.removeSkillCheckIn(id: id) }

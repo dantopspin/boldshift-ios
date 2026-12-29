@@ -226,3 +226,27 @@ Merging the second round of PR 7, 29 December 2026:
 | 137 | A widget that can't be updated keeps its setting and says so once | Turn it off; say nothing | The person chose it, and a full phone is temporary |
 | 138 | Confetti only at camps; other days get small sparks | Confetti every day, as before | Camps feel special, and it uses less battery |
 | 139 | The reminder preview is one plain card | Three cards dropping in | It shows exactly what will arrive |
+
+Fixes from the test recording, 29 December 2026:
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 140 | Sparks fly out past Pip, still behind Pip | Draw them in front of Pip; make Pip smaller | The face stays clear, and the win can be seen |
+| 141 | You counts sparks: "One for every step and brave moment." | Count steps in both places; show steps and sparks | One number to remember, the same on every screen |
+| 142 | The walked line stops under the bottom card | Fade it out; make the tab bar solid | No bright streak beside the tabs, and the glass stays |
+| 143 | The "Next" label is narrower, with slightly smaller text if needed | Move it to the other side; remove it | It keeps its place without covering the platform |
+| 144 | Growth has its own sentence for better, as guessed and harder | One sentence that fits all three | It says what really happened |
+| 145 | The example reminder shows once: at the top before one is set, below the settings after | Always at the top; always below | You see it when deciding, and can check it later |
+| 146 | Sparks last one second and stay bright until the end | 0.7 seconds, as before; two seconds | They were gone before you could look |
+| 147 | Every "are you sure" question is an alert with both buttons | Keep the small sheet, where newer iOS hides the stay button | The safe answer is always visible |
+
+Drawn, not built (boards 122 to 125):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 148 | Lighting the first spark is the win, on the finishing page itself | Keep two pages; drop the lighting | The same news isn't told twice |
+| 149 | A button to hold, instead of holding Pip | Hold Pip; a plain tap | It looks like something to press |
+| 150 | Share and "until Camp 1" leave the first win | Keep them smaller | One thing to do on the page |
+| 151 | Medium widget: a big Pip on the left, words on the right | Pip in the middle; a small trail | It fills the space and reads at a glance |
+| 152 | After today's step the widget turns warm and Pip sleeps | Same look all day; a tick | You can tell from across the room, without pressure |
+| 153 | The app asks once about showing sparks, after the widget is added | A line on the widget; on by default; only in settings | Private until they say yes, and they find out it exists |

@@ -79,7 +79,6 @@ struct ClimbView: View {
     }
     @State private var cover: ClimbCover?
     @State private var coverAfterSheet: ClimbCover?
-    @State private var finishedFlow = false
     @State private var stepAfterRehearsal = false
     /// The opening line chosen in that rehearsal, shown on the step until it's done. Memory only.
     @State private var practisedLine: String?
@@ -91,7 +90,10 @@ struct ClimbView: View {
             FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
                            variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
                            sparksBefore: profile.sparks(for: path), earlierNote: earliestNote, campNames: campNames,
-                           onFinished: { finishedFlow = true })
+                           onFinished: {
+                               // Before the page slides away, so the old "Step done" card never flashes behind it.
+                               if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
+                           })
         }
     }
 
@@ -218,10 +220,6 @@ struct ClimbView: View {
     }
 
     private func coverDismissed() {
-        if finishedFlow {
-            finishedFlow = false
-            if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
-        }
         if stepAfterRehearsal {
             stepAfterRehearsal = false
             showingStep = true
@@ -1258,9 +1256,11 @@ struct TrailScene: View {
             let ahead = showsPip && frontDone && front < 60 && !campLimit
             let feet = geometry.frame(in: .global).minY + oy + (ahead ? (pipResting ? 504 : 472) : 612) * s
             let lift = floor.isFinite ? max(0, feet + Space.beside - floor) : 0
+            // The walked line stops under the bottom card, so it never shines through the tab bar.
+            let walkedEnd = floor.isFinite ? floor - geometry.frame(in: .global).minY + lift + Space.beside : .infinity
             ZStack(alignment: .topLeading) {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
-                Canvas { context, size in draw(context, size: size, s: s, oy: oy) }
+                Canvas { context, size in draw(context, size: size, s: s, oy: oy, walkedEnd: walkedEnd) }
                     .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
                 if ahead {
                     // The path draws itself: from today's platform toward where Pip lands.
@@ -1324,10 +1324,12 @@ struct TrailScene: View {
                             .foregroundStyle(Palette.inkSecondary)
                         // Two lines, so a title never stops mid-word ("Ask a Simple Que…").
                         Text(nextTitle).typography(.caption).foregroundStyle(Palette.ink).lineLimit(2)
+                            .minimumScaleFactor(0.8)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
-                    .frame(maxWidth: 134 * s, alignment: .leading)
+                    .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
+                    // Ends where the next platform begins.
+                    .frame(maxWidth: 112 * s, alignment: .leading)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .elevation(.raised)
                     .dynamicTypeSize(.large)
@@ -1361,7 +1363,7 @@ struct TrailScene: View {
                         }
                         // On the way from another trail, Pip is drawn by `TrailTravelView` and lands here.
                         .opacity(flying ? 0 : 1)
-                        .background { SparkBurst(trigger: reduceMotion ? 0 : celebration, size: 120 * s) }
+                        .background { SparkBurst(trigger: reduceMotion ? 0 : celebration, size: 120 * s, reach: 1.7) }
                         // Wider, so the landing shows around Pip, and at once.
                         .background { SparkBurst(trigger: reduceMotion ? 0 : travel?.landings ?? 0, size: 230 * s, delay: 0.02) }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { travel?.pipSpot = $0 }
@@ -1398,7 +1400,8 @@ struct TrailScene: View {
             .onChange(of: pipResting) { _, resting in
                 guard resting, frontDone else { return }
                 guard !reduceMotion, walk < 1 else { walk = 1; return }
-                withAnimation(Motion.walk) { walk = 1 }
+                // After the finishing page has slid away.
+                withAnimation(Motion.walk.delay(0.35)) { walk = 1 }
             }
         }
     }
@@ -1450,7 +1453,7 @@ struct TrailScene: View {
 
     // MARK: Drawing
 
-    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat) {
+    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat, walkedEnd: CGFloat) {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: oy + y * s) }
         func svg(_ d: String, dy: CGFloat = 0) -> SwiftUI.Path {
             var shape = SwiftUI.Path()
@@ -1559,6 +1562,10 @@ struct TrailScene: View {
 
         // Walked (path colour) behind, the way ahead dotted.
         if progress.completedCount > 0 {
+            var context = context
+            if walkedEnd.isFinite {
+                context.clip(to: SwiftUI.Path(CGRect(x: 0, y: 0, width: size.width, height: max(0, walkedEnd))))
+            }
             context.stroke(svg("M200 1300 L200 900 C206.7 825.0 236.7 741.7 240 700 C243.3 658.3 223.3 616.7 220 600"),
                            with: .color(Palette.fill(for: path)), style: StrokeStyle(lineWidth: 7 * s, lineCap: .round))
             // Path idea 2: a gold spark for each step behind you, nearest first (mockups 28–32).
@@ -1742,6 +1749,8 @@ struct SparkBurst: View {
     /// Until Pip is off the ground, when a step is done.
     var delay: Double = 0.24
     var particles = Motion.sparkCount
+    /// How far the sparks fly, as a share of half the size. More than 1 clears a Pip of that size.
+    var reach: CGFloat = 1
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
@@ -1755,13 +1764,14 @@ struct SparkBurst: View {
                                height: size * (index.isMultiple(of: 2) ? 0.14 : 0.09))
                         .keyframeAnimator(initialValue: CGFloat(0), trigger: trigger) { spark, t in
                             spark
-                                .offset(x: CGFloat(cos(angle.radians)) * size * 0.5 * t, y: CGFloat(sin(angle.radians)) * size * 0.5 * t)
+                                .offset(x: CGFloat(cos(angle.radians)) * size * 0.5 * reach * t, y: CGFloat(sin(angle.radians)) * size * 0.5 * reach * t)
                                 .scaleEffect(t == 0 ? CGFloat(0) : CGFloat(1.2) - t * 0.6)
-                                .opacity(t == 0 || t >= 1 ? 0 : 1 - Double(t * t))
+                                // Bright until almost there: it slows down at the end, so an even fade was over too soon.
+                                .opacity(t == 0 || t >= 1 ? 0 : 1 - Double(pow(t, 6)))
                         } keyframes: { _ in
                             KeyframeTrack {
                                 LinearKeyframe(0, duration: delay)
-                                SpringKeyframe(1, duration: 0.70)
+                                SpringKeyframe(1, duration: 1.0)
                             }
                         }
                 }

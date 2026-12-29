@@ -522,12 +522,15 @@ struct ReminderSettingsView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.vertical, Space.tight)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text("Example reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
-                    Text("Pip is ready when you are").typography(.label)
-                    Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                // Before a reminder is set, the card at the top already shows this.
+                if manager.scheduled != nil {
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text("Example reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                        Text("Pip is ready when you are").typography(.label)
+                        Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    .accessibilityElement(children: .combine)
                 }
-                .accessibilityElement(children: .combine)
                 if dynamicTypeSize.isAccessibilitySize {
                     saveButton.listRowSeparator(.hidden)
                 }

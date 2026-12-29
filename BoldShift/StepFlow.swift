@@ -400,7 +400,7 @@ struct FinishStepFlow: View {
                 .ignoresSafeArea()
         }
         .interactiveDismissDisabled(saving)
-        .confirmationDialog("Leave without finishing?", isPresented: $discarding, titleVisibility: .visible) {
+        .alert("Leave without finishing?", isPresented: $discarding) {
             Button("Leave", role: .destructive) { dismiss() }
             Button("Stay", role: .cancel) {}
         } message: { Text("Your note and photo haven't been saved.") }
@@ -460,13 +460,14 @@ struct FinishStepFlow: View {
                 return
             }
             guard !Task.isCancelled else { return }
-            saving = false
             let before = startSparks ?? sparksBefore
             sparks = before
             if case .ready(let profile) = model.launch { daysInARow = model.daysInARow(for: profile) }
             advance(to: 2)
             do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
             guard !Task.isCancelled else { return }
+            // Only now: changing the button back while it fades out made it flash purple.
+            saving = false
             burst += 1
             withAnimation(Motion.change(reduceMotion)) { sparks = before + 1 }
             if celebration == .steady && !reduceMotion {
@@ -633,7 +634,8 @@ struct FinishStepFlow: View {
             PipView(size: PipSize.hero, mood: celebration == .steady ? .relieved : .celebrating)
                 .background {
                     if celebration == .bright || celebration == .gentle {
-                        SparkBurst(trigger: burst, size: PipSize.hero)
+                        // Past Pip's edges, or Pip would hide them.
+                        SparkBurst(trigger: burst, size: PipSize.hero, reach: 1.6)
                     }
                     // Too hard: no confetti, a slow warm glow instead.
                     Circle().fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.55), Palette.pipGlow.opacity(0)],

@@ -122,10 +122,13 @@ struct NervesCard: View {
     private var headline: String {
         let better = recent.count { $0.outcome == .better }
         if recent.count == 1 {
-            return better == 1 ? String(localized: "Your last step went better than you expected.")
-                : String(localized: "You weren't sure how it would go, and you did it.")
+            return switch recent[0].outcome {
+            case .better: String(localized: "Your last step went better than you expected.")
+            case .asGuessed: String(localized: "It felt just as you guessed, and you did it.")
+            case .harder: String(localized: "It was harder than you guessed, and you did it.")
+            }
         }
-        return better == 0 ? String(localized: "\(recent.count) steps you weren't sure about, and you did them all.")
+        return better == 0 ? String(localized: "Your last \(recent.count) steps: you did them all, however they felt.")
             : String(localized: "\(better) of your last \(recent.count) steps went better than you expected.")
     }
 
@@ -399,8 +402,7 @@ struct BraveMomentsView: View {
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
         }
         .sheet(isPresented: $adding) { BraveMomentSheet(model: model, path: profile?.selectedPath ?? .social).holdClimbRoute(model) }
-        .confirmationDialog("Remove this moment?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { moment in
+        .alert("Remove this moment?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { moment in
             Button("Remove", role: .destructive) { Task { await model.removeBraveMoment(id: moment.id) } }
             Button("Keep it", role: .cancel) {}
         } message: { _ in Text("Its spark goes with it. This can't be undone.") }
@@ -568,7 +570,7 @@ struct CampFlagView: View {
         .background(LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .presentationDragIndicator(.visible)
         .interactiveDismissDisabled(saving || confirmingRemoval)
-        .confirmationDialog("Remove this flag?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
+        .alert("Remove this flag?", isPresented: $confirmingRemoval) {
             Button("Remove flag", role: .destructive) {
                 saving = true
                 Task {

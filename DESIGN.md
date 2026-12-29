@@ -445,6 +445,9 @@ Interaction patterns we use, in BoldShift's own look and tone. Mockups 20–27 o
 - **Private comfort check-in.** A 1–5 comfort rating for the chosen situation at onboarding, offered again at each camp, always skippable ("Prefer not to say"). Growth may show how it shifts; it is never scored or compared.
 - **Speaking is optional and explained first.** Before the first spoken part, a card says why the microphone is needed and that speech stays on the iPhone; only then the system prompt. Every spoken part offers "Can't talk out loud right now", which switches to a silent or typed version with no penalty.
 - **Feedback slides up.** Rehearsal feedback is a gold sheet from the bottom: Pip, "How it might land", one or two sentences, an optional "Why this can work", then "Try another" and "Continue". No green/red, no "correct/incorrect", no sounds that signal failure.
+- **Sparks fly clear of Pip.** `SparkBurst.reach` sets how far they go; at 1 they stay behind a Pip of the same size.
+- **Questions before losing something** use `.alert`, never `.confirmationDialog`: on iOS 26 and later that one hides the cancel button.
+- **Nothing old comes back.** Closing the finishing page closes that day's completion card first, so it never shows behind the page.
 - **First spark, once.** After the very first completed step: "Light your first spark", hold to light Pip (or just Continue), two small stats and Share. Never repeated; later steps use the normal completion card.
 - **Widget offer, once.** After the first completed step, a preview of Pip's widget with "Add widget" and "Not now". Never shown again after "Not now"; available later from You.
 - **Camp guide.** The map's camp banner opens a guide sheet: what the camp practises, three tips, "Got it".
@@ -577,6 +580,9 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 
 ### 21.3 The trail that remembers
 
+- The walked line ends under the bottom card. It never runs behind the tab bar, whose glass would light it up.
+- The "Next" label ends where the next platform begins; it never covers it.
+- One count everywhere: Climb shows the sparks of its path, You shows the sparks of all paths. Both count steps and brave moments.
 - The sparks chip opens the list of steps; a finished step opens its photo, words and comparison (`StepMemoryView`).
 - A reached camp can have a flag with up to 40 characters. Suggestions are whole sentences from the person's notes on the way to that camp, never reworded. It is offered once when the camp is reached, if there is something to suggest, and stays available in the camp's guide.
 

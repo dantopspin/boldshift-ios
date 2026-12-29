@@ -269,7 +269,8 @@ private struct YouView: View {
         }
     }
 
-    private var courage: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
+    /// The same count the climb shows: every step and brave moment, on every path.
+    private var sparks: Int { Path.allCases.reduce(0) { $0 + profile.sparks(for: $1) } }
 
     var body: some View {
         Form {
@@ -281,8 +282,8 @@ private struct YouView: View {
                         PipView(size: PipSize.small)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pipFrame = $0 }
                         VStack(alignment: .leading, spacing: Space.tight) {
-                            Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
-                            Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            Text(sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.cardTitle)
+                            Text("One for every step and brave moment.").typography(.caption).foregroundStyle(Palette.inkSecondary)
                         }
                         Spacer(minLength: 0)
                     }
@@ -542,7 +543,7 @@ private struct BackupView: View {
                 if flow == .preparing { flow = .idle }
             }
         }
-        .confirmationDialog("Replace current progress?", isPresented: binding(.confirming), titleVisibility: .visible) {
+        .alert("Replace current progress?", isPresented: binding(.confirming)) {
             Button("Replace progress", role: .destructive) {
                 guard let data = pendingData else { return }
                 pendingData = nil
@@ -632,7 +633,7 @@ private struct RecoveryView: View {
             inspectionTask = nil
             inspecting = false
         }
-        .confirmationDialog("Recover from this backup?", isPresented: $confirm, titleVisibility: .visible) {
+        .alert("Recover from this backup?", isPresented: $confirm) {
             Button("Recover progress") {
                 guard let data = candidate else { return }
                 candidate = nil
@@ -707,8 +708,7 @@ private struct RecoveryCopiesView: View {
         .navigationTitle("Recovery copies")
         .brandPage()
         .task { await refresh() }
-        .confirmationDialog("Restore this copy?", isPresented: Binding(get: { toRestore != nil }, set: { if !$0 { toRestore = nil } }),
-                            titleVisibility: .visible, presenting: toRestore) { file in
+        .alert("Restore this copy?", isPresented: Binding(get: { toRestore != nil }, set: { if !$0 { toRestore = nil } }), presenting: toRestore) { file in
             Button("Restore copy") {
                 toRestore = nil
                 Task {
@@ -724,7 +724,7 @@ private struct RecoveryCopiesView: View {
                  ? "This copy depends on local photo files; any unavailable photos remain unavailable. Your current progress is kept as a new copy."
                  : "It replaces your current progress, which is kept as a new copy.")
         }
-        .confirmationDialog("Permanently delete this recovery copy?", isPresented: $confirming, titleVisibility: .visible) {
+        .alert("Permanently delete this recovery copy?", isPresented: $confirming) {
             Button("Delete copy", role: .destructive) {
                 guard let id = pending?.id else { return }
                 pending = nil

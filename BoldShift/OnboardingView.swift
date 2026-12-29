@@ -106,7 +106,7 @@ struct OnboardingView: View {
             inspectionTask = nil
             inspectingBackup = false
         }
-        .confirmationDialog("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), titleVisibility: .visible, presenting: setupBackup) { candidate in
+        .alert("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), presenting: setupBackup) { candidate in
             Button("Restore progress") {
                 setupBackup = nil
                 Task { _ = await model.importOnboardingBackup(candidate.data) }
