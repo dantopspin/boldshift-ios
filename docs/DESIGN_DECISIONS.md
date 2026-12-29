@@ -267,3 +267,4 @@ The first spark and the widgets (boards 122 to 125):
 | 168 | Drawn (130-132): You opens with a sentence about the person, their own words and Pip on their trail | Ask for a name and greet them; a photo; a row of numbers | Personal without asking for anything new |
 | 169 | Drawn (130-132): an event comes first, then a flag, then the latest note; with none of these the card is left out | Always the newest; let people pin one | The thing on their mind leads, and nothing is made up |
 | 170 | Drawn (130-132): the Pro card turns white and quiet, so their own words are the only gold card | Keep Pro gold, as now | The page is about them before it's about Pro |
+| 171 | Drawn (133): scrolled content fades out over 32 points just below the status area, measured from each iPhone's own safe area | A straight cut, as now; Apple's own soft edge, which needs iOS 26; blur | The same look on every iPhone from iOS 18 up |
