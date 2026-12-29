@@ -133,3 +133,13 @@ The day itself and what comes next, boards 92–103 (drawn, waiting for approval
 | 81 | The finished climb stays as a flag on the new trail | Only in Growth | Shows what they've already done |
 
 Open: "Another presentation" on the free plan, once the 7 free steps of that path are used. Suggestion: a short climb made of steps already done, and Pro for new ones.
+
+The presentation climb, `docs/content/presentation-climb.md` (written, waiting for the owner to read):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 82 | A climb is built from the situation and one worry | A fixed list per path; a longer questionnaire | Two taps, and it fits the person |
+| 83 | Every step gives words to say | Describe the step only | Not knowing what to say is the block |
+| 84 | Every step has an easier and a quiet version | Only for the hard ones | Nobody gets stuck on a day |
+| 85 | Some steps go wrong on purpose: lose your place, make a mistake | Only practise it going well | That is what people fear |
+| 86 | Short climbs keep the opening line, one worry step and the full run-through | Drop the last steps | Those three matter most |
