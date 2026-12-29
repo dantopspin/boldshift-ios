@@ -78,8 +78,11 @@ swift test
 python3 Scripts/design_lint.py
 python3 Scripts/test_design_lint.py
 python3 Scripts/test_contrast.py
+python3 Scripts/content_lint.py --strict
 xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 ```
+
+For integration or release verification, run `sh Scripts/check_release.sh`. CI also builds the unsigned iPhoneOS Release product and verifies the embedded widget, required assets/fonts and licenses, exact curriculum, privacy declarations, permitted usage descriptions, and absence of common test/reference resources. This is not a signed archive or device test. Both CI jobs retain their existing automatic triggers on integration pushes, main pushes, and pull requests.
 
 Accessibility: `BoldShiftUITests` runs Apple's accessibility audit on 11 screens (each opened with a `-seed` state), plus every page of the start and finish flows:
 

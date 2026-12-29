@@ -22,7 +22,7 @@ jobs:
       - run: python3 Scripts/content_lint.py --strict
   ios-app:
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version
@@ -66,6 +66,8 @@ jobs:
             -only-testing:BoldShiftUITests/AccessibilityAuditTests/testStepCompletionPersistsAndGrowthUpdates \
             -only-testing:BoldShiftUITests/StoreKitFlowTests/testLifetimePurchaseRefundAndFreeJournal \
             -only-testing:BoldShiftUITests/StoreKitFlowTests/testMonthlyEntitlementRestoreAndExpiry test
+      - name: Verify unsigned Release device bundle
+        run: sh Scripts/check_release.sh
       - name: Preserve simulator test result
         if: always()
         uses: actions/upload-artifact@v4
