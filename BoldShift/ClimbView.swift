@@ -148,10 +148,15 @@ struct ClimbView: View {
 
     private var path: Path { profile.selectedPath }
     private var campName: String? { model.curriculum?.campName(path: path, number: progress.currentCamp) }
-    /// While a real event is coming up, it names the Climb on its own path.
+    /// While a real event is coming up, it names the Climb on its own path; the day itself and
+    /// the question after it reach them on any path.
     private func eventPhase(_ today: Int?) -> EventPhase? {
-        guard profile.event?.path == path else { return nil }
-        return today.flatMap { profile.eventPhase(today: $0) }
+        guard let today, let phase = profile.eventPhase(today: today) else { return nil }
+        if profile.event?.path == path { return phase }
+        return switch phase {
+        case .today, .after: phase
+        case .counting, .unscheduled: nil
+        }
     }
     /// On the day: only the opening line, once. Not over a step just finished or still to finish.
     private func openingLine(today: Int) -> String? {
@@ -294,7 +299,7 @@ struct ClimbView: View {
         case .step(let flow): stepFlowView(flow)
         case .rehearsal: rehearsalCover
         case .openingLine(let line):
-            OpeningLineView(line: line, path: path) { eventLineSaid = profile.event?.eventDay ?? 0 }
+            OpeningLineView(line: line, path: profile.event?.path ?? path) { eventLineSaid = profile.event?.eventDay ?? 0 }
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }

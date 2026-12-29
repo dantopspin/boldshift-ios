@@ -545,7 +545,7 @@ private struct EventPlanView: View {
 // MARK: - Another line
 
 /// Their own first sentence, only for those who ask to write it.
-private struct OwnLineTray: View {
+struct OwnLineTray: View {
     @State var line: String
     let path: Path
     let onUse: (String?) -> Void

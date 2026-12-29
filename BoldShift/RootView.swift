@@ -219,6 +219,12 @@ private struct YouView: View {
     @State private var sheet: Sheet?
     /// The path they said yes to, until the sheet has closed.
     @State private var agreed: Path?
+    /// Adding a presentation covers the page; its countdown is a small sheet. The row opens one or the other.
+    @State private var addingEvent = false
+    @State private var showingEvent = false
+    @State private var eventSheetHeight: CGFloat = 0
+    /// They chose to climb: the trip starts once the page is uncovered.
+    @State private var climbsAfterAdding = false
     @State private var picture = PagePicture.Source()
     /// The picture on the profile card, in window space: where Pip hops from to a new trail.
     @State private var pipFrame: CGRect = .zero
@@ -230,6 +236,7 @@ private struct YouView: View {
 
     @Environment(PrivacyLock.self) private var privacy
     private var path: Path { profile.selectedPath }
+    private var eventPhase: EventPhase? { model.day(for: profile).flatMap { profile.eventPhase(today: $0) } }
 
     /// Dot, title, count and a tick on the current one in one row; at accessibility sizes the
     /// title takes its own line and the rest sits under it, so nothing breaks mid-word.
@@ -291,6 +298,10 @@ private struct YouView: View {
                         // The list row clips at its edge; the heavy "Y" leans past it.
                         ScreenTitle("You").padding(.leading, Space.tight)
                         ProfileCard(model: model, profile: profile, onAvatar: { pipFrame = $0 }) { sheet = .profile }
+                        EventRow(profile: profile, phase: eventPhase) {
+                            if eventPhase == nil { addingEvent = true } else { showingEvent = true }
+                        }
+                        .disabled(model.busy)
                         if !model.purchases.checked {
                             ProgressView("Checking access").frame(maxWidth: .infinity)
                         } else if !model.purchases.hasPro {
@@ -441,6 +452,26 @@ private struct YouView: View {
                 }
             }
             .holdClimbRoute(model)
+        }
+        .fullScreenCover(isPresented: $addingEvent, onDismiss: {
+            guard climbsAfterAdding else { return }
+            climbsAfterAdding = false
+            if path == .speaking { onTravel() } else { go(to: .speaking) }
+        }) {
+            AddEventView(model: model, profile: profile) { climb in
+                climbsAfterAdding = climb
+                addingEvent = false
+            }
+            .holdClimbRoute(model)
+        }
+        .sheet(isPresented: $showingEvent) {
+            if let today = model.day(for: profile), let event = profile.event {
+                EventSheet(model: model, profile: profile, today: today,
+                           page: event.eventDay.map { $0 < today } ?? false ? .after : .days, onHeight: { eventSheetHeight = $0 })
+                    .presentationDetents(dynamicTypeSize.isAccessibilitySize || eventSheetHeight <= 0
+                                         ? [.large] : [.height(eventSheetHeight)])
+                    .holdClimbRoute(model)
+            }
         }
         .listSectionSpacing(Space.peer)
         .contentMargins(.top, Space.close, for: .scrollContent)

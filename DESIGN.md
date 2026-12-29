@@ -666,7 +666,7 @@ The climb is built in the core (`EventClimb.plan`): one step a day for the days 
 - Always light: the shared camp poster. Always dark: the Live Activity.
 - `Scripts/test_contrast.py` checks both modes; `testMainPagesAtNight` audits the four tabs.
 
-## 29. Counting down to the day (boards 145-149)
+## 29. Counting down to the day (boards 145-154)
 
 Until a real event is over it names the Climb on its own path: "Your presentation", with the days left as the quiet line under it. The countdown stays small and grey; it informs, it never presses.
 
@@ -676,4 +676,9 @@ Until a real event is over it names the Climb on its own path: "Your presentatio
 - **On the day** the card asks for the opening line, once, out loud (`OpeningLineView`). It isn't a step: nothing is counted or saved, and it's free. Afterwards the ordinary step is there for whoever wants it.
 - **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back. "It was moved" goes to the calendar.
 - At the two largest text sizes the title stops growing, because "presentation" would break in the middle.
-- Debug seeds: `event`, `eventDay`, `eventAfter`.
+- **Added later, from You** (`AddEventView`, boards 150-154): one row, "Something coming up?", then when, what worries you, and the plan. Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
+- **Without free steps** the same plan says its steps come with Pro. "Just count down the days" is free and keeps them on the path they're on; the day itself and the question after it then show on any path.
+- Buying from that plan leads back to it (`ProView.backTitle`), now open, instead of on to another step.
+- A second presentation offers only the steps they haven't done. With none left, the days and the opening line remain.
+- "Use another line" on the day is for that page only.
+- Debug seeds: `event`, `eventDay`, `eventAfter`, `speakingLimit`.

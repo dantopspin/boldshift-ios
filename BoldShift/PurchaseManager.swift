@@ -210,6 +210,8 @@ enum ProLinks {
 struct ProView: View {
     let model: AppModel
     let profile: Profile
+    /// Opened from a page that isn't saved yet: the thank-you leads back to it, not on to a step.
+    var backTitle: LocalizedStringKey? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var managing = false
     @State private var showingPrivacy = false
@@ -462,7 +464,7 @@ struct ProView: View {
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.center, for: .alignment)
             VStack(spacing: Space.section) {
-                if let next, !dynamicTypeSize.isAccessibilitySize {
+                if let next, backTitle == nil, !dynamicTypeSize.isAccessibilitySize {
                     HStack(spacing: Space.beside) {
                         IconTile(kind: .climb, path: path)
                         VStack(alignment: .leading, spacing: Space.tight) {
@@ -476,7 +478,10 @@ struct ProView: View {
                     .cardSurface()
                     .accessibilityElement(children: .combine)
                 }
-                if let next, ready {
+                if let backTitle {
+                    Button(backTitle) { dismiss() }
+                        .buttonStyle(PrimaryFillStyle(path: path))
+                } else if let next, ready {
                     Button("Go to step \(next.day)") {
                         model.request(.step)
                         dismiss()

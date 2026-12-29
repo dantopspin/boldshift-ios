@@ -691,6 +691,14 @@ final class AppModel {
     }
 
     /// "Show me the other exercise" on the step page; the choice is kept until the step is started.
+    /// Saves the plan only; going to its path is a second, separate choice (`select`).
+    func addEvent(situation: PracticeSituation, worry: EventWorry?, on day: Int?) async -> Bool {
+        guard let curriculum else { return false }
+        return await apply { profile in
+            let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.addEvent(situation: situation, worry: worry, eventDay: day, today: today, curriculum: curriculum)
+        }
+    }
     /// A new day for the event, or none yet. The steps still to do are chosen again.
     func moveEvent(to day: Int?) async -> Bool {
         guard let curriculum else { return false }
@@ -980,6 +988,8 @@ enum DebugSeed: String, CaseIterable {
     case forest, snow
     /// A presentation in five days, today and yesterday (boards 145, 148 and 149).
     case event, eventDay, eventAfter
+    /// Seven steps done on Public speaking without Pro, now on Social: a presentation needs Pro (board 153).
+    case speakingLimit
     /// All sixty steps done: the summit (mockup 36).
     case summit
     /// Six earned steps, one older than a month and five in the current week.
@@ -1008,7 +1018,7 @@ enum DebugSeed: String, CaseIterable {
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
         case .fresh, .recovery, .ready, .event, .eventDay, .eventAfter: (3, 1)
         case .firstStep: (0, 1)
-        case .campLimit: (7, 1)
+        case .campLimit, .speakingLimit: (7, 1)
         case .campEve: (6, 1)
         case .welcomeBack: (4, 10)
         case .forest: (24, 1)
@@ -1035,9 +1045,10 @@ enum DebugSeed: String, CaseIterable {
             return
         }
         var profile = try Profile(timezoneID: timezone, selectedPath: .social, preference: .standard)
-        try profile.mutate(.social) { progress in
+        let path: Path = seed == .speakingLimit ? .speaking : .social
+        try profile.mutate(path) { progress in
             for day in stride(from: 1, through: steps, by: 1) {
-                guard let challenge = curriculum.challenge(path: .social, day: day) else { throw JourneyError.invalidState }
+                guard let challenge = curriculum.challenge(path: path, day: day) else { throw JourneyError.invalidState }
                 // One step a day, ending `lastDaysAgo` days before today.
                 let on = seed == .growthRecap && day == 1 ? today - 40 : today - lastDaysAgo - (steps - day)
                 let variant: Variant = seed == .growthRecap

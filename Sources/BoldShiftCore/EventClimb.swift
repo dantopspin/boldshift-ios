@@ -142,6 +142,17 @@ public extension Curriculum {
         eventClimbs?[plan.situation.rawValue]?.steps.first.map { plan.line ?? $0.say }
     }
 
+    /// An event added after setup: the steps they haven't done yet, from the next place on its path.
+    /// Nil while another one is still coming up. Someone who has done them all keeps the countdown.
+    func addedEvent(for profile: Profile, situation: PracticeSituation, worry: EventWorry?, eventDay: Int?, today: Int) -> EventPlan? {
+        guard profile.eventPhase(today: today) == nil, eventDay.map({ $0 >= today }) ?? true,
+              let climb = eventClimbs?[situation.rawValue], let first = climb.steps.first else { return nil }
+        let place = min(profile.progress(for: climb.path).completedCount + 1, 60)
+        let blank = EventPlan(situation: situation, worry: worry, eventDay: eventDay, path: climb.path,
+                              firstStep: place, challengeIDs: [first.id], line: profile.event?.line)
+        return refilled(blank, profile: profile, eventDay: eventDay, until: eventDay, today: today)
+    }
+
     /// The same event on another day, or with no day yet. Finished steps stay finished, a step
     /// already begun stays next, and the rest are chosen again for the days that are left.
     func movedEvent(of profile: Profile, to eventDay: Int?, today: Int) -> EventPlan? {
@@ -220,7 +231,15 @@ public extension Profile {
         }
     }
     /// The plan's steps still to do.
-    var eventStepsLeft: Int { event.map { max($0.lastStep - progress(for: $0.path).completedCount, 0) } ?? 0 }
+    var eventStepsLeft: Int { event.map(stepsLeft) ?? 0 }
+    func stepsLeft(in plan: EventPlan) -> Int { max(plan.lastStep - progress(for: plan.path).completedCount, 0) }
+
+    /// Saves a plan made with `addedEvent`. It doesn't change the path they're on.
+    mutating func addEvent(situation: PracticeSituation, worry: EventWorry?, eventDay: Int?, today: Int, curriculum: Curriculum) throws {
+        guard let plan = curriculum.addedEvent(for: self, situation: situation, worry: worry, eventDay: eventDay, today: today)
+        else { throw JourneyError.unavailable }
+        event = plan
+    }
 
     mutating func moveEvent(to eventDay: Int?, today: Int, curriculum: Curriculum) throws {
         guard let moved = curriculum.movedEvent(of: self, to: eventDay, today: today) else { throw JourneyError.unavailable }

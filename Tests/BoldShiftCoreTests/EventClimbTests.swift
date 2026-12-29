@@ -280,3 +280,57 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     #expect(!String(decoding: data, as: UTF8.self).contains("outcome"))
     #expect(try JSONDecoder().decode(Profile.self, from: data) == profile)
 }
+
+// MARK: - Added after setup
+
+@Test func aPresentationCanBeAddedLaterWithoutTouchingProgress() throws {
+    let c = try catalog(), day = try today()
+    var profile = try Profile(timezoneID: "Asia/Shanghai", selectedPath: .social, preference: .standard, exerciseSeed: 7)
+    for step in 1...4 { try finishNext(&profile, on: day - 5 + step, c) }
+    let before = profile
+    #expect(throws: JourneyError.self) { try profile.addEvent(situation: .interview, worry: nil, eventDay: day + 3, today: day, curriculum: c) }
+    #expect(throws: JourneyError.self) { try profile.addEvent(situation: .presentation, worry: nil, eventDay: day - 1, today: day, curriculum: c) }
+    #expect(profile == before)
+    try profile.addEvent(situation: .presentation, worry: .judged, eventDay: day + 9, today: day, curriculum: c)
+    #expect(profile.selectedPath == .social && profile.progress(for: .speaking) == before.progress(for: .speaking))
+    #expect(profile.eventStepsLeft == 9 && upcoming(profile, c).first == "Say your opening line")
+    #expect(profile.event?.firstStep == 5 && upcoming(profile, c).last == "All of it, no stopping")
+    try profile.validate(); try profile.validateTransition(from: before); try c.validateHistory(profile)
+    // One at a time.
+    #expect(throws: JourneyError.self) { try profile.addEvent(situation: .presentation, worry: nil, eventDay: nil, today: day, curriculum: c) }
+    while profile.eventStepsLeft > 0 { try finishNext(&profile, on: day + 9 - profile.eventStepsLeft, c) }
+}
+
+@Test func aSecondPresentationOffersOnlyWhatIsLeft() throws {
+    let c = try catalog(), day = try today()
+    var profile = try planned(nil, daysLeft: 5, c)
+    while profile.eventStepsLeft > 0 { try finishNext(&profile, on: day + 5 - profile.eventStepsLeft, c) }
+    let done = Set(profile.progress(for: .speaking).completions.map(\.challengeID))
+    try profile.closeEvent(.better)
+    try profile.addEvent(situation: .presentation, worry: .shaking, eventDay: day + 20, today: day + 8, curriculum: c)
+    #expect(profile.eventStepsLeft == 7)
+    let next = profile.event.map { $0.challengeIDs.suffix(profile.eventStepsLeft) } ?? []
+    #expect(done.isDisjoint(with: next))
+    while profile.eventStepsLeft > 0 { try finishNext(&profile, on: day + 15 - profile.eventStepsLeft, c) }
+    // Everything has been done: the day still counts down, with nothing to repeat.
+    try profile.closeEvent(.expected)
+    try profile.addEvent(situation: .presentation, worry: .shaking, eventDay: day + 30, today: day + 21, curriculum: c)
+    #expect(profile.eventStepsLeft == 0 && profile.eventPhase(today: day + 21) == .counting(days: 9))
+    try profile.validate(); try c.validateHistory(profile)
+}
+
+@Test func addingOneForTodayOrAfterAStartedStepIsSafe() throws {
+    let c = try catalog(), day = try today()
+    var profile = try Profile(timezoneID: "Asia/Shanghai", selectedPath: .speaking, preference: .standard, exerciseSeed: 7)
+    try finishNext(&profile, on: day - 1, c)
+    let begun = try #require(c.resolved(profile: profile, path: .speaking, day: 2))
+    try profile.mutate(.speaking) { try $0.begin(begun, variant: .standard, today: day, entitled: false) }
+    let previous = profile
+    try profile.addEvent(situation: .presentation, worry: nil, eventDay: day, today: day, curriculum: c)
+    #expect(profile.eventPhase(today: day) == .today)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 2)?.id == begun.id)
+    try profile.validate(); try profile.validateTransition(from: previous); try c.validateHistory(profile)
+    try profile.moveEvent(to: day + 4, today: day, curriculum: c)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 2)?.id == begun.id)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 3)?.title == "Say your opening line")
+}

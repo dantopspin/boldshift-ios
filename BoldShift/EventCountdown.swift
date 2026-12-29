@@ -41,6 +41,10 @@ struct EventSheet: View {
 
     private var event: EventPlan? { profile.event }
     private var path: Path { event?.path ?? profile.selectedPath }
+    /// Its steps are past the free ones: the days and the opening line are what's left.
+    private var locked: Bool {
+        profile.eventStepsLeft > 0 && profile.progress(for: path).completedCount >= 7 && model.purchases.checked && !model.purchases.hasPro
+    }
     private var days: Int? { event?.eventDay.map { $0 - today } }
 
     var body: some View {
@@ -101,6 +105,7 @@ struct EventSheet: View {
     private var pace: LocalizedStringKey {
         guard let event else { return "" }
         if days == 0 { return "Say your opening line once before you go in. That's all today asks." }
+        if locked { return "Its small steps come with Pro. Your opening line on the day is free." }
         if profile.eventStepsLeft == 0 { return "Your steps for it are done. You're ready whenever it comes." }
         return model.curriculum?.endsWithRunThrough(event) == true
             ? "One small step a day. The whole talk, start to end, comes last."
@@ -155,6 +160,7 @@ struct EventSheet: View {
         case ..<(-1): String(localized: "\(-more) steps fewer.")
         default: String(localized: "Your steps stay the same.")
         }
+        if locked { return (EventPhase.daysToGo(chosen - today), false) }
         return ("\(EventPhase.daysToGo(chosen - today)). \(steps)",
                 left > 0 && moved.lastStep > 7 && model.purchases.checked && !model.purchases.hasPro)
     }
@@ -284,6 +290,9 @@ struct OpeningLineView: View {
     let path: Path
     let onSaid: () -> Void
     @State private var said = false
+    /// Another first sentence for this talk. For this page only.
+    @State private var own: String?
+    @State private var editingLine = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -303,12 +312,13 @@ struct OpeningLineView: View {
                 AskPage(done: 0, total: 1, path: path, onBack: { dismiss() }, mood: .speaking, pipSize: PipSize.hero) {
                     AnyView(VStack(spacing: Space.beside) {
                         Text("Say it out loud, once").typography(.label).foregroundStyle(Palette.accent(for: path))
-                        Text("\u{201C}\(line)\u{201D}").typography(.display).accessibilityAddTraits(.isHeader)
+                        Text("\u{201C}\(own ?? line)\u{201D}").typography(.display).accessibilityAddTraits(.isHeader)
                     })
                 } answers: {
                     PrimaryButton(title: String(localized: "I said it"), path: path) {
                         withAnimation(Motion.change(reduceMotion)) { said = true }
                     }
+                    QuietButton(title: "Use another line") { editingLine = true }
                 }
                 .transition(.opacity)
             }
@@ -316,5 +326,6 @@ struct OpeningLineView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
         .haptic(.finish, trigger: said)
+        .sheet(isPresented: $editingLine) { OwnLineTray(line: own ?? line, path: path) { own = $0 } }
     }
 }

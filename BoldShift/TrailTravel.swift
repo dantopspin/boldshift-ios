@@ -85,7 +85,6 @@ struct PathSwitchTray: View {
     let path: Path
     let onSwitch: () -> Void
     let onStay: () -> Void
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: Space.peer) {
@@ -95,10 +94,10 @@ struct PathSwitchTray: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             VStack(alignment: .leading, spacing: Space.beside) {
-                row("play.fill", tint: path, title: arrival.title, detail: arrival.detail)
+                FactRow(symbol: "play.fill", path: path, title: arrival.title, detail: arrival.detail)
                 Divider()
-                row("checkmark", tint: profile.selectedPath,
-                    title: String(localized: "\(profile.selectedPath.title) stays saved"), detail: kept)
+                FactRow(symbol: "checkmark", path: profile.selectedPath,
+                        title: String(localized: "\(profile.selectedPath.title) stays saved"), detail: profile.keptText)
             }
             .padding(Inset.button)
             .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -121,9 +120,12 @@ struct PathSwitchTray: View {
         default: (String(localized: "You reached this summit"), String(localized: "All 60 steps are done"))
         }
     }
+}
 
-    private var kept: String {
-        let done = profile.progress(for: profile.selectedPath).completedCount
+extension Profile {
+    /// What someone keeps on the path they're on, in plain words.
+    var keptText: String {
+        let done = progress(for: selectedPath).completedCount
         return switch done {
         case 0: String(localized: "You can start it any time")
         case 1: String(localized: "Your first step is kept")
@@ -132,17 +134,34 @@ struct PathSwitchTray: View {
         default: String(localized: "\(done) steps and \(min(done / 7, 8)) camps are kept")
         }
     }
+}
 
-    private func row(_ symbol: String, tint: Path, title: String, detail: String) -> some View {
+/// One plain fact with a symbol, before a choice that changes something.
+struct FactRow: View {
+    let symbol: String
+    let color: Color
+    let tile: Color
+    let title: String
+    let detail: String
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    init(symbol: String, color: Color, tile: Color, title: String, detail: String) {
+        self.symbol = symbol; self.color = color; self.tile = tile; self.title = title; self.detail = detail
+    }
+    init(symbol: String, path: Path, title: String, detail: String) {
+        self.init(symbol: symbol, color: Palette.accent(for: path), tile: Palette.tint(for: path), title: title, detail: detail)
+    }
+
+    var body: some View {
         // Large text needs the whole width, so the symbol goes above it.
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
-        return layout {
+        layout {
             Image(systemName: symbol).font(.subheadline.weight(.heavy))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its tile
-                .foregroundStyle(Palette.accent(for: tint))
+                .foregroundStyle(color)
                 .frame(width: Metrics.iconTile, height: Metrics.iconTile)
-                .background(Palette.tint(for: tint), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                .background(tile, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 Text(title).typography(.label)

@@ -218,6 +218,92 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "Large-event-after")
     }
 
+    /// Added on You after setup: two questions, the plan, then the trail of its path.
+    func testAddingAPresentationLater() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        let row = app.buttons["you.event"]
+        wait(for: row)
+        try audit(app)
+        row.tap()
+        wait(for: app.buttons["event.day.9"])
+        try audit(app)
+        app.buttons["event.day.9"].tap()
+        wait(for: app.buttons["People judging me"])
+        app.buttons["People judging me"].tap()
+        wait(for: app.staticTexts["9 small steps to your presentation"])
+        XCTAssertTrue(app.staticTexts["The first 7 are free."].exists)
+        try audit(app)
+        // Nothing is saved before the last button.
+        app.buttons["Not now"].tap()
+        wait(for: row)
+        XCTAssertTrue(row.label.contains("Something coming up?"))
+        row.tap()
+        wait(for: app.buttons["Later, or not sure"])
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Start climbing"])
+        capture(app, name: "Add-no-date")
+        app.buttons["Start climbing"].tap()
+        wait(for: app.staticTexts["Your presentation"])
+        wait(for: app.buttons["Add a date"])
+        RunLoop.current.run(until: .now + 2)
+        capture(app, name: "Add-climb")
+        app.tabBars.buttons["You"].tap()
+        wait(for: row)
+        XCTAssertTrue(row.label.contains("Your presentation"))
+        capture(app, name: "Add-you-counting")
+        row.tap()
+        wait(for: app.buttons["It's not happening"])
+    }
+
+    /// Without free steps left it says so on the plan, and the countdown stays free.
+    func testAddingAPresentationWithoutFreeSteps() throws {
+        continueAfterFailure = false
+        let app = launch("speakingLimit", extraArguments: ["-tab", "you"])
+        let row = app.buttons["you.event"]
+        wait(for: row)
+        row.tap()
+        wait(for: app.buttons["event.day.9"])
+        app.buttons["event.day.9"].tap()
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Just count down the days"])
+        try audit(app)
+        // You has a button with the same name, underneath.
+        app.buttons.matching(identifier: "See plans").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        wait(for: app.buttons["Restore"])
+        capture(app, name: "Add-plans")
+        app.swipeDown(velocity: .fast)
+        wait(for: app.buttons["Just count down the days"])
+        app.buttons["Just count down the days"].tap()
+        wait(for: row)
+        XCTAssertTrue(row.label.contains("9 days to go"))
+        // Still on the path that has free steps.
+        app.tabBars.buttons["Climb"].tap()
+        wait(for: app.staticTexts["Social confidence"])
+        capture(app, name: "Add-count-only-climb")
+    }
+
+    func testAddingAPresentationLargeText() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let row = app.buttons["you.event"]
+        reveal(row, in: app)
+        capture(app, name: "Large-add-you")
+        row.tap()
+        reveal(app.buttons["Later, or not sure"], in: app)
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.staticTexts["What worries you most?"])
+        reveal(app.buttons["Skip"], in: app)
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Not now"])
+        capture(app, name: "Large-add-plan")
+        reveal(app.buttons["Not now"], in: app)
+        capture(app, name: "Large-add-plan-end")
+    }
+
     /// Back keeps the answers, their own line replaces ours, and a harder step gets its credit.
     func testPresentationBackOwnLineAndHarder() throws {
         continueAfterFailure = false
@@ -1560,6 +1646,36 @@ final class StoreKitFlowTests: XCTestCase {
         for _ in 0..<3 where !element.isHittable { app.swipeUp() }
         for _ in 0..<3 where !element.isHittable { app.swipeDown() }
         XCTAssertTrue(element.isHittable, "Expected reachable control: \(element)")
+    }
+
+    /// Bought on the way to a presentation: back to that plan, which is now open, then its first step.
+    func testBuyingFromAPresentationPlanReturnsToIt() throws {
+        let session = try session()
+        let app = XCUIApplication()
+        app.launchArguments = ["-seed", "speakingLimit", "-tab", "you", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        wait(app.buttons["you.event"])
+        app.buttons["you.event"].tap()
+        wait(app.buttons["event.day.9"])
+        app.buttons["event.day.9"].tap()
+        wait(app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(app.buttons["Just count down the days"])
+        app.buttons.matching(identifier: "See plans").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        let plan = app.buttons["pro.plan." + Self.lifetime]
+        wait(plan)
+        plan.tap()
+        reveal(app.buttons["Continue with Lifetime"], in: app)
+        app.buttons["Continue with Lifetime"].tap()
+        wait(app.staticTexts["The whole trail is open."])
+        XCTAssertFalse(app.buttons["Go to step 8"].exists)
+        app.buttons["Back to my plan"].tap()
+        wait(app.buttons["Start climbing"])
+        XCTAssertFalse(app.staticTexts["These steps come with Pro"].exists)
+        app.buttons["Start climbing"].tap()
+        wait(app.buttons["9 days to go"])
+        wait(app.staticTexts["Say your opening line"])
     }
 
     func testLifetimePurchaseRefundAndFreeJournal() throws {
