@@ -19,7 +19,7 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, moment, reminder, note(ReflectionTarget), camp(Int), flag(Int)
+        case step, steps, pro, moment, reminder, widget, note(ReflectionTarget), camp(Int), flag(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
@@ -29,6 +29,7 @@ struct ClimbView: View {
             case .moment: "moment"
             case .flag(let number): "flag-\(number)"
             case .reminder: "reminder"
+            case .widget: "widget"
             case .note(let target): "note-\(target.id)"
             }
         }
@@ -57,8 +58,6 @@ struct ClimbView: View {
     @AppStorage("climb.closedCompletion") private var closedCompletion = ""
     /// +1 each time a step is completed on this path; drives the one celebration (DESIGN.md 8.3).
     @State private var celebration = 0
-    /// The one-time "Light your first spark" moment after the very first step (mockup 25).
-    @State private var firstSparkPending = false
     /// Mockup 36: the summit, once when it's reached and from the summit card after.
     @State private var summitPending = false
     /// A camp was just reached and there are words of theirs to put on its flag.
@@ -66,12 +65,11 @@ struct ClimbView: View {
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
     private enum ClimbCover: Identifiable {
-        case step(StepFlow), rehearsal, firstSpark, summit, flag(Int)
+        case step(StepFlow), rehearsal, summit, flag(Int)
         var id: String {
             switch self {
             case .step(let flow): flow.id
             case .rehearsal: "rehearsal"
-            case .firstSpark: "first-spark"
             case .summit: "summit"
             case .flag(let number): "flag-\(number)"
             }
@@ -90,6 +88,7 @@ struct ClimbView: View {
             FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
                            variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
                            sparksBefore: profile.sparks(for: path), earlierNote: earliestNote, campNames: campNames,
+                           isFirst: !firstSparkShown && totalSteps == 0,
                            onFinished: {
                                // Before the page slides away, so the old "Step done" card never flashes behind it.
                                if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
@@ -114,6 +113,13 @@ struct ClimbView: View {
         rehearsalRecommendation?.script.situation ?? profile.preferredSituation ?? RehearsalLibrary.defaultSituation(for: path)
     }
     @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
+    private var totalSteps: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
+    /// The widget's one question. It waits for a quiet moment, and never follows the reminder's in one visit.
+    @AppStorage(AppModel.widgetAskedKey) private var widgetAsked = false
+    @State private var widgetAskPending = false
+    @State private var askedThisVisit = false
+    @State private var widgetSheetHeight: CGFloat = 0
+    @Environment(\.scenePhase) private var scenePhase
     /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
     @State private var campCelebration = 0
     /// Ids of the one-time Climb tips already seen (HView / ShowcaseView).
@@ -150,6 +156,13 @@ struct ClimbView: View {
             .onChange(of: isActive) { _, active in if active { presentPendingMoment() } }
             .onChange(of: model.purchases.checked) { _, _ in presentPendingMoment() }
             .onChange(of: model.busy) { _, busy in if !busy { presentPendingMoment() } }
+            .task(id: scenePhase) {
+                if scenePhase == .background { askedThisVisit = false }
+                guard scenePhase == .active, !widgetAsked, await model.canOfferWidgetSparks() else { return }
+                do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
+                widgetAskPending = true
+                presentPendingMoment()
+            }
             .task {
                 guard model.takeReminderOffer(), !reminderOffered else { return }
                 // The trail first, then the question about tomorrow.
@@ -214,8 +227,11 @@ struct ClimbView: View {
         if new.count == 60 { summitPending = true }
         if new.count % 7 == 0, new.count <= 56,
            !CampFlag.suggestions(from: profile.campNotes(path: path, camp: new.count / 7)).isEmpty { flagPending = new.count / 7 }
-        let total = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-        if total == 1 && !firstSparkShown { firstSparkPending = true }
+        if totalSteps == 1 && !firstSparkShown {
+            // Lit on the finishing page itself; what's left is the question about tomorrow.
+            firstSparkShown = true
+            reminderOfferPending = !reminderOffered
+        }
         presentPendingMoment()
     }
 
@@ -237,7 +253,6 @@ struct ClimbView: View {
         switch current {
         case .step(let flow): stepFlowView(flow)
         case .rehearsal: rehearsalCover
-        case .firstSpark: FirstSparkView(path: path, completed: progress.completedCount)
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }
@@ -257,6 +272,10 @@ struct ClimbView: View {
             ReminderOffer(model: model, path: path, onHeight: { reminderSheetHeight = $0 })
                 .presentationDetents(dynamicTypeSize.isAccessibilitySize || reminderSheetHeight <= 0
                                      ? [.large] : [.height(reminderSheetHeight)])
+        case .widget:
+            WidgetSparksOffer(model: model, path: path, state: model.widgetState(for: profile), onHeight: { widgetSheetHeight = $0 })
+                .presentationDetents(dynamicTypeSize.isAccessibilitySize || widgetSheetHeight <= 0
+                                     ? [.large] : [.height(widgetSheetHeight)])
         case .note(let target): ReflectionEditor(model: model, target: target)
         case .moment: BraveMomentSheet(model: model, path: path)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
@@ -281,11 +300,6 @@ struct ClimbView: View {
         if summitPending {
             summitPending = false
             if progress.reachedSummit { cover = .summit }
-        } else if firstSparkPending && !firstSparkShown {
-            firstSparkPending = false
-            firstSparkShown = true
-            reminderOfferPending = !reminderOffered
-            cover = .firstSpark
         } else if let camp = flagPending {
             flagPending = nil
             if profile.campFlag(path: path, camp: camp) == nil { cover = .flag(camp) }
@@ -294,10 +308,17 @@ struct ClimbView: View {
             Task {
                 guard await model.reminders.canOffer(), !Task.isCancelled, isActive, cover == nil, sheet == nil else { return }
                 reminderOffered = true
+                askedThisVisit = true
                 sheet = .reminder
             }
         } else if reviewPending {
             askForReview()
+        } else if widgetAskPending, !askedThisVisit, progress.attempt == nil {
+            widgetAskPending = false
+            guard !widgetAsked, !model.widgetProgressEnabled else { return }
+            widgetAsked = true
+            askedThisVisit = true
+            sheet = .widget
         }
     }
 
@@ -1783,21 +1804,6 @@ struct SparkBurst: View {
     }
 }
 
-/// A four-point sparkle, the spark mark without Pip's face.
-struct SparkleShape: Shape {
-    func path(in rect: CGRect) -> SwiftUI.Path {
-        let c = CGPoint(x: rect.midX, y: rect.midY), r = min(rect.width, rect.height) / 2, w = r * 0.28
-        var p = SwiftUI.Path()
-        p.move(to: CGPoint(x: c.x, y: c.y - r))
-        p.addQuadCurve(to: CGPoint(x: c.x + r, y: c.y), control: CGPoint(x: c.x + w, y: c.y - w))
-        p.addQuadCurve(to: CGPoint(x: c.x, y: c.y + r), control: CGPoint(x: c.x + w, y: c.y + w))
-        p.addQuadCurve(to: CGPoint(x: c.x - r, y: c.y), control: CGPoint(x: c.x - w, y: c.y + w))
-        p.addQuadCurve(to: CGPoint(x: c.x, y: c.y - r), control: CGPoint(x: c.x - w, y: c.y - w))
-        return p
-    }
-}
-
-
 /// Camp guide and preview (mockups 18 and 27): pick a camp, see its seven steps (done,
 /// today, still to come) and what helps. Upcoming steps are a preview; they open as you climb.
 private struct CampGuide: View {
@@ -1987,86 +1993,56 @@ private struct CampGuide: View {
     }
 }
 
-/// Mockup 25, once: after the very first step, hold Pip to light the first spark (or just
-/// continue). The ring fills while held; Reduce Motion lights it at once.
-private struct FirstSparkView: View {
+/// Asked once, on opening the app after the widget was added (board 125).
+private struct WidgetSparksOffer: View {
+    let model: AppModel
     let path: Path
-    let completed: Int
+    let state: WidgetCard.State
+    /// The content's height, so the sheet fits it.
+    let onHeight: (CGFloat) -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var holding = false
-    @State private var lit = false
+    @Environment(ToastCenter.self) private var toasts
+    /// The medium widget's shape.
+    private static let previewHeight: CGFloat = 150
 
     var body: some View {
-        VStack(spacing: Space.beside) {
-            Text("Step 1 done").typography(.caption).textCase(.uppercase).tracking(0.5)
-                .foregroundStyle(Palette.goldText)
-                .padding(.top, Space.hero)
-            Text(lit ? "Your first spark is lit" : "Light your first spark")
-                .typography(.display).multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-            Text("Every step you take makes Pip a little brighter. This one's the first.")
-                .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
-            ZStack {
-                Circle().stroke(Palette.pipLight, lineWidth: 5) // design-lint: ignore -- the burning ring is artwork, not an outline
-                Circle().trim(from: 0, to: lit || holding ? 1 : 0)
-                    .stroke(Palette.gold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                PipView(size: PipSize.large, mood: lit ? .celebrating : .happy)
-                    .scaleEffect(lit && !reduceMotion ? 1.08 : 1)
-                SparkBurst(trigger: lit ? 1 : 0, size: 230)
-            }
-            .frame(width: 220, height: 220)
-            .padding(.top, Space.close)
-            .onLongPressGesture(minimumDuration: Motion.holdDuration) {
-                light()
-            } onPressingChanged: { pressing in
-                guard !lit else { return }
-                withAnimation(pressing ? Motion.hold : Motion.release) { holding = pressing }
-            }
-            .accessibilityElement()
-            .accessibilityLabel(lit ? "Pip, lit" : "Pip")
-            .accessibilityHint(lit ? "" : "Touch and hold to light your first spark")
-            .accessibilityAction(named: "Light the spark") { light() }
-            .haptic(.finish, trigger: lit) { _, new in new }
-            Text(lit ? "That counts. See you on the trail." : "Hold Pip to light it · or just tap Continue")
-                .typography(.caption).foregroundStyle(Palette.goldText)
-            Spacer(minLength: 0)
-            HStack(spacing: Space.close) {
-                stat("1 step", "of courage")
-                stat("\(max(0, 7 - completed)) to go", "until Camp 1")
-            }
-            HStack(spacing: Space.beside) {
-                ShareLink(item: String(localized: "I took my first step on BoldShift.")) {
-                    BrandIcon(kind: .backup, size: 22, showsAccent: false)
-                        .foregroundStyle(Palette.action(for: path))
-                        .frame(width: 54, height: 54)
-                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+        ScrollView {
+            VStack(spacing: Space.section) {
+                WidgetCard(state: state, wide: true)
+                    .dynamicTypeSize(...DynamicTypeSize.xLarge)
+                    .padding(Inset.button)
+                    .frame(maxWidth: .infinity).frame(height: Self.previewHeight)
+                    .background(WidgetCard.background(state), in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
+                VStack(spacing: Space.close) {
+                    Text("Show your sparks on the widget?").typography(.display).accessibilityAddTraits(.isHeader)
+                    Text("Only the number, and whether today's step is done.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
                 }
-                .accessibilityLabel("Share")
-                Button("Continue") { dismiss() }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: Space.close) {
+                    Button("Show my sparks") {
+                        model.setWidgetProgress(true)
+                        if model.widgetProgressEnabled { toasts.show(String(localized: "Your sparks are on the widget")) }
+                        dismiss()
+                    }
                     .buttonStyle(PrimaryFillStyle(path: path))
+                    Button("Keep it private") { dismiss() }
+                        .typography(.button).foregroundStyle(Palette.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                }
             }
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.section)
+            .padding(.bottom, Space.beside)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight($0) }
         }
-        .padding(.horizontal, Inset.page)
-        .padding(.bottom, Space.close)
+        .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(Palette.ink)
-        .background(LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
-    }
-
-    private func light() {
-        guard !lit else { return }
-        withAnimation(Motion.finish(reduceMotion)) { lit = true; holding = false }
-    }
-
-    private func stat(_ value: LocalizedStringKey, _ label: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: Space.tight) {
-            Text(value).typography(.title)
-            Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
-        }
-        .padding(.horizontal, Inset.chip).padding(.vertical, Inset.row)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+        .background(Palette.card.ignoresSafeArea())
+        .floatingSheetStyle()
+        .presentationDragIndicator(.visible)
     }
 }
 

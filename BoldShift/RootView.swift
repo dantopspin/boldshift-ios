@@ -377,12 +377,12 @@ private struct YouView: View {
                 if model.widgetProgressAvailable {
                     Toggle(isOn: Binding(get: { model.widgetProgressEnabled && !privacy.enabled },
                                          set: { model.setWidgetProgress($0) })) {
-                        RowLabel(kind: .climb, path: path, title: "Progress widget")
+                        RowLabel(kind: .climb, path: path, title: "Sparks on the widget")
                     }
                     .disabled(privacy.enabled || model.busy)
                     .accessibilityIdentifier("you.widget.progress")
                     Text(privacy.enabled ? "App lock keeps the widget private."
-                         : "Show your total completed steps and Pip's growth on the Home Screen. Lock Screen widgets stay private.")
+                         : "Shows how many sparks you have and whether today's step is done. Lock Screen widgets stay private.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }

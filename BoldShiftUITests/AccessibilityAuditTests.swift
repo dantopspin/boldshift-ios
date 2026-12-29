@@ -475,11 +475,16 @@ final class AccessibilityAuditTests: XCTestCase {
         skip.tap()
         wait(for: app.buttons["Finish step"])
         app.buttons["Finish step"].tap()
+        // Boards 122 and 123: one page, and holding the button is the celebration.
+        let hold = app.buttons["Hold to light it"]
+        wait(for: hold)
+        try audit(app)
+        hold.press(forDuration: 1.4)
+        wait(for: app.staticTexts["Your first spark is lit"])
         wait(for: app.buttons["Back to my climb"])
+        RunLoop.current.run(until: .now + 1.5)
+        try audit(app)
         app.buttons["Back to my climb"].tap()
-        let go = app.buttons["Continue"]
-        wait(for: go)
-        go.tap()
         wait(for: app.staticTexts["When should Pip knock?"])
         try audit(app)
         // iOS writes the time with a narrow space, so match around it.
@@ -487,6 +492,56 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind me at 9:00'")).firstMatch.waitForExistence(timeout: 3))
         app.buttons["Not now"].tap()
         XCTAssertTrue(app.staticTexts["When should Pip knock?"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Board 125: with a widget on the Home Screen, the app asks once about showing sparks.
+    func testWidgetSparksAskedOnce() throws {
+        let app = launch("ready", extraArguments: ["-widgetOffer"])
+        wait(for: app.staticTexts["Show your sparks on the widget?"])
+        XCTAssertTrue(app.buttons["Show my sparks"].isHittable)
+        try audit(app)
+        app.buttons["Keep it private"].tap()
+        XCTAssertTrue(app.staticTexts["Show your sparks on the widget?"].waitForNonExistence(timeout: 5))
+        XCUIDevice.shared.press(.home)
+        app.activate()
+        wait(for: app.buttons["Start"])
+        XCTAssertFalse(app.staticTexts["Show your sparks on the widget?"].waitForExistence(timeout: 3))
+    }
+
+    /// Two short touches light it too, so nobody is stuck on the button.
+    func testFirstSparkLightsWithTaps() {
+        continueAfterFailure = false
+        let identity = "AAAA0000-AAAA-4000-AAAA-AAAAAAAAAAAA"
+        let app = launch("firstStep", extraArguments: ["-activityTestID", identity])
+        wait(for: app.buttons["Start"])
+        app.buttons["Start"].tap()
+        wait(for: app.buttons["Start step"])
+        app.buttons["Start step"].tap()
+        wait(for: app.buttons["Slide to start"])
+        // A tap while the page is still sliding up is lost.
+        RunLoop.current.run(until: .now + 1)
+        app.buttons["Quite"].tap()
+        XCTAssertTrue(app.buttons["Quite"].isSelected)
+        slideToStart(app)
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish?attempt=\(identity)")!)
+        // It carries "Your guess" underneath now.
+        let felt = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Quite'")).firstMatch
+        wait(for: felt)
+        RunLoop.current.run(until: .now + 1)
+        felt.tap()
+        XCTAssertTrue(felt.isSelected)
+        app.buttons["Continue"].tap()
+        wait(for: app.buttons["Finish step"])
+        app.buttons["Finish step"].tap()
+        let hold = app.buttons["Hold to light it"]
+        wait(for: hold)
+        hold.tap()
+        wait(for: app.staticTexts["Keep your finger on the button a little longer."])
+        hold.tap()
+        wait(for: app.staticTexts["Your first spark is lit"])
+        // The heading is shown in capitals.
+        wait(for: app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Just as you guessed, and you did it")).firstMatch)
+        capture(app, name: "First-spark-compared")
     }
 
     /// Reminders and the widget open the step page; "finish" does too when nothing is under way.

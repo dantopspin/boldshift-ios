@@ -25,6 +25,8 @@ private struct FlowShell<Content: View, Footer: View>: View {
     var showsClose = true
     /// While typing, the footer steps aside so the keyboard never pushes it over the field.
     var hidesFooter = false
+    /// The first spark's page: morning light instead of the plain ground.
+    var warm = false
     let onClose: () -> Void
     @ViewBuilder let content: Content
     @ViewBuilder let footer: Footer
@@ -53,7 +55,13 @@ private struct FlowShell<Content: View, Footer: View>: View {
                     .padding(.bottom, Space.close)
             }
         }
-        .background(Palette.ground.ignoresSafeArea())
+        .background {
+            ZStack {
+                Palette.ground
+                LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).opacity(warm ? 1 : 0)
+            }
+            .ignoresSafeArea()
+        }
         .foregroundStyle(Palette.ink)
     }
 }
@@ -276,6 +284,8 @@ struct FinishStepFlow: View {
     var earlierNote: (step: Int, text: String)? = nil
     /// Camp names by number (index 0 is Camp 1).
     var campNames: [String] = []
+    /// The very first step on any path: lighting the spark is the win (boards 122 and 123).
+    var isFirst = false
     var onFinished: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -306,17 +316,23 @@ struct FinishStepFlow: View {
     @State private var startCount: Int?
     @State private var startSparks: Int?
     @State private var startGuess: Nerves?
+    /// `isFirst` when the flow opened; saving the step makes the parent's value false.
+    @State private var lightsFirst = false
+    @State private var lighting = false
+    @State private var lit = false
+    /// Short touches on the hold button: the first gets a hint, the second lights it anyway.
+    @State private var shortHolds = 0
     @FocusState private var noteFocused: Bool
 
     var body: some View {
         ZStack {
             FlowShell(page: page, path: path, label: "Finishing the step", showsClose: page < 2 && !saving,
-                      hidesFooter: noteFocused, onClose: { if hasExtras { discarding = true } else { dismiss() } }) {
+                      hidesFooter: noteFocused, warm: page == 2 && lightsFirst, onClose: { if hasExtras { discarding = true } else { dismiss() } }) {
                 Group {
                     switch page {
                     case 0: howItWent
                     case 1: memory.disabled(saving)
-                    default: success
+                    default: if lightsFirst { firstSpark } else { success }
                     }
                 }
                 .id(page)
@@ -347,7 +363,11 @@ struct FinishStepFlow: View {
                         .typography(.button).foregroundStyle(Palette.inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 default:
-                    Button("Back to my climb") { onFinished(); dismiss() }.buttonStyle(PrimaryFillStyle(path: path))
+                    if lightsFirst && !lit {
+                        holdToLight
+                    } else {
+                        Button("Back to my climb") { onFinished(); dismiss() }.buttonStyle(PrimaryFillStyle(path: path))
+                    }
                 }
             }
             if !reduceMotion && confettiPieces > 0 {
@@ -409,6 +429,7 @@ struct FinishStepFlow: View {
             startCount = completedBefore
             startSparks = sparksBefore
             startGuess = guess
+            lightsFirst = isFirst
         }
     }
 
@@ -464,6 +485,8 @@ struct FinishStepFlow: View {
             sparks = before
             if case .ready(let profile) = model.launch { daysInARow = model.daysInARow(for: profile) }
             advance(to: 2)
+            // The first time, nothing plays until they light it themselves.
+            guard !lightsFirst else { return }
             do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
             guard !Task.isCancelled else { return }
             // Only now: changing the button back while it fades out made it flash purple.
@@ -629,6 +652,98 @@ struct FinishStepFlow: View {
         }
     }
 
+    /// One page: hold, Pip lights up, and that is the celebration.
+    private var firstSpark: some View {
+        VStack(spacing: Space.beside) {
+            Text("Step 1, done").typography(.caption).textCase(.uppercase).tracking(0.5)
+                .foregroundStyle(Palette.goldText)
+            Text(lit ? "Your first spark is lit" : "Light your first spark")
+                .typography(.display).multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+            ZStack {
+                Circle().fill(Palette.card.opacity(0.45))
+                Circle().stroke(Palette.pipLight, lineWidth: Self.ringWidth) // design-lint: ignore -- the burning ring is artwork, not an outline
+                Circle().trim(from: 0, to: lit || lighting ? 1 : 0)
+                    .stroke(Palette.gold, style: StrokeStyle(lineWidth: Self.ringWidth, lineCap: .round))
+                    .rotationEffect(.degrees(-90))
+                // Behind Pip, over the ring and well past it.
+                SparkBurst(trigger: burst, size: Self.ringSize, delay: 0.02, reach: 2.2)
+                PipView(size: PipSize.large, mood: lit ? .celebrating : .happy)
+                    .scaleEffect(lit && !reduceMotion ? 1.1 : 1)
+            }
+            .frame(width: Self.ringSize, height: Self.ringSize)
+            .padding(.vertical, Space.section)
+            if lit {
+                sparksChip
+                if celebration == .steady {
+                    Text(successLine)
+                        .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                comparison
+            } else {
+                Text(shortHolds > 0 ? "Keep your finger on the button a little longer." : "Every brave step lights one.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .haptic(.commit, trigger: lighting) { _, new in new }
+    }
+    private static let ringSize: CGFloat = 236
+    private static let ringWidth: CGFloat = 7
+
+    private var holdToLight: some View {
+        Text("Hold to light it")
+            .modifier(PrimaryFill(path: path, pressed: lighting))
+            .contentShape(Rectangle())
+            .onLongPressGesture(minimumDuration: Motion.lightDuration, maximumDistance: 80) {
+                light()
+            } onPressingChanged: { pressing in
+                guard !lit else { return }
+                withAnimation(pressing ? Motion.light : Motion.release) { lighting = pressing }
+                guard !pressing else { return }
+                // Nobody gets stuck here: a second short touch counts.
+                if shortHolds > 0 { light() } else { withAnimation(Motion.change(reduceMotion)) { shortHolds = 1 } }
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { light() }
+    }
+
+    private func light() {
+        guard !lit else { return }
+        withAnimation(Motion.finish(reduceMotion)) { lit = true; lighting = false }
+        saving = false
+        burst += 1
+        withAnimation(Motion.change(reduceMotion)) { sparks = (startSparks ?? sparksBefore) + 1 }
+        AccessibilityNotification.Announcement(String(localized: "Your first spark is lit")).post()
+    }
+
+    private var sparksChip: some View {
+        HStack(spacing: Space.close) {
+            SparkleShape().fill(Palette.gold).frame(width: 16, height: 16).accessibilityHidden(true)
+            Text(sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.label).foregroundStyle(Palette.goldText)
+                .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(sparks)))
+        }
+        .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
+        .background(lightsFirst ? Palette.card : Palette.goldTint, in: Capsule())
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private var comparison: some View {
+        if let guess = startGuess, let felt {
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Eyebrow(comparisonTitle(guess, felt))
+                NervesComparison(guess: guess, felt: felt, path: path)
+            }
+            .padding(Inset.card)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardSurface()
+            .padding(.top, Space.beside)
+        }
+    }
+
     private var success: some View {
         VStack(spacing: Space.beside) {
             PipView(size: PipSize.hero, mood: celebration == .steady ? .relieved : .celebrating)
@@ -659,28 +774,12 @@ struct FinishStepFlow: View {
             Text(successLine)
                 .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: Space.close) {
-                SparkleShape().fill(Palette.gold).frame(width: 16, height: 16).accessibilityHidden(true)
-                Text(sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.label).foregroundStyle(Palette.goldText)
-                    .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(sparks)))
-            }
-            .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
-            .background(Palette.goldTint, in: Capsule())
-            .accessibilityElement(children: .combine)
+            sparksChip
             if let days = daysInARowText(daysInARow) {
                 Text(days).typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .accessibilityIdentifier("success.days")
             }
-            if let guess = startGuess, let felt {
-                VStack(alignment: .leading, spacing: Space.beside) {
-                    Eyebrow(comparisonTitle(guess, felt))
-                    NervesComparison(guess: guess, felt: felt, path: path)
-                }
-                .padding(Inset.card)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .cardSurface()
-                .padding(.top, Space.beside)
-            }
+            comparison
             if case .camp = celebration, let earlierNote {
                 // Proof of growth in their own words.
                 VStack(alignment: .leading, spacing: Space.tight) {

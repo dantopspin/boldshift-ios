@@ -144,6 +144,7 @@ final class AppModel {
 
     // MARK: Home Screen snapshot
 
+    nonisolated static let widgetAskedKey = "widget.askedSparks"
     private static let widgetProgressKey = "widget.progressOptIn.v1"
     private(set) var widgetProgressEnabled = UserDefaults.standard.bool(forKey: "widget.progressOptIn.v1")
     @ObservationIgnored private var lastWidgetSnapshot: WidgetProgressSnapshot?
@@ -159,6 +160,40 @@ final class AppModel {
 
     var widgetProgressAvailable: Bool {
         !isSeeded && WidgetProgressSnapshot.fileURL() != nil
+    }
+
+    /// Every spark on every path, and whether a step was finished today. The widget knows nothing else.
+    private func widgetFigures(for profile: Profile, today: Int) -> (sparks: Int, done: Bool) {
+        (min(Path.allCases.reduce(0) { $0 + profile.sparks(for: $1) }, WidgetProgressSnapshot.maximumSparks),
+         Path.allCases.contains { profile.progress(for: $0).completions.last?.dayOrdinal == today })
+    }
+
+    func widgetState(for profile: Profile) -> WidgetCard.State {
+        guard let today = day(for: profile) else { return .shortcut }
+        let figures = widgetFigures(for: profile, today: today)
+        return figures.done ? .done(sparks: figures.sparks) : .waiting(sparks: figures.sparks)
+    }
+
+    /// Only with a widget already on the Home Screen, something to show, and no app lock.
+    func canOfferWidgetSparks() async -> Bool {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("-widgetOffer") { return true }
+        #endif
+        guard widgetProgressAvailable, !widgetProgressEnabled, !PrivacyLock.persistedEnabled,
+              case .ready(let profile) = launch, (widgetState(for: profile).sparks ?? 0) > 0 else { return false }
+        return await Self.hasHomeWidget()
+    }
+
+    private nonisolated static func hasHomeWidget() async -> Bool {
+        await withCheckedContinuation { continuation in
+            // WidgetKit answers on its own queue.
+            WidgetCenter.shared.getCurrentConfigurations { @Sendable result in
+                let widgets = (try? result.get()) ?? []
+                continuation.resume(returning: widgets.contains {
+                    $0.kind == WidgetProgressSnapshot.widgetKind && [.systemSmall, .systemMedium].contains($0.family)
+                })
+            }
+        }
     }
 
     /// The app writes one small derived file; no primary data is ever shared.
@@ -230,10 +265,9 @@ final class AppModel {
         }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
-        let steps = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-        let done = Path.allCases.contains { profile.progress(for: $0).completions.last?.dayOrdinal == today }
+        let figures = widgetFigures(for: profile, today: today)
         guard let end = calendar.dateInterval(of: .day, for: now)?.end,
-              let snapshot = WidgetProgressSnapshot(generatedAt: now, homeDayEndsAt: end, completedSteps: steps, doneToday: done),
+              let snapshot = WidgetProgressSnapshot(generatedAt: now, homeDayEndsAt: end, sparks: figures.sparks, doneToday: figures.done),
               let file = WidgetProgressSnapshot.fileURL() else {
             _ = removeWidgetSnapshot(forceReload: true)
             return
@@ -519,7 +553,7 @@ final class AppModel {
             routeHolds.removeAll()
             invalidatePhotoCache()
             reminders.disable()
-            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey] {
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey, Self.widgetAskedKey] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()
@@ -917,7 +951,7 @@ enum DebugSeed: String, CaseIterable {
     static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
         // Per-day screen flags from earlier runs would hide moments (a closed completion card,
         // a glide already played), so every seeded launch starts from a clean slate.
-        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.firstSparkShown", ReminderManager.offeredKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.firstSparkShown", ReminderManager.offeredKey, AppModel.widgetAskedKey] { UserDefaults.standard.removeObject(forKey: key) }
         let files = FileManager.default
         try? files.removeItem(at: url.deletingLastPathComponent())
         try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)

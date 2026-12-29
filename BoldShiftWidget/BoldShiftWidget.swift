@@ -5,6 +5,12 @@ import WidgetKit
 private struct TodayEntry: TimelineEntry {
     let date: Date
     var progress: WidgetProgressSnapshot.Display? = nil
+
+    /// After midnight the day's state is unknown, and "Ready when you are" is true either way.
+    func state(hidden: Bool = false) -> WidgetCard.State {
+        guard let progress, !hidden else { return .shortcut }
+        return progress.doneToday == true ? .done(sparks: progress.sparks) : .waiting(sparks: progress.sparks)
+    }
 }
 
 private struct TodayProvider: TimelineProvider {
@@ -44,6 +50,7 @@ private struct TodayWidgetView: View {
     let entry: TodayEntry
     @Environment(\.redactionReasons) private var redactionReasons
     @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var rendering
     var body: some View {
         switch family {
         case .accessoryCircular:
@@ -61,28 +68,9 @@ private struct TodayWidgetView: View {
             }
             .accessibilityElement(children: .combine)
         default:
-            VStack(alignment: .leading, spacing: 0) {
-                if let progress = entry.progress, !redactionReasons.contains(.privacy) {
-                    WidgetPip(size: PipSize.mini + (PipSize.small - PipSize.mini) * CGFloat(progress.growth))
-                        .frame(width: PipSize.small, height: PipSize.small)
-                        .privacySensitive()
-                    Spacer(minLength: Space.close)
-                    VStack(alignment: .leading, spacing: Space.tight) {
-                        Text(progress.completedSteps == 1 ? "1 step completed" : "\(progress.completedSteps) steps completed")
-                            .font(.headline)
-                        Text(progress.doneToday == true ? "You took a step today" : "Open your climb")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                    .minimumScaleFactor(0.8)
-                    .privacySensitive()
-                } else {
-                    WidgetPip(size: PipSize.small)
-                    Spacer(minLength: Space.close)
-                    words
-                }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            WidgetCard(state: entry.state(hidden: redactionReasons.contains(.privacy)), wide: family == .systemMedium,
+                       silhouette: rendering != .fullColor)
+                .widgetAccentable()
         }
     }
     private var words: some View {
@@ -100,11 +88,11 @@ private struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetProgressSnapshot.widgetKind, provider: TodayProvider()) { entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(.background, for: .widget)
+                .containerBackground(for: .widget) { WidgetCard.background(entry.state()) }
                 .widgetURL(StepSurface.stepURL)
         }
         .configurationDisplayName("Today's step")
-        .description("Pip, one tap from today's step. Optional Home Screen progress; Lock Screen stays private.")
+        .description("Pip, one tap from today's step. Sparks are optional; the Lock Screen stays private.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }

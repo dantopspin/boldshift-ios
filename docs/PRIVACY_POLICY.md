@@ -16,7 +16,7 @@ Used only when you choose to add a photo or speak a note. Speech is turned into 
 
 ## Reminders and the Lock Screen
 
-Reminders are made on this iPhone. They can show words you wrote for them; their generic wording varies by day without tracking which reminders you open. If you keep a step on the Lock Screen, its title and number can be seen there. Widgets are generic by default. If you enable Home Screen progress, anyone viewing your Home Screen may see your total completed steps, Pip’s growth and whether you completed a step today. This optional local snapshot excludes your path, exercise titles, answers, ratings, and notes. Enabling App Lock, turning off the option or erasing data clears the snapshot; iOS can retain an older widget image temporarily. Lock Screen widgets do not show this progress.
+Reminders are made on this iPhone. They can show words you wrote for them; their generic wording varies by day without tracking which reminders you open. If you keep a step on the Lock Screen, its title and number can be seen there. Widgets are generic by default. If you enable Home Screen progress, anyone viewing your Home Screen may see how many sparks you have (one for each step and brave moment) and whether you completed a step today. This optional local snapshot excludes your path, exercise titles, answers, ratings, and notes. Enabling App Lock, turning off the option or erasing data clears the snapshot; iOS can retain an older widget image temporarily. Lock Screen widgets do not show this progress.
 
 ## Purchases
 

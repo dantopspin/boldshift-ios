@@ -4,22 +4,23 @@ import Foundation
 /// backup, a source of truth, or a way for an extension to write progress.
 /// No path, exercise, notes, ratings, personal identifiers or photo references.
 public struct WidgetProgressSnapshot: Codable, Equatable, Sendable {
-    public static let version = 1
-    public static let maximumSteps = 180
+    /// 2: sparks (steps and brave moments) instead of steps alone. An older file reads as none.
+    public static let version = 2
+    public static let maximumSparks = 100_000
     public static let maximumAge: TimeInterval = 48 * 60 * 60
     public static let maximumBytes = 2_048
 
     private let schema: Int
     public let generatedAt: Date
     public let homeDayEndsAt: Date
-    public let completedSteps: Int
+    public let sparks: Int
     public let doneToday: Bool
 
-    public init?(generatedAt: Date, homeDayEndsAt: Date, completedSteps: Int, doneToday: Bool) {
+    public init?(generatedAt: Date, homeDayEndsAt: Date, sparks: Int, doneToday: Bool) {
         schema = Self.version
         self.generatedAt = generatedAt
         self.homeDayEndsAt = homeDayEndsAt
-        self.completedSteps = completedSteps
+        self.sparks = sparks
         self.doneToday = doneToday
         guard isValid else { return nil }
     }
@@ -29,23 +30,22 @@ public struct WidgetProgressSnapshot: Codable, Equatable, Sendable {
         return schema == Self.version && generatedAt.timeIntervalSinceReferenceDate.isFinite
             && homeDayEndsAt.timeIntervalSinceReferenceDate.isFinite
             && seconds > 0 && seconds <= 48 * 60 * 60
-            && (0...Self.maximumSteps).contains(completedSteps)
-            && (!doneToday || completedSteps > 0)
+            && (0...Self.maximumSparks).contains(sparks)
+            && (!doneToday || sparks > 0)
     }
 
     public struct Display: Equatable, Sendable {
-        public let completedSteps: Int
+        public let sparks: Int
         /// After the saved home-day boundary, only historical earned progress
         /// can be shown; we cannot assert a fresh day's completion state.
         public let doneToday: Bool?
-        public var growth: Double { Double(completedSteps) / Double(WidgetProgressSnapshot.maximumSteps) }
     }
 
     public var expiresAt: Date { generatedAt.addingTimeInterval(Self.maximumAge) }
 
     public func display(at date: Date) -> Display? {
         guard isValid, date >= generatedAt, date < expiresAt else { return nil }
-        return Display(completedSteps: completedSteps,
+        return Display(sparks: sparks,
                        doneToday: date < homeDayEndsAt ? doneToday : nil)
     }
 
@@ -58,7 +58,7 @@ public struct WidgetProgressSnapshot: Codable, Equatable, Sendable {
     }
 
     public func matches(_ other: Self) -> Bool {
-        homeDayEndsAt == other.homeDayEndsAt && completedSteps == other.completedSteps && doneToday == other.doneToday
+        homeDayEndsAt == other.homeDayEndsAt && sparks == other.sparks && doneToday == other.doneToday
     }
 
     public static func decode(_ bytes: Data) -> Self? {

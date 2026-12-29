@@ -42,6 +42,9 @@ enum Motion {
     /// Hold-to-confirm: the fill runs linearly for the whole hold.
     static let holdDuration: Double = 1.6
     static let hold = Animation.linear(duration: holdDuration)
+    /// Lighting the first spark: long enough to feel meant, short enough never to be a chore.
+    static let lightDuration: Double = 0.9
+    static let light = Animation.linear(duration: lightDuration)
     /// Pip's words appearing: a steady pace across the whole line, so the reading rhythm is even.
     static func reveal(_ duration: Double) -> Animation { .linear(duration: duration) }
 }

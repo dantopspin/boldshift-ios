@@ -240,7 +240,7 @@ Fixes from the test recording, 29 December 2026:
 | 146 | Sparks last one second and stay bright until the end | 0.7 seconds, as before; two seconds | They were gone before you could look |
 | 147 | Every "are you sure" question is an alert with both buttons | Keep the small sheet, where newer iOS hides the stay button | The safe answer is always visible |
 
-Drawn, not built (boards 122 to 125):
+The first spark and the widgets (boards 122 to 125):
 
 | # | Decision | Other options | Why |
 |---|---|---|---|
@@ -250,3 +250,9 @@ Drawn, not built (boards 122 to 125):
 | 151 | Medium widget: a big Pip on the left, words on the right | Pip in the middle; a small trail | It fills the space and reads at a glance |
 | 152 | After today's step the widget turns warm and Pip sleeps | Same look all day; a tick | You can tell from across the room, without pressure |
 | 153 | The app asks once about showing sparks, after the widget is added | A line on the widget; on by default; only in settings | Private until they say yes, and they find out it exists |
+| 154 | The hold is 0.9 seconds | 1.6 seconds, like erasing data; 0.5 | Long enough to feel meant, never a chore |
+| 155 | One short touch gets a hint, the second lights it | Only a full hold; a plain tap | Nobody gets stuck on their first win |
+| 156 | A first step rated too hard keeps its kind sentence on the lit page | No sentence for anyone | It says a gentler version comes next |
+| 157 | The widget question waits for a visit without the reminder question, and for no step under way | Ask at once | One question at a time |
+| 158 | The widget is always light, like the app | Follow dark mode | Pip and the gold keep their colours |
+| 159 | The widget counts sparks, brave moments included | Steps only | The same number as everywhere else |
