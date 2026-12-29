@@ -132,6 +132,7 @@ struct StartStepFlow: View {
             Text(challenge.text(for: variant) ?? challenge.description)
                 .typography(.body).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("start.exerciseInstruction")
+            if let say = challenge.say { SayCard(text: say) }
             VStack(alignment: .leading, spacing: Space.beside) {
                 Text("How nervous are you?").typography(.cardTitle)
                 NervesScale(selection: $expected, path: path).disabled(saving)
@@ -151,7 +152,7 @@ struct StartStepFlow: View {
             Text("Off you go.").typography(.display).accessibilityAddTraits(.isHeader)
             Text("Put your phone away and give it a try. When you're back, tap I did it, and Pip will be waiting.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-            if let practisedLine {
+            if let practisedLine = practisedLine ?? challenge.say {
                 card(eyebrow: "Take this with you", text: "\u{201C}\(practisedLine)\u{201D}")
             }
         }

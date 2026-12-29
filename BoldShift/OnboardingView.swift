@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// Three optional setup questions, a private one-response rehearsal before the
+/// What's coming up decides the way in. A presentation gets its own climb (`EventSetupView`).
+/// Otherwise: optional setup questions, a private one-response rehearsal before the
 /// time preference, and the climb reveal. The rehearsal never awards progress.
 private enum SetupStep: Int, Comparable {
-    case welcome, path, situation, practice, time, reveal
+    case welcome, comingUp, event, path, situation, practice, time, reveal
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     /// Segments filled and the one in progress, for the three-part bar.
     var progress: (done: Int, current: Int) {
         switch self {
-        case .welcome, .path: (0, 0)
+        case .welcome, .comingUp, .event, .path: (0, 0)
         case .situation: (1, 1)
         case .practice: (2, 2)
         case .time: (2, 2)
@@ -45,6 +46,8 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var questionFocused: Bool
     @State private var path: Path = .social
+    /// Set when the first question already gave the path and the situation.
+    @State private var comingUp: ComingUp?
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
     @State private var firstVariant: Variant = .standard
@@ -58,6 +61,10 @@ struct OnboardingView: View {
             switch step {
             // A screen fading out takes no taps, so a quick second tap can't land on it.
             case .welcome: welcome.transition(.opacity).allowsHitTesting(step == .welcome)
+            case .comingUp: comingUpQuestion.transition(.opacity).allowsHitTesting(step == .comingUp)
+            case .event:
+                EventSetupView(model: model, situation: .presentation, path: .speaking, exerciseSeed: exerciseSeed) { move(to: .comingUp) }
+                    .transition(.opacity).allowsHitTesting(step == .event)
             case .reveal: reveal.transition(.opacity).allowsHitTesting(step == .reveal)
             case .practice: practiceScreen.transition(.opacity).allowsHitTesting(step == .practice)
             default: questionScreen.transition(.opacity).allowsHitTesting(step == .path || step == .situation || step == .time)
@@ -139,7 +146,7 @@ struct OnboardingView: View {
                             promise(.lock, "Private, saved on this iPhone")
                         }
                         .padding(.top, Space.tight)
-                        PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
+                        PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .comingUp) }
                             .padding(.top, Space.close)
                         Button("Restore a backup") { importingBackup = true }
                             .typography(.button)
@@ -189,6 +196,26 @@ struct OnboardingView: View {
             .foregroundStyle(Palette.action(for: path))
             .frame(minHeight: Metrics.minTapTarget)
             .contentShape(Rectangle())
+    }
+
+    // MARK: What's coming up (board 79)
+
+    private var comingUpQuestion: some View {
+        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .happy) {
+            AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
+        } answers: {
+            AnswerList(options: ComingUp.allCases.map { ($0, $0.title) }, selected: comingUp, path: path) { answer in
+                comingUp = answer
+                path = answer.path
+                situation = answer.situation
+                if model.curriculum?.hasClimb(for: answer.situation) == true { move(to: .event) } else { enterPractice() }
+            }
+            QuietButton(title: "Nothing yet") {
+                comingUp = nil
+                situation = nil
+                move(to: .path)
+            }
+        }
     }
 
     // MARK: Questions (mockups 9, 20, 21)
@@ -356,7 +383,7 @@ struct OnboardingView: View {
     }
 
     private func enterPractice() {
-        guard step == .situation else { return }
+        guard step == .situation || step == .comingUp else { return }
         introSession = (try? RehearsalLibrary.activationScript(path: path, preferred: situation))
             .map { RehearsalSession(script: $0) }
         move(to: .practice)
@@ -535,7 +562,8 @@ struct OnboardingView: View {
     private func advance() {
         guard !model.busy else { return }
         switch step {
-        case .welcome: move(to: .path)
+        case .welcome: move(to: .comingUp)
+        case .comingUp, .event: break
         case .path: move(to: .situation)
         case .situation: enterPractice()
         case .practice: leavePractice()
@@ -556,10 +584,10 @@ struct OnboardingView: View {
 
     private func back() {
         switch step {
-        case .path: move(to: .welcome)
+        case .path: move(to: .comingUp)
         case .situation: move(to: .path)
-        case .practice: introSession = nil; move(to: .situation)
-        case .time: move(to: .situation)
+        case .practice: introSession = nil; move(to: comingUp == nil ? .situation : .comingUp)
+        case .time: move(to: comingUp == nil ? .situation : .comingUp)
         default: break
         }
     }

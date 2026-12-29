@@ -11,6 +11,8 @@ enum Motion {
     static let hopDuration: Double = 0.85
     /// How long the system takes to fade from one tab to another.
     static let tabFade: Double = 0.16
+    /// A tapped answer shows as chosen this long before the next question.
+    static let answerPause: Double = 0.18
     static let hop = Animation.timingCurve(0.3, 0.1, 0.6, 1, duration: hopDuration)
     static let celebrate = Animation.spring(duration: 0.50, bounce: 0.15)
     /// The walked line growing to the next stop when a step is done (path draws itself).

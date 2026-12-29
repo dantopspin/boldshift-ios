@@ -68,6 +68,8 @@ final class AppModel {
     func request(_ kind: ClimbRequest.Kind) { climbRequest = ClimbRequest(kind: kind) }
     func clearRequest() { climbRequest = nil }
     @ObservationIgnored private var store: ProgressStore?
+    @ObservationIgnored private var savedSetup: Profile?
+    @ObservationIgnored private var offersReminderOnClimb = false
 
     /// The only activity identity is a saved current-day attempt.
     var activityKey: String? {
@@ -219,6 +221,42 @@ final class AppModel {
         } catch {
             message = String(localized: "Your setup could not be saved. Please try again.")
         }
+    }
+
+    /// Setup for an event, saved in one write. The win still has to be shown, so the
+    /// climb opens with `enterClimb()`; if the app closes before that, nothing is lost.
+    func finishEventSetup(plan: EventPlan, exerciseSeed: UInt64?, firstStep: (expected: Nerves, felt: Nerves)?) async -> Bool {
+        guard !busy, case .onboarding = launch, savedSetup == nil, let curriculum else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            let profile = try Profile.startingEvent(timezoneID: TimeZone.current.identifier, exerciseSeed: exerciseSeed,
+                                                    plan: plan, firstStep: firstStep, curriculum: curriculum, now: .now)
+            let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
+            store = opened
+            savedSetup = await opened.snapshot()
+            if firstStep != nil, let day = profile.progress(for: plan.path).completions.last?.dayOrdinal {
+                // The win was shown here, so Climb doesn't celebrate it a second time.
+                UserDefaults.standard.set(true, forKey: "climb.firstSparkShown")
+                UserDefaults.standard.set("\(plan.path.rawValue)-\(day)", forKey: "climb.closedCompletion")
+                offersReminderOnClimb = true
+            }
+            return true
+        } catch {
+            message = String(localized: "Your setup could not be saved. Please try again.")
+            return false
+        }
+    }
+
+    func enterClimb() {
+        guard case .onboarding = launch, let savedSetup else { return }
+        self.savedSetup = nil
+        launch = .ready(savedSetup)
+    }
+    /// True once, on the first Climb after a first win made during setup.
+    func takeReminderOffer() -> Bool {
+        defer { offersReminderOnClimb = false }
+        return offersReminderOnClimb
     }
 
     func importOnboardingBackup(_ data: Data) async -> Bool {

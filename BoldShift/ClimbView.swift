@@ -143,6 +143,13 @@ struct ClimbView: View {
             .onChange(of: model.climbRequest?.id, initial: true) { _, _ in openRequested() }
             .onChange(of: isActive) { _, active in if active { openRequested() } }
             .onChange(of: model.purchases.checked) { _, _ in openRequested() }
+            .task {
+                guard model.takeReminderOffer(), !reminderOffered else { return }
+                // The trail first, then the question about tomorrow.
+                do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
+                reminderOfferPending = true
+                presentPendingMoment()
+            }
     }
 
     /// Opens what a link, a reminder or the plans page asked for, once nothing else is on screen.
@@ -868,6 +875,7 @@ private struct ChallengeCard: View {
                 VStack(alignment: .leading, spacing: Space.beside) {
                     heading
                     Text(challenge.text(for: active.variant) ?? challenge.description).typography(.body)
+                    if let say = challenge.say { SayCard(text: say) }
                     Text("Only practise in a safe, appropriate setting. Stop whenever you need to.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
@@ -908,6 +916,7 @@ private struct ChallengeCard: View {
     @ViewBuilder private var details: some View {
         Text(challenge.description).typography(.body).foregroundStyle(Palette.inkSecondary)
             .fixedSize(horizontal: false, vertical: true)
+        if let say = challenge.say { SayCard(text: say) }
         if !challenge.proTip.isEmpty {
             // Mockup 2: Pip's tip in a gold card.
             HStack(alignment: .top, spacing: Space.beside) {
@@ -921,7 +930,7 @@ private struct ChallengeCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
         }
-        if let practisedLine {
+        if challenge.say == nil, let practisedLine {
             // Pocket-ready: the line you rehearsed, right where you'll need it.
             VStack(alignment: .leading, spacing: Space.tight) {
                 Text("The line you practised").typography(.caption).textCase(.uppercase).tracking(0.5)

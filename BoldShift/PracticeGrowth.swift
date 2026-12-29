@@ -385,7 +385,7 @@ struct GrowthView: View {
     }
 
     private func caption(for completion: Completion) -> String {
-        let step = model.curriculum?.exercise(path: path, id: completion.challengeID)?.day ?? 0
+        let step = progress.step(of: completion.challengeID) ?? 0
         return String(localized: "Step \(step)")
     }
 
@@ -786,7 +786,7 @@ private struct JournalCard: View {
         model.curriculum?.exercise(path: target.path, id: target.completion.challengeID)?.title ?? ""
     }
     private var step: Int {
-        model.curriculum?.exercise(path: target.path, id: target.completion.challengeID)?.day ?? 0
+        profile.progress(for: target.path).step(of: target.completion.challengeID) ?? 0
     }
     private var when: String {
         let today = model.day(for: profile)
@@ -846,7 +846,7 @@ struct JournalView: View {
     }
 
     private func step(_ target: ReflectionTarget) -> Int {
-        model.curriculum?.exercise(path: target.path, id: target.completion.challengeID)?.day ?? 0
+        profile?.progress(for: target.path).step(of: target.completion.challengeID) ?? 0
     }
 
     private var groups: [Group] {
