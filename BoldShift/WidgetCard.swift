@@ -52,6 +52,8 @@ struct WidgetCard: View {
             }
         }
         .foregroundStyle(Palette.ink)
+        // The widget stays light for now, like its background.
+        .environment(\.colorScheme, .light)
         .minimumScaleFactor(0.7)
         .accessibilityElement(children: .combine)
     }

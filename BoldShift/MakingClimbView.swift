@@ -135,7 +135,7 @@ struct MakingClimbView: View {
                 } else if index == done {
                     // A spinner has no baseline of its own, so it borrows the empty mark's and stays by the words.
                     Image(systemName: "circle").font(.title2).hidden()
-                        .overlay { ProgressView().tint(Palette.action(for: path)) }
+                        .overlay { ProgressView().tint(Palette.accent(for: path)) }
                 } else {
                     Image(systemName: "circle").font(.title2).foregroundStyle(Palette.disabledMark)
                 }
@@ -229,22 +229,22 @@ private struct MakingScene: View {
                     context.fill(near, with: .color(Palette.hillSlope))
                 }
                 let road = Self.trail.applying(CGAffineTransform(scaleX: s, y: s))
-                road.stroke(Palette.card, style: StrokeStyle(lineWidth: 16 * s, lineCap: .round))
+                road.stroke(Palette.road, style: StrokeStyle(lineWidth: 16 * s, lineCap: .round))
                 road.trim(from: 0, to: part(done))
-                    .stroke(Palette.action(for: path), style: StrokeStyle(lineWidth: 6 * s, lineCap: .round))
+                    .stroke(Palette.accent(for: path), style: StrokeStyle(lineWidth: 6 * s, lineCap: .round))
                     .opacity(done == 0 ? 0 : 1)
                 ForEach(0..<total, id: \.self) { index in
                     let place = spot(index + 1), lit = index < done
                     ZStack {
                         Ellipse().fill(lit ? Palette.platformSide : Palette.stopSide).offset(y: 5 * s)
-                        Ellipse().fill(lit ? Palette.gold : Palette.card)
+                        Ellipse().fill(lit ? Palette.gold : Palette.stone)
                     }
                     .frame(width: 42 * s, height: 18 * s)
                     .position(x: place.x * s, y: place.y * s)
                 }
-                Capsule().fill(Palette.pipOutline).frame(width: 4 * s, height: 56 * s).position(x: 314 * s, y: 42 * s)
+                Capsule().fill(Palette.pole).frame(width: 4 * s, height: 56 * s).position(x: 314 * s, y: 42 * s)
                 Pennant().fill(ready ? Palette.pipOrange : Palette.stopSide)
-                    .overlay { Pennant().stroke(Palette.pipOutline, style: StrokeStyle(lineWidth: 3 * s, lineJoin: .round)) }
+                    .overlay { Pennant().stroke(Palette.pole, style: StrokeStyle(lineWidth: 3 * s, lineJoin: .round)) }
                     .frame(width: 26 * s, height: 18 * s)
                     .position(x: 327 * s, y: (ready ? 25 : 53) * s)
                 let feet = spot(done), side: CGFloat = 113

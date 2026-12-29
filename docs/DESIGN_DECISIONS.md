@@ -281,9 +281,15 @@ The first spark and the widgets (boards 122 to 125):
 | 182 | Pictures are cropped to the middle square | Let people move and zoom | One tap; can be added if faces get cut off |
 | 183 | Lifetime comes first and is chosen when the page opens (as drawn); it was Monthly | Monthly first; nothing chosen | One payment and nothing to cancel is the calmer offer |
 | 184 | The tinted Home Screen icon is left to iOS | A separate grey version of the logo | Only light and dark were supplied |
-| 185 | Drawn (136-139): dark mode follows the phone, with no switch in You | A Light / Dark / Automatic setting | One thing less to decide; people expect it |
-| 186 | Drawn (136-139): dark is deep navy from the logo | Black; neutral grey | The app and its icon look like one night |
-| 187 | Drawn (136): the sun becomes the logo's moon in the same place, with a few still stars | Keep the sun; a dark sky with nothing in it | The same climb, later in the day |
-| 188 | Drawn (136, 139): Pip keeps the dark outline and gets a soft gold glow | A light outline; the logo's outline-free Pip everywhere | Pip stands out at night without redrawing every pose |
-| 189 | Drawn (136-139): buttons stay blue or orange, a little brighter; links and small text use lighter tints | The same colours as by day | Day colours were too dim to read as text at night |
-| 190 | Drawn (140-141): launch opens on the logo's own scene, close up, with Pip looking up at the name | The outlined Pip, as now; the logo in a rounded square | The icon seems to open into the app |
+| 185 | Built (136-139): dark mode follows the phone, with no switch in You | A Light / Dark / Automatic setting | One thing less to decide; people expect it |
+| 186 | Built (136-139): dark is deep navy from the logo | Black; neutral grey | The app and its icon look like one night |
+| 187 | Built (136): the sun becomes the logo's moon in the same place, with a few still stars | Keep the sun; a dark sky with nothing in it | The same climb, later in the day |
+| 188 | Built (136, 139): Pip keeps the dark outline and gets a soft gold glow | A light outline; the logo's outline-free Pip everywhere | Pip stands out at night without redrawing every pose |
+| 189 | Built (136-139): buttons stay blue or orange, a little brighter; links and small text use lighter tints | The same colours as by day | Day colours were too dim to read as text at night |
+| 190 | Built (140-141): launch opens on the logo's own scene, close up, with Pip looking up at the name | The outlined Pip, as now; the logo in a rounded square | The icon seems to open into the app |
+| 191 | Built: cards get a thin lighter edge at night | A stronger shadow; no edge | Shadows disappear on navy |
+| 192 | Built: the shared poster and the Home Screen widget stay light at night | Give them night versions now | A shared picture should look the same to everyone; the widget waits for a drawing |
+| 193 | Built: at launch Pip stretches up a little, once | The old hop; no movement | Pip is close up and anchored to the corner, so a hop would show its cut edge |
+| 194 | Built: when a tall card lifts the trail at night, sky settles over the moon and snow behind the title | Hide the moon; put the title on a card | White words over a white moon couldn't be read |
+| 195 | Built: switches use the button blue, not the lighter link blue | The lighter blue | A white knob barely showed on it |
+| 196 | Built: short notices are a lighter navy panel at night | Keep them near-black | Near-black vanished into the page |

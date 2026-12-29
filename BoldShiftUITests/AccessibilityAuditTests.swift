@@ -1155,11 +1155,37 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app, types: [.hitRegion, .textClipped, .sufficientElementDescription])
     }
 
+    /// The main pages after dark. The other tests run in whichever mode the phone is in.
+    func testMainPagesAtNight() throws {
+        let before = XCUIDevice.shared.appearance
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = before }
+        let app = launch("ready")
+        for page in ["Climb", "Practice", "Growth", "You"] {
+            app.tabBars.buttons[page].tap()
+            capture(app, name: "Night-\(page)")
+            try audit(app)
+        }
+    }
+
+    func testHigherTrailAtNight() throws {
+        let before = XCUIDevice.shared.appearance
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = before }
+        for part in ["forest", "snow"] {
+            let app = launch(part)
+            capture(app, name: "Night-\(part)")
+            try audit(app)
+            app.terminate()
+        }
+    }
+
     func testReminders() throws {
         let app = launch("ready")
         app.tabBars.buttons["You"].tap()
+        // Below the profile card and the paths, so it may need a scroll.
         let row = app.buttons["Daily reminder"]
-        wait(for: row)
+        reveal(row, in: app)
         row.tap()
         wait(for: app.textFields.firstMatch)
         // Reachable without scrolling, clear of the tab bar.

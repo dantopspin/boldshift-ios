@@ -107,6 +107,7 @@ xcrun simctl launch booted com.dantopspin.boldshift -seed campLimit
 | `campLimit` | Camp 1 reached, the free limit |
 | `campEve` | Six steps done and a note on step 2: the next finish is the Camp 1 moment |
 | `welcomeBack` | Back after a 10-day break |
+| `forest`, `snow` | 24 and 45 steps done, to see the higher parts of the trail |
 | `summit` | All 60 steps done |
 | `recovery` | The "couldn't open your climb" screen |
 

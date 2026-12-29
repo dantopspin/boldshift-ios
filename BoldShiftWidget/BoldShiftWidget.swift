@@ -88,7 +88,7 @@ private struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetProgressSnapshot.widgetKind, provider: TodayProvider()) { entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(for: .widget) { WidgetCard.background(entry.state()) }
+                .containerBackground(for: .widget) { WidgetCard.background(entry.state()).environment(\.colorScheme, .light) }
                 .widgetURL(StepSurface.stepURL)
         }
         .configurationDisplayName("Today's step")
@@ -110,7 +110,7 @@ private struct StepLiveActivity: Widget {
             }
             .padding(Inset.button)
             .foregroundStyle(Palette.onAction)
-            .activityBackgroundTint(Palette.ink)
+            .activityBackgroundTint(Palette.activityGround)
             .activitySystemActionForegroundColor(Palette.onAction)
             .widgetURL(StepSurface.stepURL)
         } dynamicIsland: { context in
@@ -162,7 +162,7 @@ private struct StepLinks: View {
     var body: some View {
         HStack(spacing: Space.close) {
             Link(destination: StepSurface.finishURL(for: key)) {
-                label("I did it").foregroundStyle(Palette.ink)
+                label("I did it").foregroundStyle(Palette.activityGround)
                     .background(Palette.pipGlow, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             }
             Link(destination: StepSurface.stepURL) {

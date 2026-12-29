@@ -7,8 +7,14 @@
     },
     {
       "idiom": "universal",
-      "filename": "LaunchSky@3x.png",
-      "scale": "3x"
+      "filename": "LaunchSky-Dark@2x.png",
+      "scale": "2x",
+      "appearances": [
+        {
+          "appearance": "luminosity",
+          "value": "dark"
+        }
+      ]
     }
   ],
   "info": {

@@ -253,7 +253,7 @@ struct EventSetupView: View {
         case .say:
             AskPage(done: 1, total: 4, path: path, onBack: { move(to: .guess) }, mood: .speaking, pipSize: PipSize.hero) {
                 AnyView(VStack(spacing: Space.beside) {
-                    Text("Say it out loud, once").typography(.label).foregroundStyle(Palette.action(for: path))
+                    Text("Say it out loud, once").typography(.label).foregroundStyle(Palette.accent(for: path))
                     Text("\u{201C}\(openingLine)\u{201D}").typography(.display).accessibilityAddTraits(.isHeader)
                     Text("Whisper it or sign it if you like. Nothing is recorded.")
                         .typography(.label).foregroundStyle(Palette.inkSecondary)
@@ -305,11 +305,11 @@ struct EventSetupView: View {
                     compared("You guessed", guess, Palette.ink)
                     Image(systemName: "arrow.right").font(.body.weight(.bold)).foregroundStyle(Palette.disabledMark)
                         .accessibilityHidden(true)
-                    compared("It felt", felt, Palette.action(for: path))
+                    compared("It felt", felt, Palette.accent(for: path))
                 }
                 VStack(spacing: Space.beside) {
                     compared("You guessed", guess, Palette.ink)
-                    compared("It felt", felt, Palette.action(for: path))
+                    compared("It felt", felt, Palette.accent(for: path))
                 }
             }
         }

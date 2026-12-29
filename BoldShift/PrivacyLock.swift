@@ -182,6 +182,7 @@ private struct PrivacyCover: View {
 }
 
 struct PrivacySettings: View {
+    let path: Path
     @Environment(PrivacyLock.self) private var privacy
     private var lockTitle: String {
         let context = LAContext()
@@ -202,6 +203,7 @@ struct PrivacySettings: View {
             })) {
                 RowLabel(kind: .lock, path: .social, title: LocalizedStringKey(lockTitle))
             }
+            .tint(Palette.action(for: path))
             .disabled(privacy.authenticating)
             Text(privacy.enabled
                  ? "App lock is on. Use Face ID, Touch ID or your device passcode when returning to BoldShift."

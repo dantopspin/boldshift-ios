@@ -20,16 +20,17 @@ enum Elevation {
 extension View {
     @ViewBuilder func elevation(_ level: Elevation) -> some View {
         switch level {
-        case .rest: shadow(color: Palette.ink.opacity(0.05), radius: 12, y: 8)
-        case .raised: shadow(color: Palette.ink.opacity(0.10), radius: 6, y: 4)
-        case .floating: shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+        case .rest: shadow(color: Palette.shade.opacity(0.05), radius: 12, y: 8)
+        case .raised: shadow(color: Palette.shade.opacity(0.10), radius: 6, y: 4)
+        case .floating: shadow(color: Palette.shade.opacity(0.14), radius: 16, y: 6)
         }
     }
 
-    /// The white card surface.
+    /// The card surface: white by day, and with a thin edge at night.
     func cardSurface(_ level: Elevation = .rest) -> some View {
         background {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(Palette.card).elevation(level)
+            RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(Palette.card)
+                .strokeBorder(Palette.cardEdge, lineWidth: Stroke.hairline).elevation(level)
         }
     }
 
@@ -60,7 +61,7 @@ struct CloseButton: View {
                 .foregroundStyle(overPhoto ? Palette.onAction : Palette.inkSecondary)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
                 .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                .background { Circle().fill(overPhoto ? Palette.ink.opacity(0.6) : Palette.card).elevation(.raised) }
+                .background { Circle().fill(overPhoto ? Palette.shade.opacity(0.6) : Palette.card).elevation(.raised) }
                 .contentShape(Circle())
         }
         .buttonStyle(PressableButtonStyle())
@@ -75,8 +76,7 @@ extension View {
     func traySheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         sheet(isPresented: isPresented) { TrayContainer(content: content) }
     }
-    /// The same sheet for one chosen item. A page with several uses this once, with an enum: of
-    /// several sheets on one page, iOS lets only the last one change its height.
+    /// The same for a page with more than one: an enum means two can never be up at once.
     func traySheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
                                                       @ViewBuilder content: @escaping (Item) -> Content) -> some View {
         sheet(item: item, onDismiss: onDismiss) { value in TrayContainer { content(value) } }
@@ -221,7 +221,7 @@ private struct ToastView: View {
                     .padding(.vertical, expanded ? Space.beside : 0)
                     .frame(minWidth: 126, minHeight: 38)
                     .frame(maxWidth: expanded ? proxy.size.width - 2 * Inset.page : nil)
-                    .background(Palette.ink, in: Capsule())
+                    .background(Palette.panel, in: Capsule())
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         if !wide && width > 180 { wide = true }
                     }
@@ -465,7 +465,7 @@ private struct CoachMarkOverlay: View {
                 shape.addRect(CGRect(origin: CGPoint(x: -100, y: -200), size: CGSize(width: size.width + 200, height: size.height + 400)))
                 shape.addRoundedRect(in: hole, cornerSize: CGSize(width: Metrics.chipCardRadius, height: Metrics.chipCardRadius))
             }
-            .fill(Palette.ink.opacity(0.6), style: FillStyle(eoFill: true))
+            .fill(Palette.shade.opacity(0.6), style: FillStyle(eoFill: true))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.close) {
                 Text(mark.title).typography(.cardTitle)

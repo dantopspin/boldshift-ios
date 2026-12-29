@@ -28,7 +28,7 @@ Reference mockups: [BoldShift rebrand directions canvas](https://claude.ai/artif
 - **iOS 26+:** system Liquid Glass for the tab bar, sheets, toolbars and the view toggle.
 - **iOS 18–25:** the same shapes with `.regularMaterial` / white at 94% opacity. Layout never changes between OS versions; only the material does.
 - System chrome (navigation titles, alerts, share sheets, keyboards) stays native and uses SF. Our fonts are for our content.
-- Light theme ships first. Every colour is a named token with a light value now and a dark value later, so dark mode is a token change, never a layout change.
+- Light and dark, chosen by the phone. Every colour is a named token with a day and a night value (§28), so dark mode is a token change, never a layout change.
 
 ---
 
@@ -243,7 +243,7 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 ## 7. Pip
 
 - **Pip is a spark: accumulated courage, alive.** There is exactly one Pip on any screen (friends appear as small gold sparks with their initial, never as a second Pip), and Pip only appears where progress is shown (journey, completion, paywall, streak screens, onboarding).
-- **Drawing:** a flat yellow flame (`#FFCF3D`) with a loose, slightly uneven slate outline (`#39435F`), big white eyes with moving pupils, and orange shoes. No gradient, shading or glow. Pupils and mouths stay near-black (`#1B2440`). Pip never takes the path colour.
+- **Drawing:** a flat yellow flame (`#FFCF3D`) with a loose, slightly uneven slate outline (`#39435F`), big white eyes with moving pupils, and orange shoes. No gradient or shading. At night only, a soft gold glow sits behind it (§28). Pupils and mouths stay near-black (`#1B2440`). Pip never takes the path colour.
 - **Character:** nervous, but goes anyway. Pip feels what the user feels, and never mocks, scolds or sulks.
 - **Source:** the poses live in `Scripts/draw_pip.py`, which writes `PipPoses.swift`. Never edit that file by hand. Colours are `PipInk`, each one `Palette` token.
 - **Small sizes:** under 76 pt only the face, under 48 pt only dots and a smile. On the trail Pip keeps its whole body (`part: .whole`). Tinted system surfaces use the one-colour shape.
@@ -265,9 +265,10 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 
 ### Launch
 
-- `LaunchScreen.storyboard` shows Pip's face over the hills. `LaunchScene` draws the same picture in the app, at the same distances from the middle of the screen, then Pip hops once. Change both together.
-- Opening never waits for the hop. When the app is ready sooner, the picture simply fades into it. Reduce Motion: no hop.
-- The pictures come from `Scripts/render_launch_art.swift`. Run it after changing Pip, the sky or the hills.
+- `LaunchScreen.storyboard` shows the logo's own scene close up: Pip in the corner, looking up at the name, with the sun by day and the moon by night (boards 140-141). `LaunchScene` draws the same picture in the app from the same four images, then Pip stretches up once. Change both together.
+- The sky fills the screen. The hills and Pip are full width and pinned to the bottom, so Pip is never cut on a shorter iPhone.
+- Opening never waits for the stretch. When the app is ready sooner, the picture simply fades into it. Reduce Motion: no stretch.
+- The pictures come from `python3 Scripts/render_launch_art.py` (needs Chrome). Sky and hills are 2x only, to keep them light to unpack.
 - The app icon is finished art from the owner, not drawn by the script: `AppIcon.png` (sun) for light and `AppIcon-Dark.png` (moon) for dark. iOS makes the tinted version.
 
 ---
@@ -649,3 +650,16 @@ The climb is built in the core (`EventClimb.plan`): one step a day for the days 
 ## 27. The top edge (board 133)
 
 `clippedBelowStatusBar()` fades scrolled content over `Metrics.topFade` below the safe area, on every iPhone. At rest nothing fades.
+
+## 28. Night (boards 136-141)
+
+- The phone decides. No setting in You, and no view asks which mode it is in unless the drawing itself changes.
+- `Palette.color(day, night:)` gives a token both values. One value means it is the same day and night (gold, Pip, white on buttons).
+- Dark is the logo's navy: `ground` `#0F1B2A`, `card` `#1B2B3F`. Never black or neutral grey. Lists set `listRowBackground(Palette.card)`, because Apple's rows are grey.
+- `Palette.action(for:)` is a button or switch fill, under white. `Palette.accent(for:)` is path-coloured words, icons and lines. They match by day; at night `accent` is lighter so it can be read.
+- Cards get a thin `cardEdge` at night, where a shadow can't show.
+- On the trail the sun becomes the moon in the same place, with a few still stars (`NightSky`). Nothing twinkles.
+- When a tall card lifts the trail, sky settles over the moon and snow behind the title.
+- Pip keeps its colours and dark outline, with a soft gold glow behind.
+- Always light: the Home Screen widget (and its preview) and the shared camp poster. Always dark: the Live Activity.
+- `Scripts/test_contrast.py` checks both modes; `testMainPagesAtNight` audits the four tabs.

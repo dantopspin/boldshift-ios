@@ -77,7 +77,7 @@ struct ProfileCard: View {
                     Button(action: onEdit) {
                         Image(systemName: "pencil").font(.headline.weight(.heavy))
                             .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
-                            .foregroundStyle(Palette.action(for: profile.selectedPath))
+                            .foregroundStyle(Palette.accent(for: profile.selectedPath))
                             .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                             .background(Palette.ground, in: Circle())
                     }
@@ -270,7 +270,7 @@ struct ProfileEditor: View {
                 .frame(minHeight: Metrics.rowHeight)
                 .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
                 .overlay(RoundedRectangle(cornerRadius: Metrics.buttonRadius)
-                    .strokeBorder(field == own ? Palette.action(for: path) : Palette.disabledMark,
+                    .strokeBorder(field == own ? Palette.accent(for: path) : Palette.disabledMark,
                                   lineWidth: field == own ? Stroke.selected : Stroke.outline))
                 .onChange(of: text.wrappedValue) { _, new in
                     if new.count > limit { text.wrappedValue = String(new.prefix(limit)) }

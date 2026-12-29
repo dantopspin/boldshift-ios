@@ -62,7 +62,7 @@ struct NervesScale: View {
                 } label: {
                     VStack(spacing: Space.tight) {
                         Text(value.short).typography(.label)
-                            .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
+                            .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
                             .choiceSurface(on, path: path)
@@ -91,7 +91,7 @@ struct NervesComparison: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.close) {
             row("Your guess", guess.long, Palette.ink)
-            row("Really", felt.long, Palette.action(for: path))
+            row("Really", felt.long, Palette.accent(for: path))
         }
     }
     private func row(_ title: LocalizedStringKey, _ value: String, _ color: Color) -> some View {
@@ -196,7 +196,7 @@ struct NervesCard: View {
             .frame(width: Self.dot, height: Self.dot)
     }
     private var feltDot: some View {
-        Circle().fill(Palette.action(for: path)).frame(width: 10, height: 10).frame(width: Self.dot, height: Self.dot)
+        Circle().fill(Palette.accent(for: path)).frame(width: 10, height: 10).frame(width: Self.dot, height: Self.dot)
     }
 
     private func line(_ check: NerveCheck) -> some View {
@@ -301,7 +301,7 @@ struct BraveMomentSheet: View {
             withAnimation(Motion.choose(reduceMotion)) { kind = on ? nil : value }
         } label: {
             Text(value.title).typography(.label)
-                .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
+                .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Inset.row)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
@@ -549,7 +549,7 @@ struct CampFlagView: View {
                         .disabled(saving || clean.isEmpty || clean.utf8.count > 512)
                     if existingFlag {
                         Button("Remove flag", role: .destructive) { confirmingRemoval = true }
-                            .typography(.button).foregroundStyle(Palette.destructive)
+                            .typography(.button).foregroundStyle(Palette.destructiveText)
                             .frame(minHeight: Metrics.minTapTarget).disabled(saving)
                     }
                     HStack {
@@ -611,7 +611,7 @@ struct CampFlagView: View {
                 let on = line == clean
                 Button { withAnimation(Motion.choose(reduceMotion)) { words = line } } label: {
                     Text(line).typography(.label)
-                        .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
+                        .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
                         .multilineTextAlignment(.leading)
                         .padding(Inset.row)
                         .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight, alignment: .leading)

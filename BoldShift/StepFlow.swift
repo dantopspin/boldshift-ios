@@ -244,7 +244,7 @@ private struct SlideToCommit: View {
                 Capsule().fill(Palette.track(for: path))
                 Capsule().fill(Palette.fill(for: path).opacity(0.25))
                     .frame(width: knob + Metrics.slideTrackInset * 2 + offset)
-                Text(title).typography(.button).foregroundStyle(Palette.actionDeep(for: path))
+                Text(title).typography(.button).foregroundStyle(Palette.onTrack(for: path))
                     .frame(maxWidth: .infinity)
                     .opacity(1 - Double(offset / max(travel, 1)) * 0.8)
                 Circle().fill(Palette.action(for: path))
@@ -391,7 +391,7 @@ struct FinishStepFlow: View {
                 }
             }
             if !reduceMotion && confettiPieces > 0 {
-                ConfettiBurst(trigger: burst, colors: [Palette.gold, Palette.fill(for: path), Palette.pipGlow, Palette.action(for: path)],
+                ConfettiBurst(trigger: burst, colors: [Palette.gold, Palette.fill(for: path), Palette.pipGlow, Palette.accent(for: path)],
                               pieces: confettiPieces)
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
@@ -600,7 +600,7 @@ struct FinishStepFlow: View {
             withAnimation(Motion.choose(reduceMotion)) { rating = rating == value ? nil : value }
         } label: {
             Text(title).typography(.label)
-                .foregroundStyle(rating == value ? Palette.action(for: path) : Palette.ink)
+                .foregroundStyle(rating == value ? Palette.accent(for: path) : Palette.ink)
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
                 .choiceSurface(rating == value, path: path)

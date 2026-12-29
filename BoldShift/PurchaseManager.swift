@@ -297,7 +297,7 @@ struct ProView: View {
                         ProgressView("Checking access").frame(maxWidth: .infinity)
                     } else if purchases.hasPro {
                         Label("Pro is active", systemImage: "checkmark.circle.fill")
-                            .typography(.label).foregroundStyle(Palette.action(for: path))
+                            .typography(.label).foregroundStyle(Palette.accent(for: path))
                         Button("Keep climbing") { dismiss() }
                             .buttonStyle(PrimaryFillStyle(path: path))
                         message
@@ -373,7 +373,7 @@ struct ProView: View {
         HStack(alignment: .firstTextBaseline, spacing: Space.beside) {
             Image(systemName: "checkmark").font(.caption2.weight(.black))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
-                .foregroundStyle(Palette.action(for: path))
+                .foregroundStyle(Palette.accent(for: path))
                 .frame(width: 22, height: 22)
                 .background(Palette.tint(for: path), in: Circle())
                 .accessibilityHidden(true)
@@ -533,7 +533,7 @@ struct ProView: View {
                     Text(monthly ? "Monthly" : "Lifetime").typography(.label)
                     Spacer(minLength: 0)
                     Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
-                        .foregroundStyle(on ? Palette.action(for: path) : Palette.disabledMark)
+                        .foregroundStyle(on ? Palette.accent(for: path) : Palette.disabledMark)
                         .accessibilityHidden(true)
                 }
                 ViewThatFits(in: .horizontal) {
@@ -568,6 +568,7 @@ private struct PlansTrail: View {
     let path: Path
     let completed: Int
     let height: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
     /// At `shortest` Pip and the camps he has reached still fit; the summit goes first.
     static let tallest: CGFloat = 270, shortest: CGFloat = 130
 
@@ -633,6 +634,7 @@ private struct PlansTrail: View {
 
     private func draw(_ context: GraphicsContext) {
         let size = Self.board
+        if colorScheme == .dark { NightSky.draw(in: context, scale: 1) }
         context.fill(SwiftUI.Path(ellipseIn: CGRect(x: 52, y: 58, width: 68, height: 68)), with: .color(Palette.sun))
         context.fill(SwiftUI.Path { p in
             p.move(to: CGPoint(x: 0, y: 290)); p.addLine(to: CGPoint(x: 0, y: 206))
@@ -653,10 +655,10 @@ private struct PlansTrail: View {
             .map { Gradient.Stop(color: Palette.card.opacity($0.1), location: $0.0) }
         context.fill(SwiftUI.Path(CGRect(x: 0, y: 194, width: size.width, height: 76)),
                      with: .linearGradient(Gradient(stops: fade), startPoint: CGPoint(x: 0, y: 194), endPoint: CGPoint(x: 0, y: 270)))
-        context.stroke(Self.trail, with: .color(Palette.card), style: StrokeStyle(lineWidth: 17, lineCap: .round))
+        context.stroke(Self.trail, with: .color(Palette.road), style: StrokeStyle(lineWidth: 17, lineCap: .round))
         context.stroke(Self.trail.trimmedPath(from: walked, to: 1), with: .color(Palette.gold),
                        style: StrokeStyle(lineWidth: 6, lineCap: .round, dash: [5, 12]))
-        context.stroke(Self.trail.trimmedPath(from: 0, to: walked), with: .color(Palette.action(for: path)),
+        context.stroke(Self.trail.trimmedPath(from: 0, to: walked), with: .color(Palette.accent(for: path)),
                        style: StrokeStyle(lineWidth: 6, lineCap: .round))
         for (i, stop) in Self.stops.enumerated() {
             let r = 17 - CGFloat(i) * 1.4, lit = i <= index
@@ -664,14 +666,14 @@ private struct PlansTrail: View {
                 context.fill(SwiftUI.Path(ellipseIn: CGRect(x: stop.x - r, y: y - r * 0.43, width: r * 2, height: r * 0.86)), with: .color(color))
             }
             stone(stop.y + 4, lit ? Palette.platformSide : Palette.stopSide)
-            stone(stop.y, lit ? Palette.gold : Palette.card)
+            stone(stop.y, lit ? Palette.gold : Palette.stone)
         }
         context.stroke(SwiftUI.Path { $0.move(to: CGPoint(x: 316, y: 56)); $0.addLine(to: CGPoint(x: 316, y: 14)) },
-                       with: .color(Palette.pipOutline), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+                       with: .color(Palette.pole), style: StrokeStyle(lineWidth: 4, lineCap: .round))
         let flag = SwiftUI.Path { p in
             p.move(to: CGPoint(x: 316, y: 14)); p.addLine(to: CGPoint(x: 340, y: 23)); p.addLine(to: CGPoint(x: 316, y: 32)); p.closeSubpath()
         }
         context.fill(flag, with: .color(Palette.gold))
-        context.stroke(flag, with: .color(Palette.pipOutline), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
+        context.stroke(flag, with: .color(Palette.pole), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
     }
 }

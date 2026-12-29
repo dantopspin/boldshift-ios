@@ -285,7 +285,7 @@ struct RehearsalView: View {
                     ForEach(kinds, id: \.self) { kind in
                         HStack(spacing: Space.beside) {
                             Image(systemName: "checkmark").font(.footnote.weight(.heavy))
-                                .foregroundStyle(Palette.action(for: path))
+                                .foregroundStyle(Palette.accent(for: path))
                                 .frame(width: Metrics.stepMark, height: Metrics.stepMark)
                                 .background(Palette.tint(for: path), in: Circle())
                                 .accessibilityHidden(true)

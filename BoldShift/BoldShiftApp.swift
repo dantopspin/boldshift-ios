@@ -17,7 +17,6 @@ struct BoldShiftApp: App {
     var body: some Scene {
         WindowGroup {
             PrivacyGate(model: model)
-                .preferredColorScheme(.light)
                 .task { await model.purchases.monitor() }
                 .onOpenURL { url in
                     guard url.scheme == "boldshift" else { return }
@@ -963,6 +962,8 @@ enum DebugSeed: String, CaseIterable {
     case campEve
     /// Four steps done, the last ten days ago: welcome back (mockup 35).
     case welcomeBack
+    /// 24 and 45 steps done, to see the climb's forest and snow. Without Pro both show the locked card.
+    case forest, snow
     /// All sixty steps done: the summit (mockup 36).
     case summit
     /// Six earned steps, one older than a month and five in the current week.
@@ -994,6 +995,8 @@ enum DebugSeed: String, CaseIterable {
         case .campLimit: (7, 1)
         case .campEve: (6, 1)
         case .welcomeBack: (4, 10)
+        case .forest: (24, 1)
+        case .snow: (45, 1)
         case .summit: (60, 1)
         case .growthRecap: (6, 0)
         }

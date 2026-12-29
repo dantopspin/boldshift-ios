@@ -220,7 +220,7 @@ struct DictationButton: View {
                         if dictation.status == .listening {
                             Text(cancelling ? "Release to cancel" : "Listening · \(dictation.seconds) s of \(Dictation.limit)")
                                 .typography(.label)
-                                .foregroundStyle(cancelling ? Palette.inkSecondary : Palette.action(for: path))
+                                .foregroundStyle(cancelling ? Palette.inkSecondary : Palette.accent(for: path))
                             Text(dictation.transcript.isEmpty ? String(localized: "‹ Slide to cancel") : dictation.transcript)
                                 .typography(.caption).foregroundStyle(Palette.inkSecondary).lineLimit(2)
                         } else if dictation.status == .requesting {

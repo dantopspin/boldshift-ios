@@ -10,7 +10,7 @@ enum PipInk {
         case .outline: Palette.pipOutline
         case .body: Palette.pipBody
         case .orange: Palette.pipOrange
-        case .white: Palette.card
+        case .white: Palette.pipWhite
         case .sweat: Palette.pipSweat
         case .curtain: Palette.pipCurtain
         case .fold: Palette.pipCurtainFold
@@ -118,10 +118,10 @@ struct PipArt: View {
                 if let clip = layer.clip { context.clip(to: clip) }
                 context.opacity = layer.opacity
                 if let fill = layer.fill {
-                    context.fill(layer.path, with: .color(silhouette ? Palette.card : fill.color))
+                    context.fill(layer.path, with: .color(silhouette ? Palette.pipWhite : fill.color))
                 }
                 if let stroke = layer.stroke {
-                    context.stroke(layer.path, with: .color(silhouette ? Palette.card : stroke.color),
+                    context.stroke(layer.path, with: .color(silhouette ? Palette.pipWhite : stroke.color),
                                    style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round))
                 }
             }

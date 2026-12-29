@@ -450,10 +450,10 @@ struct ReminderOffer: View {
                 Spacer(minLength: 0)
                 if let date {
                     Text(text(date)).typography(.label)
-                        .foregroundStyle(on ? Palette.action(for: path) : Palette.inkSecondary)
+                        .foregroundStyle(on ? Palette.accent(for: path) : Palette.inkSecondary)
                 } else {
                     Image(systemName: "chevron.right").font(.footnote.weight(.bold))
-                        .foregroundStyle(on ? Palette.action(for: path) : Palette.inkSecondary)
+                        .foregroundStyle(on ? Palette.accent(for: path) : Palette.inkSecondary)
                         .accessibilityHidden(true)
                 }
             }
@@ -496,53 +496,56 @@ struct ReminderSettingsView: View {
 
     var body: some View {
         Form {
-            if manager.scheduled == nil {
-                Section {
-                    ReminderPrimer(message: ReminderManager.body(cue: cue))
-                        .listRowInsets(EdgeInsets())
-                        .listRowBackground(Color.clear)
-                }
-            }
-            Section("Daily reminder") {
-                Text("Pip changes the wording, not the time you choose. Reminders stay quiet on days you've done your step and stop after two weeks away.")
-                    .typography(.body)
-                DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text("Tie it to a routine · Optional").typography(.label)
-                    TextField("After my first coffee", text: $cue)
-                        .typography(.body)
-                        .textInputAutocapitalization(.sentences)
-                        .submitLabel(.done)
-                        .onChange(of: cue) { _, new in
-                            if new.count > ReminderManager.cueLimit { cue = String(new.prefix(ReminderManager.cueLimit)) }
-                        }
-                        .frame(minHeight: Metrics.minTapTarget)
-                    Text("Something you already do each day. Your words appear on your Lock Screen, so avoid private details.")
-                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(.vertical, Space.tight)
-                // Before a reminder is set, the card at the top already shows this.
-                if manager.scheduled != nil {
-                    VStack(alignment: .leading, spacing: Space.tight) {
-                        Text("Example reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
-                        Text("Pip is ready when you are").typography(.label)
-                        Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+            Group {
+                if manager.scheduled == nil {
+                    Section {
+                        ReminderPrimer(message: ReminderManager.body(cue: cue))
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
                     }
-                    .accessibilityElement(children: .combine)
                 }
-                if dynamicTypeSize.isAccessibilitySize {
-                    saveButton.listRowSeparator(.hidden)
+                Section("Daily reminder") {
+                    Text("Pip changes the wording, not the time you choose. Reminders stay quiet on days you've done your step and stop after two weeks away.")
+                        .typography(.body)
+                    DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text("Tie it to a routine · Optional").typography(.label)
+                        TextField("After my first coffee", text: $cue)
+                            .typography(.body)
+                            .textInputAutocapitalization(.sentences)
+                            .submitLabel(.done)
+                            .onChange(of: cue) { _, new in
+                                if new.count > ReminderManager.cueLimit { cue = String(new.prefix(ReminderManager.cueLimit)) }
+                            }
+                            .frame(minHeight: Metrics.minTapTarget)
+                        Text("Something you already do each day. Your words appear on your Lock Screen, so avoid private details.")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(.vertical, Space.tight)
+                    // Before a reminder is set, the card at the top already shows this.
+                    if manager.scheduled != nil {
+                        VStack(alignment: .leading, spacing: Space.tight) {
+                            Text("Example reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                            Text("Pip is ready when you are").typography(.label)
+                            Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    if dynamicTypeSize.isAccessibilitySize {
+                        saveButton.listRowSeparator(.hidden)
+                    }
+                    if manager.scheduled != nil {
+                        Button("Turn off reminder", role: .destructive) { manager.disable() }
+                            .typography(.label)
+                            .foregroundStyle(Palette.destructiveText)
+                            .disabled(manager.busy || model.busy)
+                            .frame(minHeight: Metrics.minTapTarget)
+                    }
+                    if dynamicTypeSize.isAccessibilitySize { problem }
                 }
-                if manager.scheduled != nil {
-                    Button("Turn off reminder", role: .destructive) { manager.disable() }
-                        .typography(.label)
-                        .foregroundStyle(Palette.destructive)
-                        .disabled(manager.busy || model.busy)
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-                if dynamicTypeSize.isAccessibilitySize { problem }
             }
+            .listRowBackground(Palette.card)
         }
         // Pinned, so it's never behind the tab bar. What went wrong shows right above it. At
         // accessibility sizes both stay in the page, or they'd fill the screen.

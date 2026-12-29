@@ -172,7 +172,7 @@ struct PracticeView: View {
             }
             if model.revisitPreferences.hasChoices(for: selectedPath) {
                 Button("Reset revisit suggestions") { model.resetRevisits(path: selectedPath) }
-                    .typography(.caption).foregroundStyle(Palette.action(for: selectedPath))
+                    .typography(.caption).foregroundStyle(Palette.accent(for: selectedPath))
                     .frame(minHeight: Metrics.minTapTarget)
                     .disabled(model.busy)
             }
@@ -746,7 +746,7 @@ private struct MonthCalendar: View {
                 } label: {
                     // The whole row takes the tap, not only the words.
                     Text(showsMonth ? "Show this week" : "Show the month")
-                        .typography(.label).foregroundStyle(Palette.action(for: profile.selectedPath))
+                        .typography(.label).foregroundStyle(Palette.accent(for: profile.selectedPath))
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         .contentShape(Rectangle())
                 }
@@ -762,7 +762,7 @@ private struct MonthCalendar: View {
     private func monthButton(_ symbol: String, label: LocalizedStringKey, enabled: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.footnote.weight(.heavy))
-                .foregroundStyle(enabled ? Palette.action(for: profile.selectedPath) : Palette.disabledMark)
+                .foregroundStyle(enabled ? Palette.accent(for: profile.selectedPath) : Palette.disabledMark)
                 .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                 .background(Palette.track(for: profile.selectedPath).opacity(enabled ? 1 : 0.5), in: Circle().inset(by: 4))
         }
@@ -821,7 +821,7 @@ private struct MonthCalendar: View {
         VStack(spacing: 0) {
             Text("\(record.day)").typography(.caption)
                 .fontWeight(record.isToday || record.done ? .heavy : .semibold)
-                .foregroundStyle(record.isToday ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
+                .foregroundStyle(record.isToday ? Palette.accent(for: profile.selectedPath) : Palette.inkSecondary)
                 .accessibilityLabel(Text(record.date, format: homeStyle(.dateTime.weekday(.wide).month(.wide).day())))
                 .accessibilityValue(Text(record.status))
                 .accessibilityIdentifier("growth.calendar.day.\(record.day)")
@@ -872,7 +872,7 @@ private struct JournalCard: View {
                 if let rating = target.completion.rating {
                     Text(rating == .easy ? "Too easy" : rating == .right ? "Just right" : "Too hard")
                         .typography(.caption)
-                        .foregroundStyle(Palette.action(for: target.path))
+                        .foregroundStyle(Palette.accent(for: target.path))
                         .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
                         .background(Palette.tint(for: target.path), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
                 }
@@ -880,7 +880,7 @@ private struct JournalCard: View {
             Text(title).typography(.label)
             Text(target.completion.reflection.map { "\u{201C}\($0)\u{201D}" } ?? (invitesNote ? String(localized: "Add a note about how it went") : String(localized: "Add a note")))
                 .typography(.label).fontWeight(.semibold).italic(target.completion.reflection != nil)
-                .foregroundStyle(target.completion.reflection == nil && invitesNote ? Palette.action(for: target.path) : Palette.inkSecondary)
+                .foregroundStyle(target.completion.reflection == nil && invitesNote ? Palette.accent(for: target.path) : Palette.inkSecondary)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
             // The photo kept when the step was finished, framed like a print.
@@ -1091,26 +1091,29 @@ struct ReflectionEditor: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("How did it feel? (optional)") {
-                    Picker("Mood", selection: $mood) {
-                        Text("Not specified").tag(nil as ReflectionMood?)
-                        ForEach(ReflectionMood.allCases, id: \.self) { value in
-                            Text(value.title).tag(Optional(value))
+                Group {
+                    Section("How did it feel? (optional)") {
+                        Picker("Mood", selection: $mood) {
+                            Text("Not specified").tag(nil as ReflectionMood?)
+                            ForEach(ReflectionMood.allCases, id: \.self) { value in
+                                Text(value.title).tag(Optional(value))
+                            }
                         }
                     }
-                }
-                Section("What did you notice?") {
-                    TextEditor(text: $note)
-                        .frame(minHeight: Metrics.primaryHeight * 3)
-                        .accessibilityLabel("Private reflection")
-                        .accessibilityIdentifier("reflection.note")
-                    DictationButton(path: target.path) { words in
-                        note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
+                    Section("What did you notice?") {
+                        TextEditor(text: $note)
+                            .frame(minHeight: Metrics.primaryHeight * 3)
+                            .accessibilityLabel("Private reflection")
+                            .accessibilityIdentifier("reflection.note")
+                        DictationButton(path: target.path) { words in
+                            note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
+                        }
+                        .padding(.vertical, Space.tight)
+                        Text("Optional. Saved on this device. Leave blank to remove the reflection.")
+                            .typography(.caption)
                     }
-                    .padding(.vertical, Space.tight)
-                    Text("Optional. Saved on this device. Leave blank to remove the reflection.")
-                        .typography(.caption)
                 }
+                .listRowBackground(Palette.card)
             }
             .disabled(saving)
             .navigationTitle("Reflection")
@@ -1154,50 +1157,53 @@ private struct PersonalPracticeView: View {
     }
     var body: some View {
         List {
-            if let profile {
-                Section("New exercise · " + profile.selectedPath.title) {
-                    TextField("A small action to practice", text: $title, axis: .vertical)
-                    Text("Choose an appropriate, low-stakes action. You can stop or change your mind at any time.")
-                        .typography(.caption)
-                    Button("Save exercise") {
-                        let text = title
-                        Task {
-                            if await model.addPersonalPractice(path: profile.selectedPath, title: text), title == text {
-                                title = ""
+            Group {
+                if let profile {
+                    Section("New exercise · " + profile.selectedPath.title) {
+                        TextField("A small action to practice", text: $title, axis: .vertical)
+                        Text("Choose an appropriate, low-stakes action. You can stop or change your mind at any time.")
+                            .typography(.caption)
+                        Button("Save exercise") {
+                            let text = title
+                            Task {
+                                if await model.addPersonalPractice(path: profile.selectedPath, title: text), title == text {
+                                    title = ""
+                                }
                             }
                         }
+                        .disabled(model.busy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.utf8.count > 512)
+                        .frame(minHeight: Metrics.minTapTarget)
                     }
-                    .disabled(model.busy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || title.utf8.count > 512)
-                    .frame(minHeight: Metrics.minTapTarget)
-                }
-                Section("Saved exercises") {
-                    if profile.personalPractices.isEmpty {
-                        Text("No personal exercises yet.").foregroundStyle(Palette.inkSecondary)
-                    }
-                    ForEach(profile.personalPractices.reversed()) { item in
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            Text(item.title).typography(.cardTitle)
-                            Text(item.path.title).typography(.caption)
-                            if item.completedDay == nil {
-                                Button("Mark complete") {
-                                    Task { await model.completePersonalPractice(id: item.id) }
+                    Section("Saved exercises") {
+                        if profile.personalPractices.isEmpty {
+                            Text("No personal exercises yet.").foregroundStyle(Palette.inkSecondary)
+                        }
+                        ForEach(profile.personalPractices.reversed()) { item in
+                            VStack(alignment: .leading, spacing: Space.tight) {
+                                Text(item.title).typography(.cardTitle)
+                                Text(item.path.title).typography(.caption)
+                                if item.completedDay == nil {
+                                    Button("Mark complete") {
+                                        Task { await model.completePersonalPractice(id: item.id) }
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .frame(minHeight: Metrics.minTapTarget)
+                                } else {
+                                    Label("Completed", systemImage: "checkmark.circle")
+                                }
+                                Button("Remove exercise", role: .destructive) {
+                                    pendingDelete = item
+                                    confirming = true
                                 }
                                 .buttonStyle(.borderless)
                                 .frame(minHeight: Metrics.minTapTarget)
-                            } else {
-                                Label("Completed", systemImage: "checkmark.circle")
                             }
-                            Button("Remove exercise", role: .destructive) {
-                                pendingDelete = item
-                                confirming = true
-                            }
-                            .buttonStyle(.borderless)
-                            .frame(minHeight: Metrics.minTapTarget)
+                            .disabled(model.busy)
                         }
-                        .disabled(model.busy)
                     }
                 }
             }
+            .listRowBackground(Palette.card)
         }
         .navigationTitle("Personal exercises")
         .brandPage()
@@ -1235,55 +1241,58 @@ private struct SkillCheckInView: View {
 
     var body: some View {
         List {
-            if let profile {
-                Section(profile.selectedPath.title) {
-                    Text("How does practising this skill feel right now?")
-                    Picker("Your experience", selection: $ease) {
-                        Text("Choose if you want").tag(nil as SkillEase?)
-                        ForEach(SkillEase.allCases, id: \.self) { item in
-                            Text(item.title).tag(Optional(item))
-                        }
-                    }
-                    Button("Save check-in") {
-                        guard let selected = ease else { return }
-                        Task {
-                            if await model.recordSkillCheckIn(path: profile.selectedPath, ease: selected) {
-                                ease = nil
+            Group {
+                if let profile {
+                    Section(profile.selectedPath.title) {
+                        Text("How does practising this skill feel right now?")
+                        Picker("Your experience", selection: $ease) {
+                            Text("Choose if you want").tag(nil as SkillEase?)
+                            ForEach(SkillEase.allCases, id: \.self) { item in
+                                Text(item.title).tag(Optional(item))
                             }
                         }
-                    }
-                    .disabled(ease == nil || model.busy || !canRecord(profile))
-                    .frame(minHeight: Metrics.minTapTarget)
-                    Text(canRecord(profile) ? "You can edit today's answer or return after seven days. No right or wrong answer."
-                         : "You can record another check-in seven days after the last one.")
-                        .typography(.caption)
-                }
-                Section("Your previous answers") {
-                    let records = profile.skillCheckIns.filter { $0.path == profile.selectedPath }.sorted { $0.day > $1.day }
-                    if records.isEmpty {
-                        Text("No check-ins yet.").foregroundStyle(Palette.inkSecondary)
-                    }
-                    ForEach(records) { item in
-                        HStack {
-                            VStack(alignment: .leading, spacing: Space.tight) {
-                                Text(item.ease.title)
-                                Text(dayTitle(item.day)).typography(.caption)
+                        Button("Save check-in") {
+                            guard let selected = ease else { return }
+                            Task {
+                                if await model.recordSkillCheckIn(path: profile.selectedPath, ease: selected) {
+                                    ease = nil
+                                }
                             }
-                            Spacer()
-                            Button(role: .destructive) {
-                                deleting = item
-                                confirming = true
-                            } label: {
-                                Image(systemName: "trash")
-                                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
-                                    .accessibilityLabel("Remove check-in")
+                        }
+                        .disabled(ease == nil || model.busy || !canRecord(profile))
+                        .frame(minHeight: Metrics.minTapTarget)
+                        Text(canRecord(profile) ? "You can edit today's answer or return after seven days. No right or wrong answer."
+                             : "You can record another check-in seven days after the last one.")
+                            .typography(.caption)
+                    }
+                    Section("Your previous answers") {
+                        let records = profile.skillCheckIns.filter { $0.path == profile.selectedPath }.sorted { $0.day > $1.day }
+                        if records.isEmpty {
+                            Text("No check-ins yet.").foregroundStyle(Palette.inkSecondary)
+                        }
+                        ForEach(records) { item in
+                            HStack {
+                                VStack(alignment: .leading, spacing: Space.tight) {
+                                    Text(item.ease.title)
+                                    Text(dayTitle(item.day)).typography(.caption)
+                                }
+                                Spacer()
+                                Button(role: .destructive) {
+                                    deleting = item
+                                    confirming = true
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                                        .accessibilityLabel("Remove check-in")
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(model.busy)
                             }
-                            .buttonStyle(.borderless)
-                            .disabled(model.busy)
                         }
                     }
                 }
             }
+            .listRowBackground(Palette.card)
         }
         .navigationTitle("Skill check-in")
         .brandPage()
@@ -1397,24 +1406,27 @@ private struct ExtraPracticeView: View {
         let path = profile.selectedPath
         let exercises = curriculum.unusedExercises(profile: profile, path: path)
         List {
-            Section {
-                Text("Your summit stays yours. Explore the exercises you did not meet along the way, without changing your progress.")
-                    .typography(.body)
-            }
-            Section("Private practice") {
-                ForEach(exercises, id: \.id) { exercise in
-                    if let script = try? RehearsalLibrary.extraPractice(challengeID: exercise.id, path: path, profile: profile, curriculum: curriculum) {
-                        RehearsalLink(style: PressableButtonStyle()) {
-                            RehearsalView(situation: script.situation, path: path, script: script)
-                        } label: {
-                            Text(exercise.title).typography(.label).foregroundStyle(Palette.ink)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .contentShape(Rectangle())
+            Group {
+                Section {
+                    Text("Your summit stays yours. Explore the exercises you did not meet along the way, without changing your progress.")
+                        .typography(.body)
+                }
+                Section("Private practice") {
+                    ForEach(exercises, id: \.id) { exercise in
+                        if let script = try? RehearsalLibrary.extraPractice(challengeID: exercise.id, path: path, profile: profile, curriculum: curriculum) {
+                            RehearsalLink(style: PressableButtonStyle()) {
+                                RehearsalView(situation: script.situation, path: path, script: script)
+                            } label: {
+                                Text(exercise.title).typography(.label).foregroundStyle(Palette.ink)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .contentShape(Rectangle())
+                            }
+                            .frame(minHeight: Metrics.minTapTarget)
                         }
-                        .frame(minHeight: Metrics.minTapTarget)
                     }
                 }
             }
+            .listRowBackground(Palette.card)
         }
         .navigationTitle("More to explore")
         .brandPage()

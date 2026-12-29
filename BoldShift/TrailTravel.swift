@@ -140,7 +140,7 @@ struct PathSwitchTray: View {
         return layout {
             Image(systemName: symbol).font(.subheadline.weight(.heavy))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its tile
-                .foregroundStyle(Palette.action(for: tint))
+                .foregroundStyle(Palette.accent(for: tint))
                 .frame(width: Metrics.iconTile, height: Metrics.iconTile)
                 .background(Palette.tint(for: tint), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                 .accessibilityHidden(true)
@@ -175,7 +175,7 @@ struct PagePicture: UIViewRepresentable {
             let hole = page.convert(pip.insetBy(dx: -Space.close, dy: -Space.close), from: window)
             return UIGraphicsImageRenderer(bounds: page.bounds).image { context in
                 page.drawHierarchy(in: page.bounds, afterScreenUpdates: false)
-                UIColor(Palette.card).setFill()  // design-lint: ignore -- the palette colour, for UIKit drawing
+                UIColor(Palette.card).resolvedColor(with: page.traitCollection).setFill()  // design-lint: ignore -- the palette colour, for UIKit drawing
                 context.fill(hole)
             }
         }

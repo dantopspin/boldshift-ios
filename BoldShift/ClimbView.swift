@@ -546,7 +546,7 @@ struct ClimbView: View {
                             showingStep = true
                         }
                         .typography(.caption)
-                        .foregroundStyle(Palette.action(for: path))
+                        .foregroundStyle(Palette.accent(for: path))
                         .underline()
                         // A 44 pt tap area that takes only 30 pt of the card's height.
                         .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
@@ -590,7 +590,7 @@ struct ClimbView: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                         .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.85)
                     Button("Practise for free", action: onPractice)
-                        .typography(.caption).foregroundStyle(Palette.action(for: path)).underline()
+                        .typography(.caption).foregroundStyle(Palette.accent(for: path)).underline()
                         .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
                         .contentShape(Rectangle())
                         .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -Space.close)
@@ -756,7 +756,7 @@ struct ClimbView: View {
                                 .typography(.caption)
                                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                                 .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
-                                .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
+                                .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
                                 .frame(maxWidth: .infinity, minHeight: 48)
                                 .choiceSurface(on, path: path)
                         }
@@ -1006,7 +1006,7 @@ private struct ChallengeCard: View {
             } label: {
                 Label("Show me the other exercise", systemImage: "arrow.left.arrow.right")
                     .typography(.label)
-                    .foregroundStyle(Palette.action(for: challenge.path))
+                    .foregroundStyle(Palette.accent(for: challenge.path))
                     .frame(minHeight: Metrics.minTapTarget)
                     .contentShape(Rectangle())
             }
@@ -1242,6 +1242,7 @@ struct TrailScene: View {
     private var frontDone: Bool { doneToday || progress.reachedSummit || campLimit }
 
     /// Path idea 3 (mockups 30–32): the land changes as you climb. Welcome keeps the classic sky.
+    @Environment(\.colorScheme) private var colorScheme
     private enum Biome { case classic, foothills, forest, alpine }
     private var biome: Biome {
         guard showsPip else { return .classic }
@@ -1289,7 +1290,7 @@ struct TrailScene: View {
             let walkedEnd = floor.isFinite ? floor - geometry.frame(in: .global).minY + lift + Space.beside : .infinity
             ZStack(alignment: .topLeading) {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
-                Canvas { context, size in draw(context, size: size, s: s, oy: oy, walkedEnd: walkedEnd) }
+                Canvas { context, size in draw(context, size: size, s: s, oy: oy, lift: lift, walkedEnd: walkedEnd) }
                     .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
                 if ahead {
                     // The path draws itself: from today's platform toward where Pip lands.
@@ -1459,11 +1460,11 @@ struct TrailScene: View {
                 context.fill(ellipse(x, y, r, r * 0.55), with: .color(Palette.hillBush.opacity(0.75)))
             }
             for (x, y, warm) in [(52, 640, true), (70, 660, false), (338, 650, true), (352, 630, false), (40, 760, true), (360, 770, false)] as [(CGFloat, CGFloat, Bool)] {
-                context.fill(ellipse(x, y, 2.2, 2.2), with: .color(warm ? Palette.pipGlow : Palette.card))
+                context.fill(ellipse(x, y, 2.2, 2.2), with: .color(warm ? Palette.pipGlow : Palette.cloud))
             }
         case .forest:
             context.fill(ellipse(310, 420, 56, 9), with: .color(Palette.lake))
-            context.fill(ellipse(300, 418, 26, 3), with: .color(Palette.card.opacity(0.7)))
+            context.fill(ellipse(300, 418, 26, 3), with: .color(Palette.cloud.opacity(0.7)))
             for (x, y, h) in [(28, 560, 46), (58, 580, 38), (40, 620, 52), (350, 560, 44), (372, 600, 50), (330, 610, 36),
                               (20, 720, 64), (370, 720, 60), (300, 470, 22), (90, 470, 20)] as [(CGFloat, CGFloat, CGFloat)] {
                 let w = h * 0.55
@@ -1474,15 +1475,15 @@ struct TrailScene: View {
             }
         case .alpine:
             for (x, y, rx, ry) in [(40, 560, 30, 7), (350, 580, 34, 8), (60, 700, 40, 9), (345, 720, 44, 10), (110, 420, 22, 4), (280, 430, 26, 5)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-                context.fill(ellipse(x, y, rx, ry), with: .color(Palette.card.opacity(0.9)))
+                context.fill(ellipse(x, y, rx, ry), with: .color(Palette.cloud.opacity(0.9)))
             }
-            context.fill(svg("M150 245 L120 300 L180 300Z M262 250 L240 290 L290 290Z"), with: .color(Palette.card.opacity(0.85)))
+            context.fill(svg("M150 245 L120 300 L180 300Z M262 250 L240 290 L290 290Z"), with: .color(Palette.cloud.opacity(0.85)))
         }
     }
 
     // MARK: Drawing
 
-    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat, walkedEnd: CGFloat) {
+    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat, lift: CGFloat, walkedEnd: CGFloat) {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: oy + y * s) }
         func svg(_ d: String, dy: CGFloat = 0) -> SwiftUI.Path {
             var shape = SwiftUI.Path()
@@ -1526,22 +1527,26 @@ struct TrailScene: View {
             .linearGradient(Gradient(stops: stops), startPoint: pt(0, y0), endPoint: pt(0, y1))
         }
         let full = SwiftUI.Path(CGRect(origin: .zero, size: size))
-        let white = Palette.card
+        let night = colorScheme == .dark
 
         // Sky, sun and three ridges with haze between them.
         context.fill(full, with: .linearGradient(Gradient(colors: [Palette.skyTop, Palette.skyBottom]),
                                                  startPoint: .zero, endPoint: pt(0, 844)))
+        if night { NightSky.draw(in: context, origin: pt(0, 0), scale: s) }
+        // The sun, and at night the moon in the same place with a softer glow.
+        let glow = night ? 0.4 : 1
         context.fill(ellipse(292, 200, 90, 90), with: .radialGradient(
-            Gradient(stops: [.init(color: Palette.sun, location: 0), .init(color: Palette.sun.opacity(0.7), location: 0.45),
-                             .init(color: Palette.sun.opacity(0), location: 1)]),
+            Gradient(stops: [.init(color: Palette.sunGlow.opacity(glow), location: 0), .init(color: Palette.sunGlow.opacity(0.7 * glow), location: 0.45),
+                             .init(color: Palette.sunGlow.opacity(0), location: 1)]),
             center: pt(292, 200), startRadius: 0, endRadius: 90 * s))
+        if night { context.fill(ellipse(292, 200, 24, 24), with: .color(Palette.sun)) }
         context.fill(svg("M-20 300 L40 262 L80 278 L130 240 L170 256 L210 226 L262 250 L320 220 L410 262 L410 380 L-20 380Z"),
                      with: .color(ridges[0]))
         context.fill(svg("M-20 340 L40 290 L95 312 L150 245 L200 168 L252 236 L300 262 L352 232 L410 286 L410 400 L-20 400Z"),
                      with: .color(ridges[1]))
         context.fill(svg("M200 168 L184 196 L193 191 L200 202 L208 190 L217 196Z M150 245 L141 260 L147 257 L152 263 L157 256Z"),
-                     with: .color(white))
-        let haze = [Gradient.Stop(color: white.opacity(0), location: 0), .init(color: white.opacity(0.75), location: 1)]
+                     with: .color(Palette.snow))
+        let haze = [Gradient.Stop(color: Palette.haze.opacity(0), location: 0), .init(color: Palette.haze.opacity(0.75), location: 1)]
         context.fill(rect(0, 230, 390, 170), with: vertical(230, 400, haze))
         context.fill(svg("M-20 392 L60 338 L140 366 L200 330 L262 356 L332 326 L410 366 L410 1300 L-20 1300Z"),
                      with: .color(ridges[2]))
@@ -1550,9 +1555,19 @@ struct TrailScene: View {
         hazy.fill(rect(0, 330, 390, 120), with: vertical(330, 450, haze))
         context.fill(svg("M-20 1300 L-20 438 C40 428 100 452 140 488 C118 600 92 720 50 900 L40 1300Z"), with: .color(ridges[3]))
         context.fill(svg("M410 1300 L410 446 C350 436 290 462 252 490 C300 590 340 720 370 900 L380 1300Z"), with: .color(ridges[3]))
+        // A tall card lifts the whole picture, so the moon and the snow slide under the title.
+        // At night both are as light as its words, so sky settles over them there.
+        if night, lift > 0 {
+            let cover = min(1, lift / (60 * s)) * 0.88
+            let end = lift + 165 * s
+            context.fill(SwiftUI.Path(CGRect(x: 0, y: 0, width: size.width, height: end)), with: .linearGradient(
+                Gradient(stops: [.init(color: Palette.skyTop.opacity(cover), location: 0), .init(color: Palette.skyTop.opacity(cover), location: 0.6),
+                                 .init(color: Palette.skyTop.opacity(0), location: 1)]),
+                startPoint: CGPoint(x: 0, y: lift), endPoint: CGPoint(x: 0, y: end)))
+        }
         drawBiome(context, ellipse: ellipse, svg: { svg($0) }, pt: pt, s: s)
         for (x, y, rx, ry) in [(70, 300, 38, 8), (90, 292, 18, 8), (338, 320, 30, 7), (352, 314, 14, 6)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-            context.fill(ellipse(x, y, rx, ry), with: .color(white.opacity(0.85)))
+            context.fill(ellipse(x, y, rx, ry), with: .color(Palette.cloud.opacity(0.85)))
         }
 
         // The summit flag, always there.
@@ -1565,7 +1580,7 @@ struct TrailScene: View {
         let road = "M80 1300 L80 900 C92.5 825.0 142.0 741.7 155 700 C168.0 658.3 163.8 633.3 158 600 C152.2 566.7 125.7 528.3 120 500 C114.3 471.7 117.5 451.7 124 430 C130.5 408.3 148.7 388.3 159 370 C169.3 351.7 180.0 334.2 186 320 C192.0 305.8 193.0 298.3 195 285 C197.0 271.7 197.5 247.5 198 240 L202 240 C202.5 247.5 204.7 271.7 205 285 C205.3 298.3 206.3 305.8 204 320 C201.7 334.2 195.7 351.7 191 370 C186.3 388.3 174.5 408.3 176 430 C177.5 451.7 182.3 471.7 200 500 C217.7 528.3 261.2 566.7 282 600 C302.8 633.3 318.7 658.3 325 700 C331.3 741.7 320.8 825.0 330 900 L330 1300 Z"
         context.fill(svg(road, dy: 7), with: .color(Palette.roadCurb))
         let surface = svg(road)
-        context.fill(surface, with: vertical(900, 240, [.init(color: white, location: 0), .init(color: Palette.roadMid, location: 0.6),
+        context.fill(surface, with: vertical(900, 240, [.init(color: Palette.road, location: 0), .init(color: Palette.roadMid, location: 0.6),
                                                      .init(color: Palette.roadFar, location: 1)]))
         context.drawLayer { layer in
             layer.clip(to: surface)
@@ -1627,10 +1642,10 @@ struct TrailScene: View {
             context.fill(rect(x - rx, y, rx * 2, side), with: .color(camp ? Palette.tentSide : Palette.stopSide))
             context.fill(ellipse(x, y + side, rx, ry), with: .color(camp ? Palette.tentSide : Palette.stopSide))
             let top = ellipse(x, y, rx, ry)
-            context.fill(top, with: .color(camp ? Palette.goldTint : white))
+            context.fill(top, with: .color(camp ? Palette.goldTint : Palette.stone))
             context.stroke(top, with: .color(Palette.hairline), lineWidth: s)
             context.draw(Text("\(number)").font(Typography.font(.cardTitle, size: font * s))
-                            .foregroundStyle(camp ? Palette.goldText : Palette.inkSecondary), at: pt(x, y + 0.5))
+                            .foregroundStyle(camp ? Palette.goldText : night ? Palette.onAction : Palette.inkSecondary), at: pt(x, y + 0.5))
         }
         if campSlot == .far {
             context.fill(rect(165, 370, 20, 3), with: .color(Palette.tentSide))
@@ -1651,7 +1666,7 @@ struct TrailScene: View {
             context.fill(rect(162, 600, 116, 12), with: .color(Palette.actionDeep(for: path)))
             context.fill(ellipse(220, 612, 58, 16), with: .color(Palette.actionDeep(for: path)))
             context.fill(ellipse(220, 600, 58, 16), with: .color(Palette.fill(for: path)))
-            context.fill(ellipse(220, 598, 44, 11), with: .color(white.opacity(0.18)))
+            context.fill(ellipse(220, 598, 44, 11), with: .color(Palette.snow.opacity(0.18)))
         } else {
             context.fill(ellipse(220, 604, 74, 21), with: .color(Palette.pipGlow.opacity(0.5)))
             context.fill(rect(162, 600, 116, 12), with: .color(Palette.platformSide))
@@ -1743,7 +1758,7 @@ private struct AllStepsList: View {
         let title = model.curriculum?.resolved(profile: profile, path: profile.selectedPath, day: step)?.title ?? "Step \(step)"
         return HStack(alignment: .top, spacing: Space.beside) {
             Image(systemName: done ? "checkmark.circle.fill" : current ? "circle.inset.filled" : "circle")
-                .foregroundStyle(done ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
+                .foregroundStyle(done ? Palette.accent(for: profile.selectedPath) : Palette.inkSecondary)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.tight) {
                 Text("\(step). \(title)").typography(.body)
@@ -1906,7 +1921,7 @@ private struct CampGuide: View {
                                 .fixedSize(horizontal: false, vertical: true)
                             Spacer(minLength: 0)
                             Button("See plans", action: onPlans)
-                                .typography(.label).foregroundStyle(Palette.action(for: path))
+                                .typography(.label).foregroundStyle(Palette.accent(for: path))
                                 .frame(minHeight: Metrics.minTapTarget)
                                 .accessibilityIdentifier("guide.plans")
                         }
@@ -1917,7 +1932,7 @@ private struct CampGuide: View {
                     VStack(alignment: .leading, spacing: Space.peer) {
                         ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
                             HStack(alignment: .top, spacing: Space.beside) {
-                                Text("\(index + 1)").typography(.caption).foregroundStyle(Palette.action(for: path))
+                                Text("\(index + 1)").typography(.caption).foregroundStyle(Palette.accent(for: path))
                                     .frame(width: 26, height: 26).background(Palette.tint(for: path), in: Circle())
                                 VStack(alignment: .leading, spacing: Space.tight) {
                                     Text(tip.0).typography(.label)
@@ -2020,7 +2035,7 @@ private struct WidgetSparksOffer: View {
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .padding(Inset.button)
                     .frame(maxWidth: .infinity).frame(height: Self.previewHeight)
-                    .background(WidgetCard.background(state), in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    .background { WidgetCard.background(state).clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius)).environment(\.colorScheme, .light) }
                     .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
                 VStack(spacing: Space.close) {
                     Text("Show your sparks on the widget?").typography(.display).accessibilityAddTraits(.isHeader)
@@ -2091,7 +2106,7 @@ private struct SummitView: View {
                         snow.move(to: peak); snow.addLine(to: CGPoint(x: peak.x - w * 0.12, y: peak.y + h * 0.13))
                         snow.addLine(to: CGPoint(x: peak.x - w * 0.04, y: peak.y + h * 0.09)); snow.addLine(to: CGPoint(x: peak.x + w * 0.02, y: peak.y + h * 0.13))
                         snow.addLine(to: CGPoint(x: peak.x + w * 0.1, y: peak.y + h * 0.1)); snow.closeSubpath()
-                        context.fill(snow, with: .color(Palette.card))
+                        context.fill(snow, with: .color(Palette.snow))
                         var near = SwiftUI.Path()
                         near.move(to: CGPoint(x: 0, y: h * 0.9)); near.addLine(to: CGPoint(x: w * 0.3, y: h * 0.8))
                         near.addLine(to: CGPoint(x: w * 0.65, y: h * 0.88)); near.addLine(to: CGPoint(x: w, y: h * 0.8))

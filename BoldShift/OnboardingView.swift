@@ -81,7 +81,7 @@ struct OnboardingView: View {
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
-        .tint(Palette.action(for: path))
+        .tint(Palette.accent(for: path))
         .disabled(model.busy || inspectingBackup || saving)
         .onChange(of: step) { _, _ in questionFocused = true }
         .supportTray(isPresented: $showingSupport)
@@ -159,7 +159,7 @@ struct OnboardingView: View {
                             .padding(.top, Space.close)
                         Button("Restore a backup") { importingBackup = true }
                             .typography(.button)
-                            .foregroundStyle(Palette.action(for: path))
+                            .foregroundStyle(Palette.accent(for: path))
                             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         footnote
                     }
@@ -202,7 +202,7 @@ struct OnboardingView: View {
         Button("Need more support?") { showingSupport = true }
             .fontWeight(.heavy)
             .underline()
-            .foregroundStyle(Palette.action(for: path))
+            .foregroundStyle(Palette.accent(for: path))
             .frame(minHeight: Metrics.minTapTarget)
             .contentShape(Rectangle())
     }
@@ -456,7 +456,7 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: Space.tight) {
                         Text("Your climb is ready")
                             .typography(.caption).textCase(.uppercase).tracking(0.5)
-                            .foregroundStyle(Palette.action(for: path))
+                            .foregroundStyle(Palette.accent(for: path))
                         Text("\(path.title), one step at a time")
                             .typography(.display)
                             .accessibilityAddTraits(.isHeader)
@@ -810,10 +810,10 @@ private struct RevealMountain: View {
                     for t in turns.dropFirst() { trail.addLine(to: p(t.0, t.1)) }
                     let road = StrokeStyle(lineWidth: 13 * s, lineCap: .round, lineJoin: .round)
                     context.stroke(trail.offsetBy(dx: 0, dy: 3 * s), with: .color(Palette.roadCurb), style: road)
-                    context.stroke(trail, with: .color(Palette.card), style: road)
+                    context.stroke(trail, with: .color(Palette.road), style: road)
                     for t in turns.dropFirst().dropLast() {
                         let stop = SwiftUI.Path(ellipseIn: CGRect(x: (t.0 - 9) * s, y: (t.1 - 4) * s, width: 18 * s, height: 8 * s))
-                        context.fill(stop, with: .color(Palette.card))
+                        context.fill(stop, with: .color(Palette.stone))
                         context.stroke(stop, with: .color(Palette.hairline), lineWidth: Stroke.hairline)
                     }
                     var pole = SwiftUI.Path(); pole.move(to: p(177, 56)); pole.addLine(to: p(177, 36))
