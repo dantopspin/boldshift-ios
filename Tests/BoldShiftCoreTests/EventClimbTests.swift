@@ -146,3 +146,22 @@ private func started(_ plan: EventPlan, _ c: Curriculum) throws -> Profile {
     try ProgressStore.installBackup(at: other, from: backup, curriculum: c)
     #expect(await (try ProgressStore(url: other, curriculum: c)).snapshot() == profile)
 }
+
+/// What "Making your climb" says about a plan has to be true of that plan.
+@Test func theFactsShownWhileMakingAPlanAreTrue() throws {
+    let c = try catalog(), day = try today()
+    func plan(_ worry: EventWorry?, _ daysLeft: Int?) throws -> EventPlan {
+        try #require(c.eventPlan(situation: .presentation, worry: worry, eventDay: daysLeft.map { day + $0 }, today: day))
+    }
+    for worry in EventWorry.allCases {
+        #expect(try c.worrySteps(in: plan(worry, 9)) == 3)
+        #expect(try c.endsWithRunThrough(plan(worry, 9)) == true)
+        #expect(try c.worrySteps(in: plan(worry, 1)) == 0)
+    }
+    #expect(try c.worrySteps(in: plan(nil, 9)) == 0)
+    // With the most room, doing it for two people comes after the run-through.
+    #expect(try c.endsWithRunThrough(plan(.forgetting, 12)) == false)
+    // One day holds only the opening line.
+    #expect(try c.endsWithRunThrough(plan(.forgetting, 1)) == nil)
+    #expect(try c.endsWithRunThrough(plan(.forgetting, 2)) == true)
+}

@@ -1311,7 +1311,7 @@ struct TrailScene: View {
                     let k = (ahead ? (pipResting ? 1.3 : 1.6) : campLimit ? 1.75 : 1.95) * grown
                     let flying = travel?.hidesPip ?? false
                     let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : campLimit ? (196, 598) : (220, 598)
-                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, wholeBody: true, idle: pipIdle)
+                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, part: .whole, idle: pipIdle)
                         .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
                             pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
                                 .offset(y: hop.lift * 31 * k * s)

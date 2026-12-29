@@ -246,7 +246,7 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 - **Drawing:** a flat yellow flame (`#FFCF3D`) with a loose, slightly uneven slate outline (`#39435F`), big white eyes with moving pupils, and orange shoes. No gradient, shading or glow. Pupils and mouths stay near-black (`#1B2440`). Pip never takes the path colour.
 - **Character:** nervous, but goes anyway. Pip feels what the user feels, and never mocks, scolds or sulks.
 - **Source:** the poses live in `Scripts/draw_pip.py`, which writes `PipPoses.swift`. Never edit that file by hand. Colours are `PipInk`, each one `Palette` token.
-- **Small sizes:** under 76 pt only the face, under 48 pt only dots and a smile. On the trail Pip keeps its whole body (`wholeBody`). Tinted system surfaces use the one-colour shape.
+- **Small sizes:** under 76 pt only the face, under 48 pt only dots and a smile. On the trail Pip keeps its whole body (`part: .whole`). Tinted system surfaces use the one-colour shape.
 - **Size on the Climb follows permanent completed stops**, growing gently (18% by step 60), so its raised hand stays clear of the bubble.
 - **Poses and when to use them:**
 
@@ -262,6 +262,12 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 | Speaking (at the microphone) | Saying the line only |
 
 - Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
+
+### Launch
+
+- `LaunchScreen.storyboard` shows Pip's face over the hills, like the app icon. `LaunchScene` draws the same picture in the app, at the same distances from the middle of the screen, then Pip hops once. Change both together.
+- Opening never waits for the hop. When the app is ready sooner, the picture simply fades into it. Reduce Motion: no hop.
+- The pictures and the app icon come from `Scripts/render_launch_art.swift`. Run it after changing Pip, the sky or the hills.
 
 ---
 
@@ -600,3 +606,11 @@ A screen in a flow asks one question or asks for one action, never both. At most
 "What's coming up?" decides the way in (`ComingUp`). A situation with its own climb in `content.json` (`eventClimbs`, today only a presentation) goes to `EventSetupView`: when, what worries you, the plan, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on.
 
 The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Event steps carry the words to say (`SayCard`).
+
+**Making your climb** (`MakingClimbView`, boards 118–121) sits between the last question and the climb, with or without an event.
+
+- Each line is something the app really did with an answer, and turns from a task into that fact. No "analysing", no percentages. A line with nothing true to say is left out.
+- Each finished line lights a stone, and Pip hops onto it. The flag rises when the climb is ready.
+- One line every 0.8 s (`Motion.makingLine`), about four seconds in all. A tap skips it. It moves on by itself and is shown once: changing an answer goes straight to the new climb.
+- With VoiceOver or accessibility text sizes nothing is timed: all the facts are there at once, with a "See your climb" button.
+- Reduce Motion: Pip fades from stone to stone.

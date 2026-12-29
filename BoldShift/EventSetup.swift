@@ -164,13 +164,15 @@ struct EventSetupView: View {
     let exerciseSeed: UInt64?
     let onBack: () -> Void
 
-    private enum Page { case when, worry, plan, guess, say, felt, proof }
+    private enum Page { case when, worry, making, plan, guess, say, felt, proof }
     @State private var page = Page.when
     @State private var eventDay: Int?
     @State private var worry: EventWorry?
     @State private var guess: Nerves?
     @State private var felt: Nerves?
     @State private var line: String?
+    /// Made once: coming back to change an answer goes straight to the new plan.
+    @State private var made = false
     @State private var editingLine = false
     @State private var wins = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -221,9 +223,16 @@ struct EventSetupView: View {
             } answers: {
                 AnswerList(options: EventWorry.allCases.map { ($0, $0.title) }, selected: worry, path: path) {
                     worry = $0
+                    showPlan()
+                }
+                QuietButton(title: "Skip") { worry = nil; showPlan() }
+            }
+        case .making:
+            if let plan, let curriculum = model.curriculum {
+                MakingClimbView(path: path, lines: MakingLine.lines(for: plan, today: today, curriculum: curriculum)) {
+                    made = true
                     move(to: .plan)
                 }
-                QuietButton(title: "Skip") { worry = nil; move(to: .plan) }
             }
         case .plan:
             if let plan { EventPlanView(plan: plan, today: today, timezoneID: timezoneID, onBack: { move(to: .worry) },
@@ -274,6 +283,8 @@ struct EventSetupView: View {
             }
         }
     }
+
+    private func showPlan() { move(to: made || plan == nil ? .plan : .making) }
 
     private func title(_ text: LocalizedStringKey) -> some View {
         Text(text).typography(.display).accessibilityAddTraits(.isHeader)

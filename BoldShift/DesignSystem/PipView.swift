@@ -6,8 +6,8 @@ struct PipView: View {
     /// Width and height of the whole box.
     var size: CGFloat
     var mood: Mood = .happy
-    /// Arms and shoes even when small, as on the trail.
-    var wholeBody = false
+    /// `.whole` keeps the arms and shoes even when small, as on the trail.
+    var part = PipArt.Part.fitting
     /// Opt in only on the uncovered main trail and welcome moment. All other
     /// poses (including cards, sheets and illustrations) are static by default.
     var idle = false
@@ -28,7 +28,7 @@ struct PipView: View {
         TimelineView(.animation(minimumInterval: 1 / 30, paused: movingSince == nil)) { context in
             let t = movingSince.map { min(max(0, context.date.timeIntervalSince($0)), Self.cycle) } ?? 0
             let bob = (1 - cos(t * 2 * .pi / 2.6)) / 2
-            PipArt(mood: mood, wholeBody: wholeBody)
+            PipArt(mood: mood, part: part)
                 .rotationEffect(.degrees(mood == .curious ? -9 : mood == .listening ? 6 : 0), anchor: .bottom)
                 .offset(y: -size * 0.04 * bob)
         }

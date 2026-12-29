@@ -78,8 +78,9 @@ struct PipArt: View {
         case hiding, speaking
     }
     var mood: Mood = .happy
-    /// Arms and shoes even when small. Without it, small Pips are only a face, which stays readable.
-    var wholeBody = false
+    /// How much of Pip to draw. When fitting, small Pips are only a face, which stays readable.
+    enum Part { case fitting, face, whole }
+    var part = Part.fitting
     /// One colour with the face cut out, for tinted Home Screens and the Lock Screen,
     /// where iOS keeps only the shape.
     var silhouette = false
@@ -89,8 +90,8 @@ struct PipArt: View {
     private static let faceFrom: CGFloat = 48
 
     private func pose(side: CGFloat) -> PipPose {
-        if silhouette || (!wholeBody && side < Self.faceFrom) { return .mini }
-        let face = !wholeBody && side < Self.bodyFrom
+        if silhouette || (part == .fitting && side < Self.faceFrom) { return .mini }
+        let face = part == .face || (part == .fitting && side < Self.bodyFrom)
         return switch mood {
         case .happy, .welcoming, .curious, .listening, .encouraging: face ? .happyFace : .happy
         case .celebrating: face ? .proudFace : .proud

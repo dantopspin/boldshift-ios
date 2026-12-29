@@ -179,7 +179,7 @@ A new drawing style for Pip (boards 104–114, drawn, approved by the owner on 2
 | 110 | On short screens Pip shrinks first | Everything scrolls | The answers matter more |
 | 111 | App icon: only Pip's face, large, on the sky and mountains | Whole body; plain colour | Reads at Home Screen size |
 
-Launch, and the plan being made (boards 115–121, drawn, waiting for the owner):
+Launch, and the plan being made (boards 115–121, approved by the owner on 29 December 2026):
 
 | # | Decision | Other options | Why |
 |---|---|---|---|
@@ -190,3 +190,8 @@ Launch, and the plan being made (boards 115–121, drawn, waiting for the owner)
 | 116 | Each line turns from a task into a fact when done | A percentage or one bar | Something to read, not only to wait for |
 | 117 | Each line lights a stone and Pip hops onto it | Only a list | It's the climb itself, in small |
 | 118 | About 4 seconds, a tap skips it, then it moves on alone | Longer; a Continue button | The plan is really made at once, so this must stay short |
+| 119 | Shown once; changing an answer goes straight to the new climb | Every time | Four seconds again is friction |
+| 120 | VoiceOver and very large text: no timer, a button instead | The same timing for everyone | Four seconds isn't enough to listen or read |
+| 121 | A tap counts only after 0.4 s | At once | A double tap on the last answer would skip it |
+| 122 | A soft tap of haptics at the end only | One for every line | Quieter |
+| 123 | The launch picture fades into the app | An instant swap | No flash between the two |

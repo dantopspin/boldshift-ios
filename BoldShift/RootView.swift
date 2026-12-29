@@ -52,17 +52,12 @@ extension Variant {
 struct RootView: View {
     @Bindable var model: AppModel
     @State private var toasts = ToastCenter()
+    private var isLoading: Bool { if case .loading = model.launch { true } else { false } }
     var body: some View {
-        Group {
+        ZStack {
             switch model.launch {
             case .loading:
-                // On brand while the climb opens: Pip on the ground colour, never a white screen.
-                VStack(spacing: Space.beside) {
-                    PipView(size: PipSize.large)
-                    Text("Opening BoldShift").typography(.label).foregroundStyle(Palette.inkSecondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.ground.ignoresSafeArea())
+                LaunchScene().transition(.opacity)
             case .onboarding:
                 OnboardingView(model: model)
             case .ready(let profile):
@@ -71,6 +66,8 @@ struct RootView: View {
                 RecoveryView(model: model)
             }
         }
+        // The launch picture fades into the app instead of being swapped for it.
+        .animation(Motion.crossFade, value: isLoading)
         .toastHost(toasts)
         .task {
             if case .loading = model.launch { await model.load() }

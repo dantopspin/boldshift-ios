@@ -4,7 +4,7 @@ import SwiftUI
 /// Otherwise: optional setup questions, a private one-response rehearsal before the
 /// time preference, and the climb reveal. The rehearsal never awards progress.
 private enum SetupStep: Int, Comparable {
-    case welcome, comingUp, event, path, situation, practice, time, reveal
+    case welcome, comingUp, event, path, situation, practice, time, making, reveal
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     /// Segments filled and the one in progress, for the three-part bar.
     var progress: (done: Int, current: Int) {
@@ -13,7 +13,7 @@ private enum SetupStep: Int, Comparable {
         case .situation: (1, 1)
         case .practice: (2, 2)
         case .time: (2, 2)
-        case .reveal: (3, 3)
+        case .making, .reveal: (3, 3)
         }
     }
     var question: Int? {
@@ -53,6 +53,8 @@ struct OnboardingView: View {
     @State private var firstVariant: Variant = .standard
     @State private var firstGuess: Nerves?
     @State private var saving = false
+    /// The climb is shown being made once, not again after going back.
+    @State private var made = false
     @State private var showingSupport = false
     @State private var introSession: RehearsalSession?
 
@@ -65,6 +67,13 @@ struct OnboardingView: View {
             case .event:
                 EventSetupView(model: model, situation: .presentation, path: .speaking, exerciseSeed: exerciseSeed) { move(to: .comingUp) }
                     .transition(.opacity).allowsHitTesting(step == .event)
+            case .making:
+                MakingClimbView(path: path, lines: MakingLine.lines(path: path, situation: situation, preference: preference, firstStep: firstStep)) {
+                    guard step == .making else { return }
+                    made = true
+                    move(to: .reveal)
+                }
+                .transition(.opacity).allowsHitTesting(step == .making)
             case .reveal: reveal.transition(.opacity).allowsHitTesting(step == .reveal)
             case .practice: practiceScreen.transition(.opacity).allowsHitTesting(step == .practice)
             default: questionScreen.transition(.opacity).allowsHitTesting(step == .path || step == .situation || step == .time)
@@ -563,7 +572,7 @@ struct OnboardingView: View {
         guard !model.busy else { return }
         switch step {
         case .welcome: move(to: .comingUp)
-        case .comingUp, .event: break
+        case .comingUp, .event, .making: break
         case .path: move(to: .situation)
         case .situation: enterPractice()
         case .practice: leavePractice()
@@ -600,7 +609,7 @@ struct OnboardingView: View {
     private func enterReveal() {
         guard step == .time else { return }
         firstVariant = preference == .gentle && firstStep?.supports(.gentle) == true ? .gentle : .standard
-        move(to: .reveal)
+        move(to: made ? .reveal : .making)
     }
 
     /// The previewed version and setup are persisted together, or nothing is saved.
@@ -810,7 +819,7 @@ private struct RevealMountain: View {
                     context.fill(SwiftUI.Path(ellipseIn: CGRect(x: 46 * s, y: 227 * s, width: 28 * s, height: 10 * s)),
                                  with: .color(Palette.gold))
                 }
-                PipView(size: 58 * s, wholeBody: true)
+                PipView(size: 58 * s, part: .whole)
                     .position(x: 60 * s, y: 212 * s)
                 Text("You start here")
                     .typography(.caption)

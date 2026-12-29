@@ -119,6 +119,18 @@ public extension Curriculum {
         plan.challengeID(at: step).flatMap { eventChallenge(id: $0, path: plan.path, day: step, line: plan.line) }
     }
 
+    /// How many of the plan's steps were picked for the worry.
+    func worrySteps(in plan: EventPlan) -> Int {
+        guard let worry = plan.worry, let steps = eventClimbs?[plan.situation.rawValue]?.worries[worry.rawValue] else { return 0 }
+        return plan.challengeIDs.filter { id in steps.contains { $0.id == id } }.count
+    }
+
+    /// Whether the whole thing, start to end, is the plan's last step. Nil when there was no room for it.
+    func endsWithRunThrough(_ plan: EventPlan) -> Bool? {
+        guard let steps = eventClimbs?[plan.situation.rawValue]?.steps, steps.count == 9, plan.challengeIDs.contains(steps[7].id) else { return nil }
+        return plan.challengeIDs.last == steps[7].id
+    }
+
     internal func eventChallenge(id: Int, path: Path, day: Int, line: String?) -> Challenge? {
         for (situation, climb) in eventClimbs ?? [:] where climb.path == path {
             if let step = climb.all.first(where: { $0.id == id }) {

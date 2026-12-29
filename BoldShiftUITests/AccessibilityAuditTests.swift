@@ -83,6 +83,9 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["People judging me"])
         try audit(app)
         app.buttons["People judging me"].tap()
+        wait(for: app.staticTexts["Making your climb"])
+        wait(for: app.staticTexts["7 days, so 7 small steps"])
+        capture(app, name: "Making-climb")
         wait(for: app.staticTexts["7 small steps to your presentation"])
         XCTAssertTrue(app.staticTexts["One a day. They're all free."].exists)
         try audit(app)
@@ -190,6 +193,10 @@ final class AccessibilityAuditTests: XCTestCase {
         tap(app.buttons["A presentation"], "coming-up")
         tap(app.buttons["Later, or not sure"], "when")
         tap(app.buttons["Questions I can't answer"], "worry")
+        // Nothing is timed at this size.
+        wait(for: app.staticTexts["Your climb is ready"])
+        try audit(app, types: .sufficientElementDescription)
+        tap(app.buttons["See your climb"], "making")
         wait(for: app.buttons["Take the first step"])
         try audit(app, types: .sufficientElementDescription)
         tap(app.buttons["Take the first step"], "plan")
@@ -198,6 +205,31 @@ final class AccessibilityAuditTests: XCTestCase {
         tap(app.buttons["Quite"], "felt")
         wait(for: app.staticTexts["Just as you guessed. And you did it."])
         tap(app.buttons["Continue"], "proof")
+    }
+
+    /// A tap skips the climb being made, and going back doesn't show it again.
+    func testMakingClimbSkipsAndShowsOnce() throws {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        wait(for: app.buttons["Get started"])
+        app.buttons["Get started"].tap()
+        wait(for: app.buttons["A presentation"])
+        app.buttons["A presentation"].tap()
+        wait(for: app.buttons["Later, or not sure"])
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.buttons["My voice shaking"])
+        app.buttons["My voice shaking"].tap()
+        let skip = app.buttons["Skip to your climb"]
+        wait(for: skip)
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "isEnabled == true"), object: skip)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 3), .completed)
+        skip.tap()
+        wait(for: app.buttons["Take the first step"])
+        app.buttons["Back"].tap()
+        wait(for: app.buttons["People judging me"])
+        app.buttons["People judging me"].tap()
+        wait(for: app.buttons["Take the first step"])
+        XCTAssertFalse(app.staticTexts["Making your climb"].exists)
     }
 
     /// The other situations keep the everyday climb, with the two questions already answered.
