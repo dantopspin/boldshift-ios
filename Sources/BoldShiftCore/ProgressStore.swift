@@ -25,6 +25,10 @@ public actor ProgressStore {
     // compressed input before ImageIO is allowed to decode it.
     private static let maximumLegacyPhotoDimension = 4800
     private static let maximumNewPhotoDimension = 1600
+    // Version 1 saved photos at screen scale: up to 4801 px after rounding, and past
+    // 8 MB when grainy. Accept those originals only to shrink them during migration.
+    private static let maximumOriginalPhotoBytes = 32 * 1024 * 1024
+    private static let maximumOriginalPhotoDimension = 6000
     private static let maximumProfileBytes = 8 * 1024 * 1024
     private enum RecoveryError: Error { case healthyPrimary }
     private struct Header: Decodable { let version: Int }
@@ -188,6 +192,28 @@ public actor ProgressStore {
         try writeProtected(data, to: target)
     }
 
+    /// A version 1 photo at the size new photos use, so every memory fits in one backup.
+    /// Bytes already within the limits are kept exactly; nil means the image is unreadable.
+    static func compactPhoto(_ data: Data) -> Data? {
+        if validJPEG(data, limit: maximumNewPhotoBytes, maximumDimension: maximumNewPhotoDimension) { return data }
+        guard let image = jpegThumbnail(data, limit: maximumOriginalPhotoBytes,
+                                        maximumDimension: maximumOriginalPhotoDimension) else { return nil }
+        for size in [maximumNewPhotoDimension, 1200, 900, 640, 320] {
+            for quality in [0.75, 0.55, 0.35] {
+                let output = NSMutableData()
+                guard let destination = CGImageDestinationCreateWithData(output, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
+                CGImageDestinationAddImage(destination, image, [
+                    kCGImageDestinationLossyCompressionQuality: quality,
+                    kCGImageDestinationImageMaxPixelSize: size
+                ] as CFDictionary)
+                guard CGImageDestinationFinalize(destination) else { return nil }
+                let result = output as Data
+                if validJPEG(result, limit: maximumNewPhotoBytes, maximumDimension: maximumNewPhotoDimension) { return result }
+            }
+        }
+        return nil
+    }
+
     private static func migrateLegacyPhotos(_ original: Profile, at url: URL) throws -> (profile: Profile, skipped: Int) {
         var candidate = original
         var skipped = 0
@@ -196,8 +222,8 @@ public actor ProgressStore {
                 let source = url.deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true)
                     .appendingPathComponent("\(path.rawValue)-\(completion.challengeID).jpg")
                 guard FileManager.default.fileExists(atPath: source.path) else { continue }
-                guard let data = try? boundedRead(at: source, limit: maximumLegacyPhotoBytes),
-                      validJPEG(data, limit: maximumLegacyPhotoBytes) else {
+                guard let original = try? boundedRead(at: source, limit: maximumOriginalPhotoBytes),
+                      let data = autoreleasepool(invoking: { compactPhoto(original) }) else {
                     // Preserve the original on disk; a damaged memory cannot block
                     // otherwise valid progress or be attached to an unrelated step.
                     skipped += 1

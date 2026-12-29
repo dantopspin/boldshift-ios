@@ -1350,3 +1350,98 @@ private func date(_ s: String) throws -> Date {
     let reopened = try ProgressStore(url: url)
     #expect(await reopened.snapshot() == pending)
 }
+
+// MARK: Version 1 photos
+
+/// Pixel noise compresses badly, like a dark, grainy photo.
+private func grainyJPEG(width: Int, height: Int, quality: Double) throws -> Data {
+    var state: UInt32 = 7
+    var pixels = [UInt8](repeating: 255, count: width * height * 4)
+    for index in pixels.indices where index % 4 != 3 {
+        state = state &* 1_664_525 &+ 1_013_904_223
+        pixels[index] = UInt8(state >> 24)
+    }
+    let provider = try #require(CGDataProvider(data: Data(pixels) as CFData))
+    let image = try #require(CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+        bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+        provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+    let data = NSMutableData()
+    let destination = try #require(CGImageDestinationCreateWithData(data, UTType.jpeg.identifier as CFString, 1, nil))
+    CGImageDestinationAddImage(destination, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+    #expect(CGImageDestinationFinalize(destination))
+    return data as Data
+}
+
+private func pixelSize(_ data: Data) throws -> CGSize {
+    let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
+    let image = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
+    return CGSize(width: image.width, height: image.height)
+}
+
+/// Writes a version 1 journey with one completed step per photo, as the older app left it.
+private func writeVersionOne(photos: [Data], in folder: URL) throws -> URL {
+    struct Legacy: Encodable { let version = 1; let profile: Profile }
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let directory = folder.appendingPathComponent("photos")
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    for (index, photo) in photos.enumerated() {
+        let step = try challenge(index + 1)
+        try profile.mutate(.social) {
+            try $0.begin(step, variant: .standard, today: index + 1, entitled: true)
+            _ = try $0.complete(step, today: index + 1, entitled: true)
+        }
+        try photo.write(to: directory.appendingPathComponent("introvert-\(step.id).jpg"))
+    }
+    let url = folder.appendingPathComponent("progress.json")
+    try JSONEncoder().encode(Legacy(profile: profile)).write(to: url)
+    return url
+}
+
+@Test func updateKeepsOversizedPhotosAndShrinksThem() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    // A Pro Max screenshot was saved one pixel over 4800, and a grainy photo went past 8 MB.
+    let screenshot = try jpegFixture(width: 2215, height: 4801)
+    let grainy = try grainyJPEG(width: 4800, height: 3600, quality: 0.8)
+    #expect(grainy.count > 8 * 1024 * 1024)
+    let small = try jpegFixture()
+    let damaged = Data(screenshot.prefix(screenshot.count / 2))
+    let url = try writeVersionOne(photos: [screenshot, grainy, small, damaged], in: folder)
+    let store = try ProgressStore(url: url)
+    let completions = await store.snapshot().progress(for: .social).completions
+    #expect(completions.count == 4)
+    #expect(await store.legacyPhotoIssues == 1)
+    #expect(completions[3].photoID == nil)
+    for (completion, shape) in zip(completions, [CGSize(width: 2215, height: 4801), CGSize(width: 4800, height: 3600)]) {
+        let data = try ProgressStore.readPhoto(id: #require(completion.photoID), beside: url)
+        #expect(data.count <= ProgressStore.maximumNewPhotoBytes)
+        let size = try pixelSize(data)
+        #expect(max(size.width, size.height) <= 1600)
+        #expect(abs(size.width / size.height - shape.width / shape.height) < 0.01)
+    }
+    // A photo already within the limits is not compressed a second time.
+    #expect(try ProgressStore.readPhoto(id: #require(completions[2].photoID), beside: url) == small)
+    // The originals stay on disk, untouched.
+    let originals = folder.appendingPathComponent("photos")
+    #expect(try Data(contentsOf: originals.appendingPathComponent("introvert-2.jpg")) == grainy)
+    #expect(try Data(contentsOf: originals.appendingPathComponent("introvert-4.jpg")) == damaged)
+}
+
+@Test func manyOldPhotosStillFitInOneBackup() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let photo = try grainyJPEG(width: 3000, height: 2250, quality: 0.8)
+    // Together the originals are well past what one backup can hold.
+    #expect(photo.count * 14 > ProgressStore.maximumBackupBytes * 3 / 4)
+    let url = try writeVersionOne(photos: Array(repeating: photo, count: 14), in: folder)
+    let store = try ProgressStore(url: url)
+    let updated = await store.snapshot()
+    #expect(updated.photoIDs.count == 14)
+    let backup = try await store.exportBackup()
+    let other = folder.appendingPathComponent("restored/progress.json")
+    let empty = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let restored = try ProgressStore(url: other, initial: empty)
+    try await restored.restoreBackup(backup)
+    #expect(await restored.snapshot() == updated)
+}

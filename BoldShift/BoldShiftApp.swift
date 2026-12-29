@@ -126,7 +126,11 @@ final class AppModel {
             #endif
             let opened: ProgressStore
             do {
-                opened = try ProgressStore(url: storageURL(), curriculum: loaded)
+                // The first launch after an update may shrink many photos; keep that off the main thread.
+                let url = try storageURL()
+                opened = try await Task.detached(priority: .userInitiated) {
+                    try ProgressStore(url: url, curriculum: loaded)
+                }.value
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
                 launch = .onboarding
                 return
