@@ -4729,5 +4729,274 @@
         "alternative": "Write a flexible practice plan with an option to defer."
       }
     ]
+  },
+  "eventClimbs": {
+    "presentation": {
+      "path": "speaking",
+      "steps": [
+        {
+          "id": 2001,
+          "title": "Say your opening line",
+          "minutes": 2,
+          "description": "Alone, stand up and say the first sentence of your talk out loud, once. Don’t fix it. Just say it.",
+          "say": "In five minutes, you’ll know the one thing I’d change, and why.",
+          "opensWithLine": true,
+          "gentle": "Whisper it, sitting down.",
+          "alternative": "Mouth the words, or sign them.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2002,
+          "title": "Say it to one person",
+          "minutes": 2,
+          "description": "Say the same sentence to someone you feel safe with, in person or on a call. Once is enough.",
+          "say": "Can I try one sentence on you? You don’t have to say anything.",
+          "opensWithLine": false,
+          "gentle": "Send it as a voice message.",
+          "alternative": "Say it to a photo of someone you like.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2003,
+          "title": "Your point in one breath",
+          "minutes": 2,
+          "description": "Say what the whole talk is about in one sentence, out loud. If you run out of breath, make it shorter and try again.",
+          "say": "If you remember one thing, make it this:",
+          "opensWithLine": false,
+          "gentle": "Write the sentence, then read it out.",
+          "alternative": "Type it in your notes and cut five words.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2004,
+          "title": "The first thirty seconds",
+          "minutes": 3,
+          "description": "Do your start for real: walk in, put your notes down, look at the far wall, breathe out, begin. Stop after thirty seconds.",
+          "say": "Hi, I’m … . Today is about one thing.",
+          "opensWithLine": false,
+          "gentle": "Do it sitting at a table.",
+          "alternative": "Run through it with your eyes closed.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2005,
+          "title": "Say your ending",
+          "minutes": 2,
+          "description": "Say your last sentence out loud, then stay quiet and count to three. Don’t add “so, yeah”.",
+          "say": "That’s my point. What would you like to ask?",
+          "opensWithLine": false,
+          "gentle": "Read the ending from your notes.",
+          "alternative": "Write your last sentence and say it in your head.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2006,
+          "title": "Two minutes for one person",
+          "minutes": 5,
+          "description": "Give the first two minutes to one person. Ask them to listen until you stop.",
+          "say": "Can I give you the first two minutes? Just listen, please.",
+          "opensWithLine": false,
+          "gentle": "Do one minute, by phone.",
+          "alternative": "Give the two minutes to an empty chair.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2007,
+          "title": "See the room",
+          "minutes": 5,
+          "description": "Stand where you’ll stand and say your first line there. If it’s online, open an empty call, check your camera and say it to the screen.",
+          "say": "In five minutes, you’ll know the one thing I’d change, and why.",
+          "opensWithLine": true,
+          "gentle": "Look at a photo of the room and say the line at home.",
+          "alternative": "Picture where the door, the screen and the first row are.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2008,
+          "title": "All of it, no stopping",
+          "minutes": 15,
+          "description": "Give the whole talk out loud, alone, from start to finish. When something goes wrong, keep going. No restarts.",
+          "say": "Let me carry on.",
+          "opensWithLine": false,
+          "gentle": "Do the first half only.",
+          "alternative": "Go through every slide or note, saying one sentence for each.",
+          "difficulty": "hard",
+          "baseXP": 100
+        },
+        {
+          "id": 2009,
+          "title": "Do it for two people",
+          "minutes": 15,
+          "description": "Give the whole talk to two people at once. Look at one, then the other.",
+          "say": "Stop me only if you can’t hear me.",
+          "opensWithLine": false,
+          "gentle": "Do the first five minutes for two people.",
+          "alternative": "Do it alone, looking at two objects in turn.",
+          "difficulty": "hard",
+          "baseXP": 100
+        }
+      ],
+      "worries": {
+        "forgetting": [
+          {
+            "id": 2010,
+            "title": "Lose your place on purpose",
+            "minutes": 3,
+            "description": "Start your talk, then stop in the middle of a sentence. Stay quiet for three seconds. Then pick it up again.",
+            "say": "Let me pick that up again.",
+            "opensWithLine": false,
+            "gentle": "Stop at the end of a sentence instead.",
+            "alternative": "Practise only the line, five times.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2011,
+            "title": "Three words, no script",
+            "minutes": 5,
+            "description": "Write three words on a card, one for each part of your talk. Speak for two minutes using only the card.",
+            "say": "First … . Then … . And finally … .",
+            "opensWithLine": false,
+            "gentle": "Use one full sentence for each part.",
+            "alternative": "Write the card and say it in your head.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2012,
+            "title": "Start from the middle",
+            "minutes": 4,
+            "description": "Point at any part of your notes with your eyes closed. Begin the talk from there, as if you’d just got lost and come back.",
+            "say": "So, where we are now is this:",
+            "opensWithLine": false,
+            "gentle": "Choose the part you know best.",
+            "alternative": "Name the parts in order, without looking.",
+            "difficulty": "medium",
+            "baseXP": 70
+          }
+        ],
+        "shaking": [
+          {
+            "id": 2013,
+            "title": "Half speed",
+            "minutes": 2,
+            "description": "Breathe out slowly. Then say your first two sentences at half your normal speed. It will feel too slow. It won’t sound it.",
+            "say": "In five minutes … you’ll know … the one thing I’d change.",
+            "opensWithLine": true,
+            "gentle": "Do one sentence.",
+            "alternative": "Read them silently, pausing at every comma.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2014,
+            "title": "Talk with a fast heart",
+            "minutes": 4,
+            "description": "If quick movement is fine for you, walk fast for one minute. Then say your opening while your heart is still going. It works, even like this.",
+            "say": "My heart’s fast. I can still talk.",
+            "opensWithLine": false,
+            "gentle": "Stand up quickly, then say your line at once.",
+            "alternative": "Say your line in a whisper, right after standing up.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2015,
+            "title": "Let it shake",
+            "minutes": 4,
+            "description": "Tell one person your voice might shake, then give them your first minute anyway. Don’t stop if it does.",
+            "say": "My voice might shake a bit. I’ll keep going.",
+            "opensWithLine": false,
+            "gentle": "Send the first two sentences as a voice message.",
+            "alternative": "Say the words on their own, out loud, three times.",
+            "difficulty": "medium",
+            "baseXP": 70
+          }
+        ],
+        "judged": [
+          {
+            "id": 2016,
+            "title": "One minute, being watched",
+            "minutes": 3,
+            "description": "Ask one person to watch you for a minute and say nothing. Notice what their face really does, not what you expect.",
+            "say": "Just watch, please. No feedback yet.",
+            "opensWithLine": false,
+            "gentle": "Do thirty seconds on a video call.",
+            "alternative": "Say it to a mirror for one minute.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2017,
+            "title": "What did they keep?",
+            "minutes": 5,
+            "description": "Guess what your listener will remember. Then give them two minutes and ask. Compare the answer with your guess.",
+            "say": "What stayed with you?",
+            "opensWithLine": false,
+            "gentle": "Ask after one sentence instead of two minutes.",
+            "alternative": "Write down what you’d remember, if you were them.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2018,
+            "title": "One mistake on purpose",
+            "minutes": 4,
+            "description": "Give one person two minutes and get one word wrong on purpose. Correct it and carry on. Afterwards, ask if they noticed anything.",
+            "say": "Sorry, I mean … .",
+            "opensWithLine": false,
+            "gentle": "Make the mistake while practising alone.",
+            "alternative": "Practise only the correction, five times.",
+            "difficulty": "medium",
+            "baseXP": 70
+          }
+        ],
+        "questions": [
+          {
+            "id": 2019,
+            "title": "Say “I don’t know”",
+            "minutes": 2,
+            "description": "Say the line out loud three times, until it sounds ordinary.",
+            "say": "I don’t know. I’ll find out and tell you by tomorrow.",
+            "opensWithLine": false,
+            "gentle": "Say it once.",
+            "alternative": "Write it in your own words.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2020,
+            "title": "The question you dread",
+            "minutes": 5,
+            "description": "Write down the one question you hope nobody asks. Answer it out loud in two sentences. Then stop talking.",
+            "say": "The short answer is … . The reason is … .",
+            "opensWithLine": false,
+            "gentle": "Answer an easier question first.",
+            "alternative": "Write the two sentences.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2021,
+            "title": "Three questions, for real",
+            "minutes": 6,
+            "description": "Tell one person what your talk is about and let them ask three questions. Before each answer, take a breath.",
+            "say": "Good question. Give me a second.",
+            "opensWithLine": false,
+            "gentle": "Ask them for one question.",
+            "alternative": "Ask yourself three, and answer out loud.",
+            "difficulty": "medium",
+            "baseXP": 70
+          }
+        ]
+      }
+    }
   }
 }

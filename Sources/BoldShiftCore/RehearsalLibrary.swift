@@ -249,7 +249,9 @@ public extension RehearsalLibrary {
     /// The situation closest to a step's subject. Both exercises of a step share one subject,
     /// so this goes by day; days not listed use the path's own situation.
     static func situation(for step: Challenge) -> PracticeSituation {
-        switch (step.path, step.day) {
+        // Event steps carry their situation; their place on the path says nothing about it.
+        if step.say != nil, let situation = PracticeSituation(rawValue: step.category) { return situation }
+        return switch (step.path, step.day) {
         case (.social, 39), (.social, 46): .group
         case (.social, 37), (.social, 43): .boundary
         case (.speaking, 7), (.speaking, 32), (.speaking, 40), (.speaking, 45), (.speaking, 48), (.speaking, 53): .interview

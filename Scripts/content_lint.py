@@ -54,6 +54,20 @@ def main() -> int:
                 findings.append(f"{where}: duplicates tip from {seen_tips[tip]}.")
             else:
                 seen_tips[tip] = where
+    # Steps for a real event are specific or they're nothing: words to say, two other
+    # versions, and none of the hedges that make an instruction vague.
+    for situation, climb in data.get("eventClimbs", {}).items():
+        for item in climb["steps"] + [step for steps in climb["worries"].values() for step in steps]:
+            where = f"{situation} climb · {item['id']}"
+            for field in ("title", "description", "say", "gentle", "alternative"):
+                text = item.get(field) or ""
+                if not text.strip():
+                    findings.append(f"{where}: no {field}.")
+                for name, pattern, why in RULES + [("vague", r"\b(low-stakes|harmless|appropriate|if comfortable|willing|receptive)\b", "Say exactly what to do.")]:
+                    for match in re.finditer(pattern, text, re.IGNORECASE):
+                        findings.append(f"{where} · {field}: {name} \"{match.group(0)}\" — {why}")
+            if len(item["title"]) > TITLE_MAX:
+                findings.append(f"{where} · title: {len(item['title'])} characters — over {TITLE_MAX}.")
     for path, names in data["pathWeekNames"].items():
         for camp in range(1, 9):
             if not (names.get(str(camp)) or "").strip():
