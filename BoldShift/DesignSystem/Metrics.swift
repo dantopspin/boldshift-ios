@@ -1,5 +1,7 @@
 import SwiftUI
 enum Metrics {
+    /// How far scrolled content takes to fade out under the clock.
+    static let topFade: CGFloat = 32
     static let cardRadius: CGFloat = 24
     static let buttonRadius: CGFloat = 15
     static let minTapTarget: CGFloat = 44

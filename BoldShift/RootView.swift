@@ -206,6 +206,9 @@ private struct YouView: View {
     @Binding var showingPro: Bool
     let travel: TrailTravel
     let onTravel: () -> Void
+    /// The path they tapped, while the sheet asks; then the one they said yes to, until it closes.
+    @State private var asking: PathChoice?
+    @State private var agreed: Path?
     @State private var picture = PagePicture.Source()
     /// Pip on the courage card, in window space: where the hop to a new trail starts.
     @State private var pipFrame: CGRect = .zero
@@ -336,7 +339,7 @@ private struct YouView: View {
                 ForEach(Path.allCases, id: \.self) { item in
                     Button {
                         guard item != path else { return }
-                        go(to: item)
+                        asking = PathChoice(path: item)
                     } label: {
                         pathRow(item)
                             .background {
@@ -348,7 +351,7 @@ private struct YouView: View {
                                 }
                             }
                     }
-                    .accessibilityHint(item == path ? "" : "Opens this path on the Climb.")
+                    .accessibilityHint(item == path ? "" : "Asks before switching to this path.")
                     .accessibilityValue(item == path ? "Current path" : "")
                     .disabled(model.busy)
                 }
@@ -420,6 +423,16 @@ private struct YouView: View {
         .background { PagePicture(source: picture) }
         .animation(Motion.choose(reduceMotion), value: travel.isLit(path))
         .supportTray(isPresented: $showingSupport)
+        // The trip starts once the sheet is gone, so Pip leaves from a page that is in view.
+        .traySheet(item: $asking, onDismiss: {
+            guard let path = agreed else { return }
+            agreed = nil
+            go(to: path)
+        }) { choice in
+            PathSwitchTray(model: model, profile: profile, path: choice.path,
+                           onSwitch: { agreed = choice.path; asking = nil }, onStay: { asking = nil })
+                .holdClimbRoute(model)
+        }
         .listSectionSpacing(Space.peer)
         .contentMargins(.top, Space.close, for: .scrollContent)
         .contentMargins(.horizontal, Inset.page, for: .scrollContent)

@@ -77,6 +77,90 @@ import UIKit
     func stopGreeting() { greets = nil }
 }
 
+/// Asks before changing path (boards 134-135): where they'd be on the new one, and that nothing
+/// is lost on this one.
+struct PathSwitchTray: View {
+    let model: AppModel
+    let profile: Profile
+    let path: Path
+    let onSwitch: () -> Void
+    let onStay: () -> Void
+
+    var body: some View {
+        VStack(spacing: Space.peer) {
+            PipView(size: PipSize.medium)
+            Text("Switch to\n\(path.title)?").typography(.display)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Space.beside) {
+                row("play.fill", tint: path, title: arrival.title, detail: arrival.detail)
+                Divider()
+                row("checkmark", tint: profile.selectedPath,
+                    title: String(localized: "\(profile.selectedPath.title) stays saved"), detail: kept)
+            }
+            .padding(Inset.button)
+            .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            VStack(spacing: Space.close) {
+                Button("Switch path", action: onSwitch)
+                    .buttonStyle(PrimaryFillStyle(path: path))
+                Button(action: onStay) {
+                    Text("Stay here").typography(.button).foregroundStyle(Palette.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                }
+                .buttonStyle(PressableButtonStyle())
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Space.beside)
+    }
+
+    private var arrival: (title: String, detail: String) {
+        let done = profile.progress(for: path).completedCount
+        let step = model.curriculum?.resolved(profile: profile, path: path, day: done + 1)?.title ?? ""
+        return switch done {
+        case 0: (String(localized: "You start at step 1"), step)
+        case ..<60: (String(localized: "You carry on at step \(done + 1)"), step)
+        default: (String(localized: "You reached this summit"), String(localized: "All 60 steps are done"))
+        }
+    }
+
+    private var kept: String {
+        let done = profile.progress(for: profile.selectedPath).completedCount
+        return switch done {
+        case 0: String(localized: "You can start it any time")
+        case 1: String(localized: "Your first step is kept")
+        case ..<7: String(localized: "\(done) steps are kept")
+        case ..<14: String(localized: "\(done) steps and Camp 1 are kept")
+        default: String(localized: "\(done) steps and \(min(done / 7, 8)) camps are kept")
+        }
+    }
+
+    private func row(_ symbol: String, tint: Path, title: String, detail: String) -> some View {
+        HStack(spacing: Space.beside) {
+            Image(systemName: symbol).font(.subheadline.weight(.heavy))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its tile
+                .foregroundStyle(Palette.action(for: tint))
+                .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+                .background(Palette.tint(for: tint), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).typography(.label)
+                if !detail.isEmpty { Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary) }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// A path waiting for "Switch path" or "Stay here".
+struct PathChoice: Identifiable {
+    let path: Path
+    var id: String { path.rawValue }
+}
+
 /// Finds the tab's page in UIKit, to take its picture without the tab bar.
 struct PagePicture: UIViewRepresentable {
     @MainActor final class Source {

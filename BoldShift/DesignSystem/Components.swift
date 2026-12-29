@@ -75,6 +75,11 @@ extension View {
     func traySheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         sheet(isPresented: isPresented) { TrayContainer(content: content) }
     }
+    /// The same sheet for one chosen item.
+    func traySheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+                                                      @ViewBuilder content: @escaping (Item) -> Content) -> some View {
+        sheet(item: item, onDismiss: onDismiss) { value in TrayContainer { content(value) } }
+    }
 
     /// Use the OS sheet surface and corner geometry, not a second floating card
     /// or lookups into UIKit's private sheet view hierarchy.
@@ -507,18 +512,36 @@ extension View {
 
 // MARK: - Status bar
 
-/// Everything below the top safe area; the other edges stay open for bars and shadows.
-private struct BelowStatusBar: Shape {
-    func path(in rect: CGRect) -> SwiftUI.Path {
-        let reach: CGFloat = 400
-        return SwiftUI.Path(CGRect(x: rect.minX - reach, y: rect.minY, width: rect.width + reach * 2, height: rect.height + reach))
+/// Everything below the top safe area; the other edges stay open for bars and shadows. Scrolled
+/// content fades out over the last points instead of being cut. At rest nothing fades, so a
+/// title at the top is always crisp.
+private struct BelowStatusBar: ViewModifier {
+    /// 0 at rest, 1 once the page has scrolled the height of the fade.
+    @State private var strength: CGFloat = 0
+    private static let reach: CGFloat = 400
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) { scroll in
+                min(1, max(0, (scroll.contentOffset.y + scroll.contentInsets.top) / Metrics.topFade))
+            } action: { strength = $1 }
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(1 - strength), .black],  // design-lint: ignore -- a mask's alpha, never seen as a colour
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: Metrics.topFade)
+                    Rectangle()
+                }
+                .padding(.horizontal, -Self.reach)
+                .padding(.bottom, -Self.reach)
+            }
     }
 }
 
 extension View {
     /// Keeps scrolled text from running under the clock on pages without a navigation bar.
-    /// A clip rather than a cover, so VoiceOver has no extra element to land on.
-    func clippedBelowStatusBar() -> some View { clipShape(BelowStatusBar()) }
+    /// A mask rather than a cover, so VoiceOver has no extra element to land on.
+    func clippedBelowStatusBar() -> some View { modifier(BelowStatusBar()) }
 }
 
 /// "1 completed step", "4 completed steps".

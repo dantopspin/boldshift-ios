@@ -1177,6 +1177,7 @@ final class AccessibilityAuditTests: XCTestCase {
             let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
             reveal(row, in: app)
             row.tap()
+            agreeToSwitch(app)
         }
         choose("Public speaking")
         wait(for: app.staticTexts["Public speaking"])
@@ -1202,6 +1203,7 @@ final class AccessibilityAuditTests: XCTestCase {
             let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
             reveal(row, in: app)
             row.tap()
+            agreeToSwitch(app)
             wait(for: trail)
         }
         choose("Public speaking")
@@ -1228,9 +1230,36 @@ final class AccessibilityAuditTests: XCTestCase {
         let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Public speaking'")).firstMatch
         reveal(row, in: app)
         row.tap()
+        wait(for: app.buttons["Stay here"])
+        capture(app, name: "Switch-largeText")
+        agreeToSwitch(app)
         wait(for: app.staticTexts["Public speaking"])
         wait(for: app.buttons["Start"])
         capture(app, name: "Travel-largeText")
+    }
+
+    private func agreeToSwitch(_ app: XCUIApplication) {
+        let yes = app.buttons["Switch path"]
+        wait(for: yes)
+        reveal(yes, in: app)
+        yes.tap()
+    }
+
+    /// A stray tap on a path changes nothing until they say so.
+    func testSwitchingPathAsksFirst() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Public speaking'")).firstMatch
+        reveal(row, in: app)
+        capture(app, name: "You-scrolled")
+        row.tap()
+        wait(for: app.buttons["Switch path"])
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'You start at step 1'")).firstMatch.exists)
+        capture(app, name: "Switch-ask")
+        try audit(app)
+        app.buttons["Stay here"].tap()
+        XCTAssertTrue(app.buttons["Switch path"].waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.tabBars.buttons["You"].isSelected)
+        XCTAssertNotEqual(row.value as? String, "Current path")
     }
 
     func testYou() throws {
