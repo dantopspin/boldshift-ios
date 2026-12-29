@@ -156,3 +156,16 @@ The first-launch flow for a presentation (built, waiting for the owner to try it
 | 92 | Today can be picked too, and large text shows the days as a list | From tomorrow only; a tiny grid | Events happen today, and seven columns don't fit large text |
 | 93 | With ten to twelve days left, up to 12 steps | Always nine | The extra days are there to use |
 | 94 | Skipping the worry gives the nine shared steps | Pick a worry for them | We don't guess what they feel |
+
+A new drawing style for Pip (boards 104–114, drawn, waiting for the owner):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 95 | Pip is nervous but goes anyway | Grumpy; always cheerful | It's what the user feels, and what the app is about |
+| 96 | Still a yellow flame, with orange shoes | A new animal or character | People already know Pip |
+| 97 | White eyes with pupils that look around | Dots; half-closed eyes | The widest range of feelings |
+| 98 | Only the face at small sizes | The full body everywhere | Arms and legs turn to noise at icon size |
+| 99 | A red curtain, the only strong new colour | Blue or orange from the app | Reads as a stage at once |
+| 100 | A pose per screen: hiding, worried, shaking at the microphone, proud, relieved | One pose with different faces | Each screen tells its part without words |
+| 101 | A calm, simple Pip on the Climb; props only on full pages | The same busy poses everywhere | Seen every day, and small |
+| 102 | Relieved, not cheering, when it felt harder | Encouraging, as today | Cheering a hard moment is tone-deaf |
