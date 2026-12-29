@@ -201,7 +201,7 @@ struct OnboardingView: View {
     // MARK: What's coming up (board 79)
 
     private var comingUpQuestion: some View {
-        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .happy) {
+        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .hiding, pipSize: PipSize.hero) {
             AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
         } answers: {
             AnswerList(options: ComingUp.allCases.map { ($0, $0.title) }, selected: comingUp, path: path) { answer in
@@ -653,7 +653,7 @@ struct PipBubble: View {
     init(text: String, mood: PipView.Mood = .happy) { self.text = text; self.mood = mood }
     var body: some View {
         HStack(alignment: .bottom, spacing: Space.beside) {
-            PipView(size: PipSize.small, mood: mood, glow: false, idle: false)
+            PipView(size: PipSize.small, mood: mood, idle: false)
             TypewriterText(text: text)
                 .typography(.button)
                 .fixedSize(horizontal: false, vertical: true)
@@ -810,7 +810,7 @@ private struct RevealMountain: View {
                     context.fill(SwiftUI.Path(ellipseIn: CGRect(x: 46 * s, y: 227 * s, width: 28 * s, height: 10 * s)),
                                  with: .color(Palette.gold))
                 }
-                PipView(size: 58 * s, glow: false)
+                PipView(size: 58 * s, wholeBody: true)
                     .position(x: 60 * s, y: 212 * s)
                 Text("You start here")
                     .typography(.caption)

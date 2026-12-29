@@ -125,7 +125,7 @@ struct StartStepFlow: View {
 
     private var commit: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: PipSize.medium, mood: .curious)
+            PipView(size: PipSize.medium, mood: .nervous)
             Text("Step \(challenge.day) · \(variant.title) version").typography(.caption)
                 .foregroundStyle(Palette.goldText)
             Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
@@ -147,7 +147,7 @@ struct StartStepFlow: View {
 
     private var offYouGo: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: PipSize.large, mood: .celebrating)
+            PipView(size: PipSize.large, mood: .determined)
                 .frame(maxWidth: .infinity)
             Text("Off you go.").typography(.display).accessibilityAddTraits(.isHeader)
             Text("Put your phone away and give it a try. When you're back, tap I did it, and Pip will be waiting.")
@@ -617,7 +617,7 @@ struct FinishStepFlow: View {
 
     private var success: some View {
         VStack(spacing: Space.beside) {
-            PipView(size: PipSize.hero, mood: celebration == .steady ? .encouraging : .celebrating)
+            PipView(size: PipSize.hero, mood: celebration == .steady ? .relieved : .celebrating)
                 .background {
                     // Too hard: no confetti, a slow warm glow instead.
                     Circle().fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.55), Palette.pipGlow.opacity(0)],

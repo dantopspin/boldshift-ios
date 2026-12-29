@@ -144,7 +144,7 @@ The presentation climb, `docs/content/presentation-climb.md` (wording approved b
 | 85 | Some steps go wrong on purpose: lose your place, make a mistake | Only practise it going well | That is what people fear |
 | 86 | Short climbs keep the opening line, one worry step and the full run-through | Drop the last steps | Those three matter most |
 
-The first-launch flow for a presentation (built, waiting for the owner to try it):
+The first-launch flow for a presentation (built, approved by the owner on 29 December 2026 to try it):
 
 | # | Decision | Other options | Why |
 |---|---|---|---|
@@ -157,7 +157,7 @@ The first-launch flow for a presentation (built, waiting for the owner to try it
 | 93 | With ten to twelve days left, up to 12 steps | Always nine | The extra days are there to use |
 | 94 | Skipping the worry gives the nine shared steps | Pick a worry for them | We don't guess what they feel |
 
-A new drawing style for Pip (boards 104–114, drawn, waiting for the owner):
+A new drawing style for Pip (boards 104–114, drawn, approved by the owner on 29 December 2026):
 
 | # | Decision | Other options | Why |
 |---|---|---|---|
@@ -171,3 +171,10 @@ A new drawing style for Pip (boards 104–114, drawn, waiting for the owner):
 | 102 | Relieved, not cheering, when it felt harder | Encouraging, as today | Cheering a hard moment is tone-deaf |
 | 103 | Outline `#39435F`, about 15% thinner, with a slight hand-drawn wobble (the owner asked for looser, lighter lines) | Near-black `#1B2440`; warm brown; twice the wobble | Softer against the scenery; more wobble made Pip lumpy |
 | 104 | Pupils and mouths stay near-black | The same soft colour | The eyes keep their life |
+| 105 | No glow behind Pip | Keep the old glow | The approved drawings have none, and it muddies the outline |
+| 106 | About 30% bigger on the trail, growing 18% by step 60 instead of 46% | Today's size; the old growth | Matches board 107; at the old growth the hand would touch the bubble |
+| 107 | "Off you go" uses the determined pose | Celebrating, as before | Nothing is finished yet |
+| 108 | "How nervous are you?" uses the nervous pose | Curious, as before | Pip feels it too |
+| 109 | Resting Pip keeps its full colour | Dimmed, as before | Half-closed eyes and the z's already say it |
+| 110 | On short screens Pip shrinks first | Everything scrolls | The answers matter more |
+| 111 | App icon: only Pip's face, large, on the sky and mountains | Whole body; plain colour | Reads at Home Screen size |

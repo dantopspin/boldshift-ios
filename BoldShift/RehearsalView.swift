@@ -178,7 +178,7 @@ struct RehearsalView: View {
         let lines = session.perspective.map { [$0] } ?? session.compositionPerspectives
         return VStack(alignment: .leading, spacing: Space.beside) {
             HStack(spacing: Space.beside) {
-                PipView(size: PipSize.mini, mood: .encouraging, glow: false)
+                PipView(size: PipSize.mini, mood: .encouraging)
                 Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
             }
             ForEach(lines, id: \.self) { line in
@@ -319,7 +319,7 @@ struct RehearsalView: View {
 
     private var leaveTray: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: PipSize.small, mood: .resting, glow: false, idle: false)
+            PipView(size: PipSize.small, mood: .resting, idle: false)
             Text("Leave this rehearsal?").typography(.title)
             Text("Nothing is saved. You can start again any time.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)

@@ -162,11 +162,11 @@ struct PracticeView: View {
 
             // Pip beside the title, or above it at accessibility sizes.
             if dynamicTypeSize.isAccessibilitySize {
-                PipView(size: PipSize.small, glow: false)
+                PipView(size: PipSize.small)
                 heading
             } else {
                 HStack(spacing: Space.beside) {
-                    PipView(size: PipSize.small, glow: false)
+                    PipView(size: PipSize.small)
                     heading
                 }
             }
@@ -1372,7 +1372,7 @@ private struct PrepareScenarioView: View {
                 ScreenTitle(LocalizedStringKey(scenario.title), subtitle: String(localized: "Take a moment to find the words that work for you."))
                 VStack(alignment: .leading, spacing: Space.beside) {
                     HStack(spacing: Space.beside) {
-                        PipView(size: PipSize.small, glow: false, idle: false)
+                        PipView(size: PipSize.small, idle: false)
                         Text("Before you begin").typography(.cardTitle)
                     }
                     Text(scenario.cue).typography(.body)

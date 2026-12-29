@@ -39,7 +39,10 @@ struct AskPage<Answers: View>: View {
                 ScrollView {
                     VStack(spacing: Space.section) {
                         Spacer(minLength: 0)
-                        if let mood { PipView(size: pipSize, mood: mood) }
+                        if let mood {
+                            // On a short screen Pip gives way first, so the answers stay in view.
+                            PipView(size: min(pipSize, max(PipSize.medium, geometry.size.height * 0.28)), mood: mood)
+                        }
                         question()
                             .multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -213,7 +216,7 @@ struct EventSetupView: View {
                 QuietButton(title: "Later, or not sure") { eventDay = nil; move(to: .worry) }
             }
         case .worry:
-            AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }) {
+            AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }, mood: .nervous) {
                 AnyView(title("What worries you most?"))
             } answers: {
                 AnswerList(options: EventWorry.allCases.map { ($0, $0.title) }, selected: worry, path: path) {
@@ -239,7 +242,7 @@ struct EventSetupView: View {
                 nerves(guess) { guess = $0; move(to: .say) }
             }
         case .say:
-            AskPage(done: 1, total: 4, path: path, onBack: { move(to: .guess) }, mood: .encouraging) {
+            AskPage(done: 1, total: 4, path: path, onBack: { move(to: .guess) }, mood: .speaking, pipSize: PipSize.hero) {
                 AnyView(VStack(spacing: Space.beside) {
                     Text("Say it out loud, once").typography(.label).foregroundStyle(Palette.action(for: path))
                     Text("\u{201C}\(openingLine)\u{201D}").typography(.display).accessibilityAddTraits(.isHeader)
@@ -263,7 +266,7 @@ struct EventSetupView: View {
         case .proof:
             if let guess, let felt {
                 // Already saved: nothing to go back to.
-                AskPage(done: 4, total: 4, path: path, mood: felt > guess ? .encouraging : .celebrating, pipSize: PipSize.hero) {
+                AskPage(done: 4, total: 4, path: path, mood: felt > guess ? .relieved : .celebrating, pipSize: PipSize.hero) {
                     AnyView(proof(guess, felt))
                 } answers: {
                     PrimaryButton(title: String(localized: "Continue"), path: path) { model.enterClimb() }
@@ -445,7 +448,7 @@ private struct EventPlanView: View {
 
     var body: some View {
         ZStack(alignment: .top) {
-            TrailScene(progress: PathProgress(path: plan.path), path: plan.path, floor: panelTop)
+            TrailScene(progress: PathProgress(path: plan.path), path: plan.path, floor: panelTop, pipMood: .nervous)
                 .ignoresSafeArea()
                 // Drawn stops, chips and Pip are one picture; the title and the line below say it all.
                 .accessibilityElement(children: .ignore)

@@ -190,7 +190,7 @@ private struct HoppingPip: View, @preconcurrency Animatable {
         let side: CGFloat = start.width + (end.width - start.width) * t
         ZStack {
             ForEach(1..<7, id: \.self) { index in tail(index) }
-            PipView(size: side, mood: .celebrating)
+            PipView(size: side, mood: .celebrating, wholeBody: true)
                 .scaleEffect(x: 2 - stretch, y: stretch, anchor: .bottom)
                 .rotationEffect(.degrees(tilt))
                 .position(spot(t))

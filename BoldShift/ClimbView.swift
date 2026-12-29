@@ -363,7 +363,7 @@ struct ClimbView: View {
                 VStack(alignment: .leading, spacing: Space.beside) {
                     PipView(size: PipSize.small * CGFloat(progress.pipScale),
                             mood: progress.reachedSummit ? .celebrating : .happy,
-                            glow: false, idle: false)
+                            idle: false)
                     Text("\(progress.completedCount) of 60 steps done")
                         .typography(.cardTitle).fixedSize(horizontal: false, vertical: true)
                     if let days = daysInARowText(model.daysInARow(for: profile)) {
@@ -920,7 +920,7 @@ private struct ChallengeCard: View {
         if !challenge.proTip.isEmpty {
             // Mockup 2: Pip's tip in a gold card.
             HStack(alignment: .top, spacing: Space.beside) {
-                PipView(size: PipSize.mini, glow: false, idle: false)
+                PipView(size: PipSize.mini, idle: false)
                 (Text("Pip's tip: ").foregroundStyle(Palette.goldText) + Text(challenge.proTip))
                     .typography(.caption)
                     .foregroundStyle(Palette.onGold)
@@ -1306,13 +1306,15 @@ struct TrailScene: View {
                     // Once today's step is done, Pip hops forward to the next stop, above the
                     // completion card (mockup 3), and stays a little smaller with the distance.
                     // Leaping toward the next stop after Done's card (mockup 3), resting on it after (mockup 17).
-                    let k = (ahead ? (pipResting ? 1.0 : 1.25) : campLimit ? 1.35 : 1.5) * CGFloat(progress.pipScale)
+                    // Pip grows with every finished step, but gently here: its raised hand must stay clear of the bubble.
+                    let grown = 1 + (CGFloat(progress.pipScale) - 1) * 0.4
+                    let k = (ahead ? (pipResting ? 1.3 : 1.6) : campLimit ? 1.75 : 1.95) * grown
                     let flying = travel?.hidesPip ?? false
                     let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : campLimit ? (196, 598) : (220, 598)
-                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, idle: pipIdle)
+                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, wholeBody: true, idle: pipIdle)
                         .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
                             pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
-                                .offset(y: hop.lift * 40 * k * s)
+                                .offset(y: hop.lift * 31 * k * s)
                         } keyframes: { _ in
                             KeyframeTrack(\.lift) {
                                 SpringKeyframe(0, duration: 0.12)
@@ -1332,7 +1334,7 @@ struct TrailScene: View {
                         // Wider, so the landing shows around Pip, and at once.
                         .background { SparkBurst(trigger: reduceMotion ? 0 : travel?.landings ?? 0, size: 230 * s, delay: 0.02) }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { travel?.pipSpot = $0 }
-                        .position(x: stand.0 * s, y: oy + (stand.1 - 24 * k) * s)
+                        .position(x: stand.0 * s, y: oy + (stand.1 - 26 * k) * s)
                         .animation(reduceMotion ? nil : Motion.celebrate, value: ahead)
                         .allowsHitTesting(false)
                     if let pipLine, !frontDone, !largeText, !flying {

@@ -243,20 +243,25 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 ## 7. Pip
 
 - **Pip is a spark: accumulated courage, alive.** There is exactly one Pip on any screen (friends appear as small gold sparks with their initial, never as a second Pip), and Pip only appears where progress is shown (journey, completion, paywall, streak screens, onboarding).
-- **Colour:** always gold (`#FFE7A8` → `#F8B23A` → `#E8890C` shading), on every path. Pip never takes the path colour.
-- **Size follows permanent completed stops:** 1 at 55%, 7 at 75%, 30 at 100%, 60 at 125%. Recent activity affects glow only.
-- **Expressions and when to use them:**
+- **Drawing:** a flat yellow flame (`#FFCF3D`) with a loose, slightly uneven slate outline (`#39435F`), big white eyes with moving pupils, and orange shoes. No gradient, shading or glow. Pupils and mouths stay near-black (`#1B2440`). Pip never takes the path colour.
+- **Character:** nervous, but goes anyway. Pip feels what the user feels, and never mocks, scolds or sulks.
+- **Source:** the poses live in `Scripts/draw_pip.py`, which writes `PipPoses.swift`. Never edit that file by hand. Colours are `PipInk`, each one `Palette` token.
+- **Small sizes:** under 76 pt only the face, under 48 pt only dots and a smile. On the trail Pip keeps its whole body (`wholeBody`). Tinted system surfaces use the one-colour shape.
+- **Size on the Climb follows permanent completed stops**, growing gently (18% by step 60), so its raised hand stays clear of the bubble.
+- **Poses and when to use them:**
 
-| Expression | When |
+| Mood | When |
 |---|---|
-| Ready | Idle on today's stop |
-| Proud | Just finished a day, the Day 1 paywall |
-| Cheering | Hopping to the next stop, reaching a camp |
-| Sleepy (dimmed colours) | Resting until tomorrow's step |
-| Ready | Returning after a break; Pip retains its size |
+| Happy (also welcoming, encouraging; tilted for curious and listening) | Everyday, today's stop, returning after a break, practice |
+| Nervous | Before something hard: the plan, "What worries you most?", "How nervous are you?" |
+| Determined | "Off you go" |
+| Celebrating | Something was finished, reaching a camp, hopping to another trail |
+| Relieved | It was harder than expected. Never cheer a hard moment |
+| Resting | Until tomorrow's step |
+| Hiding (behind the curtain) | "What's coming up?" only |
+| Speaking (at the microphone) | Saying the line only |
 
 - Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
-- Final art and animation are made in Rive by a character designer from the Q5 sheet. The SVG Pip in the mockups is a placeholder.
 
 ---
 

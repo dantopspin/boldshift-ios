@@ -498,7 +498,7 @@ private struct ReminderPrimer: View {
 
     private func notification(_ title: String, _ body: String, behind: Bool) -> some View {
         HStack(spacing: Space.beside) {
-            PipView(size: PipSize.mini, glow: false, idle: false)
+            PipView(size: PipSize.mini, idle: false)
                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
             VStack(alignment: .leading, spacing: Space.tight) {
                 HStack {

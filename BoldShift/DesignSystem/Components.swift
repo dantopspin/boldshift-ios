@@ -485,7 +485,7 @@ extension View {
         traySheet(isPresented: isPresented) {
             VStack(alignment: .leading, spacing: Space.beside) {
                 HStack(spacing: Space.beside) {
-                    PipView(size: PipSize.small, glow: false, idle: false)
+                    PipView(size: PipSize.small, idle: false)
                     Text("Need more support?").typography(.title)
                 }
                 Text("BoldShift is practice for everyday conversations, not therapy or crisis support.")

@@ -254,7 +254,7 @@ private struct YouView: View {
                     // The list row clips at its edge; the heavy "Y" leans past it.
                     ScreenTitle("You").padding(.leading, Space.tight)
                     HStack(spacing: Space.beside) {
-                        PipView(size: PipSize.small, glow: false)
+                        PipView(size: PipSize.small)
                             .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pipFrame = $0 }
                         VStack(alignment: .leading, spacing: Space.tight) {
                             Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
@@ -537,7 +537,7 @@ private struct RecoveryView: View {
         // the backup as the second, and erase as a quiet link behind a hold.
         ScrollView {
             VStack(alignment: .leading, spacing: Space.peer) {
-                PipView(size: PipSize.medium, mood: .listening, glow: false)
+                PipView(size: PipSize.medium, mood: .listening)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.close) {
                     Text("Your progress is safe").typography(.caption).textCase(.uppercase).tracking(0.5)
