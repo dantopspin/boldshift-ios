@@ -97,3 +97,22 @@ One thing per screen (the owner's rule, 2026-12-29: keep cognitive load and fric
 | 61 | "Who could it be?" is gone | Keep it as its own screen | Typing is the most work of all |
 | 62 | The offer shows one plan; the others are behind "All plans" | Two plans side by side | One decision: try it or not |
 | 63 | On day two only Pip's line and today's step float over the trail | Also the next step and the sparks | One thing to do |
+
+Self check of boards 79–91 (drawn, waiting for approval):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 64 | The guess is about saying the line alone, the very thing they then do | Guess about the room | Otherwise "easier than you guessed" is nearly always true and proves nothing |
+| 65 | A page of its own for "Harder than you guessed. You still did it." | One neutral page for both | A hard step deserves credit, not silence |
+| 66 | Answers sit at the bottom, Pip and the question above | Answers right under the question | In reach of the thumb |
+| 67 | Pip listens while asking and cheers only for wins | The same happy face everywhere | Cheering at "What worries you most?" is tone-deaf |
+| 68 | Back on every question | A close button | Tapping moves on, so a slip must be easy to undo |
+| 69 | "Whisper it or sign it if you like" | Out loud only | Works on a train, and without a voice |
+| 70 | "Use another line" under the button | Only our line | Our line won't fit every talk |
+| 71 | The price is the largest text by the trial button | "7 days free" largest | People should see what they'll pay |
+
+Still open, to settle before building:
+- Event within 7 days: every step is free, so the offer can't say "your last 2 steps".
+- Event tomorrow: one step only. Event later than two weeks, or not sure: no countdown.
+- A missed day: the remaining steps move closer together or drop out; never a telling-off.
+- After the event: ask how it went, then "What's coming up next?"
