@@ -1,8 +1,10 @@
 # Design decisions made without being asked
 
-A running list of taste and design choices that were not in the owner's request, with the other options. Newest work first. "Open" means the owner may want to change it.
+A running list of taste and design choices that were not in the owner's request, with the other options. Newest work first.
 
 ## Boards 54–72 (2026-12-29)
+
+The owner approved all 27 on 2026-12-29.
 
 | # | Decision | Other options | Why |
 |---|---|---|---|
@@ -31,6 +33,6 @@ A running list of taste and design choices that were not in the owner's request,
 | 23 | Privacy policy is a page inside the app as well as on the web | Web link only | Readable offline, and in the app's own plain words |
 | 24 | Removed "(2m)" style notes from 58 exercises | Turn them into a time label | Most sentences already say how long |
 | 25 | Welcome-back bubble is only "Welcome back!" | Keep the line about sparks | The card below already says nothing was lost |
-| 26 | Store subtitle "Small brave steps, every day" | "Confidence, step by step"; "Practise being brave" | Says what you do; open |
-| 27 | Version 1.0.0 | Stay on 0.1.0 until TestFlight | It is the first public version; open |
+| 26 | Store subtitle "Small brave steps, every day" | "Confidence, step by step"; "Practise being brave" | Says what you do |
+| 27 | Version 1.0.0 | Stay on 0.1.0 until TestFlight | It is the first public version |
 
