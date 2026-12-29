@@ -5,12 +5,20 @@ import SwiftUI
 
 extension EventPhase {
     /// The Climb's title and the quiet line under it, until it's over.
-    var heading: (title: LocalizedStringKey, line: String) {
-        switch self {
-        case .unscheduled: ("Your presentation", String(localized: "Add a date"))
-        case .counting(let days): ("Your presentation", Self.daysToGo(days))
-        case .today: ("Today's the day", String(localized: "Your presentation"))
-        case .after: ("Your presentation", String(localized: "How did it go?"))
+    func heading(for situation: PracticeSituation) -> (title: LocalizedStringKey, line: String) {
+        let event: (title: LocalizedStringKey, spoken: String) = switch situation {
+        case .presentation: ("Your presentation", String(localized: "Your presentation"))
+        case .interview: ("Your interview", String(localized: "Your interview"))
+        case .conversation: ("Meeting new people", String(localized: "Meeting new people"))
+        case .group: ("Your meeting", String(localized: "Your meeting"))
+        case .boundary: ("Your conversation", String(localized: "Your conversation"))
+        case .call: ("Your call", String(localized: "Your call"))
+        }
+        return switch self {
+        case .unscheduled: (event.title, String(localized: "Add a date"))
+        case .counting(let days): (event.title, Self.daysToGo(days))
+        case .today: ("Today's the day", event.spoken)
+        case .after: (event.title, String(localized: "How did it go?"))
         }
     }
     static func daysToGo(_ days: Int) -> String {
@@ -104,12 +112,17 @@ struct EventSheet: View {
 
     private var pace: LocalizedStringKey {
         guard let event else { return "" }
-        if days == 0 { return "Say your opening line once before you go in. That's all today asks." }
+        if days == 0 {
+            return event.situation == .boundary
+                ? "Rehearse your opening line privately. You can choose whether to have the conversation."
+                : "Say your opening line once before you go in. That's all today asks."
+        }
         if locked { return "Its small steps come with Pro. Your opening line on the day is free." }
         if profile.eventStepsLeft == 0 { return "Your steps for it are done. You're ready whenever it comes." }
-        return model.curriculum?.endsWithRunThrough(event) == true
+        guard model.curriculum?.endsWithRunThrough(event) == true else { return "One small step a day until then." }
+        return event.situation == .presentation
             ? "One small step a day. The whole talk, start to end, comes last."
-            : "One small step a day until then."
+            : "One small step a day. A full rehearsal comes last."
     }
 
     // MARK: A new date (board 147)
@@ -151,7 +164,7 @@ struct EventSheet: View {
     private var change: (text: String, reachesPro: Bool)? {
         guard let chosen, chosen != event?.eventDay,
               let moved = model.curriculum?.movedEvent(of: profile, to: chosen, today: today) else { return nil }
-        let left = max(moved.lastStep - profile.progress(for: path).completedCount, 0)
+        let left = profile.stepsLeft(in: moved)
         let more = left - profile.eventStepsLeft
         let steps = switch more {
         case 1: String(localized: "1 more small step.")
@@ -288,6 +301,7 @@ private struct DayStones: View {
 struct OpeningLineView: View {
     let line: String
     let path: Path
+    var situation: PracticeSituation = .presentation
     let onSaid: () -> Void
     @State private var said = false
     /// Another first sentence for this talk. For this page only.
@@ -301,11 +315,12 @@ struct OpeningLineView: View {
             if said {
                 AskPage(done: 1, total: 1, path: path, mood: .determined, pipSize: PipSize.hero) {
                     AnyView(VStack(spacing: Space.close) {
-                        Text("You're ready.").typography(.display).accessibilityAddTraits(.isHeader)
-                        Text("You've said it before. Now say it to them.").typography(.body).foregroundStyle(Palette.inkSecondary)
+                        Text(situation == .boundary ? "You've practised." : "You're ready.").typography(.display).accessibilityAddTraits(.isHeader)
+                        Text(situation == .boundary ? "You can choose whether and when to have the conversation." : "You've said it before. Now say it to them.")
+                            .typography(.body).foregroundStyle(Palette.inkSecondary)
                     })
                 } answers: {
-                    PrimaryButton(title: String(localized: "I'm going in"), path: path) { onSaid(); dismiss() }
+                    PrimaryButton(title: situation == .boundary ? String(localized: "Done") : String(localized: "I'm going in"), path: path) { onSaid(); dismiss() }
                 }
                 .transition(.opacity)
             } else {

@@ -373,3 +373,8 @@ The first spark and the widgets (boards 122 to 125):
 | 274 | Built: a step's second exercise has its own place: a help point, a café table, a flower pot, a lectern or a door | One picture per kind of step, as drawn | In 132 of the 180 steps both choices are the same kind, so the two pictures would have been identical |
 | 275 | Built: in Practice their own challenge is one wide row under Pip's suggestion, and names the one that's waiting | A tile first in the grid; above Pip's suggestion | Seen without scrolling, while Pip's suggestion stays the easy first tap |
 | 276 | Built: the fifth situation takes the whole last row | Leave half the row empty | Moving the challenge out left an odd number |
+| 277 | Built: an interview, a meeting and a hard conversation show the café table; meeting people shows the bench | The microphone for every event; a new drawing each | A microphone is wrong for a chat, and these places are already drawn |
+| 278 | Built: 20 titles of the new event steps are plain actions, like the everyday ones ("Say you'll think it over") | Keep them as written ("Keep your choice open") | The same voice on every step |
+| 279 | Built: event steps never give the "your last chat felt easier" reason | Count them as chats | Most are rehearsals, so it wouldn't be true |
+| 280 | Kept from pull request 9: the first exercise in setup can be swapped for the other one | Only from the step's page, later | A first step that doesn't fit is a reason to leave; it stays one quiet line |
+| 281 | Kept from pull request 8: Pip is smaller on "What's coming up?", which now has six answers | Fewer answers; scrolling | Every answer in view without scrolling |

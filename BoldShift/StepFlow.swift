@@ -400,6 +400,8 @@ struct StartStepFlow: View {
         guard recommended == suggestion.variant else { return nil }
         return switch suggestion.reason {
         case .returning: "Welcome back. Start gentle; there's nothing to catch up on."
+        case .returningPrivate: "Welcome back. You can keep practising privately. There's nothing to catch up on."
+        case .continuingChoice: "Pip kept the version you chose. You can change it if today calls for something different."
         case .feltHard: "The last step felt too hard, so Pip suggests the gentle version. You can pick any."
         case .feltNervous: "You said the last step felt very nerve-racking. A gentle version is here if you want it."
         case .recentHard: "You rated a recent step too hard. You can try the gentle version today."

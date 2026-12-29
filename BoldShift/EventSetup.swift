@@ -62,7 +62,7 @@ struct AskPage<Answers: View>: View {
     }
 }
 
-/// Up to four answers. Tapping one shows it chosen for a moment, then moves on.
+/// A short list of answers. Tapping one shows it chosen for a moment, then moves on.
 struct AnswerList<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
     var selected: Value?
@@ -121,8 +121,15 @@ struct SayCard: View {
 }
 
 extension EventWorry {
-    var title: String {
-        switch self {
+    func title(for situation: PracticeSituation) -> String {
+        switch (self, situation) {
+        case (.questions, .conversation): return String(localized: "Awkward questions")
+        case (.questions, .boundary): return String(localized: "Being pushed for an answer")
+        case (.judged, .boundary): return String(localized: "Their reaction")
+        case (.questions, .group): return String(localized: "Unexpected follow-ups")
+        default: break
+        }
+        return switch self {
         case .forgetting: String(localized: "Forgetting what to say")
         case .shaking: String(localized: "My voice shaking")
         case .judged: String(localized: "People judging me")
@@ -133,12 +140,13 @@ extension EventWorry {
 
 /// What's coming up: the first question (board 79).
 enum ComingUp: CaseIterable, Hashable {
-    case presentation, interview, conversation, people
+    case presentation, interview, meeting, conversation, people
     var title: String {
         switch self {
         case .presentation: String(localized: "A presentation")
         case .interview: String(localized: "A job interview")
-        case .conversation: String(localized: "A hard conversation")
+        case .meeting: String(localized: "A meeting or group discussion")
+        case .conversation: String(localized: "A hard conversation or negotiation")
         case .people: String(localized: "Meeting new people")
         }
     }
@@ -146,13 +154,14 @@ enum ComingUp: CaseIterable, Hashable {
         switch self {
         case .presentation: .presentation
         case .interview: .interview
+        case .meeting: .group
         case .conversation: .boundary
         case .people: .conversation
         }
     }
     var path: Path {
         switch self {
-        case .presentation, .interview: .speaking
+        case .presentation, .interview, .meeting: .speaking
         case .conversation: .assertiveness
         case .people: .social
         }
@@ -231,7 +240,7 @@ struct EventSetupView: View {
             AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }, mood: .nervous) {
                 AnyView(title("What worries you most?"))
             } answers: {
-                AnswerList(options: EventWorry.allCases.map { ($0, $0.title) }, selected: worry, path: path) {
+                AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path) {
                     worry = $0
                     showPlan()
                 }
@@ -472,7 +481,14 @@ private struct EventPlanView: View {
 
     private var count: Int { plan.challengeIDs.count }
     private var heading: LocalizedStringKey {
-        count == 1 ? "One step before your presentation" : "\(count) small steps to your presentation"
+        switch plan.situation {
+        case .presentation: count == 1 ? "One step before your presentation" : "\(count) small steps to your presentation"
+        case .interview: count == 1 ? "One step before your interview" : "\(count) small steps to your interview"
+        case .conversation: count == 1 ? "One step before meeting people" : "\(count) small steps to meeting people"
+        case .group: count == 1 ? "One step before your meeting" : "\(count) small steps to your meeting"
+        case .boundary: count == 1 ? "One step before your conversation" : "\(count) small steps to your conversation"
+        case .call: count == 1 ? "One step before your call" : "\(count) small steps to your call"
+        }
     }
     private var pace: LocalizedStringKey {
         switch count {

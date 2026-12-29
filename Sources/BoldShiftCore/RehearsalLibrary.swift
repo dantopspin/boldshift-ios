@@ -238,7 +238,7 @@ public enum RehearsalLibrary {
 
 public struct PracticeRecommendation: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
-        case preferredSituation, pathDefault, gentlerPractice, returning
+        case preferredSituation, upcomingEvent, pathDefault, gentlerPractice, returning
     }
     public let script: RehearsalScript
     public let reason: Reason
@@ -285,25 +285,36 @@ public extension RehearsalLibrary {
     }
 
     /// Today's step, when it's still ahead, picks the situation; otherwise the
-    /// explicit situation preference wins over a path default. A gentle
-    /// starting preference or last hard rating suggests a shorter rehearsal,
+    /// active upcoming event wins over an explicit compatible preference and
+    /// the path default. A gentle starting preference or last hard rating suggests a shorter rehearsal,
     /// never a mandatory change to difficulty or a journey award.
     static func recommendation(for profile: Profile, today: Int? = nil, step: Challenge? = nil) throws -> PracticeRecommendation {
         let matchedStep = step.flatMap { $0.path == profile.selectedPath ? $0 : nil }
         let preferred = compatibleSituation(profile.preferredSituation, for: profile.selectedPath)
-        let situation = matchedStep.map { self.situation(for: $0, preferred: preferred) } ?? preferred ?? defaultSituation(for: profile.selectedPath)
+        let eventContext: PracticeSituation? = {
+            guard let today, let event = profile.event, event.path == profile.selectedPath,
+                  let phase = profile.eventPhase(today: today) else { return nil }
+            switch phase {
+            case .counting, .today, .unscheduled: return event.situation
+            case .after: return nil
+            }
+        }()
+        let context = eventContext ?? preferred
+        let situation = matchedStep.map { self.situation(for: $0, preferred: context) } ?? context ?? defaultSituation(for: profile.selectedPath)
         let progress = profile.progress(for: profile.selectedPath)
         let source = try script(for: situation)
         let suggestion = progress.suggestion(today: today ?? Int.max, preference: profile.preference)
         // An explicit private or gentle pace, a break or recent expressed difficulty
         // can offer one shorter part. An abandoned attempt is not a difficulty rating.
-        let returning = suggestion.reason == .returning
+        let returning = suggestion.reason == .returning || suggestion.reason == .returningPrivate
         if suggestion.variant != .standard {
             let guided = try RehearsalScript(id: "short." + situation.rawValue + ".v1",
                 situation: situation, title: source.title, steps: Array(source.steps.suffix(1)))
             return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice, step: matchedStep)
         }
-        return PracticeRecommendation(script: source, reason: situation == preferred ? .preferredSituation : .pathDefault, step: matchedStep)
+        let reason: PracticeRecommendation.Reason = situation == eventContext ? .upcomingEvent
+            : situation == preferred ? .preferredSituation : .pathDefault
+        return PracticeRecommendation(script: source, reason: reason, step: matchedStep)
     }
 
     /// After the summit, unassigned bank exercises can be practised privately.

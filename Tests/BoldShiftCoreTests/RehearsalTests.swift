@@ -426,7 +426,6 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     #expect(flow.phase(profile: profile, curriculum: curriculum, today: 1, entitled: false) == .unavailable)
 }
 
-
 @Test func prepareLibraryHasEighteenUniqueScenariosAndQuickModes() throws {
     var fullIDs = Set<String>()
     var quickIDs = Set<String>()
@@ -483,7 +482,6 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     }
 }
 
-
 @Test func activationRehearsalUsesSelectedSituationAndCompletesInOnePart() throws {
     for path in Path.allCases {
         let fallback = try RehearsalLibrary.activationScript(path: path, preferred: nil)
@@ -528,7 +526,6 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     #expect(try RehearsalLibrary.recommendation(for: profile, today: 12).reason == .pathDefault)
 }
 
-
 @Test func contextualRecommendationKeepsPrivatePracticeAndRejectsForeignStep() throws {
     var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
     profile.preferredSituation = .interview
@@ -561,4 +558,54 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     #expect(RehearsalLibrary.situation(for: group, preferred: .call) == .group)
     #expect(RehearsalLibrary.situation(for: question, preferred: .interview) == .interview)
     #expect(RehearsalLibrary.situation(for: question) == .presentation)
+}
+
+@Test func privateRevisitCooldownIsLocalAndRespectsExplicitHide() throws {
+    var progress = PathProgress()
+    let step = try rehearsalTestChallenge(1)
+    try progress.begin(step, variant: .alternative, today: 1, entitled: false)
+    try progress.complete(step, today: 1, entitled: false)
+    try progress.rate(challengeID: step.id, rating: .hard)
+    let before = progress
+    let item = try #require(progress.hardRevisits(today: 3).first)
+    var prefs = RevisitPreferences()
+    let change1 = prefs.pauseAfterPractice(step: item, progress: progress, today: 0)
+    #expect(!change1)
+    let change2 = prefs.pauseAfterPractice(step: item, progress: PathProgress(path: .speaking), today: 3)
+    #expect(!change2)
+    let change3 = prefs.pauseAfterPractice(step: item, progress: progress, today: 3)
+    #expect(change3)
+    #expect(progress.suggestedRevisits(today: 9, preferences: prefs).isEmpty)
+    let change4 = prefs.pauseAfterPractice(step: item, progress: progress, today: 9)
+    #expect(!change4)
+    #expect(progress.suggestedRevisits(today: 10, preferences: prefs) == [item])
+    #expect(progress.hardRevisits(today: 9) == [item])
+    let change5 = prefs.choose(.hide, step: item, progress: progress, today: 10)
+    #expect(change5)
+    let change6 = prefs.pauseAfterPractice(step: item, progress: progress, today: 20)
+    #expect(!change6)
+    #expect(prefs.isSuppressed(item, today: 100))
+    #expect(RevisitPreferences.read(try JSONEncoder().encode(prefs)) == prefs)
+    #expect(progress == before)
+}
+
+@Test func upcomingEventRecommendationUsesContextButNotAfterEventOrOnAnotherPath() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .speaking,
+                              preference: .standard, preferredSituation: .presentation)
+    try profile.addEvent(situation: .interview, worry: nil, eventDay: 104, today: 100, curriculum: curriculum)
+    let before = profile
+    let event = try RehearsalLibrary.recommendation(for: profile, today: 100)
+    #expect(event.script.situation == .interview && event.reason == .upcomingEvent && event.step == nil)
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 104).script.situation == .interview)
+    let talk = try #require(curriculum.exercise(path: .speaking, id: 130))
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 100, step: talk).script.situation == .presentation)
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 105).script.situation == .presentation)
+    #expect(profile == before)
+    profile.selectedPath = .social
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 100).script.situation == .conversation)
+    profile.selectedPath = .speaking
+    try profile.closeEvent(.cancelled)
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 100).script.situation == .presentation)
 }

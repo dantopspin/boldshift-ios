@@ -123,6 +123,15 @@ final class AppModel {
         }
     }
 
+    func practisedRevisit(_ step: RevisitSuggestion) {
+        guard !busy, case .ready(let profile) = launch, profile.selectedPath == step.path,
+              let today = day(for: profile) else { return }
+        var changed = revisitPreferences
+        if changed.pauseAfterPractice(step: step, progress: profile.progress(for: step.path), today: today) {
+            saveRevisitPreferences(changed)
+        }
+    }
+
     func resetRevisits(path: Path) {
         guard !busy, case .ready(let profile) = launch, profile.selectedPath == path else { return }
         var changed = revisitPreferences
@@ -459,7 +468,8 @@ final class AppModel {
     }
 
     func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference,
-                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil) async {
+                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil,
+                          useOtherExercise: Bool = false) async {
         guard !busy, case .onboarding = launch, let curriculum else { return }
         busy = true
         defer { busy = false }
@@ -467,7 +477,7 @@ final class AppModel {
             let profile = try Profile.startingJourney(timezoneID: TimeZone.current.identifier,
                 selectedPath: path, preference: preference, preferredSituation: situation,
                 exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: expected,
-                curriculum: curriculum, now: .now)
+                useOtherExercise: useOtherExercise, curriculum: curriculum, now: .now)
             // One initial write includes the optional attempt. Never publish an
             // intermediate ready profile and race a second begin operation.
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
@@ -1031,6 +1041,8 @@ enum DebugSeed: String, CaseIterable {
     case forest, snow
     /// A presentation in five days, today and yesterday (boards 145, 148 and 149).
     case event, eventDay, eventAfter
+    /// A job interview in five days, two steps in.
+    case interview
     /// Seven steps done on Public speaking without Pro, now on Social: a presentation needs Pro (board 153).
     case speakingLimit
     /// All sixty steps done: the summit (mockup 36).
@@ -1063,7 +1075,7 @@ enum DebugSeed: String, CaseIterable {
             return
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
-        case .fresh, .recovery, .ready, .own, .event, .eventDay, .eventAfter: (3, 1)
+        case .fresh, .recovery, .ready, .own, .event, .interview, .eventDay, .eventAfter: (3, 1)
         case .firstStep: (0, 1)
         case .campLimit, .speakingLimit: (7, 1)
         case .campEve: (6, 1)
@@ -1076,13 +1088,14 @@ enum DebugSeed: String, CaseIterable {
         }
         let timezone = TimeZone.current.identifier
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
-        if [.event, .eventDay, .eventAfter].contains(seed) {
-            let start = today - (seed == .event ? 2 : seed == .eventDay ? 5 : 6)
-            guard let plan = curriculum.eventPlan(situation: .presentation, worry: .judged,
-                                                  eventDay: start + (seed == .event ? 7 : 5), today: start) else { throw JourneyError.invalidState }
+        if [.event, .interview, .eventDay, .eventAfter].contains(seed) {
+            let early = seed == .event || seed == .interview
+            let start = today - (early ? 2 : seed == .eventDay ? 5 : 6)
+            guard let plan = curriculum.eventPlan(situation: seed == .interview ? .interview : .presentation, worry: .judged,
+                                                  eventDay: start + (early ? 7 : 5), today: start) else { throw JourneyError.invalidState }
             var profile = try Profile.startingEvent(timezoneID: timezone, exerciseSeed: 7, plan: plan, firstStep: (.quite, .little),
                                                     curriculum: curriculum, now: DayPolicy(timezoneID: timezone).date(for: start))
-            for day in 2...(seed == .event ? 2 : 5) {
+            for day in 2...(early ? 2 : 5) {
                 guard let step = curriculum.resolved(profile: profile, path: plan.path, day: day) else { throw JourneyError.invalidState }
                 try profile.mutate(plan.path) {
                     try $0.begin(step, variant: .standard, today: start + day - 1, entitled: false)

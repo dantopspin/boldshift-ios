@@ -229,6 +229,8 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: row)
         try audit(app)
         row.tap()
+        reveal(app.buttons["A presentation"], in: app)
+        app.buttons["A presentation"].tap()
         wait(for: app.buttons["event.day.9"])
         try audit(app)
         app.buttons["event.day.9"].tap()
@@ -242,6 +244,8 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: row)
         XCTAssertTrue(row.label.contains("Something coming up?"))
         row.tap()
+        reveal(app.buttons["A presentation"], in: app)
+        app.buttons["A presentation"].tap()
         wait(for: app.buttons["Later, or not sure"])
         app.buttons["Later, or not sure"].tap()
         wait(for: app.buttons["Skip"])
@@ -268,6 +272,8 @@ final class AccessibilityAuditTests: XCTestCase {
         let row = app.buttons["you.event"]
         wait(for: row)
         row.tap()
+        reveal(app.buttons["A presentation"], in: app)
+        app.buttons["A presentation"].tap()
         wait(for: app.buttons["event.day.9"])
         app.buttons["event.day.9"].tap()
         wait(for: app.buttons["Skip"])
@@ -296,6 +302,8 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(row, in: app)
         capture(app, name: "Large-add-you")
         row.tap()
+        reveal(app.buttons["A presentation"], in: app)
+        app.buttons["A presentation"].tap()
         reveal(app.buttons["Later, or not sure"], in: app)
         app.buttons["Later, or not sure"].tap()
         wait(for: app.staticTexts["What worries you most?"])
@@ -455,23 +463,80 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Making your climb"].exists)
     }
 
-    /// The other situations keep the everyday climb, with the two questions already answered.
-    func testInterviewSkipsToPractice() throws {
+    /// Each event uses the shared planner, its own opening, and its own countdown.
+    func testInterviewUsesPersonalisedClimb() throws {
+        continueAfterFailure = false
         let app = launch("fresh")
         wait(for: app.buttons["Get started"])
         app.buttons["Get started"].tap()
-        wait(for: app.buttons["A job interview"])
-        app.buttons["A job interview"].tap()
-        wait(for: app.staticTexts["Find the words first"])
+        let interview = app.buttons["A job interview"]
+        reveal(interview, in: app)
+        interview.tap()
+        wait(for: app.staticTexts["When is it?"])
         app.buttons["Back"].tap()
-        wait(for: app.buttons["A job interview"])
-        app.buttons["A job interview"].tap()
-        wait(for: app.staticTexts["Find the words first"])
-        app.buttons["Skip"].tap()
-        wait(for: app.buttons["Continue"])
-        app.buttons["Continue"].tap()
-        wait(for: app.buttons["Start step 1"])
-        XCTAssertTrue(app.staticTexts["Public speaking, one step at a time"].exists)
+        reveal(interview, in: app)
+        interview.tap()
+        wait(for: app.buttons["Later, or not sure"])
+        reveal(app.buttons["Later, or not sure"], in: app)
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.buttons["Questions I can't answer"])
+        reveal(app.buttons["Questions I can't answer"], in: app)
+        app.buttons["Questions I can't answer"].tap()
+        wait(for: app.staticTexts["9 small steps to your interview"])
+        reveal(app.buttons["Start later"], in: app)
+        app.buttons["Start later"].tap()
+        wait(for: app.staticTexts["Your interview"])
+        wait(for: app.buttons["Add a date"])
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        wait(for: app.staticTexts["Your interview"])
+    }
+
+    /// An interview's step has its own place, not a microphone.
+    func testInterviewStepPage() throws {
+        let app = launch("interview")
+        wait(for: app.staticTexts["Your interview"])
+        capture(app, name: "Interview-climb")
+        try audit(app)
+        app.buttons["Start"].firstMatch.tap()
+        wait(for: app.staticTexts["start.title"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Interview-step")
+        try audit(app)
+    }
+
+    func testExistingUserCanPlanNetworkingWithoutResetting() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        let row = app.buttons["you.event"]
+        reveal(row, in: app)
+        row.tap()
+        let people = app.buttons["Meeting new people"]
+        reveal(people, in: app)
+        capture(app, name: "Event-kinds")
+        try audit(app)
+        people.tap()
+        let later = app.buttons["Later, or not sure"]
+        reveal(later, in: app)
+        later.tap()
+        let worry = app.buttons["Awkward questions"]
+        reveal(worry, in: app)
+        worry.tap()
+        wait(for: app.staticTexts["9 small steps to meeting people"])
+        capture(app, name: "Networking-plan")
+        try audit(app)
+        let add = app.buttons["Start climbing"]
+        reveal(add, in: app)
+        add.tap()
+        wait(for: app.staticTexts["Meeting new people"])
+        app.terminate()
+        app.launchArguments = ["-seed", "ready", "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-preserveSeed"]
+        app.launch()
+        wait(for: app.staticTexts["Meeting new people"])
+        wait(for: app.staticTexts["Open a conversation"])
+        let step = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@", "Step 4")).firstMatch
+        wait(for: step)
     }
 
     func testSupportTrayDefault() {
@@ -508,6 +573,7 @@ final class AccessibilityAuditTests: XCTestCase {
         if !getStarted.isHittable { app.swipeUp() }
         getStarted.tap()
         wait(for: app.buttons["Nothing yet"])
+        reveal(app.buttons["Nothing yet"], in: app)
         app.buttons["Nothing yet"].tap()
         wait(for: app.buttons["Continue"])
         app.buttons["Skip"].tap()
@@ -527,6 +593,35 @@ final class AccessibilityAuditTests: XCTestCase {
         reachFirstExercise(app)
         app.buttons["Start later"].tap()
         wait(for: app.buttons["Start"])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+    }
+
+    func testOnboardingSwapsExerciseAndKeepsItWhenStartingLater() throws {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        reachFirstExercise(app)
+        let title = app.staticTexts["onboarding.firstExerciseTitle"]
+        let original = title.label
+        let swap = app.buttons["onboarding.swapFirstExercise"]
+        let quite = app.buttons["nerves.2"]
+        reveal(quite, in: app)
+        quite.tap()
+        XCTAssertTrue(quite.isSelected)
+        reveal(swap, in: app, above: true)
+        swap.tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", original), object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        let chosen = title.label
+        reveal(quite, in: app)
+        XCTAssertFalse(quite.isSelected)
+        reveal(app.buttons["Start later"], in: app)
+        app.buttons["Start later"].tap()
+        wait(for: app.staticTexts[chosen])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        wait(for: app.staticTexts[chosen])
         XCTAssertFalse(app.buttons["I did it"].exists)
     }
 
@@ -1376,6 +1471,7 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Get started"])
         app.buttons["Get started"].tap()
         wait(for: app.buttons["Nothing yet"])
+        reveal(app.buttons["Nothing yet"], in: app)
         app.buttons["Nothing yet"].tap()
         let speaking = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Public speaking'")).firstMatch
         wait(for: speaking)
@@ -1887,6 +1983,8 @@ final class StoreKitFlowTests: XCTestCase {
         defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
         wait(app.buttons["you.event"])
         app.buttons["you.event"].tap()
+        reveal(app.buttons["A presentation"], in: app)
+        app.buttons["A presentation"].tap()
         wait(app.buttons["event.day.9"])
         app.buttons["event.day.9"].tap()
         wait(app.buttons["Skip"])
@@ -1990,5 +2088,52 @@ final class StoreKitFlowTests: XCTestCase {
         app.launch()
         wait(app.buttons["Keep climbing"])
         XCTAssertFalse(app.buttons["Start"].exists)
+    }
+}
+/// Opt-in Debug simulator trend measurements. No absolute baseline and no
+/// real-device battery claim. Scripts/check_performance.sh runs just this suite.
+@MainActor
+final class BoldShiftPerformanceTests: XCTestCase {
+    private func seededApp() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-seed", "ready", "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Climb"].waitForExistence(timeout: 15))
+        // Seed once outside measurement; never include the Debug fixture rewrite.
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        return app
+    }
+
+    private var options: XCTMeasureOptions {
+        let options = XCTMeasureOptions()
+        options.iterationCount = 5
+        return options
+    }
+
+    func testProcessLaunchToResponsive() {
+        let app = seededApp()
+        measure(metrics: [XCTApplicationLaunchMetric(waitUntilResponsive: true)], options: options) {
+            app.launch()
+            XCTAssertTrue(app.tabBars.buttons["Climb"].waitForExistence(timeout: 15))
+            app.terminate()
+        }
+    }
+
+    func testMainTabCycle() {
+        let app = seededApp()
+        app.launch()
+        XCTAssertTrue(app.tabBars.buttons["Climb"].waitForExistence(timeout: 15))
+        var metrics: [any XCTMetric] = [XCTClockMetric(), XCTCPUMetric(application: app), XCTMemoryMetric(application: app)]
+        if #available(iOS 26.0, *) { metrics.append(XCTHitchMetric(application: app)) }
+        measure(metrics: metrics, options: options) {
+            for page in ["Practice", "Growth", "You", "Climb"] {
+                let tab = app.tabBars.buttons[page]
+                XCTAssertTrue(tab.waitForExistence(timeout: 10))
+                tab.tap()
+                XCTAssertTrue(tab.isSelected)
+            }
+        }
+        app.terminate()
     }
 }

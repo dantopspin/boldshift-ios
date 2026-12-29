@@ -116,3 +116,26 @@ private func catalog() throws -> Curriculum {
     #expect(c.reason(for: try #require(same), profile: p) == .easierKind(try #require(first.scene)))
     #expect(c.reason(for: try #require(other), profile: p) == .general(.lastEasier))
 }
+
+@Test func everyEventStepHasAPictureAndRehearsalsNeverStandInForRealChats() throws {
+    let c = try catalog()
+    for (situation, scene, table) in [(PracticeSituation.presentation, TaskScene.speak, false), (.interview, .talk, true),
+                                      (.group, .talk, true), (.boundary, .talk, true), (.conversation, .talk, false)] {
+        let plan = try #require(c.eventPlan(situation: situation, worry: .judged, eventDay: 19, today: 10))
+        for step in plan.firstStep...plan.lastStep {
+            let challenge = try #require(c.eventStep(plan, at: step))
+            #expect(challenge.scene == scene && c.isSecond(challenge) == table)
+        }
+    }
+    var p = try profile()
+    try p.addEvent(situation: .conversation, worry: nil, eventDay: 14, today: 5, curriculum: c)
+    let first = try #require(c.resolved(profile: p, path: .social, day: 1))
+    #expect(c.nextChoices(profile: p, path: .social).isEmpty)
+    try p.mutate(.social) {
+        try $0.begin(first, variant: .standard, today: 5, entitled: false, expected: .very)
+        _ = try $0.complete(first, today: 5, entitled: false)
+        try $0.recordNerves(challengeID: first.id, felt: .calm)
+    }
+    let talk = try #require(c.ordered(.social).first { $0.scene == .talk })
+    #expect(c.reason(for: talk, profile: p) == .general(.lastEasier))
+}

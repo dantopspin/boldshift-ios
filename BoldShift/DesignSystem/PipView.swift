@@ -11,6 +11,35 @@ struct PipView: View {
     /// Opt in only on the uncovered main trail and welcome moment. All other
     /// poses (including cards, sheets and illustrations) are static by default.
     var idle = false
+    var body: some View {
+        Group {
+            if idle {
+                IdlePip(size: size, mood: mood, part: part)
+            } else {
+                // Static illustrations need neither a timer, scene observers nor
+                // a power-state subscription.
+                StillPip(mood: mood, part: part)
+            }
+        }
+        .frame(width: size, height: size)
+        .background { PipGlow() }
+        .accessibilityHidden(true)
+    }
+}
+
+private struct StillPip: View {
+    let mood: PipArt.Mood
+    let part: PipArt.Part
+    var body: some View {
+        PipArt(mood: mood, part: part)
+            .rotationEffect(.degrees(mood == .curious ? -9 : mood == .listening ? 6 : 0), anchor: .bottom)
+    }
+}
+
+private struct IdlePip: View {
+    let size: CGFloat
+    let mood: PipArt.Mood
+    let part: PipArt.Part
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var visible = false
@@ -22,20 +51,15 @@ struct PipView: View {
     @State private var lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
 
     var body: some View {
-        let mayMove = idle && visible && scenePhase == .active && !reduceMotion && !lowPower && mood != .resting
+        let mayMove = visible && scenePhase == .active && !reduceMotion && !lowPower && mood != .resting
         // Time-driven idle motion: it never animates layout, so Pip stays put in
         // scroll views and sheets. Paused (static) when it shouldn't move.
         TimelineView(.animation(minimumInterval: 1 / 30, paused: movingSince == nil)) { context in
             let t = movingSince.map { min(max(0, context.date.timeIntervalSince($0)), Self.cycle) } ?? 0
             let bob = (1 - cos(t * 2 * .pi / 2.6)) / 2
-            PipArt(mood: mood, part: part)
-                .rotationEffect(.degrees(mood == .curious ? -9 : mood == .listening ? 6 : 0), anchor: .bottom)
+            StillPip(mood: mood, part: part)
                 .offset(y: -size * 0.04 * bob)
         }
-        .frame(width: size, height: size)
-        .background { PipGlow() }
-        // Pip is the brand's companion, drawn beside text that carries the meaning.
-        .accessibilityHidden(true)
         .task(id: mayMove) {
             guard mayMove else { movingSince = nil; return }
             movingSince = .now

@@ -116,20 +116,22 @@ struct ClimbView: View {
     }
 
     private var rehearsalCover: some View {
-        let next = model.next(for: profile)
+        let recommendation = rehearsalRecommendation
+        let next = recommendation?.step
         let today: (number: Int, title: String)? = next.map { (number: $0.day, title: $0.title) }
         return NavigationStack {
-            RehearsalView(situation: rehearsalSituation, path: path, script: rehearsalRecommendation?.script, today: today,
+            RehearsalView(situation: recommendation?.script.situation ?? RehearsalLibrary.defaultSituation(for: path), path: path, script: recommendation?.script, today: today,
                           onGoToStep: { stepAfterRehearsal = true },
                           backTitle: "Back to Climb",
                           onPractisedLine: { practisedLine = $0 })
         }
     }
     private var rehearsalRecommendation: PracticeRecommendation? {
-        try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile), step: model.next(for: profile))
-    }
-    private var rehearsalSituation: PracticeSituation {
-        rehearsalRecommendation?.script.situation ?? profile.preferredSituation ?? RehearsalLibrary.defaultSituation(for: path)
+        let today = model.day(for: profile)
+        let next = today.flatMap {
+            progress.availability(today: $0, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
+        }
+        return try? RehearsalLibrary.recommendation(for: profile, today: today, step: next)
     }
     @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
     private var totalSteps: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
@@ -183,8 +185,9 @@ struct ClimbView: View {
         return line
     }
     @ViewBuilder private func screenTitle(today: Int?) -> some View {
-        if let phase = eventPhase(today) {
-            ScreenTitle(phase.heading.title, subtitle: phase.heading.line, subtitleAction: {
+        if let phase = eventPhase(today), let event = profile.event {
+            let heading = phase.heading(for: event.situation)
+            ScreenTitle(heading.title, subtitle: heading.line, subtitleAction: {
                 if case .after = phase { sheet = .event(.after) } else { sheet = .event(.days) }
             })
             // At the two largest sizes "presentation" is wider than the page and would break in the middle.
@@ -336,7 +339,7 @@ struct ClimbView: View {
         case .own(let flow): OwnChallengeFlow(model: model, flow: flow)
         case .rehearsal: rehearsalCover
         case .openingLine(let line):
-            OpeningLineView(line: line, path: profile.event?.path ?? path) { eventLineSaid = profile.event?.eventDay ?? 0 }
+            OpeningLineView(line: line, path: profile.event?.path ?? path, situation: profile.event?.situation ?? .presentation) { eventLineSaid = profile.event?.eventDay ?? 0 }
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }
@@ -630,31 +633,35 @@ struct ClimbView: View {
         case .ready:
             if let challenge = model.next(for: profile),
                progress.pipState(today: today) == .returning, progress.attempt?.dayOrdinal != today {
-                // Mockup 35: back after a break. No missed-days count; the gentle version first.
-                let gentle = challenge.supports(.gentle)
+                // Welcome back, without a missed-days count or a forced escalation.
+                let suggestion = progress.suggestion(today: today, preference: profile.preference)
+                let offered = challenge.supports(suggestion.variant) ? suggestion.variant : .standard
+                let gentle = offered == .gentle
+                let privateFirst = offered == .alternative
                 momentCard {
                     let eyebrow = Text("Step \(challenge.day) · Whenever you're ready").typography(.caption).textCase(.uppercase)
                         .foregroundStyle(Palette.inkSecondary)
-                    let tag = Text("Gentle first").typography(.caption).foregroundStyle(Palette.goldText)
+                    let tag = Text(privateFirst ? "Private first" : "Gentle first").typography(.caption).foregroundStyle(Palette.goldText)
                         .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
                     ViewThatFits(in: .horizontal) {
                         HStack {
                             eyebrow.lineLimit(1)
                             Spacer(minLength: Space.close)
-                            if gentle { tag }
+                            if gentle || privateFirst { tag }
                         }
                         VStack(alignment: .leading, spacing: Space.tight) {
                             eyebrow.fixedSize(horizontal: false, vertical: true)
-                            if gentle { tag }
+                            if gentle || privateFirst { tag }
                         }
                     }
                     Text(challenge.title).typography(.cardTitle)
-                    Text(gentle ? "After a break, Pip suggests the gentle version. Nothing was lost, and there's no catching up to do."
-                                : "Nothing was lost, and there's no catching up to do. Pick it up whenever it suits you.")
+                    Text(privateFirst ? "Keep practising privately if you like. Nothing was lost, and there's no catching up to do."
+                         : gentle ? "Pip suggests the gentle version. Nothing was lost, and there's no catching up to do."
+                         : "Nothing was lost, and there's no catching up to do. Pick it up whenever it suits you.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
                     // The step's page first: it says what to do, with the gentle version chosen.
-                    Button(gentle ? "Start gently" : "Start") { openStep() }
+                    Button(privateFirst ? "Start privately" : gentle ? "Start gently" : "Start") { openStep() }
                         .buttonStyle(PrimaryFillStyle(path: path))
                         .padding(.top, Space.tight)
                 }
@@ -669,9 +676,11 @@ struct ClimbView: View {
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                             .fixedSize(horizontal: false, vertical: true)
                         // Daily time 2 minutes (or a recent "too hard") makes gentle the suggestion.
-                        let suggestsGentle = challenge.supports(.gentle)
-                            && progress.recommendation(today: today, preference: profile.preference) == .gentle
+                        let suggestion = progress.recommendation(today: today, preference: profile.preference)
+                        let suggestsGentle = challenge.supports(.gentle) && suggestion == .gentle
+                        let suggestsPrivate = challenge.supports(.alternative) && suggestion == .alternative
                         Button(active != nil ? "What to do"
+                               : suggestsPrivate ? "Private version suggested"
                                : suggestsGentle ? "Gentle version suggested"
                                : challenge.supports(.gentle) ? "Gentle version available" : "See details") {
                             openStep()
@@ -711,7 +720,7 @@ struct ClimbView: View {
         let firstCamp = progress.completedCount == 7
         let place = "\(path.rawValue)-\(progress.completedCount)-"
         let next = progress.completedCount + 1
-        let title = stepTitles[safe: progress.completedCount] ?? ""
+        let title = model.curriculum?.resolved(profile: profile, path: path, day: next)?.title ?? ""
         let camp = campNames[safe: progress.completedCount / 7] ?? ""
         if limitCardSeen.hasPrefix(place) && limitCardSeen != "\(place)\(today)" {
             BarCard {
@@ -811,20 +820,22 @@ struct ClimbView: View {
             progress.recommendation(today: $0.dayOrdinal + 1, preference: profile.preference)
         }
         return switch rating {
-        case .hard: "Thanks for telling us. Your next step will suggest the gentle version."
-        case .right: variant == .alternative && next == .gentle && profile.preference != .gentle
+        case .hard: next == .alternative
+            ? "Thanks for telling us. Your next step will suggest private practice."
+            : "Thanks for telling us. Your next step will suggest the gentle version."
+        case .right: variant == .alternative && next == .gentle
             ? "Private practice is going well. Next time there's a small real-life step if you want it."
             : variant == .gentle && next == .standard
             ? "Gentle is going well. Next time the full step is here if you want it."
             : "Good. Your next step stays at this pace."
-        case .easy: profile.preference == .gentle
-            ? "Noted. Your steps stay short, as you chose. You can pick the full version any day."
+        case .easy: next == .alternative
+            ? "Noted. Private practice is still available next time."
             : variant == .alternative && next == .gentle
             ? "Noted. Next time there's a small real-life step if you want it."
+            : profile.preference == .gentle
+            ? "Noted. Your steps stay short, as you chose. You can pick the full version any day."
             : next == .gentle
             ? "Noted. You can keep going gently or choose another version."
-            : next == .alternative
-            ? "Noted. Private practice is still available next time."
             : "Noted. The full version is here if you want it."
         }
     }

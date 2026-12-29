@@ -443,7 +443,7 @@ Interaction patterns we use, in BoldShift's own look and tone. Mockups 20–27 o
 
 - **Pip reflects answers back.** Between onboarding questions, one Pip line that repeats the choice in plain words ("Got it. We'll start with small, low-pressure conversations."). One line, one Continue, never a sales pitch.
 - **Time per day is a preference.** "How much time do you have on most days?" (2 / 5 / 10 min / It changes) sets the default version: 2 min → Gentle, 5 → Standard, 10 → Standard plus a suggested rehearsal. Never shown as a goal or a target to hit.
-- **The reveal previews the real first exercise.** Its title, native version menu and exact selected instruction come before the mountain summary. Default to the selected time preference; allow Standard, Gentle or private practice without changing that long-term preference. Start step 1 saves the profile and attempt together, while Start later saves the profile without starting an attempt. No XP until completion. A back button returns to the time preference; large-text welcome content scrolls instead of clipping. The reveal keeps the primary action pinned and the secondary action quiet.
+- **The reveal previews the real first exercise.** Its title, native version menu and exact selected instruction come before the mountain summary. Default to the selected time preference; allow Standard, Gentle or private practice without changing that long-term preference. Offer the slot’s other exercise before starting, and clear the optional nerves answer when the exercise or version changes. Start step 1 saves the exact previewed exercise and attempt together, while Start later saves the exercise choice without starting an attempt. No XP until completion. A back button returns to the time preference; large-text welcome content scrolls instead of clipping. The reveal keeps the primary action pinned and the secondary action quiet.
 - **Private comfort check-in.** A 1–5 comfort rating for the chosen situation at onboarding, offered again at each camp, always skippable ("Prefer not to say"). Growth may show how it shifts; it is never scored or compared.
 - **Speaking is optional and explained first.** Before the first spoken part, a card says why the microphone is needed and that speech stays on the iPhone; only then the system prompt. Every spoken part offers "Can't talk out loud right now", which switches to a silent or typed version with no penalty.
 - **Feedback slides up.** Rehearsal feedback is a gold sheet from the bottom: Pip, "How it might land", one or two sentences, an optional "Why this can work", then "Try another" and "Continue". No green/red, no "correct/incorrect", no sounds that signal failure.
@@ -573,7 +573,9 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 - The guess is asked right after starting, saved with the attempt, and can't change afterwards (`recordGuess`). A step is compared only when both answers exist.
 - The result says "Easier than you guessed", "Just as you guessed" or "You did it anyway" (harder). Harder is never a failure.
 - Growth shows the last seven comparisons with a headline that says only what the numbers say. It is not a score, an average or a measure of anxiety, and it never uses clinical words.
-- "Very nervous" with no rating makes Pip suggest the gentle version next, like "Too hard".
+- "Very nervous" with no rating makes Pip suggest the gentle version next, like "Too hard", unless the last version was private practice. Private stays private after difficulty or a break; two consecutive positively rated private steps can suggest a small real-life step (never the full one). An unfinished explicitly selected version takes precedence, and every supported version remains available.
+- Rehearsal suggestions match the ready step, then an upcoming event on the current path, then a compatible situation preference or path default. A locked or completed-today step cannot be offered as today's hand-off. Onboarding offers compatible situations for the chosen path, while all remain available in Practice.
+- Finishing a private revisit sets a seven-day suggestion cooldown in the existing local display preferences. Explicit hides and longer remaining suppression are respected. Earned history remains manually accessible, no answer or rehearsal log is saved, and no extra award is granted.
 
 ### 21.2 Brave moments
 
@@ -620,7 +622,7 @@ A screen in a flow asks one question or asks for one action, never both. At most
 
 ### First launch with an event
 
-"What's coming up?" decides the way in (`ComingUp`). A situation with its own climb in `content.json` (`eventClimbs`, today only a presentation) goes to `EventSetupView`: when, what worries you, the plan, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on.
+"What's coming up?" decides the way in (`ComingUp`). A situation with its own climb in `content.json` (`eventClimbs`: a presentation, a job interview, a meeting, a hard conversation or negotiation, meeting new people) goes to `EventSetupView`: when, what worries you, the plan, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on.
 
 The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Event steps carry the words to say (`SayCard`).
 
@@ -676,12 +678,12 @@ Until a real event is over it names the Climb on its own path: "Your presentatio
 - **On the day** the card asks for the opening line, once, out loud (`OpeningLineView`). It isn't a step: nothing is counted or saved, and it's free. Afterwards the ordinary step is there for whoever wants it.
 - **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back when no preparation remains. If steps are still pending, keep the quiet question so the user can move or close the event; never auto-present it after the first week. "It was moved" goes to the calendar.
 - At the two largest text sizes the title stops growing, because "presentation" would break in the middle.
-- **Added later, from You** (`AddEventView`, boards 150-154): one row, "Something coming up?", then when, what worries you, and the plan. Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
+- **Added later, from You** (`AddEventView`, boards 150-154): one row, "Something coming up?", then what it is, when, what worries you, and the plan. A kind of event that can't be planned now is left out, with a line saying why. Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
 - **Without free steps** the same plan says its steps come with Pro. "Just count down the days" is free and keeps them on the path they're on; the day itself and the question after it then show on any path.
 - Buying from that plan leads back to it (`ProView.backTitle`), now open, instead of on to another step.
 - A second presentation offers only the steps they haven't done. With none left, the days and the opening line remain.
 - "Use another line" on the day is for that page only.
-- Debug seeds: `event`, `eventDay`, `eventAfter`, `speakingLimit`.
+- Debug seeds: `event`, `interview`, `eventDay`, `eventAfter`, `speakingLimit`.
 
 ### Reliability and accessibility refinements
 
@@ -703,7 +705,7 @@ One question or one action a page. Every step, every day.
 | The spark | "Light today's spark" and one line about what they did | Holding for 0.9 s |
 | The result | Sparks, a headline, the spark sliding from guess to result, one optional rating | "Back to my climb" |
 
-- **Scenes** (`TaskSceneView`): five kinds of step, each with one thing beside Pip. Noticing and talking: a bench under a tree. Asking: a market stall. Speaking: a microphone. Saying no: a pile of boxes. The kind is `scene` in `content.json`, and `content_lint.py` checks it. The land is the climb's own: hills, forest, then snow. A step's second exercise (`Curriculum.isSecond`) has a place of its own: flowers, a café table, a help point, a lectern, a door. Calls and messages, for their own challenges, show a phone. Always decoration, hidden from VoiceOver.
+- **Scenes** (`TaskSceneView`): five kinds of step, each with one thing beside Pip. Noticing and talking: a bench under a tree. Asking: a market stall. Speaking: a microphone. Saying no: a pile of boxes. The kind is `scene` in `content.json`, and `content_lint.py` checks it. The land is the climb's own: hills, forest, then snow. A step's second exercise (`Curriculum.isSecond`) has a place of its own: flowers, a café table, a help point, a lectern, a door. Calls and messages, for their own challenges, show a phone. A presentation's steps show the microphone, meeting people the bench, and an interview, a meeting or a hard conversation the café table. Always decoration, hidden from VoiceOver.
 - **Titles are plain actions** in 30 characters or fewer: a verb first, what to do, no jargon. "Ask where something is", not "Ask a Practical Question".
 - **One gold card at most:** the words to say, or the line they practised, or one true thing from their own answers (`PathProgress.encouragement`). With nothing true to say there is no card.
 - "What I'm climbing for" from You joins the small line above the title, if they wrote one.
@@ -733,5 +735,5 @@ Something they keep putting off, done the way a step is done.
 - After today's step the card asks "Which one tomorrow?" and shows the step's two exercises as two places, without Pip. One tap settles it (`pickNextExercise`). If they leave it, the step stays the one it would have been, and nothing asks again.
 - Then the card shows that step and **one true reason** from their own answers (`Curriculum.reason`): first about the same kind of step, otherwise the line the task page would show. With nothing true to say there's no reason.
 - The next day Pip says "You picked this one." until the step starts.
-- A presentation's steps are planned, so there's no choice; the card goes straight to the step.
+- An event's steps are planned, so there's no choice; the card goes straight to the step.
 - Below it, two quiet links: a brave moment, and one of their own when none is waiting.

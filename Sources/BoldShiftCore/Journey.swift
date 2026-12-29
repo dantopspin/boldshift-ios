@@ -61,6 +61,14 @@ public struct Curriculum: Decodable, Sendable {
     private let alternateChallenges: [String: [Challenge]]
     private let pathWeekNames: [String: [String: String]]?
     let eventClimbs: [String: EventClimb]?
+    private let candidatesByDay: [Path: [Int: [Challenge]]]
+    private let exercisesByID: [Path: [Int: Challenge]]
+    struct IndexedEvent: Sendable {
+        let path: Path
+        let situation: String
+        let step: EventClimb.Step
+    }
+    let eventsByID: [Int: IndexedEvent]
     public func campName(path: Path, number: Int) -> String? {
         pathWeekNames?[path.rawValue]?[String(number)]
     }
@@ -75,9 +83,30 @@ public struct Curriculum: Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decoded = try container.decode([String: [Challenge]].self, forKey: .challenges)
         challenges = decoded.mapValues { $0.sorted { $0.day < $1.day } }
-        alternateChallenges = (try container.decodeIfPresent([String: [Challenge]].self, forKey: .alternateChallenges) ?? [:]).mapValues { $0.sorted { $0.day < $1.day } }
+        let decodedAlternates = (try container.decodeIfPresent([String: [Challenge]].self, forKey: .alternateChallenges) ?? [:]).mapValues { $0.sorted { $0.day < $1.day } }
+        alternateChallenges = decodedAlternates
         pathWeekNames = try container.decodeIfPresent([String: [String: String]].self, forKey: .pathWeekNames)
-        eventClimbs = try container.decodeIfPresent([String: EventClimb].self, forKey: .eventClimbs)
+        let decodedEvents = try container.decodeIfPresent([String: EventClimb].self, forKey: .eventClimbs)
+        eventClimbs = decodedEvents
+        var slots: [Path: [Int: [Challenge]]] = [:]
+        var ids: [Path: [Int: Challenge]] = [:]
+        for path in Path.allCases {
+            for challenge in (decoded[path.rawValue] ?? []) + (decodedAlternates[path.rawValue] ?? []) {
+                slots[path, default: [:]][challenge.day, default: []].append(challenge)
+                if ids[path, default: [:]][challenge.id] == nil {
+                    ids[path, default: [:]][challenge.id] = challenge
+                }
+            }
+        }
+        candidatesByDay = slots
+        exercisesByID = ids
+        var events: [Int: IndexedEvent] = [:]
+        for (situation, climb) in decodedEvents ?? [:] {
+            for step in climb.all {
+                events[step.id] = IndexedEvent(path: climb.path, situation: situation, step: step)
+            }
+        }
+        eventsByID = events
     }
     public func ordered(_ path: Path) -> [Challenge] {
         challenges[path.rawValue] ?? []
@@ -89,15 +118,13 @@ public struct Curriculum: Decodable, Sendable {
     }
     /// Two independently authored exercises for each journey slot; older catalogs can have one.
     public func candidates(path: Path, day: Int) -> [Challenge] {
-        guard let canonical = challenge(path: path, day: day) else { return [] }
-        let alternatives = alternateChallenges[path.rawValue] ?? []
-        return [canonical] + alternatives.filter { $0.day == day }
+        guard (1...60).contains(day), challenge(path: path, day: day) != nil else { return [] }
+        return candidatesByDay[path]?[day] ?? []
     }
 
     /// Its text by id. Ask `PathProgress.step(of:)` for the place it took in someone's climb.
     public func exercise(path: Path, id: Int) -> Challenge? {
-        (ordered(path) + (alternateChallenges[path.rawValue] ?? [])).first { $0.id == id }
-            ?? eventChallenge(id: id, path: path, day: 1, line: nil)
+        exercisesByID[path]?[id] ?? eventChallenge(id: id, path: path, day: 1, line: nil)
     }
 
     /// The same, in its place in this person's climb and with their own opening line.
@@ -478,36 +505,41 @@ public struct PathProgress: Codable, Equatable, Sendable {
     /// The version to suggest and why, so the screen can say it. The first match wins,
     /// and it only ever suggests: every version stays one tap away.
     public func suggestion(today: Int, preference: StartingPreference) -> VersionSuggestion {
-        if (-3_000_000...3_000_000).contains(today), let last = completions.last, today - last.dayOrdinal > 1 {
-            return VersionSuggestion(variant: .gentle, reason: .returning)
+        let validDay = (-3_000_000...3_000_000).contains(today)
+        let history = validDay ? completions.filter { $0.dayOrdinal <= today } : completions
+        // An unfinished, explicitly chosen version is not evidence of difficulty.
+        if validDay, let attempt, attempt.dayOrdinal <= today {
+            return VersionSuggestion(variant: attempt.variant, reason: .continuingChoice)
         }
+        let returning = validDay && (history.last.map { today - $0.dayOrdinal > 1 } ?? false)
+        let lastTwo = history.suffix(2)
+        // Private practice must not automatically escalate to real-world practice
+        // because of a break, anxiety, a hard rating, or the two-minute preference.
+        if history.last?.variant == .alternative {
+            if returning { return VersionSuggestion(variant: .alternative, reason: .returningPrivate) }
+            if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .alternative && ($0.rating == .right || $0.rating == .easy) }) {
+                return VersionSuggestion(variant: .gentle, reason: .privateGoingWell)
+            }
+            return VersionSuggestion(variant: .alternative, reason: .stayingPrivate)
+        }
+        if returning { return VersionSuggestion(variant: .gentle, reason: .returning) }
         // "Very nervous" on the last step, with no rating to say otherwise.
-        if let last = completions.last, last.rating == nil, last.felt == .very {
+        if let last = history.last, last.rating == nil, last.felt == .very {
             return VersionSuggestion(variant: .gentle, reason: .feltNervous)
         }
-        let recent = completions.suffix(3).compactMap(\.rating)
+        let recent = history.suffix(3).compactMap(\.rating)
         if recent.last == .hard {
-            return VersionSuggestion(variant: .gentle, reason: completions.last?.rating == .hard ? .feltHard : .recentHard)
+            return VersionSuggestion(variant: .gentle, reason: history.last?.rating == .hard ? .feltHard : .recentHard)
         }
         // The two-minute preference is a lasting default, even after easy steps.
         if preference == .gentle { return VersionSuggestion(variant: .gentle, reason: .dailyTime) }
-        let lastTwo = completions.suffix(2)
-        // Private practice is not evidence that the corresponding real-world
-        // step felt easy, so it never leads straight to the full step. Two in a row that
-        // went fine lead to the small real one; private stays one tap away.
-        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .alternative && ($0.rating == .right || $0.rating == .easy) }) {
-            return VersionSuggestion(variant: .gentle, reason: .privateGoingWell)
-        }
-        if completions.last?.variant == .alternative {
-            return VersionSuggestion(variant: .alternative, reason: .stayingPrivate)
-        }
         if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant != .alternative && $0.rating == .easy }) {
             return VersionSuggestion(variant: .standard, reason: .feltEasy)
         }
         if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .gentle && ($0.rating == .right || $0.rating == .easy) }) {
             return VersionSuggestion(variant: .standard, reason: .gentleGoingWell)
         }
-        if completions.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
+        if history.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
         return VersionSuggestion(variant: .standard, reason: .usual)
     }
     public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool, expected: Nerves? = nil,
@@ -618,7 +650,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
 
 public struct VersionSuggestion: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
-        case returning, feltHard, feltNervous, recentHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, stayingPrivate, privateGoingWell, usual
+        case returning, returningPrivate, continuingChoice, feltHard, feltNervous, recentHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, stayingPrivate, privateGoingWell, usual
     }
     public let variant: Variant
     public let reason: Reason
@@ -750,15 +782,17 @@ public struct Profile: Codable, Equatable, Sendable {
         self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress(path: $0)) })
     }
     /// Assemble setup and its optional first attempt before the first durable write.
-    /// The exact exercise shown on the reveal must still match the seeded offer.
-    /// Starting later saves only the profile; beginning never grants an award.
+    /// The exact exercise shown on the reveal must still match the seeded offer
+    /// or its explicitly selected other exercise. Starting later saves the choice
+    /// without starting an attempt; beginning never grants an award.
     public static func startingJourney(timezoneID: String, selectedPath: Path,
                                        preference: StartingPreference, preferredSituation: PracticeSituation?,
                                        exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil,
-                                       curriculum: Curriculum, now: Date) throws -> Profile {
+                                       useOtherExercise: Bool = false, curriculum: Curriculum, now: Date) throws -> Profile {
         var profile = try Profile(timezoneID: timezoneID, selectedPath: selectedPath,
                                   preference: preference, preferredSituation: preferredSituation,
                                   exerciseSeed: exerciseSeed)
+        if useOtherExercise { try profile.swapNextExercise(path: selectedPath, curriculum: curriculum) }
         guard curriculum.resolved(profile: profile, path: selectedPath, day: 1) == preview else {
             throw JourneyError.unavailable
         }

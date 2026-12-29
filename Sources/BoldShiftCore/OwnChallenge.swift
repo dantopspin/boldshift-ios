@@ -140,13 +140,18 @@ extension Curriculum {
 
     /// The second of a step's two exercises has its own picture, so the pair never looks the same.
     public func isSecond(_ challenge: Challenge) -> Bool {
-        candidates(path: challenge.path, day: challenge.day).dropFirst().contains { $0.id == challenge.id }
+        // An interview, a meeting or a talk with someone happens at a table; meeting people doesn't.
+        if let event = eventsByID[challenge.id] {
+            return ![PracticeSituation.presentation.rawValue, PracticeSituation.conversation.rawValue].contains(event.situation)
+        }
+        return candidates(path: challenge.path, day: challenge.day).dropFirst().contains { $0.id == challenge.id }
     }
 
     public func reason(for next: Challenge, profile: Profile) -> TomorrowReason? {
         let progress = profile.progress(for: next.path)
         let last = progress.completions.last { item in
-            item.expected != nil && item.felt != nil && exercise(path: next.path, id: item.challengeID)?.scene == next.scene
+            // Most event steps are rehearsals, so they say nothing about real chats or questions.
+            item.expected != nil && item.felt != nil && eventsByID[item.challengeID] == nil && eventsByID[next.id] == nil && exercise(path: next.path, id: item.challengeID)?.scene == next.scene
         }
         if let scene = next.scene, let last, let guess = last.expected, let felt = last.felt, felt < guess {
             return .easierKind(scene)

@@ -119,7 +119,8 @@ extension EventClimb.Step {
     func placed(path: Path, day: Int, situation: String, line: String?) -> Challenge {
         Challenge(id: id, day: day, title: title, description: description, difficulty: difficulty,
                   baseXP: baseXP, category: situation, proTip: "", path: path, gentle: gentle,
-                  alternative: alternative, say: opensWithLine ? line ?? say : say, minutes: minutes)
+                  alternative: alternative, say: opensWithLine ? line ?? say : say, minutes: minutes,
+                  scene: situation == PracticeSituation.presentation.rawValue ? .speak : .talk)
     }
 }
 
@@ -135,7 +136,8 @@ public extension Curriculum {
               eventDay.map({ (-3_000_000...3_000_000).contains($0) && $0 >= today }) ?? true else { return nil }
         let clean = line?.trimmingCharacters(in: .whitespacesAndNewlines)
         if let clean, !clean.isEmpty, !EventPlan.acceptsLine(clean) { return nil }
-        let steps = climb.plan(worry: worry, daysLeft: eventDay.map { $0 - today }).prefix(61 - firstStep)
+        let room = min(max(eventDay.map { $0 - today } ?? 9, 1), 61 - firstStep)
+        let steps = climb.plan(worry: worry, room: room, without: [])
         let plan = EventPlan(situation: situation, worry: worry, eventDay: eventDay, path: climb.path,
                              firstStep: firstStep, challengeIDs: steps.map(\.id),
                              line: clean?.isEmpty == false ? clean : nil)
@@ -143,7 +145,8 @@ public extension Curriculum {
     }
 
     func eventStep(_ plan: EventPlan, at step: Int) -> Challenge? {
-        plan.challengeID(at: step).flatMap { eventChallenge(id: $0, path: plan.path, day: step, line: plan.line) }
+        guard let id = plan.challengeID(at: step), eventsByID[id]?.situation == plan.situation.rawValue else { return nil }
+        return eventChallenge(id: id, path: plan.path, day: step, line: plan.line)
     }
 
     /// The first line of the talk: their own, or ours.
@@ -157,9 +160,18 @@ public extension Curriculum {
         guard (-3_000_000...3_000_000).contains(today), profile.eventPhase(today: today) == nil,
               eventDay.map({ (-3_000_000...3_000_000).contains($0) && $0 >= today }) ?? true,
               let climb = eventClimbs?[situation.rawValue], let first = climb.steps.first else { return nil }
+        // History is still stored with one event pack. A different situation is
+        // safe only when the previous pack has no completed or reserved steps.
+        if let previous = profile.event, previous.situation != situation {
+            let progress = profile.progress(for: previous.path)
+            let used = Set(progress.completions.map(\.challengeID)).union(
+                [progress.assignedChallengeID ?? progress.attempt?.challengeID].compactMap { $0 })
+            guard !used.contains(where: { eventsByID[$0]?.situation == previous.situation.rawValue }) else { return nil }
+        }
         let place = min(profile.progress(for: climb.path).completedCount + 1, 60)
         let blank = EventPlan(situation: situation, worry: worry, eventDay: eventDay, path: climb.path,
-                              firstStep: place, challengeIDs: [first.id], line: profile.event?.line)
+                              firstStep: place, challengeIDs: [first.id],
+                              line: profile.event?.situation == situation ? profile.event?.line : nil)
         return refilled(blank, profile: profile, eventDay: eventDay, until: eventDay, today: today)
     }
 
@@ -220,12 +232,8 @@ public extension Curriculum {
     }
 
     internal func eventChallenge(id: Int, path: Path, day: Int, line: String?) -> Challenge? {
-        for (situation, climb) in eventClimbs ?? [:] where climb.path == path {
-            if let step = climb.all.first(where: { $0.id == id }) {
-                return step.placed(path: path, day: day, situation: situation, line: line)
-            }
-        }
-        return nil
+        guard let event = eventsByID[id], event.path == path else { return nil }
+        return event.step.placed(path: path, day: day, situation: event.situation, line: line)
     }
 }
 
@@ -246,13 +254,18 @@ public extension Profile {
     }
     /// The plan's steps still to do.
     var eventStepsLeft: Int { event.map(stepsLeft) ?? 0 }
-    func stepsLeft(in plan: EventPlan) -> Int { max(plan.lastStep - progress(for: plan.path).completedCount, 0) }
+    func stepsLeft(in plan: EventPlan) -> Int {
+        max(plan.lastStep - max(progress(for: plan.path).completedCount, plan.firstStep - 1), 0)
+    }
 
     /// Saves a plan made with `addedEvent`. It doesn't change the path they're on.
     mutating func addEvent(situation: PracticeSituation, worry: EventWorry?, eventDay: Int?, today: Int, curriculum: Curriculum) throws {
         guard let plan = curriculum.addedEvent(for: self, situation: situation, worry: worry, eventDay: eventDay, today: today)
         else { throw JourneyError.unavailable }
-        event = plan
+        var next = self
+        next.event = plan
+        try curriculum.validateHistory(next)
+        self = next
     }
 
     mutating func moveEvent(to eventDay: Int?, today: Int, curriculum: Curriculum) throws {

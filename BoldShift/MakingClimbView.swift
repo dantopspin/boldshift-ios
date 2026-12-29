@@ -30,8 +30,8 @@ extension MakingLine {
             let fact = switch worry {
             case .forgetting: String(localized: "\(picked) for forgetting what to say")
             case .shaking: String(localized: "\(picked) for a shaking voice")
-            case .judged: String(localized: "\(picked) for people judging you")
-            case .questions: String(localized: "\(picked) for hard questions")
+            case .judged: plan.situation == .boundary ? String(localized: "\(picked) for handling their reaction") : String(localized: "\(picked) for people judging you")
+            case .questions: plan.situation == .boundary ? String(localized: "\(picked) for handling responses") : String(localized: "\(picked) for hard questions")
             }
             lines.append(MakingLine(doing: String(localized: "Choosing steps for your worry"), fact: fact))
         }

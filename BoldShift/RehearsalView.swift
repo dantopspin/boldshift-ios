@@ -3,7 +3,7 @@ import SwiftUI
 /// Rehearse with Pip, as in mockups 11–15 and 24: one shell for every part (close, three-part
 /// bar, Pip's prompt as a bubble, choices as cards, one pinned button), feedback in a gold sheet,
 /// a done screen that hands off to today's step, and a tray before leaving. Driven by the
-/// core `RehearsalSession`; nothing is scored, recorded or saved.
+/// core `RehearsalSession`; no response is scored, recorded or saved.
 struct RehearsalView: View {
     let situation: PracticeSituation
     let path: Path
@@ -17,6 +17,8 @@ struct RehearsalView: View {
     /// Given the opening line you chose, when you go on to today's step. Held in memory by the
     /// caller, never saved: rehearsals record nothing.
     var onPractisedLine: ((String) -> Void)?
+    /// Optional, device-only suggestion cooldown; never saves the rehearsal itself.
+    var onRevisitPractised: (() -> Void)?
     @State private var openingLine: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -145,7 +147,7 @@ struct RehearsalView: View {
                 }
             }
         case .guidedPractice:
-            Label { Text("Nothing is recorded or saved.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
+            Label { Text(onRevisitPractised == nil ? "Nothing is recorded or saved." : "Nothing you say is recorded. Trying it pauses this suggestion for a week.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
     }
@@ -162,8 +164,7 @@ struct RehearsalView: View {
                 .opacity(session.canSubmit ? 1 : 0.5)
             if guided && session.script.steps.count > 1 {
                 Button("Skip this part") {
-                    skippedParts.insert(session.completedParts)
-                    act(expected: session.token) { try $0.submit(expected: session.token) }
+                    act(expected: session.token, skipping: true) { try $0.submit(expected: session.token) }
                 }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
@@ -224,9 +225,7 @@ struct RehearsalView: View {
                     VStack(spacing: Space.close) {
                         PipView(size: PipSize.hero, mood: .celebrating)
                         Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
-                        Text(session.script.steps.count == 1
-                             ? String(localized: "You finished one private practice part. That counts.")
-                             : String(localized: "You finished all \(session.script.steps.count) parts. That counts."))
+                        Text(completionMessage(session))
                             .typography(.body).foregroundStyle(Palette.inkSecondary)
                     }
                     .multilineTextAlignment(.center)
@@ -256,6 +255,13 @@ struct RehearsalView: View {
         .padding(.horizontal, Inset.page)
         .padding(.bottom, Space.close)
         .haptic(.finish, trigger: true)
+    }
+
+    private func completionMessage(_ session: RehearsalSession) -> String {
+        let count = session.script.steps.count - skippedParts.count
+        if count == 0 { return String(localized: "You explored this rehearsal. Come back any time.") }
+        if count == 1 { return String(localized: "You finished one private practice part. That counts.") }
+        return String(localized: "You finished \(count) private practice parts. That counts.")
     }
 
     private func todayCard(_ today: (number: Int, title: String)) -> some View {
@@ -356,11 +362,17 @@ struct RehearsalView: View {
     }
 
     /// Every action carries the session's token, so a late or repeated tap can't apply twice.
-    private func act(expected: RehearsalSession.Token, _ change: (inout RehearsalSession) throws -> Void) {
+    private func act(expected: RehearsalSession.Token, skipping: Bool = false, _ change: (inout RehearsalSession) throws -> Void) {
         guard var current = session, current.token == expected else { return }
         do {
+            let wasCompleted = current.phase == .completed
+            let previousPart = current.completedParts
             try change(&current)
+            if skipping { skippedParts.insert(previousPart) }
             withAnimation(Motion.change(reduceMotion)) { session = current }
+            if !wasCompleted, current.phase == .completed, skippedParts.count < current.script.steps.count {
+                onRevisitPractised?()
+            }
         } catch {
             // Stale or unavailable: the screen already reflects the latest state.
         }
