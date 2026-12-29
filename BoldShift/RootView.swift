@@ -57,8 +57,8 @@ struct RootView: View {
             switch model.launch {
             case .loading:
                 // On brand while the climb opens: Pip on the ground colour, never a white screen.
-                VStack(spacing: Metrics.medium) {
-                    PipView(size: 110)
+                VStack(spacing: Space.beside) {
+                    PipView(size: PipSize.large)
                     Text("Opening BoldShift").typography(.label).foregroundStyle(Palette.inkSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -93,10 +93,10 @@ struct PrimaryButton: View {
             Text(title)
                 .typography(.button)
                 .multilineTextAlignment(.center)
-                .padding(Metrics.medium)
+                .padding(Inset.row)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
                 .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
-                .background(enabled ? Palette.action(for: path) : Palette.cardMuted,
+                .background(enabled ? Palette.action(for: path) : Palette.control,
                             in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
                 .background(alignment: .bottom) {
                     // The 4 pt lip under every primary button (mockups: "buttons look like buttons").
@@ -122,6 +122,7 @@ struct MainView: View {
     let model: AppModel
     let profile: Profile
     @State private var tab: MainTab = Self.initialTab
+    @AppStorage(ClimbRoute.key) private var climbRequest = ""
     /// Debug only: `-tab practice` opens on that tab, for screenshots and checks.
     private static var initialTab: MainTab {
         #if DEBUG
@@ -138,7 +139,7 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: MainTab.climb) {
-                ClimbView(model: model, profile: profile) { tab = .practice }
+                ClimbView(model: model, profile: profile, isActive: tab == .climb && !showingPro) { tab = .practice }
             } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
             Tab(value: MainTab.practice) {
                 PracticeView(model: model, preferred: profile.preferredSituation) { tab = .climb }
@@ -150,10 +151,16 @@ struct MainView: View {
                 NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro) }
             } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
+        .onChange(of: climbRequest) { _, _ in tab = .climb }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
         .environment(\.soundsEnabled, soundsEnabled)
-        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath, completed: profile.progress(for: profile.selectedPath).completedCount) }
+        .onChange(of: model.climbRequest?.id, initial: true) { _, id in
+            guard id != nil else { return }
+            showingPro = false
+            tab = .climb
+        }
+        .sheet(isPresented: $showingPro) { ProView(model: model, profile: profile) }
     }
 }
 
@@ -167,11 +174,12 @@ private struct YouView: View {
     @AppStorage("soundsEnabled") private var soundsEnabled = true
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
     @State private var showingSupport = false
+    @Environment(ToastCenter.self) private var toasts
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var path: Path { profile.selectedPath }
 
-    /// Dot, title, Current, count and chevron in one row; at accessibility sizes the
+    /// Dot, title, count and a tick on the current one in one row; at accessibility sizes the
     /// title takes its own line and the rest sits under it, so nothing breaks mid-word.
     @ViewBuilder private func pathRow(_ item: Path) -> some View {
         let dot = Circle().fill(Palette.fill(for: item)).frame(width: 12, height: 12)
@@ -180,26 +188,27 @@ private struct YouView: View {
         let title = Text(item.title).typography(.label).foregroundStyle(Palette.ink)
         let current = Text("Current").typography(.caption)
             .foregroundStyle(Palette.action(for: item))
-            .padding(.horizontal, 7).padding(.vertical, 2)
+            .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
             .background(Palette.tint(for: item), in: Capsule())
         let count = Text("\(profile.progress(for: item).completedCount)/60").typography(.label).foregroundStyle(Palette.inkSecondary)
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: Metrics.tight) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 title.fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: Metrics.small) {
+                HStack(spacing: Space.close) {
                     if item == path { current }
                     count
                 }
             }
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
         } else {
-            HStack(spacing: Metrics.medium) {
+            HStack(spacing: Space.beside) {
                 dot
                 title
-                if item == path { current }
                 Spacer(minLength: 0)
                 count
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                // Tapping chooses the path right here, so it shows a choice, not an arrow to another page.
+                Image(systemName: item == path ? "checkmark.circle.fill" : "circle").font(.title3)
+                    .foregroundStyle(item == path ? Palette.action(for: item) : Palette.disabledMark)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: Metrics.minTapTarget)
@@ -210,26 +219,29 @@ private struct YouView: View {
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: Metrics.medium) {
-                    ScreenTitle("You")
-                    HStack(spacing: Metrics.medium) {
-                        PipView(size: 60, glow: false)
-                        VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.peer) {
+                    // The list row clips at its edge; the heavy "Y" leans past it.
+                    ScreenTitle("You").padding(.leading, Space.tight)
+                    HStack(spacing: Space.beside) {
+                        PipView(size: PipSize.small, glow: false)
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
                             Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(Metrics.cardPadding)
+                    .padding(Inset.card)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     .accessibilityElement(children: .combine)
-                    if !model.purchases.hasPro {
+                    if !model.purchases.checked {
+                        ProgressView("Checking access").frame(maxWidth: .infinity)
+                    } else if !model.purchases.hasPro {
                         // Button beside the text, or below it at accessibility sizes.
                         let proLayout = dynamicTypeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.medium))
-                            : AnyLayout(HStackLayout(spacing: Metrics.medium))
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.beside))
+                            : AnyLayout(HStackLayout(spacing: Space.beside))
                         proLayout {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("BoldShift Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                                 Text("All 60 steps, every path").typography(.cardTitle)
                                 Text("Free plan: the first 7 steps of each path.").typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -239,9 +251,9 @@ private struct YouView: View {
                                 .buttonStyle(PrimaryFillStyle(path: path))
                                 .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                         }
-                        .padding(Metrics.cardPadding)
+                        .padding(Inset.card)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: 1.5))
+                        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: Stroke.outline))
                     }
                 }
                 .listRowInsets(EdgeInsets())
@@ -251,7 +263,7 @@ private struct YouView: View {
                 // Pro owners keep a way back to their plan: Manage and Restore live on that sheet.
                 Section {
                     Button { showingPro = true } label: {
-                        HStack(spacing: Metrics.medium) {
+                        HStack(spacing: Space.beside) {
                             RowLabel(kind: .tent, path: path, title: "BoldShift Pro")
                             Spacer(minLength: 0)
                             Text("Active").typography(.caption).foregroundStyle(Palette.goldText)
@@ -260,19 +272,24 @@ private struct YouView: View {
                         }
                     }
                     .foregroundStyle(Palette.ink)
+                    .accessibilityIdentifier("you.pro.active")
                 }
             }
             Section {
                 ForEach(Path.allCases, id: \.self) { item in
                     Button {
-                        Task { await model.select(item) }
+                        guard item != path else { return }
+                        Task {
+                            await model.select(item)
+                            toasts.show(String(localized: "You're on \(item.title). Your other paths are kept."))
+                        }
                     } label: {
                         pathRow(item)
                     }
                     .accessibilityValue(item == path ? "Current path" : "")
                     .disabled(model.busy)
                 }
-            } header: { Eyebrow("Paths") }
+            } header: { Eyebrow("Paths · tap to switch") }
             Section {
                 NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
                     RowLabel(kind: .bell, path: path, title: "Daily reminder")
@@ -322,12 +339,15 @@ private struct YouView: View {
                     .foregroundStyle(Palette.ink)
                 Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
+            AboutSection(path: path)
         }
         .scrollContentBackground(.hidden)
         .supportTray(isPresented: $showingSupport)
-        .listSectionSpacing(Metrics.medium + 4)
-        .contentMargins(.top, Metrics.small, for: .scrollContent)
+        .listSectionSpacing(Space.peer)
+        .contentMargins(.top, Space.close, for: .scrollContent)
+        .contentMargins(.horizontal, Inset.page, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, Metrics.rowHeight - 8)
+        .clippedBelowStatusBar()
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
         .toolbar(.hidden, for: .navigationBar)
@@ -363,6 +383,7 @@ private struct BackupView: View {
     @State private var pendingData: Data?
     @State private var pendingCount = 0
     @State private var status: String?
+    @State private var inspectionTask: Task<Void, Never>?
     private func binding(_ value: Flow) -> Binding<Bool> {
         Binding(get: { flow == value }, set: { shown in
             if !shown && flow == value { flow = .idle }
@@ -372,7 +393,7 @@ private struct BackupView: View {
     var body: some View {
         Form {
             Section("Export") {
-                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. Exported files contain private data and are not encrypted by BoldShift.")
+                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. New backups include progress, reflections and saved memory photos. Exported files contain private data and are not encrypted by BoldShift.")
                     .typography(.body)
                 LabeledContent("Last backup") {
                     Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)
@@ -388,7 +409,7 @@ private struct BackupView: View {
                             flow = .exporting
                         } catch {
                             flow = .idle
-                            status = "Could not prepare a backup."
+                            status = "Could not prepare a complete backup. A memory photo may be missing, unreadable or too large."
                         }
                     }
                 }
@@ -396,7 +417,7 @@ private struct BackupView: View {
                 .listRowSeparator(.hidden)
             }
             Section("Restore") {
-                Text("Restoring replaces current progress. Your current progress is kept in Recovery copies, so a restore can be undone.")
+                Text("Restoring replaces current progress and memory photos. Your current data is kept in Recovery copies. If a full archive cannot be made, its progress and local photo references are retained on this device. Older backups may not contain photos.")
                     .typography(.body)
                 Button("Choose backup file") { flow = .importing }
                     .buttonStyle(SecondaryFillStyle())
@@ -420,18 +441,29 @@ private struct BackupView: View {
         }
         .fileImporter(isPresented: binding(.importing), allowedContentTypes: [.json]) { result in
             flow = .idle
-            guard case .success(let url) = result else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try ProgressStore.readBackup(at: url)
-                guard let curriculum = model.curriculum else { throw JourneyError.invalidState }
-                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                pendingCount = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                pendingData = data
-                flow = .confirming
-            } catch {
-                status = "This file is not a valid supported BoldShift backup."
+            guard case .success(let url) = result, let curriculum = model.curriculum else { return }
+            flow = .preparing
+            inspectionTask = Task {
+                do {
+                    let inspected = try await ProgressStore.inspectBackup(at: url, curriculum: curriculum)
+                    guard !Task.isCancelled else { return }
+                    pendingCount = inspected.completed
+                    pendingData = inspected.data
+                    flow = .confirming
+                    inspectionTask = nil
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    inspectionTask = nil
+                    flow = .idle
+                    status = "This file is not a valid supported BoldShift backup."
+                }
+            }
+        }
+        .onDisappear {
+            if inspectionTask != nil {
+                inspectionTask?.cancel()
+                inspectionTask = nil
+                if flow == .preparing { flow = .idle }
             }
         }
         .confirmationDialog("Replace current progress?", isPresented: binding(.confirming), titleVisibility: .visible) {
@@ -447,7 +479,7 @@ private struct BackupView: View {
             }
             Button("Cancel", role: .cancel) { pendingData = nil; flow = .idle }
         } message: {
-            Text("This backup contains \(pendingCount) completed steps. It will replace your current progress and reflections, which are kept as a recovery copy.")
+            Text("This backup contains \(completedSteps(pendingCount)). It replaces current progress and photos. Your previous progress is retained; if a photo is unavailable, its local reference is kept.")
         }
     }
 }
@@ -455,6 +487,8 @@ private struct BackupView: View {
 private struct RecoveryView: View {
     let model: AppModel
     @State private var importing = false
+    @State private var inspecting = false
+    @State private var inspectionTask: Task<Void, Never>?
     @State private var candidate: Data?
     @State private var confirm = false
     @State private var completed = 0
@@ -462,10 +496,10 @@ private struct RecoveryView: View {
         // The most worrying moment in the app: lead with "safe", one clear next step,
         // the backup as the second, and erase as a quiet link behind a hold.
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.large) {
-                PipView(size: 104, mood: .listening, glow: false)
+            VStack(alignment: .leading, spacing: Space.peer) {
+                PipView(size: PipSize.medium, mood: .listening, glow: false)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Metrics.small) {
+                VStack(alignment: .leading, spacing: Space.close) {
                     Text("Your progress is safe").typography(.caption).textCase(.uppercase).tracking(0.5)
                         .foregroundStyle(Palette.goldText)
                     Text("BoldShift couldn't open your climb").typography(.display)
@@ -478,40 +512,49 @@ private struct RecoveryView: View {
                 Button("Try again") { Task { await model.load() } }
                     .buttonStyle(PrimaryFillStyle(path: .social))
                 if model.curriculum != nil {
-                    VStack(alignment: .leading, spacing: Metrics.small + 2) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
                         Text("Have a backup?").typography(.cardTitle)
                         Text("Choose a BoldShift backup file to restore from it. The unreadable original is kept privately, so nothing is lost.")
                             .typography(.caption).foregroundStyle(Palette.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Choose a backup") { importing = true }
                             .buttonStyle(SecondaryFillStyle())
-                            .padding(.top, Metrics.tight)
+                            .padding(.top, Space.tight)
                     }
-                    .padding(Metrics.cardPadding)
+                    .padding(Inset.card)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                 }
                 EraseDataControl(model: model)
                     .frame(maxWidth: .infinity)
             }
-            .padding(Metrics.pageInset)
-            .padding(.top, Metrics.large)
+            .padding(Inset.page)
+            .padding(.top, Space.section)
         }
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
-        .disabled(model.busy)
+        .disabled(model.busy || inspecting)
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try ProgressStore.readBackup(at: url)
-                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                completed = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                candidate = data
-                confirm = true
-            } catch {
-                model.message = String(localized: "This is not a valid supported BoldShift backup.")
+            inspecting = true
+            inspectionTask = Task {
+                do {
+                    let inspected = try await ProgressStore.inspectBackup(at: url, curriculum: curriculum)
+                    guard !Task.isCancelled else { return }
+                    completed = inspected.completed
+                    candidate = inspected.data
+                    confirm = true
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    model.message = String(localized: "This is not a valid supported BoldShift backup.")
+                }
+                inspecting = false
+                inspectionTask = nil
             }
+        }
+        .onDisappear {
+            inspectionTask?.cancel()
+            inspectionTask = nil
+            inspecting = false
         }
         .confirmationDialog("Recover from this backup?", isPresented: $confirm, titleVisibility: .visible) {
             Button("Recover progress") {
@@ -521,7 +564,7 @@ private struct RecoveryView: View {
             }
             Button("Cancel", role: .cancel) { candidate = nil }
         } message: {
-            Text("This backup has \(completed) completed steps. The original unreadable file will be retained privately.")
+            Text("This backup has \(completedSteps(completed)). The original unreadable file will be retained privately.")
         }
     }
 }
@@ -539,7 +582,7 @@ private struct RecoveryCopiesView: View {
     var body: some View {
         List {
             Section {
-                Text("A copy is kept whenever progress is replaced: by restoring a backup, or by recovering an unreadable file. Restoring a copy keeps your current progress as another copy, so it can be undone too. Copies may contain personal information.")
+                Text("Recovery copies keep earlier progress. Local-only copies depend on photo files still on this iPhone, so some photos may be unavailable. Copies may contain private information.")
                     .typography(.body)
             }
             Section("Retained copies") {
@@ -553,8 +596,12 @@ private struct RecoveryCopiesView: View {
                 } else {
                     ForEach(files) { file in
                         HStack {
-                            VStack(alignment: .leading, spacing: Metrics.small) {
-                                Text("Recovery copy")
+                            VStack(alignment: .leading, spacing: Space.tight) {
+                                Text(file.requiresLocalPhotos ? "Local progress copy" : "Recovery copy")
+                                if file.requiresLocalPhotos {
+                                    Text("Some photos may be unavailable").typography(.caption)
+                                        .foregroundStyle(Palette.inkSecondary)
+                                }
                                 if let date = file.modifiedAt {
                                     Text(date.formatted(date: .abbreviated, time: .shortened))
                                         .typography(.caption)
@@ -596,8 +643,10 @@ private struct RecoveryCopiesView: View {
                 }
             }
             Button("Cancel", role: .cancel) { toRestore = nil }
-        } message: { _ in
-            Text("It replaces your current progress, which is kept as a new copy.")
+        } message: { file in
+            Text(file.requiresLocalPhotos
+                 ? "This copy depends on local photo files; any unavailable photos remain unavailable. Your current progress is kept as a new copy."
+                 : "It replaces your current progress, which is kept as a new copy.")
         }
         .confirmationDialog("Permanently delete this recovery copy?", isPresented: $confirming, titleVisibility: .visible) {
             Button("Delete copy", role: .destructive) {
@@ -643,9 +692,9 @@ private struct EraseDataControl: View {
             .disabled(model.busy || model.reminders.busy || privacy.authenticating || model.purchases.operation != .idle)
             // CDialog: destructive actions confirm with a hold, in a tray.
             .traySheet(isPresented: $confirming) {
-                VStack(alignment: .leading, spacing: Metrics.medium) {
+                VStack(alignment: .leading, spacing: Space.beside) {
                     Text("Erase all BoldShift data on this device?").typography(.title)
-                    Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+                    Text("This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HoldToConfirmButton(title: "Hold to erase") {

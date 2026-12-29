@@ -141,14 +141,15 @@ struct IconTile: View {
     }
 }
 
-/// One title style for every tab: Bricolage, one line, an optional grey line
-/// under it and an optional trailing control.
+/// One title style for every tab: Bricolage, an optional secondary line
+/// and trailing control. Scrollable accessibility layouts allow full wrapping.
 struct ScreenTitle<Trailing: View>: View {
     let title: LocalizedStringKey
     var subtitle: String? = nil
     /// When set, the grey line is a quiet link (Climb: opens the camp guide).
     var subtitleAction: (() -> Void)? = nil
     @ViewBuilder var trailing: Trailing
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     init(_ title: LocalizedStringKey, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
         self.title = title
@@ -157,34 +158,41 @@ struct ScreenTitle<Trailing: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.tight) {
-            // Large text: the title shrinks a little, then wraps, instead of being cut off.
-            Text(title).typography(.display).lineLimit(2).minimumScaleFactor(0.7)
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Text(title).typography(.display)
+                .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.7)
+                .fixedSize(horizontal: false, vertical: dynamicTypeSize.isAccessibilitySize)
                 .accessibilityAddTraits(.isHeader)
             if subtitle != nil || Trailing.self != EmptyView.self {
-                // The subtitle keeps the full width and wraps; the trailing control drops below it when there's no room.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Metrics.medium) {
-                        subtitleText.lineLimit(1)
-                        Spacer(minLength: 0)
-                        trailing
-                    }
-                    VStack(alignment: .leading, spacing: Metrics.small) {
+                if dynamicTypeSize.isAccessibilitySize {
+                    VStack(alignment: .leading, spacing: Space.close) {
                         subtitleText.fixedSize(horizontal: false, vertical: true)
                         trailing
+                    }
+                } else {
+                    // The trailing control drops below the subtitle when there's no room.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.beside) {
+                            subtitleText.lineLimit(1)
+                            Spacer(minLength: 0)
+                            trailing
+                        }
+                        VStack(alignment: .leading, spacing: Space.close) {
+                            subtitleText.fixedSize(horizontal: false, vertical: true)
+                            trailing
+                        }
                     }
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        // The header sits above the trail and its card; beyond this it pushes their buttons off screen.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     }
 
     @ViewBuilder private var subtitleText: some View {
         if let subtitle, let subtitleAction {
             Button(action: subtitleAction) {
-                HStack(spacing: 4) {
+                HStack(spacing: Space.tight) {
                     Text(subtitle).typography(.caption).foregroundStyle(Palette.inkSecondary)
                     Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Palette.inkSecondary)
                         .accessibilityHidden(true)
@@ -193,7 +201,7 @@ struct ScreenTitle<Trailing: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.vertical, -10)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -Space.beside)
         } else if let subtitle {
             Text(subtitle).typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
@@ -230,7 +238,7 @@ struct RowLabel: View {
     let title: LocalizedStringKey
 
     var body: some View {
-        HStack(spacing: Metrics.medium) {
+        HStack(spacing: Space.beside) {
             IconTile(kind: kind, path: path)
             // Wrapped labels stay left-aligned (buttons centre multi-line text by default).
             Text(title).typography(.label).multilineTextAlignment(.leading)

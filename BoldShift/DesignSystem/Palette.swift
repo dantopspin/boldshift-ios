@@ -11,6 +11,9 @@ enum Palette {
     static let ground = color(0xEEF4FC)
     static let card = color(0xFFFFFF)
     static let cardMuted = color(0xEEF2F8)
+    /// Fill of a secondary or disabled button. Dark enough to stand out on `ground` and on `card`
+    /// (`Scripts/test_contrast.py`); `cardMuted` is only for quiet areas that aren't controls.
+    static let control = color(0xDAE2EE)
     static let hairline = color(0xDCE3EE)
     static let disabledMark = color(0xA9B6C8)
     static let onAction = color(0xFFFFFF)
@@ -74,34 +77,4 @@ enum Palette {
     static let pipDimLight = color(0xF4E6C6)
     static let pipDimMid = color(0xDDBF84)
     static let pipDimShade = color(0xC49A55)
-
-    static func action(for path: Path) -> Color {
-        switch path {
-        case .social: color(0x0A66CC)
-        case .speaking: color(0xB4530C)
-        case .assertiveness: color(0x7A28C9)
-        }
-    }
-    /// The darker lip under primary buttons.
-    static func actionDeep(for path: Path) -> Color {
-        switch path {
-        case .social: color(0x084F9E)
-        case .speaking: color(0x8A3F08)
-        case .assertiveness: color(0x5C1E99)
-        }
-    }
-    static func fill(for path: Path) -> Color {
-        switch path {
-        case .social: color(0x1A8CFF)
-        case .speaking: color(0xFA7918)
-        case .assertiveness: color(0x9B49E8)
-        }
-    }
-    static func tint(for path: Path) -> Color {
-        switch path {
-        case .social: color(0xEAF4FF)
-        case .speaking: color(0xFFF1E6)
-        case .assertiveness: color(0xF5EEFD)
-        }
-    }
 }

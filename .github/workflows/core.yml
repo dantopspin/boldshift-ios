@@ -1,7 +1,7 @@
 name: Core and app
 on:
   push:
-    branches: [main]
+    branches: [main, "integration/**"]
   pull_request:
 permissions:
   contents: read
@@ -19,10 +19,59 @@ jobs:
       - run: python3 Scripts/test_design_lint.py
       - run: python3 Scripts/design_lint.py
       - run: python3 Scripts/test_contrast.py
+      - run: python3 Scripts/content_lint.py --strict
   ios-app:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version
       - run: xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Select available iPhone simulator
+        id: simulator
+        shell: bash
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          def version(key):
+              return tuple(map(int, re.findall(r"\d+", key)))
+          for runtime in sorted(runtimes, key=version, reverse=True):
+              if ".iOS-" not in runtime or version(runtime) < (18,):
+                  continue
+              phones = [d for d in runtimes[runtime] if d["name"].startswith("iPhone") and d.get("isAvailable", True)]
+              if phones:
+                  print(next((d["udid"] for d in phones if d["name"] == "iPhone 16"), phones[0]["udid"]))
+                  break
+          else:
+              sys.exit("No available iPhone simulator with iOS 18 or newer")
+          ')
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      - name: Run seeded UI smoke tests
+        run: |
+          xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug \
+            -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' \
+            -parallel-testing-enabled NO -resultBundlePath Smoke.xcresult CODE_SIGNING_ALLOWED=NO \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingWelcomeLargeText \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testSupportTrayDefault \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testSupportTrayLargeText \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingCanSkipPrivatePractice \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingBeginsOnlyPreviewedVariant \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testClimbLargeTextCanCompleteStep \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowth \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowthAX3Calendar \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowthAX5Calendar \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testRecoveryDoesNotReset \
+            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testStepCompletionPersistsAndGrowthUpdates \
+            -only-testing:BoldShiftUITests/StoreKitFlowTests/testLifetimePurchaseRefundAndFreeJournal \
+            -only-testing:BoldShiftUITests/StoreKitFlowTests/testMonthlyEntitlementRestoreAndExpiry test
+      - name: Verify unsigned Release device bundle
+        run: sh Scripts/check_release.sh
+      - name: Preserve simulator test result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-smoke-result
+          path: Smoke.xcresult
+          if-no-files-found: warn

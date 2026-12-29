@@ -42,7 +42,9 @@ Reference mockups: [BoldShift rebrand directions canvas](https://claude.ai/artif
 | `inkSecondary` | `#4E5A6B` | Secondary text, captions, inactive tabs | 7:1 on white, 6.3:1 on `ground`. The lightest colour allowed for text. |
 | `ground` | `#EEF4FC` | Screen background behind the scene | Never pure white |
 | `card` | `#FFFFFF` | Cards, bars, chips, sheets, bubbles | |
-| `cardMuted` | `#EEF2F8` | Secondary buttons, close buttons | |
+| `cardMuted` | `#EEF2F8` | Quiet areas that aren't controls | |
+| `control` | `#DAE2EE` | Secondary and disabled buttons, camp chips | At least 1.15 against `ground` and `card` |
+| `track(for:)` | `#CFE3FB` / `#FCDDC4` / `#E4D3F8` | Slider groove and calendar arrows, by path | Text on it is `actionDeep` |
 | `hairline` | `#DCE3EE` | Borders, unselected outlines | Never for text |
 | `disabledMark` | `#A9B6C8` | Dotted future trail, inactive marks | Never for text (2:1) |
 
@@ -65,8 +67,7 @@ Each path owns one hue. It means "you, your progress, act here". It is used for 
 | Token | Fill | Text on light | Tint | Only for |
 |---|---|---|---|---|
 | `gold` | `#F5A623` | `#8A5A00` (5.9:1) | `#FFF4DE` | Today's stop, camps, rewards, XP, the summit, Pip |
-| `ember` | `#FB5436` | `#B93A20` (5.7:1) | `#FFF1EC` | The streak, and only the streak |
-| `freeze` | `#22D3EE` | `#0E7490` (5.4:1) | `#EAFBFE` | Streak freezes |
+| `ember` | `#FB5436` | `#B93A20` (5.7:1) | `#FFF1EC` | Errors and too-long warnings (text only) |
 | `onGold` | `#2A1A00` | | | Text or icons placed on a `gold` fill (8.3:1) |
 
 - Gold is earned. Never use it for decoration, headings or buttons that are not about a reward.
@@ -127,10 +128,23 @@ Rules:
 
 ### 5.1 Grid and spacing
 
-- 4 pt base grid. Allowed gaps: 2, 4, 6, 8, 10, 12, 14, 16, 18, 22, 24, 28.
-- **Page inset:** 18 pt left and right for every floating element (header, today bar, tab bar, banners).
-- **Card padding:** 12 (compact bars), 14–16 (banners), 18 (content cards), 22 (sheets).
-- **Inside a card:** 6–10 between text lines and groups, 8–10 between stacked buttons.
+Every gap is a multiple of 4, named for the relationship between the two things (`Space` in `Metrics.swift`). Pick by relationship, never by eye: the closer it is, the smaller the gap. Mockup 44 shows it on a real screen.
+
+| Token | pt | The two things are |
+|---|---|---|
+| `Space.tight` | 4 | One thought: a title and the line that explains it |
+| `Space.close` | 8 | Parts of one control: chip next to chip, an icon and its label |
+| `Space.beside` | 12 | Belongs to: a number beside its tip, a heading above its list, stacked buttons, options of one question |
+| `Space.peer` | 20 | Same kind, next one: tip after tip, card after card |
+| `Space.section` | 32 | A new subject |
+| `Space.hero` | 48 | A new moment: around a celebration or a welcome |
+
+Padding, from an edge to its content (`Inset`): `page` 20, `card` 20, `button` 16, `chip` 12, `row` 12.
+
+- **Outside beats inside:** the gap around a group is always larger than any gap within it, at every level of nesting.
+- **Headings lean down:** 12 to their own content, 32 from whatever came before.
+- Sizes of drawn things (marks, tracks, Dynamic Island offsets) are `Metrics`, not spacing.
+- `Scripts/design_lint.py` rejects raw numbers and token sums in `spacing:` and `.padding`.
 
 ### 5.2 Corner radii
 
@@ -138,7 +152,7 @@ Rules:
 |---|---|---|
 | `sheet` | 34 (top corners) | Bottom sheets |
 | `card` | 24 | Today bar, banners, content cards |
-| `plan` | 18 | Plan options, list tiles |
+| `chipCard` | 16 | Every option you choose between, tips, rows inside a sheet |
 | `button` | 15 | Primary and secondary buttons |
 | `bubble` | 16 | Pip's speech bubble |
 | `chip` | 10–12 | Scene labels, small tags |
@@ -152,7 +166,7 @@ The scene fills the whole screen, edge to edge, under the status bar. Everything
 
 | Layer | Position | Height |
 |---|---|---|
-| Header row: wordmark + streak pill | top safe area + 10 | 40 |
+| Header row: path title | top safe area + 10 | 40 |
 | Title row: week title, day line, view toggle | below header, 6 pt gap | 44 |
 | Optional banner (at risk, announcements) | below title row, 10 pt gap | content |
 | **Scene focus zone:** today's stop and Pip | middle third of the screen | — |
@@ -167,6 +181,24 @@ Guardrails:
 - Speech bubbles sit beside Pip, never above the header and never over a chip. Maximum about 40 characters.
 - Every tap target is at least 44 × 44 pt, including toggle segments and chips that open a day.
 - At accessibility text sizes (AX1 and up) the today bar can grow to two rows, scene chips hide, and the day list stays available to VoiceOver (see section 12).
+
+### 5.4 Shared patterns
+
+One of each, all in `DesignSystem/`. The design lint rejects one-off values.
+
+| Pattern | Tokens | Rule |
+|---|---|---|
+| Depth | `.elevation(.rest / .raised / .floating)`, `.cardSurface()` | Cards rest. Round buttons, scene labels and prints are raised. Things over other content float. |
+| Pip | `PipSize.mini 40, small 56, medium 96, large 144, hero 208` | Beside a tip, beside a card title, leading a prompt, leading a page, the finish. Only the world scene and the poster scale their own. |
+| Outlines | `Stroke.hairline 1, outline 1.5, selected 2` | A quiet edge, a choice not chosen, the chosen one. |
+| Choices | `.choiceSurface(_:path:)`, `.chipSurface(_:path:)` | Chosen: path tint, 2 pt line, tick. A chip in a row: solid path colour. |
+| Close | `CloseButton` | 44 pt, white, raised. The dark one is only for a control on top of a photo. |
+
+**How a page opens** follows what it is for:
+
+- **To decide:** a sheet from below (step page, camp guide, add a note, plans).
+- **To do:** full screen without tabs (a step in progress, every rehearsal, the summit).
+- **To read:** a push with Back (journal, poster, situation library).
 
 ---
 
@@ -220,7 +252,7 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 | Ready | Idle on today's stop |
 | Proud | Just finished a day, the Day 1 paywall |
 | Cheering | Hopping to the next stop, reaching a camp |
-| Sleepy (dimmed colours) | Evening, today not done, streak at risk |
+| Sleepy (dimmed colours) | Resting until tomorrow's step |
 | Ready | Returning after a break; Pip retains its size |
 
 - Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
@@ -243,6 +275,8 @@ Same philosophy as Money App: every animation has a job, nothing waits on decora
 | `hop` | 0.45 s, bounce 0.15 | Pip hopping between stops |
 | `celebrate` | 0.50 s, bounce 0.15 | Completion card, +XP badge, camp reached |
 
+Screens name the moment, not the spring: `Motion.choose(reduceMotion)` picks an option, `Motion.change(reduceMotion)` moves to the next page or state, `Motion.finish(reduceMotion)` marks something done. With Reduce Motion all three are the same 0.2 s fade. Movement that follows a finger or a measured height stops instead of fading.
+
 - Never ease-in. Never iOS's default 0.5 s `withAnimation {}`. Never a raw `.spring(...)` in a view; use the tokens.
 - Animate transform and opacity only. Never animate the size of the whole scene or relayout lists.
 
@@ -261,7 +295,7 @@ At most one subtle ambient loop on screen at once. Idle hops and sparks are off 
 
 1. **Day complete:** platform flips to path colour with a check (`snappy`) → +XP badge pops (`celebrate`) → the streak number ticks up → Pip hops along a dotted arc to the next stop (`hop`) → the camera follows (`camera`) → the completion card rises (`celebrate`). Total under 1.6 s, and tapping skips to the end.
 2. **Camp reached (every 7th day):** the above, then one confetti burst and Pip cheering. Once per camp, never repeated on revisit.
-3. **Streak at risk:** after 8 pm local time with today not done, the scene fades to the dusk palette over 1 s and Pip switches to Sleepy.
+3. **Nothing at risk:** the scene never darkens and Pip never looks sad because a day was missed.
 
 ### 8.4 Reduce Motion
 
@@ -276,13 +310,15 @@ At most one subtle ambient loop on screen at once. Idle hops and sparks are off 
 
 Haptics go through one modifier that respects the user's setting.
 
-| Moment | Haptic |
-|---|---|
-| Any button press | Light impact |
-| Toggle switch | Selection |
-| Day complete | Success |
-| Camp reached | Success, then a medium impact on landing |
-| Streak lost | None. We don't punish. |
+| Moment | Token | Haptic |
+|---|---|---|
+| Any button press | `.press` | Light impact |
+| Picking an option | `.choose` | Selection |
+| Holding or sliding to confirm | `.commit` | Medium impact |
+| Something finished | `.finish` | Success |
+| Finished, and it felt too hard | `.finishSoftly` | Soft impact |
+| Changing page | none | Silent |
+| A break | none | None. We don't punish. |
 
 ---
 
@@ -292,24 +328,21 @@ Each component exists once in code and is reused everywhere. No one-off copies.
 
 | Component | Spec |
 |---|---|
-| **Header** | Wordmark (Bricolage 22/800) on the left; the streak pill on the right. Only the streak lives in the header. XP appears when it is earned (completion) and on the profile, never as a permanent counter. |
-| **Streak pill** | White at 92%, height 30, horizontal padding 11, flame 16, `bodyStrong` 15/800 in `ember` text: "6 day streak" |
+| **Header** | Wordmark (Bricolage 22/800) on the left; nothing else lives in the header. XP appears when it is earned (completion) and on the profile, never as a permanent counter. |
+| **Days in a row** | Quiet caption beside the sparks chip, under the sparks on the success page and in Growth's stats: "3 days in a row". See 21.4 |
 | **View toggle** | Pill, 3 pt inner padding, segments 40 × 32 (hit area 44), radius full. Glass on iOS 26+. |
 | **Today bar** | `card`, radius 24, padding 12. Contents: progress ring (52); eyebrow + `cardTitle` + the "Gentle version · 30 s" text button (path Action colour, 12/800, underlined, 44 pt hit area); primary button. On Map the middle column shows overall progress and the button reads "Go to Day N". |
 | **Progress ring** | 52 pt, path-colour arc on `#E6ECF4`, numeral + "of N" in the centre |
 | **Primary button** | Path Action colour, white `button` text, radius 15, height 48–54, 4 pt solid bottom shadow in a darker shade (the "step"). One per screen. |
-| **Secondary button** | `cardMuted` fill, `ink` text, same shape, no step shadow |
-| **Freeze button** | `freeze` tint, `freeze` text colour, shield icon |
+| **Secondary button** | `control` fill, `ink` text, same shape, no step shadow |
 | **Scene chip** | White at 94%, radius 10, padding 4 × 8, `label` 11/700–800, shadow `0 2 8 rgba(20,22,28,0.06)` |
 | **Speech bubble** | `card`, radius 16, padding 9 × 11, `caption` 13/700, tail pointing at Pip |
 | **Banner** | `card`, radius 20, padding 12 × 14, 40 pt icon disc in the meaning colour's tint, title `bodyStrong` + one line of `caption` |
-| **Plan option** | Radius 18, padding 14 × 16. Selected: tint fill + 2.5 pt inset path-colour ring + filled check. Unselected: white + 1.5 pt `hairline` ring + empty circle. |
-| **Sheet** | System sheet with detents; top radius 34 on iOS 18–25 fallback; grabber; close button 36 pt `cardMuted` circle |
+| **Plan option** | A choice (§5.4) with a filled check when selected and an empty circle when not. |
+| **Sheet** | System sheet with detents; top radius 34 on iOS 18–25 fallback; grabber; `CloseButton` |
 | **Tab bar** | Floating pill, inset 18, height 64, four tabs: Climb, Practice, Growth, You. System glass on iOS 26+. |
 
-Shadows: only two elevations exist.
-- **Float** (`0 12 32 rgba(20,22,28,0.14)`) for the today bar, sheets and the tab bar.
-- **Rest** (`0 4 12 rgba(20,22,28,0.08)`) for chips, bubbles and banners.
+Shadows: the three elevations in §5.4, nothing else.
 
 ---
 
@@ -318,8 +351,26 @@ Shadows: only two elevations exist.
 ### 10.1 Gentle version
 
 - Every challenge has a gentle version: the same skill, smaller (about 30 seconds, lower stakes). It is offered on the today bar, never hidden in a menu.
-- Doing the gentle version keeps the streak and earns half the XP. The stop has the same completed check, and the journal notes the variant. Offer a safe alternative or defer without penalty.
+- Doing the gentle version counts in full for the day and earns half the XP. The stop has the same completed check, and the journal notes the variant. Offer a safe alternative or defer without penalty.
 - Never frame it as failure. Copy: "Gentle version · 30 s", never "Easy mode" or "Skip".
+
+### 10.1a How Pip suggests
+
+Suggestions come only from what the user said or did, always say why in one line, and never lock a choice. First match wins (`PathProgress.suggestion`):
+
+| Signal | Suggested version |
+|---|---|
+| Back after a break | Gentle |
+| Last rated step felt too hard | Gentle |
+| Last two rated steps felt too easy | Standard |
+| Daily time is 2 minutes | Gentle |
+| Last two steps were gentle and felt just right or too easy | Standard |
+| Last step was gentle | Gentle |
+| None of these | Standard, with no message |
+
+- Every step has two exercises. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
+- The rehearsal offered on the step page and in Practice shares the step's subject (`RehearsalLibrary.situation(for:)`). Once today's step is done, Practice goes back to the situation chosen in onboarding.
+- Steps rated too hard can be tried again in private from Practice. This never changes progress.
 
 ### 10.2 Completing a day
 
@@ -333,12 +384,13 @@ Shadows: only two elevations exist.
 - Actions: "Share your camp" (primary, system share sheet with a 9:16 image) and "Save to Photos".
 - The poster never shows reflections, moods or anything private. Only progress.
 
-### 10.4 Widgets and Live Activity
+### 10.4 Widgets, Live Activity and reminder (board 52)
 
-- **Small widget:** Pip, the streak, today's challenge. Pip dims through the day on a timeline (bright in the morning, Sleepy after 8 pm) and brightens the moment today is done.
-- **Medium widget:** the week as a strip of seven stops with Pip on today, plus "Streak ends in N h" in the evening.
-- **Live Activity:** starts when a timed challenge starts. Shows Pip, the challenge, time left and an "I did it" button. Dynamic Island compact: Pip + time left.
-- Widgets use the same tokens. On the dark Live Activity background, text is white and the timer is `#FFC453`.
+- **Widgets:** Pip, "One small step", "Open your climb", in small and medium, plus a round and a wide Lock Screen widget. Nothing personal appears. Where iOS tints widgets, Pip is one solid shape with the face cut out (`PipArt(silhouette:)`). A progress version needs an App Group and the owner's decision.
+- **Live Activity:** only when someone keeps a step on the Lock Screen, never with app lock on. Shows Pip, the exercise's title and "I did it" / "See the step" on `Palette.ink`. Both are links into the app: "I did it" opens the finishing page and saves nothing by itself. Dynamic Island compact: Pip and "Step 12".
+- **Daily reminder:** one a day at a chosen time, quiet on days a step is done. iOS holds 14 one-off reminders (`ReminderPlan`), renewed each time the app opens, so they stop after two weeks away. Buttons: "Open my step" and "In an hour". Never contains progress.
+- **Offer (board 51):** once, after the first spark, with four times to pick from. iOS asks for permission only after a time is picked. Not offered if a reminder is set or notifications are off.
+- Links: `boldshift://climb`, `boldshift://step`, `boldshift://finish`. They only open pages, wait for anything on screen to close, and expire after two minutes.
 
 ### 10.5 Onboarding
 
@@ -373,6 +425,7 @@ Interaction patterns we use, in BoldShift's own look and tone. Mockups 20–27 o
 
 - **Pip reflects answers back.** Between onboarding questions, one Pip line that repeats the choice in plain words ("Got it. We'll start with small, low-pressure conversations."). One line, one Continue, never a sales pitch.
 - **Time per day is a preference.** "How much time do you have on most days?" (2 / 5 / 10 min / It changes) sets the default version: 2 min → Gentle, 5 → Standard, 10 → Standard plus a suggested rehearsal. Never shown as a goal or a target to hit.
+- **The reveal previews the real first exercise.** Its title, native version menu and exact selected instruction come before the mountain summary. Default to the selected time preference; allow Standard, Gentle or private practice without changing that long-term preference. Start step 1 saves the profile and attempt together, while Start later saves the profile without starting an attempt. No XP until completion. A back button returns to the time preference; large-text welcome content scrolls instead of clipping. The reveal keeps the primary action pinned and the secondary action quiet.
 - **Private comfort check-in.** A 1–5 comfort rating for the chosen situation at onboarding, offered again at each camp, always skippable ("Prefer not to say"). Growth may show how it shifts; it is never scored or compared.
 - **Speaking is optional and explained first.** Before the first spoken part, a card says why the microphone is needed and that speech stays on the iPhone; only then the system prompt. Every spoken part offers "Can't talk out loud right now", which switches to a silent or typed version with no penalty.
 - **Feedback slides up.** Rehearsal feedback is a gold sheet from the bottom: Pip, "How it might land", one or two sentences, an optional "Why this can work", then "Try another" and "Continue". No green/red, no "correct/incorrect", no sounds that signal failure.
@@ -387,7 +440,7 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 - Second person, present tense, short: "Two minutes where people can see you."
 - Encourage, never shame. "Still time: 2 min" instead of "You're about to fail".
 - No medical or therapy claims ("cure", "treat", "anxiety disorder"). Say "build confidence", "practise", "step outside your comfort zone".
-- Buttons start with a verb and say what happens: "Start 3 free days", "Climb", "Use a streak freeze (2 left)".
+- Buttons start with a verb and say what happens: "Start 3 free days", "Climb", "Plant it".
 - Digits for numbers ("6 days", "+50 XP"). Prices exactly as StoreKit returns them.
 - No emoji in the UI. Pip carries the emotion.
 - The dismissible paywall shows localized StoreKit prices and renewal terms, Restore, Terms and Privacy. Never gate earned progress, journal or export.
@@ -437,7 +490,7 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 - Don't add a third view mode, a fifth tab, or a fifth scene chip without updating this file.
 - Don't let ambient motion run during a sheet, the keyboard or when Reduce Motion is on.
 - Don't guilt-trip, nag or use dark patterns on the paywall (no fake timers, no hidden close button).
-- Don't show XP, level or freezes as permanent counters in the header.
+- Don't show XP or level as permanent counters in the header.
 - Don't require typing to finish a day.
 - Don't rank users against each other, anywhere.
 - Don't grade rehearsals with scores.
@@ -455,3 +508,72 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 ## 15. Revised product behavior
 
 Follow BUILD_PLAN.md for approved release decisions. A climb is 60 completed stops at the user's pace, not a deadline. No destructive path switching or forced catch-up. Practice provides short scripted rehearsal, situational preparation and custom exercises. Growth contains journal, badges, camp posters and voluntary self-assessments, never inferred psychological scores. You holds independent saved paths, privacy, accessibility, export and reset. Rehearsal and speech, widgets and friend sync remain subject to the release gates. Prefer native tab bars and sheets. Keep personal data accessible after expiry.
+
+## System surfaces (December revival)
+The widget uses native system typography and adaptive system backgrounds; Pip is the app's own drawing, shared through `PipArt` and `Palette`. It is a generic, privacy-safe shortcut, never a second progress writer. Live Activities use the native system configuration, show only the public curriculum title after explicit opt-in, and route into the app. They never expose journal notes, rehearsed lines, ratings or path data on the Lock Screen. No new permission is requested automatically. The start ritual starts at the slide after the challenge sheet, with the selected instruction and Pip tip visible above it. The optional Lock Screen cue can be enabled or removed both after start and from the active challenge sheet. Skip discards an unconfirmed difficulty rating; a loading memory photo can be cancelled without blocking completion. All existing typography, palettes and motion tokens remain the source of truth.
+
+## 16. Growth accuracy
+- The selected path's stats use total steps, completed camps and steps in the last seven saved-calendar days; the last figure is a rolling observation, never a streak target. The latest journal preview matches the selected path; All entries still opens the cross-path journal.
+- The progress bar starts truly empty and marks the eight camp boundaries at 7, 14, …, 56 out of 60 (summit at 60). Calendar month/day labels and journal export dates use the profile's saved Gregorian timezone, even while travelling.
+
+## 17. Purchase states
+- Show checking access while the initial entitlement scan is unresolved, rather than a false locked state or premature upsell. Lapsed subscribers retain their earned steps and personal journal; the first-camp message only applies at exactly seven steps.
+- Keep monthly then lifetime ordering from the supported catalog, allow partial catalog reload, show StoreKit's actual localized prices, and omit unsupported value comparisons. The one comparison allowed is "Pays for itself in N months", worked out from both live prices in the same currency (`LifetimeValue`) and left out otherwise. Prevent plan switching during a pending operation. Restore, Manage and Terms stay reachable with 44 pt minimum height and stack at accessibility text sizes.
+- Plans page (board 49): the heading names the next camp, a short trail shows the next two camps and the rest (`TrailAhead`), then the plans, what is always free, and the links. The Privacy link appears once `ProLinks.privacy` is set.
+- Buying turns the page into a thank-you that leads to the next step (board 50). Opening plans while Pro is active shows the status page with Restore and Manage.
+- Pro comes up only where someone reaches for it (board 53): the camp guide from camp 2, the card after the free steps, and You. It never opens by itself. The full card shows on the day it first appears, then becomes one line. Don't promise that a step "opens tomorrow" when it needs Pro.
+
+## 18. Growth weekly recap and calendar accessibility
+- Keep the recap inside the existing progress card. Summarize only the last seven saved-calendar days for the selected path, including today. Count actual completed versions and explicitly supplied difficulty ratings; no inferred skill score, target, comparison, or missed-day judgment. Show version mix when a non-standard version was used and rating mix only when at least one rating exists. Unrated and historical steps never become invented feedback.
+- The month grid remains at standard text sizes. At accessibility sizes, show a readable chronological list of practised dates plus today (when in the current month), preserving month navigation and an honest empty state. This intentional layout change avoids capping Dynamic Type to squeeze seven columns; the grid is read-only and carries no actions lost by the list. Keep all date text at contrast-compliant tokens, identify both today and practised in VoiceOver, and never label empty dates failures.
+- Use accessible text for the recap and calendar, with existing card, spacing and type tokens. No separate dashboard, new dependency, tracking or persistence.
+
+## 19. Climb at accessibility text sizes
+- Standard text sizes keep the edge-to-edge trail exactly as before. At AX1–AX5, replace the fixed-height scene/card stack with a vertically scrolling, branded journey summary using the same current-step card and existing All steps list. Pip is static and reflects earned progress; the native step actions and camp guide remain available. The nonessential visual coach overlay does not interrupt this layout.
+- Shared scrolling titles scale and wrap rather than capping text. The Climb card stacks controls at accessibility sizes and the start ritual offers an equivalent native Start step button rather than requiring a drag. Both use the same save-before-transition action; no new progress or purchase behavior.
+
+## 20. Interaction craft and native presentations
+- One shared press-feedback implementation covers the existing plain branded, primary and secondary styles: 97% transform on touch down, brisk no-bounce release; 95% opacity (no transform) with Reduce Motion. The action itself remains a native button release. Disabled filled controls use the existing muted palette, never scale or emit a press haptic. Haptics continue through the single preference-aware modifier.
+- Start/finish pages use the same short opacity transition in both directions, matching onboarding and avoiding false spatial direction or a second sheet-like transition. Native navigation and presentation transitions remain native. No layout-wide artificial motion.
+- Slide to start follows actual global-coordinate translation and resets on short, reversed or cancelled drags. The existing strict 85% physical release threshold is retained; projection never starts an exercise. VoiceOver/AX start still activates the same durable action. Toasts may instead dismiss from a deliberate upward drag/flick, settle without bounce and pause timeout while dragged. AX notices wrap and remain longer; VoiceOver can dismiss them.
+- Use the native sheet presentation surface and detents on every supported iOS version. Pre-iOS 26 sheet corners remain the token radius, not a fake inset card or UIKit private view lookup. Compact decision trays fit measured content and scroll on overflow; AX sizes use the large detent. The brand palette and content are unchanged.
+- Pip's idle movement plays one full cycle (28.6 s, where both rhythms return to zero) and then rests, so an open Climb screen costs no processor time. It plays again when the screen comes back.
+- Ambient Pip motion is opt-in only for the uncovered visible welcome or selected Climb tab. Idle pauses when the app is inactive, Low Power Mode or Reduce Motion is on, a covering sheet/coach tip is open, or the surface disappears. Other Pip poses are static by default. Earned completion celebrations are separate, unchanged.
+
+## 21. Proof, brave moments and memories (boards 54–62)
+
+The reward is "I was nervous, I did it, and it went better than I feared", in the person's own answers and words.
+
+### 21.1 Before and after
+
+- One optional question before a step ("How nervous are you?": Calm, A little, Quite, Very) and the same one after, with the earlier answer marked "Your guess". Either can be skipped. `NervesScale`, `Nerves`.
+- The guess is saved with the attempt and can't change afterwards. A step is compared only when both answers exist.
+- Success page: "Better than you guessed", "Just as you guessed, and you did it" or "Harder than you guessed, and you did it". Harder is never a failure.
+- Growth shows the last seven comparisons with a headline that says only what the numbers say. It is not a score, an average or a measure of anxiety, and it never uses clinical words.
+- "Very nervous" with no rating makes Pip suggest the gentle version next, like "Too hard".
+
+### 21.2 Brave moments
+
+- Courage outside the 60 steps: a kind, a line, or both. Each adds one spark to the chosen path. It never moves the climb along, and it is free.
+- Offered on Climb once the day's step is closed, and always in Growth. Each can be removed, and its spark goes with it.
+
+### 21.3 The trail that remembers
+
+- The sparks chip opens the list of steps; a finished step opens its photo, words and comparison (`StepMemoryView`).
+- A reached camp can have a flag with up to 40 characters. Suggestions are whole sentences from the person's notes on the way to that camp, never reworded. It is offered once when the camp is reached, if there is something to suggest, and stays available in the camp's guide.
+
+### 21.4 Days in a row
+
+- A small line of text from the second day, counting any step on any path and any brave moment.
+- Today not being done yet doesn't end it. After a gap it is absent: no message, no zero, no "lost", no best-ever record, no freeze, no reminder about it and nothing to buy.
+- No flame, badge or colour of its own, and never larger than a caption.
+
+## 22. Flow rules (December 29 review)
+
+- **Say it once.** The step sheet explains the step, its tip and its versions. The start page repeats only the chosen instruction, asks the one question and starts.
+- **First launch asks it too.** "How nervous are you?" is on the page that starts step 1, so the first finished step can already show a comparison.
+- **One loud link.** In a list, only the newest entry asks for something in the path colour.
+- **A choice looks like a choice.** Rows that change something in place show a tick, never an arrow. Arrows mean another page.
+- **Every button shows its shape.** Secondary buttons use one fill, `control`, on the page and on cards. `test_controls_stand_out` fails if a control's fill fades into either.
+- Growth opens on this week; the month is one tap away. Journal filters appear from five entries.
+- You ends with About: privacy policy, terms and version. The policy text lives in `PrivacyPolicyView` and `docs/PRIVACY_POLICY.md`; change both together.

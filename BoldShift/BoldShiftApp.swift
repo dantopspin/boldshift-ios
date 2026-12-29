@@ -3,19 +3,51 @@ import Observation
 
 @main
 struct BoldShiftApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
-    init() { BrandAppearance.apply() }
+    /// Notification taps arrive before the first screen, so this is ready from the start.
+    private let responder: ReminderResponder
+    init() {
+        BrandAppearance.apply()
+        let model = AppModel()
+        _model = State(initialValue: model)
+        responder = ReminderResponder { [weak model] in model?.request(.step) }
+    }
     var body: some Scene {
         WindowGroup {
             PrivacyGate(model: model)
                 .preferredColorScheme(.light)
                 .task { await model.purchases.monitor() }
-                .task(id: scenePhase) {
-                    if scenePhase == .active { await model.purchases.refresh() }
+                .onOpenURL { url in
+                    guard url.scheme == "boldshift" else { return }
+                    switch url.host {
+                    case "climb": ClimbRoute.request()
+                    case "step": model.request(.step)
+                    case "finish": model.request(.finish)
+                    default: break
+                    }
                 }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    // At launch `monitor` checks purchases and the token below handles the rest.
+                    if case .loading = model.launch { return }
+                    await model.purchases.refresh()
+                    await model.reconcileStepActivity()
+                    await model.renewReminders()
+                }
+                .task(id: model.activityReconciliationToken) { await model.reconcileStepActivity() }
+                .task(id: model.reminderToken) { await model.renewReminders() }
         }
     }
+}
+
+struct ClimbRequest: Equatable {
+    /// The step page, or finishing the step that's under way.
+    enum Kind { case step, finish }
+    let kind: Kind
+    var id = UUID()
+    var madeAt = Date.now
+    var expired: Bool { Date.now.timeIntervalSince(madeAt) > 120 }
 }
 
 @MainActor @Observable
@@ -25,11 +57,88 @@ final class AppModel {
     }
     let purchases = PurchaseManager()
     let reminders = ReminderManager()
+    let stepActivity = StepActivityManager()
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
     var message: String?
+    /// Somewhere on Climb that a link, a reminder or the plans page asked to open. Kept until
+    /// Climb can show it, and dropped after two minutes so it never opens out of the blue.
+    private(set) var climbRequest: ClimbRequest?
+    func request(_ kind: ClimbRequest.Kind) { climbRequest = ClimbRequest(kind: kind) }
+    func clearRequest() { climbRequest = nil }
     @ObservationIgnored private var store: ProgressStore?
+
+    /// The only activity identity is a saved current-day attempt.
+    var activityKey: String? {
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return nil }
+        #endif
+        guard !PrivacyLock.persistedEnabled, case .ready(let profile) = launch, let today = day(for: profile),
+              let attempt = profile.progress(for: profile.selectedPath).attempt, attempt.dayOrdinal == today else { return nil }
+        return "\(profile.selectedPath.rawValue)-\(attempt.challengeID)-\(today)"
+    }
+
+    var activityReconciliationToken: String {
+        if case .loading = launch { return "loading" }
+        return activityKey ?? "no-active-step"
+    }
+
+    /// A step done today on any path: the reminder has nothing left to say until tomorrow.
+    var doneToday: Bool {
+        guard case .ready(let profile) = launch, let today = day(for: profile) else { return false }
+        return Path.allCases.contains { profile.progress(for: $0).completions.last?.dayOrdinal == today }
+    }
+    var reminderToken: String {
+        if case .ready = launch { return doneToday ? "done" : "open" }
+        return "waiting"
+    }
+    func renewReminders() async {
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return }
+        #endif
+        guard case .ready = launch else { return }
+        await reminders.renew(doneToday: doneToday)
+    }
+
+    func reconcileStepActivity() async {
+        if PrivacyLock.persistedEnabled {
+            await stepActivity.reconcile(keeping: nil)
+            return
+        }
+        if case .loading = launch { return }
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return }
+        #endif
+        await stepActivity.reconcile(keeping: activityKey)
+    }
+
+    /// Explicit opt-in: only the exercise's title and step number appear on the Lock Screen.
+    func setStepActivity(_ enabled: Bool, for challenge: Challenge) async {
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return }
+        #endif
+        if !enabled {
+            await stepActivity.remove()
+            return
+        }
+        let now = Date.now
+        guard !busy, case .ready(let profile) = launch, let key = activityKey,
+              let attempt = profile.progress(for: profile.selectedPath).attempt,
+              attempt.challengeID == challenge.id, profile.selectedPath == challenge.path,
+              attempt.dayOrdinal == day(for: profile, date: now),
+              next(for: profile) == challenge,
+              let zone = TimeZone(identifier: profile.timezoneID) else { return }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        guard let expires = calendar.dateInterval(of: .day, for: now)?.end else { return }
+        do {
+            try await stepActivity.enable(key: key, title: challenge.title, step: challenge.day, expiresAt: expires)
+            await reconcileStepActivity()
+        } catch {
+            message = String(localized: "Live Activities are unavailable. You can still finish your step in BoldShift.")
+        }
+    }
 
     private func storageURL() throws -> URL {
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
@@ -52,37 +161,61 @@ final class AppModel {
             guard let url = Bundle.main.url(forResource: "content", withExtension: "json") else {
                 throw JourneyError.invalidState
             }
-            let loaded = try Curriculum.load(Data(contentsOf: url))
+            let loaded = try await Task.detached(priority: .userInitiated) { try Curriculum.load(Data(contentsOf: url)) }.value
             curriculum = loaded
             #if DEBUG
-            if let seed = DebugSeed.requested { try DebugSeed.write(seed, to: storageURL(), curriculum: loaded) }
+            // A seeded relaunch can verify the exact scratch file just saved
+            // by a UI test. It never falls back to a real progress directory.
+            if let seed = DebugSeed.requested,
+               !ProcessInfo.processInfo.arguments.contains("-preserveSeed") {
+                try DebugSeed.write(seed, to: storageURL(), curriculum: loaded)
+            }
             #endif
+            let opened: ProgressStore
             do {
-                let opened = try ProgressStore(url: storageURL(), curriculum: loaded)
-                let snapshot = await opened.snapshot()
-                // A completed store open must publish its state even if the root
-                // view disappears behind the privacy cover during the await.
-                store = opened
-                launch = .ready(snapshot)
+                // The first launch after an update may shrink many photos; keep that off the main thread.
+                let url = try storageURL()
+                opened = try await Task.detached(priority: .userInitiated) {
+                    try ProgressStore(url: url, curriculum: loaded)
+                }.value
             } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
                 launch = .onboarding
+                return
+            }
+            #if DEBUG
+            let enableVariety = DebugSeed.requested == nil
+            #else
+            let enableVariety = true
+            #endif
+            if enableVariety, await opened.snapshot().exerciseSeed == nil {
+                try await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
+            }
+            let snapshot = await opened.snapshot()
+            store = opened
+            launch = .ready(snapshot)
+            if await opened.legacyPhotoIssues > 0 {
+                message = String(localized: "Some older photos could not be migrated. Their original files were kept on this device; new backups include attached photos only.")
             }
         } catch {
             launch = .failed
         }
     }
 
-    func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference) async {
+    func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference,
+                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil) async {
         guard !busy, case .onboarding = launch, let curriculum else { return }
         busy = true
         defer { busy = false }
         do {
-            let profile = try Profile(timezoneID: TimeZone.current.identifier, selectedPath: path,
-                                      preference: preference, preferredSituation: situation)
+            let profile = try Profile.startingJourney(timezoneID: TimeZone.current.identifier,
+                selectedPath: path, preference: preference, preferredSituation: situation,
+                exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: expected,
+                curriculum: curriculum, now: .now)
+            // One initial write includes the optional attempt. Never publish an
+            // intermediate ready profile and race a second begin operation.
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
-            let snapshot = await opened.snapshot()
-            launch = .ready(snapshot)
+            launch = .ready(await opened.snapshot())
         } catch {
             message = String(localized: "Your setup could not be saved. Please try again.")
         }
@@ -121,11 +254,9 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
-            // Step photos live beside the progress file; erase takes them too.
-            if let folder = try? photosFolder() { try? FileManager.default.removeItem(at: folder) }
             photoCache.removeAllObjects()
             reminders.disable()
-            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()
@@ -134,7 +265,7 @@ final class AppModel {
                 ? "Local data was erased. Try opening BoldShift again."
                 : nil
         } catch {
-            message = String(localized: "Erasure did not finish. Some recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again.")
+            message = String(localized: "Erasure did not finish. Some recovery copies or memory photos may have been deleted. Your active progress was not intentionally replaced. Try again.")
         }
     }
 
@@ -159,21 +290,25 @@ final class AppModel {
         try? DayPolicy(timezoneID: profile.timezoneID).ordinal(at: date)
     }
 
-    /// The inverse of `day(for:)`: noon, local time, on that day number (days since 1 Jan 1970).
+    /// Render the stored civil day in the user's saved home timezone.
     func date(for profile: Profile, day: Int) -> Date? {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        guard let zone = TimeZone(identifier: profile.timezoneID),
-              let midnight = utc.date(byAdding: .day, value: day, to: Date(timeIntervalSince1970: 0)) else { return nil }
-        let parts = utc.dateComponents([.year, .month, .day], from: midnight)
-        var local = Calendar(identifier: .gregorian)
-        local.timeZone = zone
-        return local.date(from: DateComponents(year: parts.year, month: parts.month, day: parts.day, hour: 12))
+        try? DayPolicy(timezoneID: profile.timezoneID).date(for: day)
+    }
+
+    func formattedDate(for profile: Profile, day: Int) -> String? {
+        guard let date = date(for: profile, day: day),
+              let zone = TimeZone(identifier: profile.timezoneID) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        var style = Date.FormatStyle(date: .long, time: .omitted)
+        style.calendar = calendar
+        style.timeZone = zone
+        return date.formatted(style)
     }
 
     func next(for profile: Profile) -> Challenge? {
         let path = profile.selectedPath
-        return curriculum?.challenge(path: path, day: profile.progress(for: path).completedCount + 1)
+        return curriculum?.resolved(profile: profile, path: path, day: profile.progress(for: path).completedCount + 1)
     }
 
     @discardableResult
@@ -205,6 +340,22 @@ final class AppModel {
         return false
     }
 
+    func addBraveMoment(path: Path, kind: BraveMoment.Kind?, text: String) async -> Bool {
+        await apply { profile in
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.addBraveMoment(path: path, kind: kind, text: text, today: day)
+        }
+    }
+    func removeBraveMoment(id: UUID) async {
+        await apply { try $0.removeBraveMoment(id: id) }
+    }
+    func plantFlag(path: Path, camp: Int, words: String) async -> Bool {
+        await apply { try $0.plantFlag(path: path, camp: camp, words: words) }
+    }
+    /// Today or yesterday counts as the end of the run; see `Profile.daysInARow`.
+    func daysInARow(for profile: Profile, date: Date = .now) -> Int {
+        day(for: profile, date: date).map { profile.daysInARow(today: $0) } ?? 0
+    }
     func addPersonalPractice(path: Path, title: String) async -> Bool {
         await apply { profile in
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
@@ -239,6 +390,12 @@ final class AppModel {
         await apply { $0.preference = preference }
     }
 
+    /// "Show me the other exercise" on the step page; the choice is kept until the step is started.
+    func swapNextExercise(path: Path) async {
+        guard let curriculum else { return }
+        await apply { try $0.swapNextExercise(path: path, curriculum: curriculum) }
+    }
+
     private func journeyAction(_ challenge: Challenge,
                                _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async -> Bool {
         // Acquire the operation boundary BEFORE awaiting StoreKit. A second
@@ -249,7 +406,8 @@ final class AppModel {
         let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
         guard !Task.isCancelled else { return false }
         return await commit({ profile in
-            guard profile.selectedPath == challenge.path else { throw JourneyError.unavailable }
+            guard profile.selectedPath == challenge.path,
+                  curriculum.resolved(profile: profile, path: challenge.path, day: challenge.day) == challenge else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             let entitled = grants.contains { $0.allowsAccess(at: .now) }
             try profile.mutate(challenge.path) { progress in try action(&progress, day, entitled) }
@@ -258,17 +416,43 @@ final class AppModel {
 
     /// True once the step is saved; on failure `message` explains and progress is unchanged.
     @discardableResult
-    func begin(_ challenge: Challenge, variant: Variant) async -> Bool {
+    func begin(_ challenge: Challenge, variant: Variant, expected: Nerves? = nil) async -> Bool {
         await journeyAction(challenge) { progress, day, entitled in
-            try progress.begin(challenge, variant: variant, today: day, entitled: entitled)
+            try progress.begin(challenge, variant: variant, today: day, entitled: entitled, expected: expected)
         }
     }
 
+    /// Publish completion, rating, reflection and photo reference together or not at all.
     @discardableResult
-    func complete(_ challenge: Challenge) async -> Bool {
-        await journeyAction(challenge) { progress, day, entitled in
-            _ = try progress.complete(challenge, today: day, entitled: entitled)
+    func complete(_ challenge: Challenge, rating: DifficultyRating? = nil, felt: Nerves? = nil,
+                  note: String = "", photo: Data? = nil) async -> Bool {
+        guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return false }
+        busy = true
+        defer { busy = false }
+        let grants = challenge.day > 7 ? await purchases.verifiedGrants() : []
+        guard !Task.isCancelled else { return false }
+        do {
+            try await store.transactionWithPhoto(photo) { profile, photoID in
+                guard profile.selectedPath == challenge.path,
+                      curriculum.resolved(profile: profile, path: challenge.path, day: challenge.day) == challenge else { throw JourneyError.unavailable }
+                let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+                let entitled = grants.contains { $0.allowsAccess(at: .now) }
+                try profile.mutate(challenge.path) { progress in
+                    guard try progress.complete(challenge, today: day, entitled: entitled) else { throw JourneyError.invalidCompletion }
+                    if let rating { try progress.rate(challengeID: challenge.id, rating: rating) }
+                    if let felt { try progress.recordNerves(challengeID: challenge.id, felt: felt) }
+                    if !note.isEmpty { try progress.reflect(challengeID: challenge.id, note: note) }
+                    if let photoID { try progress.attachPhoto(challengeID: challenge.id, photoID: photoID) }
+                }
+            }
+            launch = .ready(await store.snapshot())
+            return true
+        } catch JourneyError.reflectionTooLong {
+            message = String(localized: "This reflection is too long. Shorten it and try again.")
+        } catch {
+            message = String(localized: "Your step could not be saved. Your previous progress is safe.")
         }
+        return false
     }
 
     func deferAttempt(path: Path) async {
@@ -304,11 +488,16 @@ final class AppModel {
     /// Restores a kept copy through the normal restore, so the current progress is kept too.
     func restoreRetainedCopy(id: UUID) async -> Bool {
         guard let store, !busy else { return false }
-        guard let data = try? await store.retainedRecoveryData(id: id) else {
-            message = String(localized: "This copy couldn't be read. Your progress is unchanged.")
+        busy = true
+        defer { busy = false }
+        do {
+            let outcome = try await store.restoreRetainedCopy(id: id)
+            await publishRestore(outcome, from: store)
+            return true
+        } catch {
+            message = String(localized: "This copy couldn't be restored. Your progress is unchanged.")
             return false
         }
-        return await restoreBackup(data)
     }
 
     func removeRetainedRecoveryFile(id: UUID) async throws {
@@ -328,8 +517,8 @@ final class AppModel {
         busy = true
         defer { busy = false }
         do {
-            try await store.restoreBackup(data)
-            launch = .ready(await store.snapshot())
+            let outcome = try await store.restoreBackup(data)
+            await publishRestore(outcome, from: store)
             return true
         } catch {
             message = String(localized: "This backup could not be restored. Your previous progress is safe.")
@@ -337,55 +526,43 @@ final class AppModel {
         }
     }
 
-    // MARK: Step photos
-
-    /// Optional photo proof for a finished step: one JPEG per step, stored beside `progress.json`
-    /// (never inside it), protected, excluded from device backups with its folder, erased with
-    /// local data. Not part of JSON backups.
-    private func photosFolder() throws -> URL {
-        try storageURL().deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true)
-    }
-
-    private func photoURL(path: Path, id: Int) throws -> URL {
-        try photosFolder().appendingPathComponent("\(path.rawValue)-\(id).jpg")
-    }
-
-    func savePhoto(_ data: Data, path: Path, id: Int) -> Bool {
-        do {
-            let url = try photoURL(path: path, id: id)
-            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try data.write(to: url, options: [.atomic, .completeFileProtection])
-            photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
-            return true
-        } catch {
-            return false
+    private func publishRestore(_ outcome: RestoreOutcome, from store: ProgressStore) async {
+        await stepActivity.reconcile(keeping: nil)
+        photoCache.removeAllObjects()
+        launch = .ready(await store.snapshot())
+        if outcome.unavailablePhotoCount > 0 {
+            message = String(localized: "Progress was restored. Some photos in that local copy are unavailable. Their references and remaining files were kept.")
+        } else if outcome.retainedLocalManifest {
+            message = String(localized: "Backup restored. A portable copy of the previous data could not be made, so its progress and local photo references were retained on this device.")
         }
     }
 
-    /// Decoded photos, so lists don't decode a JPEG on every redraw. Cleared on save and remove.
-    private let photoCache = NSCache<NSString, UIImage>()
+    // MARK: Step photos
+
+    /// Memory photos are immutable files referenced by the authoritative completion.
+    private let photoCache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 32 * 1024 * 1024
+        return cache
+    }()
+
+    private func photoID(path: Path, id: Int) -> UUID? {
+        guard case .ready(let profile) = launch else { return nil }
+        return profile.progress(for: path).completions.first(where: { $0.challengeID == id })?.photoID
+    }
 
     func photo(path: Path, id: Int) -> UIImage? {
-        let key = "\(path.rawValue)-\(id)" as NSString
+        guard let photoID = photoID(path: path, id: id), let primary = try? storageURL() else { return nil }
+        let key = photoID.uuidString as NSString
         if let cached = photoCache.object(forKey: key) { return cached }
-        guard let url = try? photoURL(path: path, id: id),
-              let image = UIImage(contentsOfFile: url.path)?.preparingForDisplay() else { return nil }
-        photoCache.setObject(image, forKey: key)
+        guard let thumbnail = ProgressStore.photoPreview(id: photoID, beside: primary) else { return nil }
+        let image = UIImage(cgImage: thumbnail)
+        photoCache.setObject(image, forKey: key, cost: thumbnail.bytesPerRow * thumbnail.height)
         return image
     }
 
-    /// Steps with a photo on this path, newest first.
     func photoSteps(path: Path, in completions: [Completion]) -> [Completion] {
-        completions.reversed().filter { completion in
-            guard let url = try? photoURL(path: path, id: completion.challengeID) else { return false }
-            return FileManager.default.fileExists(atPath: url.path)
-        }
-    }
-
-    func removePhoto(path: Path, id: Int) {
-        photoCache.removeObject(forKey: "\(path.rawValue)-\(id)" as NSString)
-        guard let url = try? photoURL(path: path, id: id) else { return }
-        try? FileManager.default.removeItem(at: url)
+        completions.reversed().filter { $0.photoID != nil }
     }
 
     func rate(path: Path, id: Int, rating: DifficultyRating) async {
@@ -401,6 +578,8 @@ final class AppModel {
 enum DebugSeed: String, CaseIterable {
     /// No progress yet: onboarding.
     case fresh
+    /// Set up, nothing done yet: finishing the first step lights the spark and offers a reminder.
+    case firstStep
     /// Three steps done, the last one yesterday: an ordinary day.
     case ready
     /// Seven steps done without Pro: the Camp 1 free limit (mockup 34).
@@ -411,6 +590,8 @@ enum DebugSeed: String, CaseIterable {
     case welcomeBack
     /// All sixty steps done: the summit (mockup 36).
     case summit
+    /// Six earned steps, one older than a month and five in the current week.
+    case growthRecap
     /// An unreadable file: the "couldn't open your climb" recovery screen.
     case recovery
 
@@ -423,7 +604,7 @@ enum DebugSeed: String, CaseIterable {
     static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
         // Per-day screen flags from earlier runs would hide moments (a closed completion card,
         // a glide already played), so every seeded launch starts from a clean slate.
-        for key in ["climb.closedCompletion", "climb.arrivedStep"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.firstSparkShown", ReminderManager.offeredKey] { UserDefaults.standard.removeObject(forKey: key) }
         let files = FileManager.default
         try? files.removeItem(at: url.deletingLastPathComponent())
         try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -434,22 +615,35 @@ enum DebugSeed: String, CaseIterable {
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
         case .fresh, .recovery, .ready: (3, 1)
+        case .firstStep: (0, 1)
         case .campLimit: (7, 1)
         case .campEve: (6, 1)
         case .welcomeBack: (4, 10)
         case .summit: (60, 1)
+        case .growthRecap: (6, 0)
         }
         let timezone = TimeZone.current.identifier
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
         var profile = try Profile(timezoneID: timezone, selectedPath: .social, preference: .standard)
         try profile.mutate(.social) { progress in
-            for day in 1...steps {
+            for day in stride(from: 1, through: steps, by: 1) {
                 guard let challenge = curriculum.challenge(path: .social, day: day) else { throw JourneyError.invalidState }
                 // One step a day, ending `lastDaysAgo` days before today.
-                let on = today - lastDaysAgo - (steps - day)
-                try progress.begin(challenge, variant: .standard, today: on, entitled: true)
+                let on = seed == .growthRecap && day == 1 ? today - 40 : today - lastDaysAgo - (steps - day)
+                let variant: Variant = seed == .growthRecap
+                    ? [.standard, .gentle, .alternative, .standard, .gentle, .standard][day - 1]
+                    : .standard
+                // The recap seed also answers the before and after questions: two better, one harder, one the same.
+                let guesses: [(Nerves, Nerves)?] = [nil, (.quite, .little), nil, (.little, .quite), (.very, .calm), (.little, .little)]
+                let answers = seed == .growthRecap ? guesses[day - 1] : nil
+                try progress.begin(challenge, variant: variant, today: on, entitled: true, expected: answers?.0)
                 _ = try progress.complete(challenge, today: on, entitled: true)
-                // The summit has a rated history, so Growth has something to observe.
+                if let answers { try progress.recordNerves(challengeID: challenge.id, felt: answers.1) }
+                // Explicit ratings include an older hard response and an unrated private step.
+                if seed == .growthRecap {
+                    let ratings: [DifficultyRating?] = [.hard, .right, nil, .hard, .right, .easy]
+                    if let rating = ratings[day - 1] { try progress.rate(challengeID: challenge.id, rating: rating) }
+                }
                 if seed == .summit { try? progress.rate(challengeID: challenge.id, rating: .right) }
                 if seed == .campEve && day == 2 {
                     try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)

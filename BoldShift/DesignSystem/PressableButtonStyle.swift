@@ -1,57 +1,63 @@
 import SwiftUI
-struct PressableButtonStyle: ButtonStyle {
+/// Shared feedback for native Button actions. The action still commits on
+/// release; only the pressed surface changes, and disabled controls stay inert.
+private struct PressFeedback: ViewModifier {
+    let pressed: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var enabled
+
+    func body(content: Content) -> some View {
+        let active = pressed && enabled
+        content
+            .animation(reduceMotion ? nil : (active ? Motion.touchDown : Motion.release)) { surface in
+                surface
+                    .scaleEffect(active && !reduceMotion ? Metrics.pressedScale : 1)
+                    .opacity(active && reduceMotion ? Metrics.pressedOpacity : 1)
+            }
+            .haptic(.press, trigger: active) { _, down in down }
+    }
+}
+
+struct PressableButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .animation(reduceMotion ? nil : (configuration.isPressed ? Motion.touchDown : Motion.release)) { content in
-                content
-                    .scaleEffect(configuration.isPressed && enabled && !reduceMotion ? Metrics.pressedScale : 1)
-                    .opacity(configuration.isPressed && enabled && reduceMotion ? 0.85 : 1)
-            }
-            .haptic(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in
-                pressed && enabled
-            }
+        // The whole label takes the tap. Without this, blank space inside a row ignores it.
+        configuration.label.contentShape(Rectangle()).modifier(PressFeedback(pressed: configuration.isPressed))
     }
 }
 
 /// The mockups' grey secondary button, full width in its row.
 struct SecondaryFillStyle: ButtonStyle {
-    var fill: Color = Palette.cardMuted
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .typography(.button)
             .multilineTextAlignment(.center)
-            .foregroundStyle(Palette.ink)
-            .padding(.horizontal, Metrics.small)
+            .foregroundStyle(enabled ? Palette.ink : Palette.inkSecondary)
+            .padding(.horizontal, Inset.chip)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(fill, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
-            .scaleEffect(configuration.isPressed && !reduceMotion ? Metrics.pressedScale : 1)
-            .animation(reduceMotion ? nil : (configuration.isPressed ? Motion.touchDown : Motion.release), value: configuration.isPressed)
+            .background(Palette.control, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            .modifier(PressFeedback(pressed: configuration.isPressed))
     }
 }
 
 /// The mockups' primary button in the path colour, with its 4 pt lip.
 struct PrimaryFillStyle: ButtonStyle {
     let path: Path
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .typography(.button)
             .multilineTextAlignment(.center)
-            .foregroundStyle(Palette.onAction)
-            .padding(.horizontal, Metrics.small)
+            .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
+            .padding(.horizontal, Inset.chip)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(Palette.action(for: path), in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            .background(enabled ? Palette.action(for: path) : Palette.control, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             .background(alignment: .bottom) {
                 RoundedRectangle(cornerRadius: Metrics.buttonRadius)
-                    .fill(Palette.actionDeep(for: path)).offset(y: Metrics.buttonLip)
+                    .fill(enabled ? Palette.actionDeep(for: path) : Palette.hairline).offset(y: Metrics.buttonLip)
             }
             .padding(.bottom, Metrics.buttonLip)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? Metrics.pressedScale : 1)
-            .animation(reduceMotion ? nil : (configuration.isPressed ? Motion.touchDown : Motion.release), value: configuration.isPressed)
-            .haptic(.impact(weight: .light), trigger: configuration.isPressed) { _, pressed in pressed }
+            .modifier(PressFeedback(pressed: configuration.isPressed))
     }
 }
 

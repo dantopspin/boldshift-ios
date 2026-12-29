@@ -1,38 +1,91 @@
 import SwiftUI
 
 // Adapted from the adopted Kavsoft samples (Reference/Kavsoft/README.md), in BoldShift's
-// tokens: SystemTray + DynamicHeightSheet + BPConcentricRectangle (tray), SheetsPort
-// (floating sheets before iOS 26), DynamicIslandToast (toast), TWTextEffect (typewriter),
+// tokens: SystemTray + DynamicHeightSheet (tray, now native sheet geometry),
+// DynamicIslandToast (toast), TWTextEffect (typewriter),
 // CDialog (hold to confirm), BFireworks (camp fireworks) and HView + ShowcaseView (coach marks).
 
-// MARK: - Tray: a floating sheet inset from the edges that fits its content
+// MARK: - Shared patterns (DESIGN.md §5.4)
+
+/// How far a surface sits above the page.
+enum Elevation {
+    /// Cards on the page.
+    case rest
+    /// Round buttons, labels in the scene, prints.
+    case raised
+    /// Things over other content: the step bar, a feedback sheet, the poster.
+    case floating
+}
 
 extension View {
-    /// A compact floating tray for small decisions (DESIGN.md 10.9, SystemTray).
+    @ViewBuilder func elevation(_ level: Elevation) -> some View {
+        switch level {
+        case .rest: shadow(color: Palette.ink.opacity(0.05), radius: 12, y: 8)
+        case .raised: shadow(color: Palette.ink.opacity(0.10), radius: 6, y: 4)
+        case .floating: shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+        }
+    }
+
+    /// The white card surface.
+    func cardSurface(_ level: Elevation = .rest) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(Palette.card).elevation(level)
+        }
+    }
+
+    /// Fill and outline of one option among several: path tint and a 2 pt line when chosen.
+    func choiceSurface(_ selected: Bool, path: Path, radius: CGFloat = Metrics.chipCardRadius) -> some View {
+        background(selected ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius)
+                .strokeBorder(selected ? Palette.fill(for: path) : Palette.hairline, lineWidth: selected ? Stroke.selected : Stroke.outline))
+    }
+
+    /// The same for a chip in a row: solid path colour when chosen.
+    func chipSurface(_ selected: Bool, path: Path) -> some View {
+        foregroundStyle(selected ? Palette.onAction : Palette.ink)
+            .background(selected ? Palette.action(for: path) : Palette.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? Color.clear : Palette.hairline, lineWidth: Stroke.outline))
+    }
+}
+
+/// The one way out of a full-screen page or a sheet: 44 pt, white, raised.
+/// `overPhoto` is the dark version, only for a control on top of a picture.
+struct CloseButton: View {
+    var label: LocalizedStringKey = "Close"
+    var overPhoto = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark").font(.footnote.weight(.heavy))
+                .foregroundStyle(overPhoto ? Palette.onAction : Palette.inkSecondary)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
+                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                .background { Circle().fill(overPhoto ? Palette.ink.opacity(0.6) : Palette.card).elevation(.raised) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Tray: a native sheet that fits its content
+
+extension View {
+    /// A compact native decision sheet, with a full-height scrolling fallback.
     func traySheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         sheet(isPresented: isPresented) { TrayContainer(content: content) }
     }
 
-    /// Full sheets float inset with rounded corners on iOS 18–25, as iOS 26 does (SheetsPort).
+    /// Use the OS sheet surface and corner geometry, not a second floating card
+    /// or lookups into UIKit's private sheet view hierarchy.
     @ViewBuilder func floatingSheetStyle() -> some View {
         if #available(iOS 26, *) {
             self
         } else {
             self
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.trayRadius))
-                .clipShape(RoundedRectangle(cornerRadius: Metrics.trayRadius))
-                .padding(.horizontal, Metrics.trayInset)
-                .presentationBackground(.clear)
+                .presentationBackground(Palette.card)
+                .presentationCornerRadius(Metrics.trayRadius)
         }
-    }
-}
-
-/// Concentric with the device corners on iOS 26 (ConcentricRectangle), a fixed radius before.
-private func trayShape() -> AnyShape {
-    if #available(iOS 26, *) {
-        AnyShape(ConcentricRectangle(corners: .concentric(minimum: .fixed(Metrics.trayRadius)), isUniform: true))
-    } else {
-        AnyShape(RoundedRectangle(cornerRadius: Metrics.trayRadius))
     }
 }
 
@@ -40,66 +93,27 @@ private struct TrayContainer<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @State private var height: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var detents: Set<PresentationDetent> {
+        if dynamicTypeSize.isAccessibilitySize { return [.large] }
+        return height > 0 ? [.height(height)] : [.medium]
+    }
 
     var body: some View {
-        if #available(iOS 26, *) {
-            // iOS 26+: a short sheet already floats inset with concentric corners, so the
-            // sheet itself is the tray, on the brand white.
+        ScrollView {
             content()
-                .padding(Metrics.cardPadding + 6)
+                .padding(Inset.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                .frame(maxHeight: .infinity, alignment: .top)
-                .foregroundStyle(Palette.ink)
-                .presentationDetents(height > 0 ? [.height(height)] : [.medium])
-                .presentationBackground(Palette.card)
-                .presentationDragIndicator(.hidden)
-                .animation(reduceMotion ? nil : Motion.smooth, value: height)
-        } else {
-            // iOS 18–25: a white card inset from the edges (SystemTray).
-            content()
-                .padding(Metrics.cardPadding + 4)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.card, in: trayShape())
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                .padding(.horizontal, Metrics.trayInset)
-                .frame(maxHeight: .infinity, alignment: .bottom)
-                .foregroundStyle(Palette.ink)
-                .presentationDetents(height > 0 ? [.height(height + Metrics.trayInset)] : [.medium])
-                .presentationBackground(.clear)
-                .presentationDragIndicator(.hidden)
-                .background(ClearSheetChrome())
-                .animation(reduceMotion ? nil : Motion.smooth, value: height)
         }
-    }
-}
-
-/// Removes the system sheet's own background and shadow behind a tray, so only the
-/// floating card shows (SystemTray's RemoveSheetShadow). Uses public UIKit only.
-private struct ClearSheetChrome: UIViewRepresentable {
-    func makeUIView(context: Context) -> UIView { ChromeView() }
-    func updateUIView(_ uiView: UIView, context: Context) {}
-
-    final class ChromeView: UIView {
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            guard window != nil else { return }
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                let controller = sequence(first: self as UIResponder) { $0.next }.compactMap { $0 as? UIViewController }.first
-                if #available(iOS 26, *), let container = controller?.sheetPresentationController?.containerView {
-                    container.subviews.forEach { $0.backgroundColor = .clear }
-                }
-                var view: UIView? = superview
-                while let current = view {
-                    if String(describing: type(of: current)) == "UIDropShadowView" {
-                        current.layer.shadowColor = UIColor.clear.cgColor
-                        break
-                    }
-                    view = current.superview
-                }
-            }
-        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Palette.ink)
+        .presentationDetents(detents)
+        .presentationBackground(Palette.card)
+        .presentationDragIndicator(dynamicTypeSize.isAccessibilitySize ? .visible : .automatic)
+        .floatingSheetStyle()
+        .animation(reduceMotion ? nil : Motion.smooth, value: height)
     }
 }
 
@@ -172,48 +186,72 @@ private final class PassThroughWindow: UIWindow {
 
 private struct ToastView: View {
     let center: ToastCenter
-    @State private var drag: CGFloat = 0
+    @GestureState private var drag: CGFloat? = nil
+    private struct Lifetime: Equatable {
+        let id: UUID
+        let dragging: Bool
+    }
     /// Wider than the gap between the clock and the status icons: the toast moves below the
     /// status bar instead of sitting at the Dynamic Island, where the icons would draw over it.
     @State private var wide = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
+        let expanded = wide || dynamicTypeSize.isAccessibilitySize
         GeometryReader { proxy in
             ZStack {
                 if let toast = center.current {
-                    HStack(spacing: Metrics.small) {
+                    HStack(spacing: Space.close) {
                         SparkleShape().fill(Palette.gold).frame(width: 14, height: 14)
+                            .accessibilityHidden(true)
                         Text(toast.message).typography(.label).foregroundStyle(Palette.onAction)
-                            .lineLimit(wide ? 2 : 1)
-                            .fixedSize(horizontal: !wide, vertical: wide)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : expanded ? 2 : 1)
+                            .fixedSize(horizontal: !expanded, vertical: expanded)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, wide ? 10 : 0)
+                    .padding(.horizontal, Inset.button)
+                    .padding(.vertical, expanded ? Space.beside : 0)
                     .frame(minWidth: 126, minHeight: 38)
-                    .frame(maxWidth: wide ? proxy.size.width - 2 * Metrics.pageInset : nil)
+                    .frame(maxWidth: expanded ? proxy.size.width - 2 * Inset.page : nil)
                     .background(Palette.ink, in: Capsule())
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         if !wide && width > 180 { wide = true }
                     }
-                    .offset(y: min(0, drag))
-                    .gesture(DragGesture().onChanged { drag = $0.translation.height }.onEnded { value in
-                        if value.translation.height < -12 { center.dismiss(toast) }
-                        drag = 0
-                    })
+                    .offset(y: min(0, drag ?? 0))
+                    .gesture(DragGesture(coordinateSpace: .global)
+                        .updating($drag) { value, state, transaction in
+                            transaction.animation = nil
+                            state = value.translation.height
+                        }
+                        .onEnded { value in
+                            // A notification dismissal changes no saved data. A deliberate
+                            // fast flick can dismiss it, unlike slide-to-start.
+                            let moved = -value.translation.height
+                            let projected = -value.predictedEndTranslation.height
+                            if moved >= Metrics.toastDismissDistance ||
+                                (moved >= Metrics.toastDragStart && projected >= Metrics.toastFlickDistance) {
+                                center.dismiss(toast)
+                            }
+                        })
+                    .animation(reduceMotion || drag != nil ? nil : Motion.snappy, value: drag)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.4, anchor: .top).combined(with: .opacity))
-                    .task(id: toast.id) {
-                        do { try await Task.sleep(for: .seconds(2.4)) } catch { return }
+                    .task(id: Lifetime(id: toast.id, dragging: drag != nil)) {
+                        // Do not expire the notice under the user's finger. Restart the
+                        // short timeout on release or system gesture cancellation.
+                        guard drag == nil else { return }
+                        do { try await Task.sleep(for: .seconds(dynamicTypeSize.isAccessibilitySize ? Motion.accessibleToastDuration : Motion.toastDuration)) } catch { return }
+                        guard !Task.isCancelled else { return }
                         center.dismiss(toast)
                     }
                     .onChange(of: toast.id) { _, _ in wide = false }
                     .accessibilityAddTraits(.isStaticText)
+                    .accessibilityAction(named: Text("Dismiss notification")) { center.dismiss(toast) }
                 }
             }
-            .padding(.top, wide ? proxy.safeAreaInsets.top + 4 : 11)
+            .padding(.top, expanded ? proxy.safeAreaInsets.top + 4 : 11)  // design-lint: ignore -- the toast grows out of the Dynamic Island, a fixed hardware position
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .ignoresSafeArea()
-            .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: center.current)
+            .animation(Motion.change(reduceMotion), value: center.current)
         }
     }
 }
@@ -299,8 +337,8 @@ struct HoldToConfirmButton: View {
             } onPressingChanged: { pressing in
                 withAnimation(pressing ? Motion.hold : Motion.release) { holding = pressing }
             }
-            .haptic(.impact(weight: .medium), trigger: holding) { _, new in new }
-            .haptic(.success, trigger: done) { _, new in new }
+            .haptic(.commit, trigger: holding) { _, new in new }
+            .haptic(.finish, trigger: done) { _, new in new }
             .accessibilityElement()
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isButton)
@@ -380,7 +418,7 @@ extension View {
     }
 
     /// Shows the marks not yet seen, in order, one at a time. `seen` stores their ids.
-    func coachMarks(active: Bool, seen: Binding<String>) -> some View {
+    func coachMarks(active: Bool, seen: Binding<String>, onVisibilityChange: @escaping (Bool) -> Void = { _ in }) -> some View {
         overlayPreferenceValue(CoachMarkKey.self) { marks in
             GeometryReader { geometry in
                 let pending = marks.values.filter { !seen.wrappedValue.split(separator: ",").contains(Substring($0.0.id)) }
@@ -389,6 +427,8 @@ extension View {
                     CoachMarkOverlay(mark: mark, rect: geometry[anchor], size: geometry.size) {
                         seen.wrappedValue += (seen.wrappedValue.isEmpty ? "" : ",") + mark.id
                     }
+                    .onAppear { onVisibilityChange(true) }
+                    .onDisappear { onVisibilityChange(false) }
                 }
             }
         }
@@ -413,24 +453,24 @@ private struct CoachMarkOverlay: View {
             }
             .fill(Palette.ink.opacity(0.6), style: FillStyle(eoFill: true))
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Metrics.small) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 Text(mark.title).typography(.cardTitle)
                 Text(mark.message).typography(.body).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Got it", action: done)
                     .buttonStyle(PrimaryFillStyle(path: .social))
-                    .padding(.top, Metrics.tight)
+                    .padding(.top, Space.tight)
             }
-            .padding(Metrics.cardPadding)
-            .frame(width: min(size.width - Metrics.pageInset * 2, 340), alignment: .leading)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-            .offset(x: Metrics.pageInset, y: below ? hole.maxY + Metrics.medium : max(Metrics.pageInset, hole.minY - 200))
+            .padding(Inset.card)
+            .frame(width: min(size.width - Inset.page * 2, 340), alignment: .leading)
+            .cardSurface()
+            .offset(x: Inset.page, y: below ? hole.maxY + Space.beside : max(Inset.page, hole.minY - 200))
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
         }
         .opacity(shown ? 1 : 0)
         .onAppear {
-            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { shown = true }
+            withAnimation(Motion.change(reduceMotion)) { shown = true }
             AccessibilityNotification.Announcement(mark.title).post()
         }
         .id(mark.id)
@@ -443,9 +483,9 @@ extension View {
     /// "Need more support?" (DESIGN.md 10.8): honest about what BoldShift is, in a tray.
     func supportTray(isPresented: Binding<Bool>) -> some View {
         traySheet(isPresented: isPresented) {
-            VStack(alignment: .leading, spacing: Metrics.medium) {
-                HStack(spacing: Metrics.medium) {
-                    PipView(size: 52, glow: false, idle: false)
+            VStack(alignment: .leading, spacing: Space.beside) {
+                HStack(spacing: Space.beside) {
+                    PipView(size: PipSize.small, glow: false, idle: false)
                     Text("Need more support?").typography(.title)
                 }
                 Text("BoldShift is practice for everyday conversations, not therapy or crisis support.")
@@ -457,6 +497,27 @@ extension View {
             }
         }
     }
+}
+
+// MARK: - Status bar
+
+/// Everything below the top safe area; the other edges stay open for bars and shadows.
+private struct BelowStatusBar: Shape {
+    func path(in rect: CGRect) -> SwiftUI.Path {
+        let reach: CGFloat = 400
+        return SwiftUI.Path(CGRect(x: rect.minX - reach, y: rect.minY, width: rect.width + reach * 2, height: rect.height + reach))
+    }
+}
+
+extension View {
+    /// Keeps scrolled text from running under the clock on pages without a navigation bar.
+    /// A clip rather than a cover, so VoiceOver has no extra element to land on.
+    func clippedBelowStatusBar() -> some View { clipShape(BelowStatusBar()) }
+}
+
+/// "1 completed step", "4 completed steps".
+func completedSteps(_ count: Int) -> String {
+    count == 1 ? String(localized: "1 completed step") : String(localized: "\(count) completed steps")
 }
 
 // MARK: - Brand pages

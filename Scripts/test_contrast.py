@@ -4,7 +4,9 @@ import re
 import unittest
 from pathlib import Path
 
-SOURCE = (Path(__file__).resolve().parents[1] / "BoldShift/DesignSystem/Palette.swift").read_text()
+DESIGN = Path(__file__).resolve().parents[1] / "BoldShift/DesignSystem"
+SOURCE = "".join((DESIGN / name).read_text() for name in ("Palette.swift", "PathPalette.swift"))
+METRICS = (DESIGN / "Metrics.swift").read_text()
 def color(name):
     match = re.search(r"static let " + name + r" = color\(0x([A-Fa-f0-9]{6})\)", SOURCE)
     if not match:
@@ -20,6 +22,10 @@ def lum(rgb):
 def contrast(a, b):
     x, y = sorted([lum(a), lum(b)])
     return (y + .05) / (x + .05)
+def blend(fg, bg, opacity):
+    return sum(round(((fg >> shift) & 255) * opacity + ((bg >> shift) & 255) * (1-opacity)) << shift
+               for shift in (16, 8, 0))
+
 class ContrastTests(unittest.TestCase):
     def test_text_surfaces(self):
         for fg in ("ink", "inkSecondary"):
@@ -30,6 +36,33 @@ class ContrastTests(unittest.TestCase):
         self.assertEqual(set(actions), {"social", "speaking", "assertiveness"})
         for key, value in actions.items():
             self.assertGreaterEqual(contrast(value, color("onAction")), 4.5, key)
+    def test_reduced_motion_pressed_primary(self):
+        match = re.search(r"static let pressedOpacity: Double = ([0-9.]+)", METRICS)
+        self.assertIsNotNone(match, "Missing actual pressed-opacity token")
+        opacity = float(match[1])
+        self.assertLess(opacity, 1)
+        self.assertGreater(opacity, 0)
+        for path, fill in paths("action").items():
+            for surface in ("card", "ground", "cardMuted", "control"):
+                background = color(surface)
+                self.assertGreaterEqual(
+                    contrast(blend(color("onAction"), background, opacity),
+                             blend(fill, background, opacity)), 4.5, (path, surface))
+    def test_calendar_date_text(self):
+        for path, tint in paths("tint").items():
+            self.assertGreaterEqual(contrast(paths("action")[path], tint), 4.5, path)
+            self.assertGreaterEqual(contrast(color("inkSecondary"), tint), 4.5, path)
+        self.assertGreaterEqual(contrast(color("inkSecondary"), color("card")), 4.5)
+    def test_controls_stand_out(self):
+        # A button must be visible as a shape on the page and on a card, not only by its words.
+        fills = {"control": color("control"), **paths("track")}
+        for name, fill in fills.items():
+            for surface in ("ground", "card"):
+                self.assertGreaterEqual(contrast(fill, color(surface)), 1.15, (name, surface))
+        for path, fill in paths("track").items():
+            self.assertGreaterEqual(contrast(paths("actionDeep")[path], fill), 4.5, path)
+        for text in ("ink", "inkSecondary"):
+            self.assertGreaterEqual(contrast(color(text), color("control")), 4.5, text)
     def test_semantic_colors(self):
         self.assertGreaterEqual(contrast(color("onGold"), color("gold")), 4.5)
         self.assertGreaterEqual(contrast(color("goldText"), color("goldTint")), 4.5)

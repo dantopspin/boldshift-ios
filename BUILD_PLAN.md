@@ -8,7 +8,7 @@ Owner approved the product audit. This plan supersedes earlier conflicting decis
 - Three independent saved paths, 60 completed stops at a flexible pace. Eight camps plus summit. Never erase progress when switching paths or missing days.
 - Climb / Practice / Growth / You. Practice: scripted rehearsal, situational preparation and custom challenges. Growth: journal, optional self-reported skill assessments, badges and camp posters. No clinical scores.
 - Pip grows with accumulated completion; recent activity affects glow, not size. One subtle idle animation; save before celebrations.
-- Three onboarding questions (goal, situations, preferred difficulty), immediate reveal and first real exercise; collect remaining preferences later. No simulated processing.
+- Three onboarding questions (goal, situation, daily time), optional private rehearsal, and immediate reveal with the actual first exercise and explicit version selection. Start now saves the setup and first attempt in one initial write; Start later saves just the plan. No simulated processing or reward before completion.
 - Initial free tier seven stops per path. Test three versus seven after release. Initial price hypothesis monthly $6.99 and lifetime $39.99; no weekly or trial initially. Verify actual StoreKit terms. Journal, earned progress, export and reset always accessible.
 - Local only, no accounts/cloud/third-party analytics. Private notifications, optional Face ID, verified backup/restore. Speech only if on-device processing explicitly required and supported; typed/scripted alternative. Future friends require separate opt-in architecture.
 - Public repository retained at owner's direction, including reference samples; verify applicable redistribution terms with the author. References excluded from app targets.
@@ -31,3 +31,29 @@ Later: Rive, optional on-device speech/model, Live Activities and collaborative 
 
 ## Regression guardrails
 Old app lost reflection photos, used UTC calendar days, wiped data on checksum mismatch, installed unused location permissions. Never repeat these. Persist before celebrating, fail closed on corrupt or unsupported storage, don't duplicate completion/XP. Never gate personal data behind purchase. Use owner Git identity when committing locally; ask before push unless explicitly authorized for current work.
+
+## December revival decisions
+- Keep 60 slots per path and eight camps. A second independently authored exercise per slot gives 360 total, 1,080 standard/gentle/private versions. Persist a per-profile selection seed, retain started/deferred assignments, and resolve historical identity by recorded ID. Difficulty adaptation stays with explicit gentle/standard/private variants and does not change the slot's level. A summit unlocks unused exercises as private practices with no second award or reset.
+- V2 JSON export carries memory photos with immutable UUID references. Profile persistence writes the small manifest only; attachments stage before the commit. V1 imports remain supported; a legacy primary migrates known earned photos without attaching stale files to unrelated completions. A portable backup requires all photos to pass bounded JPEG decoding. If the current archive cannot be made at restore time, retain a labelled local manifest and the immutable attachments; local recovery can restore history with explicit disclosure of unavailable photos. Conflicting imports get new attachment IDs, never overwrite local files. Large legacy exports can fail explicitly; the source is retained.
+- Widget is a generic native shortcut with no App Group provisioning requirement. Opt-in Live Activity is a read-only Lock Screen cue; it becomes stale at the saved timezone's midnight, and the app ends it on next reconciliation. No cross-process writer, server, or "done" mutation.
+
+## Onboarding and runtime verification follow-up
+- First exercise preview uses the saved seed; setup validates the exact preview against the curriculum before initial persistence. Variant override applies to that attempt only. The three seeded simulator smoke cases cover start later, preview/variant handoff and corruption recovery; broader accessibility, hardware and StoreKit remain release checks.
+- Growth uses the existing completion records to replace the duplicated all-time day metric with a rolling seven-day step count. Its journal preview and calendar match the selected path; camp ticks match the actual seven-stop boundaries and zero progress is empty. Saved civil days are formatted in the home timezone. No additional data or psychological scoring.
+
+## Purchase and runtime validation follow-up
+- Serialize entitlement refresh publication, verify transaction product/type, and acknowledge positive transactions only after matching access is present. Subscription grace needs a verified matching current transaction and renewal status. Never acknowledge an unverified or unknown purchase.
+- Maintain the existing StoreKit products, local catalog and native subscription management; no price or App Store Connect changes. Keep personal data available when access expires.
+- Exercise local StoreKit purchase, restore, refund and expiration with a test-only catalog in serial simulator tests. Verify completion retained on actual app relaunch using an isolated Debug seed, and add a large-text onboarding reachability check. Production sandbox and physical-device QA remain mandatory.
+
+## Growth recap follow-up
+- Derive seven-day version and optional rating counts from earned history in the selected path. Recompute on rating edits, path changes, clock changes and relaunch; no storage migration, new scoring, notifications or paid gates. Test boundaries, future exclusion, unrated steps and path independence.
+- Reflow Growth calendar at accessibility sizes and run actual simulator audit/reachability checks with screenshots. Continue to require physical-device VoiceOver and Reduce Motion verification.
+
+## Climb large-text layout
+- Reflow Climb at AX sizes using existing step presentation and durable start/finish actions. Keep normal trail and slide interaction unchanged. Use a native button for the AX start ritual, expose the existing all-steps list, and test a full AX5 completion. No change to entitlement gates, persistence or curriculum.
+
+## Interaction craft follow-up
+- Consolidate the existing button feedback, apply identical short cross-fades to internal step pages in both directions, use cancellation-safe real-position slide tracking, and improve transient toast gestures. No new runtime dependency or change to the step's actual commitment, cancellation, completion or billing boundaries.
+- Native sheet geometry replaces the pre-iOS 26 inset/shadow workaround. Scroll compact overflow and use a large accessible tray. Pause idle Pip outside the active uncovered journey/welcome; preserve the brand artwork and earned celebration behavior.
+- Add actual palette contrast checks for pressed Reduce Motion state, short-drag-then-commit regression, and default/AX5 support tray interaction screenshots. Physical-device motion, old-runtime sheet geometry, VoiceOver, Reduce Motion, and visual inspection remain release gates.

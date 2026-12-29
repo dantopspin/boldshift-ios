@@ -1,14 +1,23 @@
 import AppIntents
+import Foundation
 
-/// Siri, Shortcuts and Spotlight (adapted from OrderLatte). On iOS 18–25 a plain intent opens
-/// BoldShift on today's step; interactive snippets wait for iOS 26 and the widget work.
+/// One navigation signal shared by app shortcuts and deep links. It never writes progress.
+enum ClimbRoute {
+    static let key = "navigation.climbRequest"
+    @MainActor static func request() {
+        UserDefaults.standard.set(UUID().uuidString, forKey: key)
+    }
+}
+
+/// Siri, Shortcuts and Spotlight open the protected Climb tab.
 struct OpenTodayIntent: AppIntent {
     static let title: LocalizedStringResource = "Open today's step"
     static let description = IntentDescription("Opens BoldShift on today's step.")
     static let openAppWhenRun = true
 
     @MainActor func perform() async throws -> some IntentResult {
-        .result()
+        ClimbRoute.request()
+        return .result()
     }
 }
 

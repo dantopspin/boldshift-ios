@@ -242,13 +242,29 @@ public struct PracticeRecommendation: Equatable, Sendable {
     }
     public let script: RehearsalScript
     public let reason: Reason
+    /// The step this rehearsal goes with, when today's step is still ahead.
+    public let step: Challenge?
 }
 public extension RehearsalLibrary {
-    /// Explicit situation preference wins over a path default. A gentle
+    /// The situation closest to a step's subject. Both exercises of a step share one subject,
+    /// so this goes by day; days not listed use the path's own situation.
+    static func situation(for step: Challenge) -> PracticeSituation {
+        switch (step.path, step.day) {
+        case (.social, 39), (.social, 46): .group
+        case (.social, 37), (.social, 43): .boundary
+        case (.speaking, 7), (.speaking, 32), (.speaking, 40), (.speaking, 45), (.speaking, 48), (.speaking, 53): .interview
+        case (.speaking, 47): .group
+        case (.assertiveness, 31...33), (.assertiveness, 36), (.assertiveness, 40), (.assertiveness, 54): .group
+        default: defaultSituation(for: step.path)
+        }
+    }
+
+    /// Today's step, when it's still ahead, picks the situation; otherwise the
+    /// explicit situation preference wins over a path default. A gentle
     /// starting preference or last hard rating suggests a shorter rehearsal,
     /// never a mandatory change to difficulty or a journey award.
-    static func recommendation(for profile: Profile, today: Int? = nil) throws -> PracticeRecommendation {
-        let situation = profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
+    static func recommendation(for profile: Profile, today: Int? = nil, step: Challenge? = nil) throws -> PracticeRecommendation {
+        let situation = step.map { self.situation(for: $0) } ?? profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
         let progress = profile.progress(for: profile.selectedPath)
         let source = try script(for: situation)
         let returning = today.map { day in
@@ -259,9 +275,20 @@ public extension RehearsalLibrary {
         if returning || profile.preference == .gentle || recentRating == .hard {
             let guided = try RehearsalScript(id: "short." + situation.rawValue + ".v1",
                 situation: situation, title: source.title, steps: Array(source.steps.suffix(1)))
-            return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice)
+            return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice, step: step)
         }
-        return PracticeRecommendation(script: source, reason: profile.preferredSituation == nil ? .pathDefault : .preferredSituation)
+        return PracticeRecommendation(script: source, reason: situation == profile.preferredSituation ? .preferredSituation : .pathDefault, step: step)
+    }
+
+    /// After the summit, unassigned bank exercises can be practised privately.
+    /// Never creates a journey attempt or awards another completion.
+    static func extraPractice(challengeID: Int, path: Path, profile: Profile, curriculum: Curriculum) throws -> RehearsalScript {
+        guard profile.progress(for: path).reachedSummit,
+              let exercise = curriculum.unusedExercises(profile: profile, path: path).first(where: { $0.id == challengeID }),
+              let prompt = exercise.text(for: .alternative) else { throw JourneyError.unavailable }
+        return try RehearsalScript(id: "extra." + path.rawValue + "." + String(challengeID),
+            situation: defaultSituation(for: path), title: exercise.title,
+            steps: [RehearsalStep(id: "private", prompt: prompt, format: .guidedPractice)])
     }
 
     /// Only a completed canonical step can be revisited. No entitlement
@@ -270,7 +297,7 @@ public extension RehearsalLibrary {
     static func revisit(challengeID: Int, path: Path, profile: Profile, curriculum: Curriculum) throws -> RehearsalScript {
         let progress = profile.progress(for: path)
         guard let index = progress.completions.firstIndex(where: { $0.challengeID == challengeID }),
-              let challenge = curriculum.challenge(path: path, day: index + 1),
+              let challenge = curriculum.resolved(profile: profile, path: path, day: index + 1),
               challenge.id == challengeID,
               let alternative = challenge.text(for: .alternative)
         else { throw JourneyError.unavailable }

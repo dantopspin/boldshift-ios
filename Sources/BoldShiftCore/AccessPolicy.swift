@@ -19,14 +19,30 @@ public struct ProGrant: Equatable, Sendable {
         self.upgraded = upgraded
         self.gracePeriodExpiration = gracePeriodExpiration
     }
+    private var hasExpectedShape: Bool {
+        switch product {
+        case .monthly: expiration != nil
+        case .lifetime: expiration == nil && gracePeriodExpiration == nil
+        }
+    }
     public func allowsAccess(at date: Date) -> Bool {
-        guard !revoked, !upgraded else { return false }
+        guard hasExpectedShape, !revoked, !upgraded else { return false }
         switch product {
         case .monthly:
             guard let expiration else { return false }
             return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
         case .lifetime: return expiration == nil && gracePeriodExpiration == nil
         }
+    }
+
+    /// The caller must first verify the transaction and reconcile current
+    /// entitlements. A positive transaction is acknowledged only after the
+    /// matching product is actually enabled, not because a different Pro
+    /// product happens to be active. Negative updates can be acknowledged
+    /// after reconciliation; a nominally expired subscription may still be
+    /// in grace, so an unresolved one remains unfinished.
+    public func canFinish(after current: [ProGrant], at date: Date) -> Bool {
+        hasExpectedShape && (revoked || upgraded || current.contains { $0.product == product && $0.allowsAccess(at: date) })
     }
 }
 
@@ -39,4 +55,60 @@ public struct ReminderTime: Equatable, Sendable {
         self.minute = minute
     }
     public static let requestID = "boldshift.daily.practice"
+}
+
+/// The days the daily reminder rings: one-off reminders for the next two weeks, starting
+/// tomorrow when today's step is done. Opening the app renews them, so after two weeks away
+/// they stop by themselves.
+public enum ReminderPlan {
+    public static let days = 14
+
+    public static func dates(at time: ReminderTime, now: Date, calendar: Calendar, doneToday: Bool) -> [Date] {
+        let today = calendar.startOfDay(for: now)
+        // One spare day, for when today's time has passed or today's step is done.
+        let candidates = (0...days).compactMap { offset -> Date? in
+            guard !(offset == 0 && doneToday),
+                  let day = calendar.date(byAdding: .day, value: offset, to: today),
+                  // A time skipped by a clock change moves to the next valid minute that day.
+                  let date = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: day),
+                  date > now else { return nil }
+            return date
+        }
+        return Array(candidates.prefix(days))
+    }
+}
+
+/// What Pro opens next on a path: up to two camps by number, then everything up to the summit.
+public struct TrailAhead: Equatable, Sendable {
+    public struct Camp: Equatable, Sendable, Identifiable {
+        public let number: Int, first: Int, last: Int
+        public var id: Int { number }
+    }
+    public let camps: [Camp]
+    /// Camps after the ones listed, before the summit.
+    public let moreCamps: Int
+    /// First step of the last stretch; it always ends at 60.
+    public let restFirst: Int
+
+    public init(completed: Int) {
+        // The first camp is free, so Pro always starts at camp 2.
+        let done = min(max(completed, 7), 59)
+        let next = done / 7 + 1
+        camps = next > 8 ? [] : (next...min(next + 1, 8)).map {
+            Camp(number: $0, first: max(done + 1, $0 * 7 - 6), last: $0 * 7)
+        }
+        moreCamps = max(0, 8 - (camps.last?.number ?? 8))
+        restFirst = (camps.last?.last ?? done) + 1
+    }
+}
+
+/// How soon one lifetime payment costs less than paying monthly, from the store's own prices.
+public enum LifetimeValue {
+    public static func months(lifetime: Decimal, monthly: Decimal) -> Int? {
+        guard lifetime > 0, monthly > 0 else { return nil }
+        var ratio = lifetime / monthly, rounded = Decimal()
+        NSDecimalRound(&rounded, &ratio, 0, .up)
+        let months = NSDecimalNumber(decimal: rounded).intValue
+        return (2...24).contains(months) ? months : nil
+    }
 }

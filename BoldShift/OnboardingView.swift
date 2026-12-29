@@ -28,7 +28,15 @@ private enum SetupStep: Int, Comparable {
 struct OnboardingView: View {
     let model: AppModel
     @State private var step: SetupStep = .welcome
+    @State private var exerciseSeed: UInt64? = {
+        #if DEBUG
+        if DebugSeed.requested != nil { return nil }
+        #endif
+        return UInt64.random(in: 1...UInt64.max)
+    }()
     @State private var importingBackup = false
+    @State private var inspectingBackup = false
+    @State private var inspectionTask: Task<Void, Never>?
     private struct BackupCandidate {
         let data: Data
         let completed: Int
@@ -39,6 +47,9 @@ struct OnboardingView: View {
     @State private var path: Path = .social
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
+    @State private var firstVariant: Variant = .standard
+    @State private var firstGuess: Nerves?
+    @State private var saving = false
     @State private var showingSupport = false
     @State private var introSession: RehearsalSession?
 
@@ -55,21 +66,29 @@ struct OnboardingView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
         .tint(Palette.action(for: path))
-        .disabled(model.busy)
+        .disabled(model.busy || inspectingBackup || saving)
         .onChange(of: step) { _, _ in questionFocused = true }
         .supportTray(isPresented: $showingSupport)
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                let data = try ProgressStore.readBackup(at: url)
-                let profile = try ProgressStore.validateBackup(data, curriculum: curriculum)
-                let count = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
-                setupBackup = BackupCandidate(data: data, completed: count)
-            } catch {
-                model.message = String(localized: "This file is not a valid supported BoldShift backup.")
+            inspectingBackup = true
+            inspectionTask = Task {
+                do {
+                    let inspected = try await ProgressStore.inspectBackup(at: url, curriculum: curriculum)
+                    guard !Task.isCancelled else { return }
+                    setupBackup = BackupCandidate(data: inspected.data, completed: inspected.completed)
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    model.message = String(localized: "This file is not a valid supported BoldShift backup.")
+                }
+                inspectingBackup = false
+                inspectionTask = nil
             }
+        }
+        .onDisappear {
+            inspectionTask?.cancel()
+            inspectionTask = nil
+            inspectingBackup = false
         }
         .confirmationDialog("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), titleVisibility: .visible, presenting: setupBackup) { candidate in
             Button("Restore progress") {
@@ -78,7 +97,7 @@ struct OnboardingView: View {
             }
             Button("Cancel", role: .cancel) { setupBackup = nil }
         } message: { candidate in
-            Text("This backup contains \(candidate.completed) completed steps. Restore it instead of starting a new climb.")
+            Text("This backup contains \(completedSteps(candidate.completed)). Restore it instead of starting a new climb.")
         }
     }
 
@@ -93,44 +112,53 @@ struct OnboardingView: View {
                                    .init(color: Palette.ground.opacity(0.96), location: 0.62)],
                            startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea()
-            // Where Pip is introduced, VoiceOver introduces Pip too.
-            PipView(size: 150)
-                .accessibilityElement(children: .ignore)
-                .accessibilityHidden(false)
-                .accessibilityLabel("Pip, a small flame")
-                .accessibilityAddTraits(.isImage)
-                .padding(.top, Metrics.large * 2)
-            VStack(alignment: .leading, spacing: 14) {
-                Spacer(minLength: 0)
-                Text("BoldShift").typography(.cardTitle)
-                Text("Confidence is a skill.\nTrain it.")
-                    .typography(.display)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityFocused($questionFocused)
-                Text("Practise what to say with Pip, then build confidence through small real-world steps.")
-                    .typography(.body)
-                    .foregroundStyle(Palette.inkSecondary)
-                VStack(alignment: .leading, spacing: 10) {
-                    promise(.climb, "60 steps, eight camps, one summit")
-                    promise(.tent, "No deadlines, no streak punishment")
-                    promise(.lock, "Private, saved on this iPhone")
+            // At large accessibility sizes the welcome content scrolls instead of
+            // colliding with the mascot or placing the first action off-screen.
+            GeometryReader { geometry in
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        PipView(size: PipSize.large, idle: !showingSupport && !importingBackup && setupBackup == nil && !inspectingBackup && model.message == nil)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityHidden(false)
+                            .accessibilityLabel("Pip, a small flame")
+                            .accessibilityAddTraits(.isImage)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, Space.peer)
+                        Spacer(minLength: Space.peer)
+                        Text("BoldShift").typography(.cardTitle)
+                        Text("Confidence is a skill.\nTrain it.")
+                            .typography(.display)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityFocused($questionFocused)
+                        Text("Practise what to say with Pip, then build confidence through small real-world steps.")
+                            .typography(.body)
+                            .foregroundStyle(Palette.inkSecondary)
+                        VStack(alignment: .leading, spacing: Space.beside) {
+                            promise(.climb, "60 steps, eight camps, one summit")
+                            promise(.tent, "No deadlines, no streak punishment")
+                            promise(.lock, "Private, saved on this iPhone")
+                        }
+                        .padding(.top, Space.tight)
+                        PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
+                            .padding(.top, Space.close)
+                        Button("Restore a backup") { importingBackup = true }
+                            .typography(.button)
+                            .foregroundStyle(Palette.action(for: path))
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        footnote
+                    }
+                    .padding(.horizontal, Inset.page)
+                    .padding(.bottom, Space.close)
+                    .frame(minHeight: geometry.size.height, alignment: .bottom)
                 }
-                .padding(.top, Metrics.tight)
-                PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
-                    .padding(.top, Metrics.small)
-                Button("Restore a backup") { importingBackup = true }
-                    .typography(.button)
-                    .foregroundStyle(Palette.action(for: path))
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                footnote
+                .scrollBounceBehavior(.basedOnSize)
+                .clippedBelowStatusBar()
             }
-            .padding(.horizontal, 22)
-            .padding(.bottom, Metrics.small)
         }
     }
 
     private func promise(_ kind: BrandIcon.Kind, _ text: LocalizedStringKey) -> some View {
-        HStack(spacing: Metrics.medium) {
+        HStack(spacing: Space.beside) {
             IconTile(kind: kind, path: path)
             Text(text).typography(.button)
         }
@@ -139,17 +167,28 @@ struct OnboardingView: View {
     }
 
     private var footnote: some View {
-        HStack(spacing: 4) {
-            Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
-            Button("Need more support?") { showingSupport = true }
-                .fontWeight(.heavy)
-                .underline()
-                .foregroundStyle(Palette.action(for: path))
-                .frame(minHeight: Metrics.minTapTarget)
-                .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.tight) {
+                Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
+                supportLink
+            }
+            VStack(spacing: Space.tight) {
+                Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
+                supportLink
+            }
         }
         .typography(.caption)
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        .multilineTextAlignment(.center)
+    }
+
+    private var supportLink: some View {
+        Button("Need more support?") { showingSupport = true }
+            .fontWeight(.heavy)
+            .underline()
+            .foregroundStyle(Palette.action(for: path))
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(Rectangle())
     }
 
     // MARK: Questions (mockups 9, 20, 21)
@@ -157,22 +196,22 @@ struct OnboardingView: View {
     private var questionScreen: some View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
-                .padding(.horizontal, Metrics.pageInset)
+                .padding(.horizontal, Inset.page)
             ScrollView {
-                    VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                    VStack(alignment: .leading, spacing: Space.peer) {
                         switch step {
                         case .path: pathQuestion
                         case .situation: situationQuestion
                         default: timeQuestion
                         }
                     }
-                    .padding(.horizontal, Metrics.pageInset)
-                    .padding(.top, Metrics.small)
+                    .padding(.horizontal, Inset.page)
+                    .padding(.top, Space.close)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .id(step)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Metrics.small) {
+            VStack(spacing: Space.beside) {
                 let renderedStep = step
                 PrimaryButton(title: String(localized: "Continue"), path: path) {
                     guard step == renderedStep else { return }
@@ -180,15 +219,15 @@ struct OnboardingView: View {
                 }
                 if step == .path { footnote }
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.top, Metrics.small)
-            .padding(.bottom, Metrics.small)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.close)
+            .padding(.bottom, Space.close)
         }
     }
 
     private var topBar: some View {
         let renderedStep = step
-        return HStack(spacing: Metrics.medium) {
+        return HStack(spacing: Space.beside) {
             Button {
                 guard step == renderedStep else { return }
                 back()
@@ -196,9 +235,10 @@ struct OnboardingView: View {
                 Image(systemName: "chevron.left")
                     .font(.body.weight(.bold))
                     .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.leading, -10)
+            .padding(.leading, -Space.beside)
             .accessibilityLabel("Back")
             SegmentBar(done: step.progress.done, current: step.progress.current, path: path)
             Button("Skip") {
@@ -213,7 +253,7 @@ struct OnboardingView: View {
     }
 
     private var pathQuestion: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             Eyebrow("Question 1 of 3")
             Text("What would you like to get better at?")
                 .typography(.display)
@@ -222,7 +262,7 @@ struct OnboardingView: View {
             Text("Pick one path to start. You can switch any time.")
                 .typography(.body)
                 .foregroundStyle(Palette.inkSecondary)
-                .padding(.bottom, Metrics.tight)
+                .padding(.bottom, Space.tight)
             ForEach(Path.allCases, id: \.self) { item in
                 PathCard(path: item, selected: path == item) { path = item }
             }
@@ -232,10 +272,10 @@ struct OnboardingView: View {
     /// The first useful interaction is the same validated engine used in Practice,
     /// not a tutorial imitation. A user can leave without recording a response.
     private var practiceScreen: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            topBar.padding(.horizontal, Metrics.pageInset)
+        VStack(alignment: .leading, spacing: Space.beside) {
+            topBar.padding(.horizontal, Inset.page)
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.medium) {
+                VStack(alignment: .leading, spacing: Space.beside) {
                     Eyebrow("Try it with Pip")
                     Text("Find the words first").typography(.display)
                         .accessibilityAddTraits(.isHeader)
@@ -256,12 +296,12 @@ struct OnboardingView: View {
                                 Text(choice.text).typography(.label)
                             }
                             if let perspective = session.perspective {
-                                VStack(alignment: .leading, spacing: Metrics.small) {
+                                VStack(alignment: .leading, spacing: Space.tight) {
                                     Eyebrow("How it might land")
                                     Text(perspective).typography(.body)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .padding(Metrics.cardPadding)
+                                .padding(Inset.card)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                             }
@@ -272,10 +312,10 @@ struct OnboardingView: View {
                             .typography(.body).foregroundStyle(Palette.inkSecondary)
                     }
                 }
-                .padding(.horizontal, Metrics.pageInset)
+                .padding(.horizontal, Inset.page)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Metrics.small) {
+            VStack(spacing: Space.beside) {
                 if let session = introSession {
                     switch session.phase {
                     case .responding:
@@ -300,8 +340,8 @@ struct OnboardingView: View {
                     PrimaryButton(title: String(localized: "Continue"), path: path, action: leavePractice)
                 }
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.bottom, Metrics.small)
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.close)
         }
     }
 
@@ -329,10 +369,10 @@ struct OnboardingView: View {
     }
 
     private var situationQuestion: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             PipBubble("Which situation would you like to prepare for first?")
                 .accessibilityFocused($questionFocused)
-                .padding(.bottom, Metrics.tight)
+                .padding(.bottom, Space.tight)
             ForEach(PracticeSituation.allCases, id: \.self) { item in
                 ChoiceRow(title: item.title, selected: situation == item, path: path) {
                     situation = situation == item ? nil : item
@@ -345,10 +385,10 @@ struct OnboardingView: View {
     }
 
     private var timeQuestion: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             PipBubble("How much time do you have on most days?")
                 .accessibilityFocused($questionFocused)
-                .padding(.bottom, Metrics.tight)
+                .padding(.bottom, Space.tight)
             TimeOption(bars: 1, title: "2 minutes", detail: "Gentle versions to start",
                        selected: preference == .gentle, path: path) { preference = .gentle }
             TimeOption(bars: 2, title: "5 minutes", detail: "Standard steps",
@@ -364,58 +404,131 @@ struct OnboardingView: View {
     // MARK: Reveal (mockup 10)
 
     private var reveal: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            HStack(spacing: Space.beside) {
+                Button { move(to: .time) } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.body.weight(.bold))
+                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Back")
+                SegmentBar(done: 3, current: 3, path: path)
+            }
+            .padding(.horizontal, Inset.page)
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.medium + 4) {
-                    Text("Your climb is ready")
-                        .typography(.caption).textCase(.uppercase).tracking(0.5)
-                        .foregroundStyle(Palette.action(for: path))
-                    Text("\(path.title), one step at a time")
-                        .typography(.display)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityFocused($questionFocused)
+                VStack(alignment: .leading, spacing: Space.peer) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text("Your climb is ready")
+                            .typography(.caption).textCase(.uppercase).tracking(0.5)
+                            .foregroundStyle(Palette.action(for: path))
+                        Text("\(path.title), one step at a time")
+                            .typography(.display)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityFocused($questionFocused)
+                    }
+                    if let challenge = firstStep {
+                        firstExercise(challenge)
+                    }
                     RevealMountain(path: path)
                         .aspectRatio(354 / 250, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                        .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: 12)
-                    HStack(spacing: Metrics.small) {
-                        stat("60", "steps")
-                        stat("8", "camps")
-                        stat("1", "step a day")
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Space.close) {
+                            stat("60", "steps")
+                            stat("8", "camps")
+                            stat("1", "step a day")
+                        }
+                        VStack(spacing: Space.close) {
+                            stat("60", "steps")
+                            stat("8", "camps")
+                            stat("1", "step a day")
+                        }
                     }
                     Text("Meet Pip, your courage made visible. Pip grows with every step you take. You can change your path and daily time any time in You.")
                         .typography(.body)
                         .foregroundStyle(Palette.inkSecondary)
                 }
-                .padding(.horizontal, Metrics.pageInset)
-                .padding(.top, Metrics.large)
+                .padding(.horizontal, Inset.page)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Metrics.tight) {
-                PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(variant: .standard) }
-                if firstStep?.supports(.gentle) == true {
-                    Button("Start with the gentle version") { finish(variant: .gentle) }
-                        .typography(.button)
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                }
+            VStack(spacing: Space.beside) {
+                PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(startNow: true) }
+                    .disabled(firstStep?.supports(firstVariant) != true)
+                Button("Start later") { finish(startNow: false) }
+                    .typography(.button)
+                    .foregroundStyle(Palette.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                    .disabled(firstStep == nil)
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.bottom, Metrics.small)
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.close)
         }
     }
 
+    private func firstExercise(_ challenge: Challenge) -> some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            Eyebrow("Your first step")
+            Text(challenge.title).typography(.cardTitle)
+                .accessibilityIdentifier("onboarding.firstExerciseTitle")
+            versionChoices(challenge)
+            if let instruction = challenge.text(for: firstVariant) {
+                Text(instruction).typography(.body)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("onboarding.firstExerciseInstruction")
+            }
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Text("How nervous are you?").typography(.label)
+                NervesScale(selection: $firstGuess, path: path)
+                Text("Optional. Only for you, to compare afterwards.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            .padding(.vertical, Space.close)
+            Text("Practise only in a safe, appropriate setting. You can change or stop the step later.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+
+    /// The versions side by side, not in a menu: a menu always opens in the system font.
+    private func versionChoices(_ challenge: Challenge) -> some View {
+        let variants = [Variant.standard, .gentle, .alternative].filter { challenge.supports($0) }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.close) { ForEach(variants, id: \.self) { versionChip($0) } }
+            VStack(alignment: .leading, spacing: Space.close) { ForEach(variants, id: \.self) { versionChip($0) } }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Exercise version")
+        .accessibilityIdentifier("onboarding.exerciseVersion")
+    }
+
+    private func versionChip(_ variant: Variant) -> some View {
+        let on = variant == firstVariant
+        return Button { firstVariant = variant } label: {
+            Text(variant.title).typography(.caption).fontWeight(.heavy)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Inset.chip)
+                .frame(minHeight: Metrics.minTapTarget)
+                .chipSurface(on, path: path)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+
     private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Space.tight) {
             Text(value).typography(.title)
             Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
-        .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+        .padding(.horizontal, Inset.chip).padding(.vertical, Inset.row)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }
 
-    private var firstStep: Challenge? { model.curriculum?.ordered(path).first }
+    private var firstStep: Challenge? { model.curriculum?.offered(path: path, day: 1, seed: exerciseSeed) }
 
     // MARK: Navigation
 
@@ -426,8 +539,8 @@ struct OnboardingView: View {
         case .path: move(to: .situation)
         case .situation: enterPractice()
         case .practice: leavePractice()
-        case .time: move(to: .reveal)
-        case .reveal: finish(variant: .standard)
+        case .time: enterReveal()
+        case .reveal: finish(startNow: true)
         }
     }
 
@@ -436,7 +549,7 @@ struct OnboardingView: View {
         case .path: move(to: .situation)
         case .situation: situation = nil; enterPractice()
         case .practice: leavePractice()
-        case .time: preference = .standard; move(to: .reveal)
+        case .time: preference = .standard; enterReveal()
         default: advance()
         }
     }
@@ -453,20 +566,28 @@ struct OnboardingView: View {
 
     private func move(to next: SetupStep) {
         guard next != step else { return }
-        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { step = next }
+        withAnimation(Motion.change(reduceMotion)) { step = next }
     }
 
-    /// Saves the plan, then begins Step 1 in the chosen version, so Climb opens ready for "I did it".
-    private func finish(variant: Variant) {
-        guard !model.busy else { return }
-        let chosen = variant == .standard && preference == .gentle ? Variant.gentle : variant
+    private func enterReveal() {
+        guard step == .time else { return }
+        firstVariant = preference == .gentle && firstStep?.supports(.gentle) == true ? .gentle : .standard
+        move(to: .reveal)
+    }
+
+    /// The previewed version and setup are persisted together, or nothing is saved.
+    private func finish(startNow: Bool) {
+        guard step == .reveal, !saving, !model.busy, let preview = firstStep,
+              !startNow || preview.supports(firstVariant) else { return }
+        saving = true
+        let variant: Variant? = startNow ? firstVariant : nil
         Task {
-            await model.finishOnboarding(path: path, situation: situation, preference: preference)
-            guard case .ready(let profile) = model.launch, let challenge = model.next(for: profile),
-                  challenge.supports(chosen) else { return }
-            await model.begin(challenge, variant: chosen)
+            await model.finishOnboarding(path: path, situation: situation, preference: preference,
+                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: startNow ? firstGuess : nil)
+            saving = false
         }
     }
+
 }
 
 // MARK: - Parts
@@ -479,7 +600,7 @@ struct SegmentBar: View {
     var total = 3
     var label: LocalizedStringKey = "Setup progress"
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.close) {
             ForEach(0..<total, id: \.self) { index in
                 Capsule()
                     .fill(index < done ? Palette.fill(for: path)
@@ -503,12 +624,12 @@ struct PipBubble: View {
     init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
     init(text: String, mood: PipView.Mood = .happy) { self.text = text; self.mood = mood }
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
-            PipView(size: 56, mood: mood, glow: false, idle: false)
+        HStack(alignment: .bottom, spacing: Space.beside) {
+            PipView(size: PipSize.small, mood: mood, glow: false, idle: false)
             TypewriterText(text: text)
                 .typography(.button)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14).padding(.vertical, Metrics.medium)
+                .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.card, in: UnevenRoundedRectangle(
                     topLeadingRadius: Metrics.bubbleRadius, bottomLeadingRadius: Metrics.bubbleTailRadius,
@@ -528,7 +649,7 @@ struct SelectionMark: View {
                 Circle().fill(Palette.fill(for: path))
                 Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
             } else {
-                Circle().strokeBorder(Palette.disabledMark, lineWidth: 2)
+                Circle().strokeBorder(Palette.disabledMark, lineWidth: Stroke.selected)
             }
         }
         .frame(width: 22, height: 22)
@@ -544,14 +665,11 @@ struct SelectableCard<Content: View>: View {
     var body: some View {
         Button(action: action) {
             content
-                .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+                .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .foregroundStyle(Palette.ink)
-                .background(selected ? Palette.tint(for: path) : Palette.card,
-                            in: RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
-                .overlay(RoundedRectangle(cornerRadius: Metrics.optionCardRadius)
-                    .strokeBorder(selected ? Palette.fill(for: path) : Palette.hairline, lineWidth: selected ? 2.5 : 1.5))
-                .contentShape(RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
+                .choiceSurface(selected, path: path)
+                .contentShape(RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -564,13 +682,13 @@ private struct PathCard: View {
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: Space.beside) {
                 Circle().fill(Palette.fill(for: path)).frame(width: 14, height: 14)
                     .frame(width: 44, height: 44)
                     .background(selected ? Palette.card : Palette.tint(for: path),
                                 in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius + 2))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(path.title).typography(.cardTitle)
                     Text(path.summary).typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -589,7 +707,7 @@ struct ChoiceRow: View {
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
-            HStack(spacing: Metrics.medium) {
+            HStack(spacing: Space.beside) {
                 SelectionMark(selected: selected, path: path)
                 Text(title).typography(.button)
                 Spacer(minLength: 0)
@@ -607,8 +725,8 @@ private struct TimeOption: View {
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
-            HStack(spacing: Metrics.medium) {
-                HStack(alignment: .bottom, spacing: 2) {
+            HStack(spacing: Space.beside) {
+                HStack(alignment: .bottom, spacing: 2) {  // design-lint: ignore -- gap inside a drawn signal-bars glyph
                     ForEach(0..<4, id: \.self) { index in
                         Capsule().fill(index < bars ? Palette.fill(for: path) : Palette.hairline)
                             .frame(width: 4, height: CGFloat(6 + index * 4))
@@ -616,7 +734,7 @@ private struct TimeOption: View {
                 }
                 .frame(width: 22, height: 18, alignment: .bottom)
                 .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(title).typography(.button)
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
@@ -656,7 +774,7 @@ private struct RevealMountain: View {
                     for t in turns.dropFirst().dropLast() {
                         let stop = SwiftUI.Path(ellipseIn: CGRect(x: (t.0 - 9) * s, y: (t.1 - 4) * s, width: 18 * s, height: 8 * s))
                         context.fill(stop, with: .color(Palette.card))
-                        context.stroke(stop, with: .color(Palette.hairline), lineWidth: 1)
+                        context.stroke(stop, with: .color(Palette.hairline), lineWidth: Stroke.hairline)
                     }
                     var pole = SwiftUI.Path(); pole.move(to: p(177, 56)); pole.addLine(to: p(177, 36))
                     context.stroke(pole, with: .color(Palette.goldText), lineWidth: 2 * s)

@@ -1,4 +1,5 @@
 import XCTest
+import StoreKitTest
 
 /// Apple's automated accessibility audit (Xcode 15+, iOS 17+) on each main screen and moment.
 /// Every test opens the app straight into a state with the Debug `-seed` launch argument, so
@@ -11,9 +12,9 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = true
     }
 
-    private func launch(_ seed: String) -> XCUIApplication {
+    private func launch(_ seed: String, extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-seed", seed, "-freeTier"]
+        app.launchArguments = ["-seed", seed, "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extraArguments
         app.launch()
         return app
     }
@@ -23,14 +24,20 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 8), "Screen didn't appear", file: file, line: line)
     }
 
-    private func audit(_ app: XCUIApplication) throws {
-        try app.performAccessibilityAudit { issue in
+    private var auditCount = 0
+
+    /// Audits the screen and keeps a picture of it, so one run also shows every screen it covered.
+    private func audit(_ app: XCUIApplication, types: XCUIAccessibilityAuditType = .all) throws {
+        auditCount += 1
+        let test = name.split(separator: " ").last.map { $0.dropLast() } ?? ""
+        capture(app, name: "\(test)-\(auditCount)")
+        try app.performAccessibilityAudit(for: types) { issue in
             // The trail scene is decorative and hidden from VoiceOver; its drawn stops and
             // posts are not controls, so contrast checks on its pixels are false positives.
             if issue.auditType == .contrast, issue.element?.identifier == "trailScene" { return true }
             // One line per issue in the log, naming the element, so failures are quick to find.
             let element = issue.element
-            print("AUDIT \(issue.auditType) | \(issue.compactDescription) | id=\(element?.identifier ?? "") | label=\(element?.label ?? "") | type=\(element.map { String(describing: $0.elementType) } ?? "") | frame=\(element?.frame ?? .zero)")
+            print("AUDIT \(issue.auditType) | \(issue.compactDescription) | \(issue.detailedDescription) | id=\(element?.identifier ?? "") | label=\(element?.label ?? "") | type=\(element.map { String(describing: $0.elementType) } ?? "") | frame=\(element?.frame ?? .zero)")
             return false
         }
     }
@@ -41,10 +48,58 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
-    func testOnboardingCanSkipPrivatePractice() throws {
-        let app = launch("fresh")
-        wait(for: app.buttons["Get started"])
-        app.buttons["Get started"].tap()
+    func testOnboardingWelcomeLargeText() throws {
+        continueAfterFailure = false
+        let app = launch("fresh", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        let start = app.buttons["Get started"]
+        wait(for: start)
+        for _ in 0..<4 where !start.isHittable { app.swipeUp() }
+        XCTAssertTrue(start.isHittable)
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = "Welcome-large-text"
+        attachment.lifetime = .keepAlways
+        add(attachment)
+        // Scrolled: nothing unnamed may appear for VoiceOver.
+        try audit(app, types: .sufficientElementDescription)
+        start.tap()
+        wait(for: app.buttons["Continue"])
+    }
+
+    func testSupportTrayDefault() {
+        checkSupportTray(extraArguments: [], name: "default")
+    }
+
+    func testSupportTrayLargeText() {
+        checkSupportTray(extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ], name: "AX5")
+    }
+
+    private func checkSupportTray(extraArguments: [String], name: String) {
+        continueAfterFailure = false
+        let app = launch("fresh", extraArguments: extraArguments)
+        let support = app.buttons["Need more support?"]
+        reveal(support, in: app)
+        support.tap()
+        let dismiss = app.buttons["Got it"]
+        reveal(dismiss, in: app)
+        capture(app, name: "Support-tray-\(name)-actions")
+        dismiss.tap()
+        let start = app.buttons["Get started"]
+        reveal(start, in: app)
+        XCTAssertFalse(dismiss.exists)
+        XCTAssertTrue(start.isEnabled)
+        start.tap()
+        wait(for: app.buttons["Continue"])
+    }
+
+    private func reachFirstExercise(_ app: XCUIApplication) {
+        let getStarted = app.buttons["Get started"]
+        wait(for: getStarted)
+        if !getStarted.isHittable { app.swipeUp() }
+        getStarted.tap()
         wait(for: app.buttons["Continue"])
         app.buttons["Skip"].tap()
         wait(for: app.staticTexts["Which situation would you like to prepare for first?"])
@@ -55,6 +110,48 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Continue"])
         app.buttons["Skip"].tap()
         wait(for: app.buttons["Start step 1"])
+        wait(for: app.staticTexts["onboarding.firstExerciseInstruction"])
+    }
+
+    func testOnboardingCanSkipPrivatePractice() throws {
+        let app = launch("fresh")
+        reachFirstExercise(app)
+        app.buttons["Start later"].tap()
+        wait(for: app.buttons["Start"])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+    }
+
+    func testOnboardingBeginsOnlyPreviewedVariant() throws {
+        let app = launch("fresh")
+        reachFirstExercise(app)
+        let instruction = app.staticTexts["onboarding.firstExerciseInstruction"]
+        let standard = instruction.label
+        let version = app.descendants(matching: .any).matching(identifier: "onboarding.exerciseVersion").firstMatch
+        wait(for: version)
+        let privateVersion = app.buttons["Practise privately"]
+        wait(for: privateVersion)
+        privateVersion.tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", standard), object: instruction)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        let chosenInstruction = instruction.label
+        let quite = app.buttons["nerves.2"]
+        reveal(quite, in: app)
+        quite.tap()
+        XCTAssertTrue(quite.isSelected)
+        capture(app, name: "Onboarding-first-step")
+        try audit(app)
+        app.buttons["Start step 1"].tap()
+        wait(for: app.buttons["I did it"])
+        app.buttons["Change or stop"].tap()
+        wait(for: app.staticTexts[chosenInstruction])
+    }
+
+    func testRecoveryDoesNotReset() throws {
+        let app = launch("recovery")
+        wait(for: app.buttons["Try again"])
+        app.buttons["Try again"].tap()
+        wait(for: app.buttons["Try again"])
+        XCTAssertFalse(app.buttons["Get started"].exists)
     }
 
     func testClimbReady() throws {
@@ -63,10 +160,145 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    func testClimbLargeTextCanCompleteStep() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        wait(for: app.descendants(matching: .any).matching(identifier: "climb.accessible").firstMatch)
+        let start = app.buttons["Start"]
+        reveal(start, in: app)
+        capture(app, name: "Climb-AX5-ready")
+        start.tap()
+        let startStep = app.buttons["Start step"]
+        reveal(startStep, in: app)
+        startStep.tap()
+        wait(for: app.staticTexts["start.exerciseInstruction"])
+        XCTAssertFalse(app.buttons["Slide to start"].exists)
+        // Large text must provide the same start action without requiring a drag.
+        wait(for: startStep)
+        XCTAssertTrue(startStep.isHittable)
+        capture(app, name: "Climb-AX5-start")
+        startStep.tap()
+        let back = app.buttons["Back to my climb"]
+        wait(for: back)
+        back.tap()
+        let didIt = app.buttons["I did it"]
+        reveal(didIt, in: app)
+        capture(app, name: "Climb-AX5-active")
+        didIt.tap()
+        let skip = app.buttons["Skip"]
+        wait(for: skip)
+        XCTAssertTrue(skip.isHittable)
+        skip.tap()
+        let finish = app.buttons["Finish step"]
+        wait(for: finish)
+        XCTAssertTrue(finish.isHittable)
+        finish.tap()
+        wait(for: app.staticTexts["Step 4, done."])
+        wait(for: back)
+        back.tap()
+        reveal(app.buttons["Practise now"], in: app)
+        XCTAssertFalse(app.buttons["I did it"].exists)
+        capture(app, name: "Climb-AX5-completed")
+        let allSteps = app.buttons["All steps"]
+        reveal(allSteps, in: app)
+        allSteps.tap()
+        wait(for: app.navigationBars["All steps"])
+    }
+
     func testCampLimit() throws {
         let app = launch("campLimit")
         wait(for: app.buttons["Keep climbing"])
         try audit(app)
+    }
+
+    private func slideToStart(_ app: XCUIApplication) {
+        let slider = app.buttons["Slide to start"]
+        wait(for: slider)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        let back = app.buttons["Back to my climb"]
+        wait(for: back)
+        back.tap()
+        wait(for: app.buttons["I did it"])
+    }
+
+    /// Boards 49 and 53: the plans page names the next camp, and the camp guide leads to it.
+    func testPlansPageFromCampGuide() throws {
+        let app = launch("campLimit")
+        wait(for: app.buttons["Keep climbing"])
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 8 of 60'")).firstMatch.tap()
+        let plans = app.buttons["guide.plans"]
+        wait(for: plans)
+        capture(app, name: "Guide-plans")
+        plans.tap()
+        wait(for: app.staticTexts["Next up: Everyday exchanges"])
+        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 8))
+        try audit(app)
+    }
+
+    func testPlansPageLargeText() throws {
+        let app = launch("campLimit", extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        let keep = app.buttons["Keep climbing"]
+        wait(for: keep)
+        reveal(keep, in: app)
+        keep.tap()
+        wait(for: app.staticTexts["Next up: Everyday exchanges"])
+        capture(app, name: "Plans-large")
+        let restore = app.buttons["Restore"]
+        for _ in 0..<8 where !restore.isHittable { app.swipeUp() }
+        XCTAssertTrue(restore.isHittable)
+        capture(app, name: "Plans-large-end")
+    }
+
+    /// Board 53: after the first day the limit card is one quiet line.
+    func testLimitCardIsOneLineLater() throws {
+        let app = launch("campLimit", extraArguments: ["-climb.limitCardSeen", "introvert-7-1"])
+        wait(for: app.buttons["See plans"])
+        XCTAssertFalse(app.buttons["Keep climbing"].exists)
+        try audit(app)
+        app.buttons["Practise for free"].tap()
+        wait(for: app.staticTexts["Practice"])
+    }
+
+    /// Board 51: the reminder is offered once, after the first spark, and can be declined.
+    func testFirstStepOffersReminder() throws {
+        let app = launch("firstStep")
+        let start = app.buttons["Start"]
+        wait(for: start)
+        start.tap()
+        wait(for: app.buttons["Start step"])
+        app.buttons["Start step"].tap()
+        slideToStart(app)
+        // The Live Activity's "I did it" opens the finishing page and saves nothing by itself.
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish")!)
+        let skip = app.buttons["Skip"]
+        wait(for: skip)
+        skip.tap()
+        wait(for: app.buttons["Finish step"])
+        app.buttons["Finish step"].tap()
+        wait(for: app.buttons["Back to my climb"])
+        app.buttons["Back to my climb"].tap()
+        let go = app.buttons["Continue"]
+        wait(for: go)
+        go.tap()
+        wait(for: app.staticTexts["When should Pip knock?"])
+        try audit(app)
+        // iOS writes the time with a narrow space, so match around it.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind me at 9:00'")).firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.staticTexts["When should Pip knock?"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Reminders and the widget open the step page; "finish" does too when nothing is under way.
+    func testLinksOpenTheStep() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        wait(for: app.buttons["See plans"])
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish")!)
+        wait(for: app.buttons["Start step"])
+        XCTAssertFalse(app.buttons["Finish step"].exists)
     }
 
     func testWelcomeBack() throws {
@@ -84,44 +316,218 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
-    /// The start flow (ready, slide to start, off you go) and the finish flow (rating, memory,
+    /// The start flow (slide to start, off you go) and the finish flow (rating, memory,
     /// success), audited page by page.
+    func testOneStepToCampIsSingular() {
+        let app = launch("campEve", extraArguments: ["-tab", "growth"])
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 step to Camp 1")).firstMatch
+        wait(for: line)
+    }
+
     func testStepFlows() throws {
+        _ = try completeStepFlow(auditScreens: true)
+    }
+
+    private func completeStepFlow(auditScreens: Bool) throws -> XCUIApplication {
         let app = launch("ready")
         let start = app.buttons["Start"]
+        let gotIt = app.buttons["Got it"]
+        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
         wait(for: start)
         start.tap()
         let startStep = app.buttons["Start step"]
         wait(for: startStep)
         startStep.tap()
-        let ready = app.buttons["I'm ready"]
-        wait(for: ready)
-        try audit(app)
-        ready.tap()
         let slider = app.buttons["Slide to start"]
         wait(for: slider)
-        try audit(app)
+        wait(for: app.staticTexts["start.exerciseInstruction"])
+        app.buttons["nerves.2"].tap()
+        XCTAssertTrue(app.buttons["nerves.2"].isSelected)
+        if auditScreens { try audit(app) }
+        // A short drag must settle back without starting. The subsequent
+        // deliberate drag must still be accepted, proving a cancelled attempt
+        // does not leave the slider or durable state stuck.
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.5)))
+        wait(for: slider)
+        XCTAssertTrue(slider.isHittable)
+        XCTAssertFalse(app.buttons["Back to my climb"].exists, "A partial slide must not commit")
+        capture(app, name: "Slide-short-drag-cancelled")
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         let back = app.buttons["Back to my climb"]
         wait(for: back)
-        try audit(app)
+        if auditScreens { try audit(app) }
         back.tap()
         let didIt = app.buttons["I did it"]
         wait(for: didIt)
         didIt.tap()
-        // The option reads its title and detail together ("Just right, A good stretch").
-        let justRight = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Just right'")).firstMatch
+        let justRight = app.buttons["Just right"]
         wait(for: justRight)
-        try audit(app)
+        if auditScreens { try audit(app) }
+        justRight.tap()
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Back"])
+        app.buttons["Back"].tap()
+        wait(for: app.buttons["Continue"])
+        XCTAssertFalse(app.buttons["Continue"].isEnabled, "Skip must discard the selected rating")
+        XCTAssertTrue(app.buttons["nerves.2"].label.contains("Your guess"), "The guess from before the step is marked")
+        app.buttons["nerves.1"].tap()
         justRight.tap()
         app.buttons["Continue"].tap()
         let finish = app.buttons["Finish step"]
         wait(for: finish)
-        try audit(app)
+        if auditScreens { try audit(app) }
         finish.tap()
         wait(for: app.staticTexts["Step 4, done."])
+        // Headings are drawn in capitals, and the label follows.
+        wait(for: app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Better than you guessed")).firstMatch)
+        XCTAssertEqual(app.staticTexts["success.days"].label, "4 days in a row")
+        if auditScreens { try audit(app) }
+        return app
+    }
+
+    /// The day's step is done: a brave moment adds a spark, shows in Growth, and can be removed.
+    func testBraveMoment() throws {
+        continueAfterFailure = false
+        let app = try completeStepFlow(auditScreens: false)
+        app.buttons["Back to my climb"].tap()
+        let add = app.buttons["Add a moment"]
+        wait(for: add)
         try audit(app)
+        add.tap()
+        wait(for: app.buttons["Keep it"])
+        XCTAssertFalse(app.buttons["Keep it"].isEnabled, "Nothing chosen yet")
+        app.buttons["Spoke up"].tap()
+        try audit(app)
+        app.buttons["Keep it"].tap()
+        wait(for: add)
+        app.tabBars.buttons["Growth"].tap()
+        let all = app.buttons["See all"]
+        reveal(all, in: app)
+        all.tap()
+        let remove = app.buttons["Remove Spoke up"]
+        wait(for: remove)
+        try audit(app)
+        remove.tap()
+        wait(for: app.buttons["Remove"].firstMatch)
+        app.buttons["Remove"].firstMatch.tap()
+        XCTAssertTrue(remove.waitForNonExistence(timeout: 5))
+    }
+
+    func testGuessAgainstRealityInGrowth() throws {
+        let app = launch("growthRecap", extraArguments: ["-tab", "growth"])
+        wait(for: app.staticTexts["growth.nerves.headline"])
+        XCTAssertEqual(app.staticTexts["growth.nerves.headline"].label, "2 of your last 4 steps went better than you expected.")
+        XCTAssertEqual(app.staticTexts["growth.days"].label, "5 days in a row")
+        try audit(app)
+    }
+
+    private func openCampGuide(_ app: XCUIApplication) {
+        let line = app.buttons.matching(NSPredicate(format: "label CONTAINS 'of 60'")).firstMatch
+        wait(for: line)
+        line.tap()
+    }
+
+    /// A finished step in the list opens what was kept; a reached camp's flag can be made from its guide.
+    func testPastStepAndCampFlag() throws {
+        continueAfterFailure = false
+        let app = launch("campLimit")
+        openCampGuide(app)
+        let flag = app.buttons["guide.flag"]
+        app.buttons["Camp 1"].tap()
+        wait(for: flag)
+        flag.tap()
+        let words = app.textFields["flag.words"]
+        wait(for: words)
+        XCTAssertFalse(app.buttons["Plant it"].isEnabled, "No words yet")
+        words.tap()
+        words.typeText("I said hello first\n")
+        wait(for: app.buttons["Plant it"])
+        try audit(app)
+        app.buttons["Plant it"].tap()
+        openCampGuide(app)
+        app.buttons["Camp 1"].tap()
+        wait(for: flag)
+        XCTAssertTrue(flag.label.contains("I said hello first"), flag.label)
+        reveal(app.buttons["All 60 steps"], in: app)
+        app.buttons["All 60 steps"].tap()
+        wait(for: app.navigationBars["All steps"])
+        let camp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Camp 1' AND value == 'Collapsed'")).firstMatch
+        wait(for: camp)
+        camp.tap()
+        let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '2. '")).firstMatch
+        reveal(past, in: app)
+        past.tap()
+        wait(for: app.buttons["Add a note"])
+        try audit(app)
+    }
+
+    /// Reaching a camp with a note written on the way offers the flag, already filled in.
+    func testCampFlagOfferedFromOwnWords() throws {
+        continueAfterFailure = false
+        let app = launch("campEve")
+        let gotIt = app.buttons["Got it"]
+        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
+        app.buttons["Start"].tap()
+        wait(for: app.buttons["Start step"])
+        app.buttons["Start step"].tap()
+        slideToStart(app)
+        wait(for: app.buttons["I did it"])
+        app.buttons["I did it"].tap()
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Finish step"])
+        app.buttons["Finish step"].tap()
+        wait(for: app.buttons["Back to my climb"])
+        app.buttons["Back to my climb"].tap()
+        wait(for: app.buttons["Plant it"])
+        XCTAssertTrue(app.buttons["Plant it"].isEnabled)
+        try audit(app)
+        app.buttons["Choose other words"].tap()
+        wait(for: app.textFields["flag.words"])
+        app.buttons["Plant it"].tap()
+        XCTAssertTrue(app.buttons["Plant it"].waitForNonExistence(timeout: 5))
+    }
+
+    func testNervesQuestionLargeText() throws {
+        let app = launch("ready", extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let start = app.buttons["Start"]
+        reveal(start, in: app)
+        start.tap()
+        let startStep = app.buttons["Start step"]
+        reveal(startStep, in: app)
+        startStep.tap()
+        wait(for: app.staticTexts["start.exerciseInstruction"])
+        let very = app.buttons["nerves.3"]
+        reveal(very, in: app)
+        very.tap()
+        XCTAssertTrue(very.isSelected)
+        capture(app, name: "NervesLargeText")
+    }
+
+    func testStepCompletionPersistsAndGrowthUpdates() throws {
+        continueAfterFailure = false
+        let app = try completeStepFlow(auditScreens: false)
+        app.buttons["Back to my climb"].tap()
+        wait(for: app.buttons["Practise now"])
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        wait(for: app.tabBars.buttons["Growth"])
+        app.tabBars.buttons["Growth"].tap()
+        let steps = growthElement("growth.stat.steps", in: app)
+        let week = growthElement("growth.stat.week", in: app)
+        XCTAssertTrue(week.label.contains("steps · last 7 days"), week.label)
+        XCTAssertTrue(steps.label.range(of: #"(?s)4.*steps done"#, options: .regularExpression) != nil, steps.label)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Growth-after-completion"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        app.tabBars.buttons["Climb"].tap()
+        wait(for: app.buttons["Practise now"])
+        XCTAssertFalse(app.buttons["Start"].exists)
+        XCTAssertFalse(app.buttons["I did it"].exists)
     }
 
     func testRecovery() throws {
@@ -147,11 +553,208 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
-    func testGrowth() throws {
-        let app = launch("summit")
-        app.tabBars.buttons["Growth"].tap()
-        wait(for: app.staticTexts["steps done"])
+    /// Mockup 40: with no step left today, the way back is a real button and the list is honest.
+    func testRehearsalDone() throws {
+        let app = launch("growthRecap")
+        app.tabBars.buttons["Practice"].tap()
+        let done = app.staticTexts["Rehearsal done."]
+        wait(for: app.buttons["Start rehearsal"])
+        app.buttons["Start rehearsal"].tap()
+        for _ in 0..<12 where !done.exists {
+            let submit = app.buttons["See how it might land"], tried = app.buttons["I tried it"], next = app.buttons["Continue"]
+            if next.exists, next.isHittable {
+                next.tap()
+            } else if tried.exists, tried.isHittable {
+                if !tried.isEnabled { app.scrollViews.buttons.firstMatch.tap() }
+                tried.tap()
+            } else if submit.waitForExistence(timeout: 3) {
+                if !submit.isEnabled { app.scrollViews.buttons.firstMatch.tap() }
+                submit.tap()
+            }
+            _ = done.waitForExistence(timeout: 1)
+        }
+        wait(for: done)
+        XCTAssertTrue(app.staticTexts["Chose a reply"].exists)
+        capture(app, name: "rehearsal-done")
         try audit(app)
+        app.buttons["Back to Practice"].tap()
+        wait(for: app.buttons["Start rehearsal"])
+    }
+
+    /// Mockups 39 and 42: versions are in view, and the guide's tips belong to the chosen path.
+    func testSpeakingPathVersionsAndGuide() throws {
+        let app = launch("fresh")
+        wait(for: app.buttons["Get started"])
+        app.buttons["Get started"].tap()
+        let speaking = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Public speaking'")).firstMatch
+        wait(for: speaking)
+        speaking.tap()
+        app.buttons["Continue"].tap()
+        for _ in 0..<3 {
+            wait(for: app.buttons["Skip"])
+            app.buttons["Skip"].tap()
+        }
+        wait(for: app.buttons["Start step 1"])
+        XCTAssertTrue(app.buttons["Standard"].isSelected)
+        XCTAssertTrue(app.buttons["Practise privately"].exists)
+        capture(app, name: "versions")
+        try audit(app)
+        app.buttons["Start later"].tap()
+        let guide = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Clear beginnings'")).firstMatch
+        wait(for: guide)
+        guide.tap()
+        wait(for: app.buttons["Camp 1"])
+        capture(app, name: "guide-top")
+        reveal(app.buttons["Got it"], in: app)
+        XCTAssertTrue(app.staticTexts["One sentence is enough"].exists)
+        XCTAssertFalse(app.staticTexts["Small counts"].exists)
+        capture(app, name: "guide-bottom")
+        try audit(app)
+    }
+
+    /// Mockup 45: both exercises are reachable, and starting begins the one on screen.
+    func testStepPageShowsTheOtherExercise() throws {
+        let app = launch("ready")
+        let details = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gentle version' OR label == 'See details'")).firstMatch
+        wait(for: details)
+        details.tap()
+        let swap = app.buttons["Show me the other exercise"]
+        wait(for: swap)
+        XCTAssertTrue(app.buttons["Start step"].isHittable, "Starting is in view without scrolling")
+        capture(app, name: "step")
+        try audit(app)
+        let titles = ["A Moment in View", "Choose an Easy Opening"]
+        let first = titles.first { app.staticTexts[$0].exists }
+        let other = titles.first { $0 != first }!
+        XCTAssertNotNil(first)
+        swap.tap()
+        wait(for: app.staticTexts[other])
+        capture(app, name: "step-other")
+        let start = app.buttons["Start step"]
+        reveal(start, in: app)
+        start.tap()
+        XCTAssertTrue(app.staticTexts[other].waitForExistence(timeout: 5))
+    }
+
+    /// Mockup 46: a step rated too hard can be tried again from Practice, full screen.
+    func testPracticeTryAgain() throws {
+        let app = launch("growthRecap", extraArguments: ["-tab", "practice"])
+        wait(for: app.buttons["Start rehearsal"])
+        capture(app, name: "practice")
+        let again = app.buttons.matching(NSPredicate(format: "label CONTAINS 'felt too hard'")).firstMatch
+        reveal(again, in: app)
+        capture(app, name: "practice-lower")
+        try audit(app)
+        again.tap()
+        wait(for: app.buttons["Leave rehearsal"])
+        XCTAssertFalse(app.tabBars.firstMatch.isHittable)
+        try audit(app)
+    }
+
+    /// Mockups 38 and 41.
+    func testJournalAndPoster() throws {
+        let app = launch("ready", extraArguments: ["-tab", "growth"])
+        reveal(app.buttons["Progress poster"], in: app)
+        app.buttons["Progress poster"].tap()
+        wait(for: app.buttons["Share poster"])
+        XCTAssertTrue(app.buttons["Share as text"].isHittable)
+        capture(app, name: "poster")
+        try audit(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        reveal(app.buttons["All entries"], in: app)
+        app.buttons["All entries"].tap()
+        wait(for: app.staticTexts["Journal"])
+        capture(app, name: "journal")
+        try audit(app)
+    }
+
+    private func growthElement(_ identifier: String, in app: XCUIApplication) -> XCUIElement {
+        let element = app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+        wait(for: element)
+        return element
+    }
+
+    private func assertRecap(_ app: XCUIApplication) {
+        let steps = growthElement("growth.stat.steps", in: app).label
+        let week = growthElement("growth.stat.week", in: app).label
+        let copy = growthElement("growth.recap.versions", in: app).label + " "
+            + growthElement("growth.recap.ratings", in: app).label
+        XCTAssertNotNil(steps.range(of: #"(?s)(?:^|\D)6\D*?60\D*steps done"#, options: .regularExpression), steps)
+        XCTAssertNotNil(week.range(of: #"(?s)(?:^|\D)5\D*steps · last 7 days"#, options: .regularExpression), week)
+        for expected in ["2 standard", "2 gentle",
+                         "1 private", "1 too easy", "2 just right", "1 too hard"] {
+            XCTAssertTrue(copy.contains(expected), "Missing \(expected) in recap: \(copy)")
+        }
+        XCTAssertFalse(copy.contains("2 too hard"), "Older rating must not appear: \(copy)")
+    }
+
+    private func capture(_ app: XCUIApplication, name: String) {
+        let attachment = XCTAttachment(screenshot: app.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<8 where !element.exists || !element.isHittable { app.swipeUp() }
+        for _ in 0..<8 where !element.exists || !element.isHittable { app.swipeDown() }
+        XCTAssertTrue(element.exists && element.isHittable, "Control not reachable: \(element)")
+    }
+
+    private func checkMonthNavigation(_ app: XCUIApplication, largeText: Bool) {
+        let calendar = app.descendants(matching: .any).matching(identifier: largeText
+            ? "growth.calendar.list" : "growth.calendar.grid").firstMatch
+        let previous = app.buttons["Previous month"]
+        let next = app.buttons["Next month"]
+        if !largeText {
+            let month = app.buttons["Show the month"]
+            reveal(month, in: app)
+            month.tap()
+        }
+        reveal(previous, in: app)
+        wait(for: calendar)
+        XCTAssertTrue(previous.isEnabled)
+        XCTAssertFalse(next.isEnabled)
+        previous.tap()
+        let enabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == true"), object: next)
+        XCTAssertEqual(XCTWaiter.wait(for: [enabled], timeout: 5), .completed)
+        next.tap()
+        let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: next)
+        XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 5), .completed)
+        reveal(growthElement("growth.stat.steps", in: app), in: app)
+        assertRecap(app)
+        reveal(previous, in: app)
+    }
+
+    func testGrowth() throws {
+        let app = launch("growthRecap", extraArguments: ["-tab", "growth"])
+        assertRecap(app)
+        capture(app, name: "Growth-default")
+        try audit(app)
+        checkMonthNavigation(app, largeText: false)
+        capture(app, name: "Growth-default-calendar")
+        try audit(app, types: [.hitRegion, .textClipped, .sufficientElementDescription])
+    }
+
+    func testGrowthAX3Calendar() throws {
+        try checkGrowthLargeText(category: "UICTContentSizeCategoryAccessibilityXL", name: "AX3")
+    }
+
+    func testGrowthAX5Calendar() throws {
+        try checkGrowthLargeText(category: "UICTContentSizeCategoryAccessibilityXXXL", name: "AX5")
+    }
+
+    private func checkGrowthLargeText(category: String, name: String) throws {
+        continueAfterFailure = false
+        let app = launch("growthRecap", extraArguments: ["-tab", "growth",
+            "-UIPreferredContentSizeCategoryName", category])
+        assertRecap(app)
+        capture(app, name: "Growth-\(name)-recap")
+        checkMonthNavigation(app, largeText: true)
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "growth.calendar.grid").firstMatch.exists,
+                       "Accessibility sizes must not render the capped grid")
+        capture(app, name: "Growth-\(name)-calendar")
+        try audit(app, types: [.hitRegion, .textClipped, .sufficientElementDescription])
     }
 
     func testReminders() throws {
@@ -161,7 +764,25 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: row)
         row.tap()
         wait(for: app.textFields.firstMatch)
+        // Reachable without scrolling, clear of the tab bar.
+        let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["Turn on reminder", "Update reminder"])).firstMatch
+        wait(for: save)
+        XCTAssertTrue(save.isHittable)
+        XCTAssertLessThanOrEqual(save.frame.maxY, app.tabBars.firstMatch.frame.minY)
         try audit(app)
+        for _ in 0..<3 { app.swipeUp() }
+        capture(app, name: "Reminders-bottom")
+    }
+
+    func testRemindersLargeText() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let row = app.buttons["Daily reminder"]
+        reveal(row, in: app)
+        row.tap()
+        let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["Turn on reminder", "Update reminder"])).firstMatch
+        reveal(save, in: app)
+        capture(app, name: "Reminders-large-text")
     }
 
     func testYou() throws {
@@ -169,5 +790,136 @@ final class AccessibilityAuditTests: XCTestCase {
         app.tabBars.buttons["You"].tap()
         wait(for: app.buttons["See plans"])
         try audit(app)
+        let policy = app.buttons["Privacy policy"]
+        reveal(policy, in: app)
+        capture(app, name: "You-about")
+        policy.tap()
+        wait(for: app.staticTexts["The short version"])
+        try audit(app)
+    }
+}
+
+
+/// These are actual StoreKit 2 transactions in Xcode's local simulator
+/// environment, never live purchases or production App Store credentials.
+/// Run serially: SKTestSession controls the shared local test environment.
+@MainActor
+final class StoreKitFlowTests: XCTestCase {
+    private static let lifetime = "com.dantopspin.boldshift.pro.lifetime"
+    private static let monthly = "com.dantopspin.boldshift.pro.monthly"
+
+    private func session() throws -> SKTestSession {
+        #if targetEnvironment(simulator)
+        let config = try XCTUnwrap(Bundle(for: StoreKitFlowTests.self)
+            .url(forResource: "BoldShift", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: config)
+        session.resetToDefaultState()
+        session.clearTransactions()
+        session.disableDialogs = true
+        continueAfterFailure = false
+        return session
+        #else
+        throw XCTSkip("Local StoreKit tests run on an iPhone simulator only.")
+        #endif
+    }
+
+    private func launchCampLimit() -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-seed", "campLimit", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        return app
+    }
+
+    private func wait(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout: 25), "Expected StoreKit UI: \(element)", file: file, line: line)
+    }
+
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
+        wait(element)
+        for _ in 0..<3 where !element.isHittable { app.swipeUp() }
+        for _ in 0..<3 where !element.isHittable { app.swipeDown() }
+        XCTAssertTrue(element.isHittable, "Expected reachable control: \(element)")
+    }
+
+    func testLifetimePurchaseRefundAndFreeJournal() throws {
+        let session = try session()
+        let app = launchCampLimit()
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+
+        let locked = app.buttons["Keep climbing"]
+        wait(locked)
+        locked.tap()
+        let plan = app.buttons["pro.plan." + Self.lifetime]
+        reveal(plan, in: app)
+
+        let restore = app.buttons["Restore"]
+        reveal(restore, in: app)
+        restore.tap()
+        wait(app.staticTexts["No active BoldShift Pro purchase was found."])
+
+        reveal(plan, in: app)
+        plan.tap()
+        let buy = app.buttons["Continue with Lifetime"]
+        reveal(buy, in: app)
+        buy.tap()
+        wait(app.staticTexts["The whole trail is open."])
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = "After-buying"
+        picture.lifetime = .keepAlways
+        add(picture)
+        app.buttons["Go to step 8"].tap()
+        let startStep = app.buttons["Start step"]
+        reveal(startStep, in: app)
+        startStep.tap()
+        let slider = app.buttons["Slide to start"]
+        reveal(slider, in: app)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        let back = app.buttons["Back to my climb"]
+        wait(back)
+        back.tap()
+        wait(app.buttons["I did it"])
+
+        let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == Self.lifetime })
+        try session.refundTransaction(identifier: transaction.identifier)
+        wait(locked)
+        XCTAssertFalse(app.buttons["Start"].exists)
+        XCTAssertFalse(app.buttons["I did it"].exists)
+
+        app.tabBars.buttons["Growth"].tap()
+        let journal = app.buttons["All entries"]
+        reveal(journal, in: app)
+        journal.tap()
+        wait(app.navigationBars["Journal"])
+        XCTAssertFalse(app.staticTexts["No entries here yet. Completed steps appear in the journal; notes are always optional."].exists)
+    }
+
+    func testMonthlyEntitlementRestoreAndExpiry() async throws {
+        let session = try session()
+        defer { session.clearTransactions(); session.resetToDefaultState() }
+        // The local transaction is made outside BoldShift, exercising the
+        // initial current-entitlements scan rather than a mocked UI flag.
+        _ = try await session.buyProduct(identifier: Self.monthly)
+        let app = launchCampLimit()
+        defer { app.terminate() }
+
+        wait(app.buttons["Start"])
+        let gotIt = app.buttons["Got it"]
+        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
+        app.tabBars.buttons["You"].tap()
+        let active = app.buttons["you.pro.active"]
+        reveal(active, in: app)
+        active.tap()
+        wait(app.staticTexts["You're on BoldShift Pro."])
+        let restore = app.buttons["Restore"]
+        reveal(restore, in: app)
+        restore.tap()
+        wait(app.staticTexts["Your access has been restored."])
+
+        try session.expireSubscription(productIdentifier: Self.monthly)
+        app.terminate()
+        app.launch()
+        wait(app.buttons["Keep climbing"])
+        XCTAssertFalse(app.buttons["Start"].exists)
     }
 }

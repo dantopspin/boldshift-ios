@@ -9,3 +9,9 @@ Development editorial review is not clinical validation. Before App Store releas
 - Supplemental development pass: all 60 optional bonus activities revised, 57 attributed quotations replaced with original BoldShift reminders, and 60 generic practice notes rewritten. Stored in supplemental.en.json outside the app bundle; no bonus XP or streak rewards. Camp names revised. Legacy unused achievements, weekThemes and XP levels removed from runtime JSON (history retains originals). Independent editorial review still required before exposing supplemental content.
 
 Editorial gate: realistic duration, contextual consent, accessibility, multiple communication styles, safe alternative, no compulsory recording or purchases, no diagnosis, no promises of changing brain function or confidence outcomes.
+
+## Alternate exercise bank (December 28)
+Added 180 newly authored exercises — a second exercise for every one of the 60 slots on each of three paths. Both candidates preserve the slot's difficulty, category and base award; distinct stable IDs and specific gentle/private versions are provided. Strict content lint passes, but the alternate bank has not received independent educational, accessibility, cultural or safety review. That gate remains open before public release.
+
+## Self-review editorial follow-up
+All 180 alternate tips now give exercise-specific guidance (180 distinct tips, enforced by strict lint). Reworked 93 alternate standard instructions and their gentle/private variants to distinguish them from the original slot, using varied contexts, communication supports and practical choices without making an exercise compulsory. All canonical copy and both banks' IDs, slot order, categories, difficulty and XP are unchanged from the revival integration. The development pass does not replace independent qualified content review.

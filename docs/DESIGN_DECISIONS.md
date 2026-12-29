@@ -1,0 +1,49 @@
+# Design decisions made without being asked
+
+A running list of taste and design choices that were not in the owner's request, with the other options. Newest work first.
+
+## Visible buttons (2026-12-29)
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 28 | One darker fill for every secondary button | An outline; a shadow; white on the page and grey on cards | One look everywhere, visible on both |
+| 29 | The slider track is a stronger tint of the path colour | Grey like other buttons; solid colour; an outline | It is the main action on the page, so it keeps the path colour |
+| 30 | "Choose photo" and "Take photo" use the same grey instead of white | Keep white, as on board 72 | White was also faint on the page |
+| 31 | After a step, the sparks and streak label sits on the right | Smaller label; hide the streak; move Pip | Pip rests on the left there |
+| 32 | At the largest text sizes the reminder button stays in the page, not pinned | Pin it always | Pinned, it would cover much of the screen |
+| 33 | If notifications are off, the message shows right above the pinned button | Leave it at the end of the page; an alert | Seen without scrolling |
+
+## Boards 54–72 (2026-12-29)
+
+The owner approved all 27 on 2026-12-29.
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 1 | Four words for nerves: Calm, A little, Quite, Very | 1–10 slider; faces; three levels | Words are quick to pick and don't feel like a medical score |
+| 2 | The word "nervous" | "Hard"; "anxious"; "scared" | Everyday word; "hard" is already the step rating, "anxious" sounds clinical |
+| 3 | Both questions can be skipped | Required; only the second required | A nervous person shouldn't be blocked by a form |
+| 4 | Growth compares the last 7 answers | All time; an average; a trend line | Short enough to read, and doesn't pretend to measure |
+| 5 | A harder step says "Harder than you guessed, and you did it", in gold | Hide it; neutral wording; red | Honest without calling it a failure |
+| 6 | A brave moment gives one spark and doesn't move the climb | Counts as a step; no reward; bigger reward | Rewards it without letting it replace the 60 steps |
+| 7 | Brave moments are free and unlimited | Pro only; one a day | They bring people back; limiting them would feel mean |
+| 8 | Four ready-made kinds plus own words | Text only; a longer list | Two taps for busy moments |
+| 9 | Streak reads "3 days in a row" in small text from day 2 | Flame with a number; ring; week dots | "Subtly" was the request; no symbol to protect |
+| 10 | After a gap the streak just disappears | "Start again" message; freeze; best-ever record | Nothing should feel lost |
+| 11 | Brave moments and steps on any path keep the streak | Only today's step; only the current path | Any courage counts |
+| 12 | Streak sits under the sparks on two lines | Beside them; under the page title; Growth only | Beside them it covered Pip's platform |
+| 13 | Camp flags use whole short sentences from the person's notes | Shortened or rewritten text; a preset list; a badge | Their own words, never altered |
+| 14 | Flag words are limited to 40 characters | 20; no limit | Readable on the flag |
+| 15 | Past steps open from the list of steps | Tapping stops on the trail | Finished stops sit behind the bottom card |
+| 16 | "Add a moment" replaced "Open journal" after the day's step | Three buttons; keep the journal button | Journal is one tab away |
+| 17 | Start page lost the repeated tip and safety card | Remove the first sheet instead; keep both | Choosing a version still needs the sheet |
+| 18 | First launch also asks how nervous you are | Ask from step 2 | Otherwise the first finished step has nothing to compare |
+| 19 | Growth opens on this week | Full month; no calendar | Proof and moments move higher |
+| 20 | Only the newest journal entry has a blue link | All blue; none | One clear thing to do |
+| 21 | Journal filters appear from five entries | Always; behind a button | Nothing to filter before that |
+| 22 | Paths show a tick and switch at once, with a short message | Arrow to a path page; ask to confirm | Switching loses nothing, so no need to confirm |
+| 23 | Privacy policy is a page inside the app as well as on the web | Web link only | Readable offline, and in the app's own plain words |
+| 24 | Removed "(2m)" style notes from 58 exercises | Turn them into a time label | Most sentences already say how long |
+| 25 | Welcome-back bubble is only "Welcome back!" | Keep the line about sparks | The card below already says nothing was lost |
+| 26 | Store subtitle "Small brave steps, every day" | "Confidence, step by step"; "Practise being brave" | Says what you do |
+| 27 | Version 1.0.0 | Stay on 0.1.0 until TestFlight | It is the first public version |
+
