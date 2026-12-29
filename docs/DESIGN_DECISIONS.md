@@ -14,6 +14,15 @@ A running list of taste and design choices that were not in the owner's request,
 | 39 | Pip names the last step you did there | Days away; a plain welcome | Reminds without counting absence |
 | 40 | Each trail has a small mountain in its colour | Coloured dots; one icon per path | Shows it's a place, and ties to the Climb |
 
+From You, boards 76–78 (drawn, waiting for approval):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 41 | Choosing a path in You takes you to the Climb | Stay in You; a "Go to trail" button | The new trail is what changed, so show it |
+| 42 | Pip leaves the card in You and lands on the new trail | Show the old trail first, then the move on board 74 | One move, half as long |
+| 43 | The page slides off to the right | A fade; a zoom | Climb is the first tab and You the last, so it matches the tab bar |
+| 44 | The chosen row lights up in its colour before the page moves | Only the tick | Confirms the tap |
+
 ## Visible buttons (2026-12-29)
 
 | # | Decision | Other options | Why |
