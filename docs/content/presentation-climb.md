@@ -1,6 +1,6 @@
 # The presentation climb: 21 steps
 
-Draft for the owner to read, 2026-12-29. Not in the app yet.
+Wording approved by the owner, 2026-12-29. Not in the app yet.
 
 Every step says where, who with, how long, and what to say. The words are an example: people can use their own. Before each step the app asks how nervous they'll be, and afterwards how it felt. "Out loud" can always be a whisper or sign.
 

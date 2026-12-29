@@ -134,7 +134,7 @@ The day itself and what comes next, boards 92–103 (drawn, waiting for approval
 
 Open: "Another presentation" on the free plan, once the 7 free steps of that path are used. Suggestion: a short climb made of steps already done, and Pro for new ones.
 
-The presentation climb, `docs/content/presentation-climb.md` (written, waiting for the owner to read):
+The presentation climb, `docs/content/presentation-climb.md` (wording approved by the owner, 2026-12-29):
 
 | # | Decision | Other options | Why |
 |---|---|---|---|
