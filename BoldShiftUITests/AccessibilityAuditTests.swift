@@ -1093,9 +1093,12 @@ final class AccessibilityAuditTests: XCTestCase {
         add(attachment)
     }
 
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication) {
-        for _ in 0..<8 where !element.exists || !element.isHittable { app.swipeUp() }
-        for _ in 0..<8 where !element.exists || !element.isHittable { app.swipeDown() }
+    /// `above`: the control is known to be higher on the page, so go straight there.
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, above: Bool = false) {
+        if !above {
+            for _ in 0..<8 where !element.exists || !element.isHittable { app.swipeUp() }
+        }
+        for _ in 0..<(above ? 16 : 8) where !element.exists || !element.isHittable { app.swipeDown() }
         XCTAssertTrue(element.exists && element.isHittable, "Control not reachable: \(element)")
     }
 
@@ -1119,7 +1122,7 @@ final class AccessibilityAuditTests: XCTestCase {
         next.tap()
         let disabled = XCTNSPredicateExpectation(predicate: NSPredicate(format: "enabled == false"), object: next)
         XCTAssertEqual(XCTWaiter.wait(for: [disabled], timeout: 5), .completed)
-        reveal(growthElement("growth.stat.steps", in: app), in: app)
+        reveal(growthElement("growth.stat.steps", in: app), in: app, above: true)
         assertRecap(app)
         reveal(previous, in: app)
     }
