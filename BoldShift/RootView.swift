@@ -174,11 +174,12 @@ private struct YouView: View {
     @AppStorage("soundsEnabled") private var soundsEnabled = true
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
     @State private var showingSupport = false
+    @Environment(ToastCenter.self) private var toasts
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var path: Path { profile.selectedPath }
 
-    /// Dot, title, Current, count and chevron in one row; at accessibility sizes the
+    /// Dot, title, count and a tick on the current one in one row; at accessibility sizes the
     /// title takes its own line and the rest sits under it, so nothing breaks mid-word.
     @ViewBuilder private func pathRow(_ item: Path) -> some View {
         let dot = Circle().fill(Palette.fill(for: item)).frame(width: 12, height: 12)
@@ -203,10 +204,11 @@ private struct YouView: View {
             HStack(spacing: Space.beside) {
                 dot
                 title
-                if item == path { current }
                 Spacer(minLength: 0)
                 count
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                // Tapping chooses the path right here, so it shows a choice, not an arrow to another page.
+                Image(systemName: item == path ? "checkmark.circle.fill" : "circle").font(.title3)
+                    .foregroundStyle(item == path ? Palette.action(for: item) : Palette.disabledMark)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: Metrics.minTapTarget)
@@ -276,14 +278,18 @@ private struct YouView: View {
             Section {
                 ForEach(Path.allCases, id: \.self) { item in
                     Button {
-                        Task { await model.select(item) }
+                        guard item != path else { return }
+                        Task {
+                            await model.select(item)
+                            toasts.show(String(localized: "You're on \(item.title). Your other paths are kept."))
+                        }
                     } label: {
                         pathRow(item)
                     }
                     .accessibilityValue(item == path ? "Current path" : "")
                     .disabled(model.busy)
                 }
-            } header: { Eyebrow("Paths") }
+            } header: { Eyebrow("Paths · tap to switch") }
             Section {
                 NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
                     RowLabel(kind: .bell, path: path, title: "Daily reminder")
@@ -333,6 +339,7 @@ private struct YouView: View {
                     .foregroundStyle(Palette.ink)
                 Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
+            AboutSection(path: path)
         }
         .scrollContentBackground(.hidden)
         .supportTray(isPresented: $showingSupport)
@@ -687,7 +694,7 @@ private struct EraseDataControl: View {
             .traySheet(isPresented: $confirming) {
                 VStack(alignment: .leading, spacing: Space.beside) {
                     Text("Erase all BoldShift data on this device?").typography(.title)
-                    Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+                    Text("This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HoldToConfirmButton(title: "Hold to erase") {

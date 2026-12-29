@@ -48,6 +48,7 @@ struct OnboardingView: View {
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
     @State private var firstVariant: Variant = .standard
+    @State private var firstGuess: Nerves?
     @State private var saving = false
     @State private var showingSupport = false
     @State private var introSession: RehearsalSession?
@@ -477,6 +478,13 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("onboarding.firstExerciseInstruction")
             }
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Text("How nervous are you?").typography(.label)
+                NervesScale(selection: $firstGuess, path: path)
+                Text("Optional. Only for you, to compare afterwards.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            .padding(.vertical, Space.close)
             Text("Practise only in a safe, appropriate setting. You can change or stop the step later.")
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
@@ -575,7 +583,7 @@ struct OnboardingView: View {
         let variant: Variant? = startNow ? firstVariant : nil
         Task {
             await model.finishOnboarding(path: path, situation: situation, preference: preference,
-                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant)
+                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: startNow ? firstGuess : nil)
             saving = false
         }
     }

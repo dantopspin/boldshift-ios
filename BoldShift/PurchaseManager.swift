@@ -200,8 +200,8 @@ final class PurchaseManager {
 /// Links the plans page needs. Terms is Apple's standard agreement.
 enum ProLinks {
     static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
-    /// BoldShift's own policy page. App Review requires one for subscriptions; the link
-    /// appears on the plans page as soon as an address is set here.
+    /// The same policy on the web, which App Store Connect asks for. The app shows its own
+    /// copy (`PrivacyPolicyView`) either way, and links to this once an address is set.
     static let privacy: URL? = nil
 }
 
@@ -213,6 +213,7 @@ struct ProView: View {
     let profile: Profile
     @Environment(\.dismiss) private var dismiss
     @State private var managing = false
+    @State private var showingPrivacy = false
     @State private var chosenID: Product.ID?
     /// Plans were on offer here, so Pro turning on is news worth a page of its own.
     @State private var offered = false
@@ -236,6 +237,12 @@ struct ProView: View {
         .background((unlocked ? Palette.ground : Palette.card).ignoresSafeArea())
         .floatingSheetStyle()
         .manageSubscriptionsSheet(isPresented: $managing)
+        .sheet(isPresented: $showingPrivacy) {
+            NavigationStack {
+                PrivacyPolicyView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { showingPrivacy = false } } }
+            }
+        }
         .presentationDragIndicator(.visible)
         .haptic(.finish, trigger: unlocked) { _, new in new }
         .onChange(of: purchases.checked && !purchases.hasPro, initial: true) { _, offering in
@@ -403,10 +410,8 @@ struct ProView: View {
                 .frame(minHeight: Metrics.minTapTarget)
             Link("Terms", destination: ProLinks.terms)
                 .frame(minHeight: Metrics.minTapTarget)
-            if let privacy = ProLinks.privacy {
-                Link("Privacy", destination: privacy)
-                    .frame(minHeight: Metrics.minTapTarget)
-            }
+            Button("Privacy") { showingPrivacy = true }
+                .frame(minHeight: Metrics.minTapTarget)
         }
         .typography(.label)
         .underline()

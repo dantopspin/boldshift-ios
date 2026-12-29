@@ -3,6 +3,7 @@
 <plist version="1.0">
 <dict>
     <key>NSSupportsLiveActivities</key><true/>
+    <key>ITSAppUsesNonExemptEncryption</key><false/>
     <key>CFBundleURLTypes</key>
     <array><dict>
         <key>CFBundleURLName</key><string>com.dantopspin.boldshift.climb</string>

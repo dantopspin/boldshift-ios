@@ -565,3 +565,13 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 - A small line of text from the second day, counting any step on any path and any brave moment.
 - Today not being done yet doesn't end it. After a gap it is absent: no message, no zero, no "lost", no best-ever record, no freeze, no reminder about it and nothing to buy.
 - No flame, badge or colour of its own, and never larger than a caption.
+
+## 22. Flow rules (December 29 review)
+
+- **Say it once.** The step sheet explains the step, its tip and its versions. The start page repeats only the chosen instruction, asks the one question and starts.
+- **First launch asks it too.** "How nervous are you?" is on the page that starts step 1, so the first finished step can already show a comparison.
+- **One loud link.** In a list, only the newest entry asks for something in the path colour.
+- **A choice looks like a choice.** Rows that change something in place show a tick, never an arrow. Arrows mean another page.
+- **Secondary buttons on `ground` use `card` as their fill**, or they look disabled.
+- Growth opens on this week; the month is one tap away. Journal filters appear from five entries.
+- You ends with About: privacy policy, terms and version. The policy text lives in `PrivacyPolicyView` and `docs/PRIVACY_POLICY.md`; change both together.

@@ -543,7 +543,10 @@ private struct MonthCalendar: View {
     let now: Date
     /// 0 is this month, −1 the one before.
     @State private var offset = 0
+    /// This week by default; the month is one tap away. Large text always lists the month's days.
+    @State private var showsMonth = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var calendar: Calendar {
         var value = Calendar(identifier: .gregorian)
         value.locale = .current
@@ -573,6 +576,18 @@ private struct MonthCalendar: View {
         return value
     }
 
+    /// The seven days of the current week, which can start in the month before.
+    private var thisWeek: [MonthDay] {
+        guard let start = calendar.dateInterval(of: .weekOfYear, for: now)?.start else { return [] }
+        return (0..<7).compactMap { index in
+            guard let day = calendar.date(byAdding: .day, value: index, to: start),
+                  let date = calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) else { return nil }
+            let done = model.day(for: profile, date: date).map { practised.contains($0) } ?? false
+            return MonthDay(day: calendar.component(.day, from: date), date: date, isToday: calendar.isDate(date, inSameDayAs: now),
+                            isFuture: date > now && !calendar.isDate(date, inSameDayAs: now), done: done)
+        }
+    }
+
     private func homeStyle(_ format: Date.FormatStyle) -> Date.FormatStyle {
         var style = format
         style.calendar = calendar
@@ -592,7 +607,8 @@ private struct MonthCalendar: View {
         let today = monthOffset == 0 ? calendar.component(.day, from: now) : days + 1
         let sameYear = calendar.component(.year, from: shown) == calendar.component(.year, from: now)
         let title = shown.formatted(homeStyle(sameYear ? .dateTime.month(.wide) : .dateTime.month(.wide).year()))
-        let records = (1...days).compactMap { day -> MonthDay? in
+        let weekOnly = !showsMonth && !dynamicTypeSize.isAccessibilitySize
+        let records: [MonthDay] = weekOnly ? thisWeek : (1...days).compactMap { day -> MonthDay? in
             guard let date = date(for: day, month: shown) else { return nil }
             let done = model.day(for: profile, date: date).map { practised.contains($0) } ?? false
             return MonthDay(day: day, date: date, isToday: day == today, isFuture: day > today, done: done)
@@ -607,7 +623,7 @@ private struct MonthCalendar: View {
                 : AnyLayout(HStackLayout(alignment: .center, spacing: Space.beside))
             headerLayout {
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(title).typography(.cardTitle)
+                    Text(weekOnly ? String(localized: "This week") : title).typography(.cardTitle)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("growth.calendar.title")
@@ -617,7 +633,7 @@ private struct MonthCalendar: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                if earliest < 0 {
+                if earliest < 0 && !weekOnly {
                     HStack(spacing: Space.tight) {
                         monthButton("chevron.left", label: "Previous month", enabled: monthOffset > earliest) { offset = monthOffset - 1 }
                         monthButton("chevron.right", label: "Next month", enabled: monthOffset < 0) { offset = monthOffset + 1 }
@@ -635,19 +651,30 @@ private struct MonthCalendar: View {
                         Text(symbols[index - 1000]).typography(.caption).foregroundStyle(Palette.inkSecondary)
                             .accessibilityLabel(Text(names[index - 1000]))
                     }
-                    ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in
-                        Color.clear.frame(height: Metrics.minTapTarget).accessibilityHidden(true)
-                    }
-                    ForEach(1...days, id: \.self) { day in
-                        if let record = records.first(where: { $0.day == day }) {
-                            cell(record)
-                        } else {
+                    if weekOnly {
+                        ForEach(records) { cell($0) }
+                    } else {
+                        ForEach((0..<lead).map { -100 - $0 }, id: \.self) { _ in
                             Color.clear.frame(height: Metrics.minTapTarget).accessibilityHidden(true)
+                        }
+                        ForEach(1...days, id: \.self) { day in
+                            if let record = records.first(where: { $0.day == day }) {
+                                cell(record)
+                            } else {
+                                Color.clear.frame(height: Metrics.minTapTarget).accessibilityHidden(true)
+                            }
                         }
                     }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("growth.calendar.grid")
+                Button(showsMonth ? "Show this week" : "Show the month") {
+                    offset = 0
+                    withAnimation(Motion.change(reduceMotion)) { showsMonth.toggle() }
+                }
+                .typography(.label).foregroundStyle(Palette.action(for: profile.selectedPath))
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                .contentShape(Rectangle())
             }
         }
         .padding(Inset.card)
@@ -750,6 +777,8 @@ private struct JournalCard: View {
     let model: AppModel
     let profile: Profile
     let target: ReflectionTarget
+    /// Only the newest entry asks for a note in the path colour; the rest offer it quietly.
+    var invitesNote = true
     private var title: String {
         model.curriculum?.exercise(path: target.path, id: target.completion.challengeID)?.title ?? ""
     }
@@ -774,9 +803,9 @@ private struct JournalCard: View {
                 }
             }
             Text(title).typography(.label)
-            Text(target.completion.reflection.map { "\u{201C}\($0)\u{201D}" } ?? String(localized: "Add a note about how it went"))
+            Text(target.completion.reflection.map { "\u{201C}\($0)\u{201D}" } ?? (invitesNote ? String(localized: "Add a note about how it went") : String(localized: "Add a note")))
                 .typography(.label).fontWeight(.semibold).italic(target.completion.reflection != nil)
-                .foregroundStyle(target.completion.reflection == nil ? Palette.action(for: target.path) : Palette.inkSecondary)
+                .foregroundStyle(target.completion.reflection == nil && invitesNote ? Palette.action(for: target.path) : Palette.inkSecondary)
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
             // The photo kept when the step was finished, framed like a print.
@@ -852,6 +881,8 @@ struct JournalView: View {
             VStack(alignment: .leading, spacing: Space.peer) {
                 // In the page, not the navigation bar: the bar clips the hook of the "J".
                 ScreenTitle("Journal", subtitle: String(localized: "Your steps and reflections · private"))
+                // Filters help once there's something to look through.
+                if filter != .all || visible.reduce(0, { $0 + $1.entries.count }) > 4 {
                 ScrollView(.horizontal) {
                     HStack(spacing: Space.close) {
                         ForEach(Filter.allCases, id: \.self) { item in
@@ -868,6 +899,7 @@ struct JournalView: View {
                 .scrollIndicators(.hidden)
                 .contentMargins(.horizontal, Inset.page, for: .scrollContent)
                 .padding(.horizontal, -Inset.page)
+                }
                 if visible.isEmpty {
                     Text("No entries here yet. Completed steps appear in the journal; notes are always optional.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary)
@@ -879,7 +911,7 @@ struct JournalView: View {
                         VStack(alignment: .leading, spacing: Space.peer) {
                             ForEach(group.entries) { entry in
                                 Button { reflection = entry } label: {
-                                    if let profile { JournalCard(model: model, profile: profile, target: entry) }
+                                    if let profile { JournalCard(model: model, profile: profile, target: entry, invitesNote: entry.id == visible.first?.entries.first?.id) }
                                 }
                                 .buttonStyle(PressableButtonStyle())
                             }

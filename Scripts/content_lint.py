@@ -19,6 +19,7 @@ RULES = [
      "Skills practice, not therapy: no clinical or guaranteed-outcome claims."),
     ("spelling", r"\b(to|can|could|will|would|and|you|we|I|then|or)\s+practice\b",
      "British spelling: the verb is \"practise\" (the noun stays \"practice\")."),
+    ("timing tag", r"\(\d+\s*(s|m|h|sec|min)\)", "Leftover timing note: say the time in the sentence or leave it out."),
 ]
 TITLE_MAX = 30  # the Climb card shows the title on one line
 

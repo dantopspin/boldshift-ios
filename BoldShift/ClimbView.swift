@@ -1119,9 +1119,7 @@ private struct JourneyCamera: View {
         case .firstStep: return "Every climb starts somewhere."
         case .ready: return "Ready when you are."
         case .returning where startedToday: return "Ready when you are."
-        case .returning:
-            return sparks == 1 ? String(localized: "Welcome back! Your spark is right where you left it.")
-                : String(localized: "Welcome back! Your \(sparks) sparks are right where you left them.")
+        case .returning: return String(localized: "Welcome back!")
         case .completed: return "One more step. Nice work."
         case .summit: return "Look how far you've come."
         }

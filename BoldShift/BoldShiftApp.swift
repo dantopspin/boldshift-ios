@@ -202,14 +202,14 @@ final class AppModel {
     }
 
     func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference,
-                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?) async {
+                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil) async {
         guard !busy, case .onboarding = launch, let curriculum else { return }
         busy = true
         defer { busy = false }
         do {
             let profile = try Profile.startingJourney(timezoneID: TimeZone.current.identifier,
                 selectedPath: path, preference: preference, preferredSituation: situation,
-                exerciseSeed: exerciseSeed, preview: preview, variant: variant,
+                exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: expected,
                 curriculum: curriculum, now: .now)
             // One initial write includes the optional attempt. Never publish an
             // intermediate ready profile and race a second begin operation.

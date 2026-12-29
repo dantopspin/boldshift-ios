@@ -699,6 +699,11 @@ final class AccessibilityAuditTests: XCTestCase {
             ? "growth.calendar.list" : "growth.calendar.grid").firstMatch
         let previous = app.buttons["Previous month"]
         let next = app.buttons["Next month"]
+        if !largeText {
+            let month = app.buttons["Show the month"]
+            reveal(month, in: app)
+            month.tap()
+        }
         reveal(previous, in: app)
         wait(for: calendar)
         XCTAssertTrue(previous.isEnabled)
@@ -759,6 +764,12 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = launch("ready")
         app.tabBars.buttons["You"].tap()
         wait(for: app.buttons["See plans"])
+        try audit(app)
+        let policy = app.buttons["Privacy policy"]
+        reveal(policy, in: app)
+        capture(app, name: "You-about")
+        policy.tap()
+        wait(for: app.staticTexts["The short version"])
         try audit(app)
     }
 }

@@ -139,8 +139,7 @@ struct StartStepFlow: View {
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
             .padding(.vertical, Space.peer)
-            if !challenge.proTip.isEmpty { card(eyebrow: "Pip's tip", text: challenge.proTip) }
-            Text("Try this at your pace. You can choose a gentler version or stop at any time. Only practise in a safe, appropriate setting.")
+            Text("Only practise in a safe, appropriate setting. You can stop at any time.")
                 .typography(.caption).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -585,10 +584,10 @@ struct FinishStepFlow: View {
                     PhotosPicker(selection: $pickedItem, matching: .images) {
                         Label("Choose photo", systemImage: "photo.on.rectangle")
                     }
-                    .buttonStyle(SecondaryFillStyle())
+                    .buttonStyle(SecondaryFillStyle(fill: Palette.card))
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button { showingCamera = true } label: { Label("Take photo", systemImage: "camera") }
-                            .buttonStyle(SecondaryFillStyle())
+                            .buttonStyle(SecondaryFillStyle(fill: Palette.card))
                     }
                 }
             }

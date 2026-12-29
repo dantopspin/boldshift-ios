@@ -640,7 +640,7 @@ public struct Profile: Codable, Equatable, Sendable {
     /// Starting later saves only the profile; beginning never grants an award.
     public static func startingJourney(timezoneID: String, selectedPath: Path,
                                        preference: StartingPreference, preferredSituation: PracticeSituation?,
-                                       exerciseSeed: UInt64?, preview: Challenge, variant: Variant?,
+                                       exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil,
                                        curriculum: Curriculum, now: Date) throws -> Profile {
         var profile = try Profile(timezoneID: timezoneID, selectedPath: selectedPath,
                                   preference: preference, preferredSituation: preferredSituation,
@@ -651,7 +651,7 @@ public struct Profile: Codable, Equatable, Sendable {
         if let variant {
             let today = try DayPolicy(timezoneID: timezoneID).ordinal(at: now)
             try profile.mutate(selectedPath) {
-                try $0.begin(preview, variant: variant, today: today, entitled: false)
+                try $0.begin(preview, variant: variant, today: today, entitled: false, expected: expected)
             }
         }
         try curriculum.validateHistory(profile)
