@@ -51,6 +51,8 @@ enum Palette {
     // Pip's drawing (`PipInk`)
     static let pipBody = color(0xFFCF3D)
     static let pipOutline = color(0x39435F)
+    /// Lines beside Pip, such as the sleeping z's: they sit on the page, not on Pip.
+    static let pipAir = color(0x39435F, night: 0xAEBCCE)
     static let pipInk = color(0x1B2440)
     static let pipOrange = color(0xFF8A2B)
     static let pipSweat = color(0xBFE3FF)
@@ -76,6 +78,8 @@ enum Palette {
     static let snow = color(0xFFFFFF)
     static let pole = color(0x39435F, night: 0xDCE5F0)
     static let sunGlow = color(0xFFE7B3, night: 0xC6D8EE)
+    /// The foot of the Home Screen widget; its top is `skyTop`.
+    static let widgetSky = color(0xFFFFFF, night: 0x22384F)
     static let star = color(0xDCE8F7)
     static let pipWhite = color(0xFFFFFF)
     // Altitude (path idea 3)

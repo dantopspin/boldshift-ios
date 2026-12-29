@@ -72,6 +72,10 @@ class ContrastTests(unittest.TestCase):
             self.assertGreaterEqual(contrast(paths("onTrack")[path], fill), 4.5, path)
         for text in ("ink", "inkSecondary"):
             self.assertGreaterEqual(contrast(color(text), color("control")), 4.5, text)
+    def test_widget_words(self):
+        for words in ("ink", "inkSecondary", "goldText"):
+            for surface in ("skyTop", "widgetSky", "goldTint", "card"):
+                self.assertGreaterEqual(contrast(color(words), color(surface)), 4.5, (words, surface))
     def test_semantic_colors(self):
         self.assertGreaterEqual(contrast(color("onGold"), color("gold")), 4.5)
         self.assertGreaterEqual(contrast(color("goldText"), color("goldTint")), 4.5)

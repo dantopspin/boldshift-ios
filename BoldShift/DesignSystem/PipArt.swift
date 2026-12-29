@@ -2,12 +2,13 @@ import SwiftUI
 
 /// The colours Pip's drawing names; each is one `Palette` token.
 enum PipInk {
-    case ink, outline, body, orange, white, sweat, curtain, fold
+    case ink, outline, air, body, orange, white, sweat, curtain, fold
 
     var color: Color {
         switch self {
         case .ink: Palette.pipInk
         case .outline: Palette.pipOutline
+        case .air: Palette.pipAir
         case .body: Palette.pipBody
         case .orange: Palette.pipOrange
         case .white: Palette.pipWhite
@@ -124,6 +125,26 @@ struct PipArt: View {
                     context.stroke(layer.path, with: .color(silhouette ? Palette.pipWhite : stroke.color),
                                    style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round))
                 }
+            }
+        }
+    }
+}
+
+/// At night Pip lights up what is around, so the dark outline doesn't sink into the page.
+/// Goes behind Pip, and is nothing by day.
+struct PipGlow: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        if colorScheme == .dark {
+            GeometryReader { geometry in
+                let side = min(geometry.size.width, geometry.size.height)
+                // Eased, so the light has no edge.
+                RadialGradient(stops: [.init(color: Palette.pipGlow.opacity(0.32), location: 0.2), .init(color: Palette.pipGlow.opacity(0.16), location: 0.48),
+                                       .init(color: Palette.pipGlow.opacity(0.05), location: 0.75), .init(color: Palette.pipGlow.opacity(0), location: 1)],
+                               center: .center, startRadius: 0, endRadius: side * 0.72)
+                    .frame(width: side * 1.44, height: side * 1.44)
+                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
             }
         }
     }

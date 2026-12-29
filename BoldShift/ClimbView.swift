@@ -2035,7 +2035,7 @@ private struct WidgetSparksOffer: View {
                     .dynamicTypeSize(...DynamicTypeSize.xLarge)
                     .padding(Inset.button)
                     .frame(maxWidth: .infinity).frame(height: Self.previewHeight)
-                    .background { WidgetCard.background(state).clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius)).environment(\.colorScheme, .light) }
+                    .background { WidgetCard.Backdrop(state: state).clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius)) }
                     .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
                 VStack(spacing: Space.close) {
                     Text("Show your sparks on the widget?").typography(.display).accessibilityAddTraits(.isHeader)

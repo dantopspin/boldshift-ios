@@ -15,6 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOFT = '#39435F'
+AIR = '#39435E'  # lines beside Pip, drawn on the page itself: light at night
 WOBBLE = 0.5
 
 # ---- shapes
@@ -51,16 +52,16 @@ P={}
 P['happy']=pip(F['happy'],arm('M52 140 Q34 146 27 130',26,127)+arm('M148 138 Q170 128 171 104',171,101))
 P['nervous']=pip(F['nervous'],'',tube('M53 152 Q58 173 86 169')+tube('M148 151 Q144 173 116 169')+hand(92,168)+hand(109,170)+drop(150,72,1.05),tilt=-3)
 P['scared']=pip(F['scared'],'',tube('M50 142 Q36 126 48 112')+hand(49,110)+tube('M151 142 Q166 126 153 112')+hand(152,110)+drop(31,72,.9)+drop(170,66,1.1)+ln('M29 160 q-5 5 0 10 M171 160 q5 5 0 10',4),feet((76,200),(114,200)))
-P['determined']=pip(F['determined'],arm('M52 140 Q30 142 24 124',24,121),tube('M150 142 Q172 150 180 134')+hand(181,130,10)+drop(40,70,.95)+ln('M20 158h-14 M26 174h-18 M18 190h-10',4),feet((66,196),(141,200),'M82 176Q80 190 64 192','M118 176Q124 190 138 196'),tilt=7)
+P['determined']=pip(F['determined'],arm('M52 140 Q30 142 24 124',24,121),tube('M150 142 Q172 150 180 134')+hand(181,130,10)+drop(40,70,.95)+ln('M20 158h-14 M26 174h-18 M18 190h-10',4,AIR),feet((66,196),(141,200),'M82 176Q80 190 64 192','M118 176Q124 190 138 196'),tilt=7)
 P['relieved']=pip(F['relieved'],arm('M52 142 Q36 158 33 176',33,177)+arm('M149 142 Q165 158 168 176',168,177),shp('M118 152 q8 -7 13 0 q9 0 7 8 q-1 6 -9 4 q-8 4 -10 -3 q-6 -4 -1 -9Z',W,3.6),tilt=2)
 P['proud']=pip(F['proud'],arm('M50 136 Q26 118 27 88',27,85)+arm('M151 136 Q175 118 174 88',174,85),ln('M14 66 l-6 -8 M30 58 l-1 -10 M186 66 l6 -8 M171 58 l1 -10',4.5,O),'<g transform="translate(0 -9)">'+feet((74,203),(126,203),'M82 178L77 198','M118 178L123 198')+'</g>')
-P['sleepy']=pip(F['sleepy'],arm('M52 144 Q38 156 36 172',36,173),tube('M149 144 Q160 160 134 151')+hand(131,149,8)+f'<g fill="none" stroke="{N}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M160 74h12l-12 14h12"/><path d="M181 48h9l-9 11h9"/></g>',tilt=-5)
+P['sleepy']=pip(F['sleepy'],arm('M52 144 Q38 156 36 172',36,173),tube('M149 144 Q160 160 134 151')+hand(131,149,8)+f'<g fill="none" stroke="{AIR}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M160 74h12l-12 14h12"/><path d="M181 48h9l-9 11h9"/></g>',tilt=-5)
 # ---- poses
-def ground(x1,x2,y=207): return ln(f'M{x1} {y}H{x2}',5)
+def ground(x1,x2,y=207): return ln(f'M{x1} {y}H{x2}',5,AIR)
 cue=lambda x,y,r:f'<g transform="translate({x} {y}) rotate({r})">'+shp('M-24 -15H24V16H-24Z',W,4.5)+ln('M-14 -5H13M-14 4H6',3,O)+'</g>'
 paper=lambda x,y,r:f'<g transform="translate({x} {y}) rotate({r})">'+shp('M-13 -8H13V9H-13Z',W,4)+ln('M-7 0H6',2.6,O)+'</g>'
 mic=ln('M206 207V92',5)+shp('M188 208 Q206 196 224 208 Z',N,4)+f'<g transform="rotate(-38 206 88)">'+shp('M200 84H212V106H200Z',N,3)+f'<circle cx="206" cy="75" r="13" fill="{O}" stroke="{N}" stroke-width="4.5"/>'+ln('M196 70L216 80M197 80L215 69',2.4)+'</g>'
-speak=ground(6,240)+mic+pip(F['nervous'],'',cue(98,176,-5)+tube('M51 146 Q42 170 66 177')+hand(71,178)+tube('M150 146 Q159 170 131 175')+hand(126,174)+drop(153,70,1.05)+ln('M60 188 q-6 -3 -8 -8 M140 187 q6 -3 8 -8',3.6),tilt=0)+paper(29,196,-16)+paper(176,198,14)+ln('M22 170 q6 5 1 12',3.4)
+speak=ground(6,240)+mic+pip(F['nervous'],'',cue(98,176,-5)+tube('M51 146 Q42 170 66 177')+hand(71,178)+tube('M150 146 Q159 170 131 175')+hand(126,174)+drop(153,70,1.05)+ln('M60 188 q-6 -3 -8 -8 M140 187 q6 -3 8 -8',3.6,AIR),tilt=0)+paper(29,196,-16)+paper(176,198,14)+ln('M22 170 q6 5 1 12',3.4,AIR)
 cur='#E8543F'; curd='#C93F2E'
 curtain=shp('M112 -14 C118 40 104 84 116 130 C122 160 108 186 112 207 H236 V-14 Z',cur,5)+''.join(ln(f'M{x} -4 C{x+6} 60 {x-7} 120 {x} 200',4.5,curd) for x in(142,170,198,224))+shp('M100 -26H240V-10H100Z',O,5)
 peek=ground(4,236)+f'<g transform="rotate(-9 100 190)">'+pip(eye(77,114,15,-6,1,4)+eye(116,113,15,-6,1,4)+ln('M62 93 Q69 86 78 88')+ln('M131 93 Q124 86 115 88')+ln('M74 147 q5 -7 10 0 t10 0')+f'<ellipse cx="58" cy="136" rx="7" ry="4.5" fill="{O}"/>',feet() and '',drop(40,66,1))+'</g>'+curtain+tube('M122 150 Q112 158 106 152',Y,7)+''.join(hand(x,y,7) for x,y in((113,138),(110,150),(112,162)))
@@ -73,7 +74,7 @@ NEAR = (17, 12, 168, 178)
 POSES = {k: (P[k], *BOX) for k in ('happy','nervous','determined','relieved','proud','sleepy')}
 POSES |= {k + 'Face': (shp(BODY,Y,6.5)+F[k], *NEAR) for k in ('happy','nervous','determined','relieved','proud','sleepy')}
 POSES |= {'mini': (SMALL, 26, 10, 148, 182), 'curtain': (peek, 0, -30, 240, 245), 'microphone': (speak, 0, 0, 240, 215)}
-ROLES = {N:'ink', SOFT:'outline', Y:'body', O:'orange', W:'white', SK:'sweat', '#E8543F':'curtain', '#C93F2E':'fold'}
+ROLES = {N:'ink', SOFT:'outline', AIR:'air', Y:'body', O:'orange', W:'white', SK:'sweat', '#E8543F':'curtain', '#C93F2E':'fold'}
 THIN = {5:4.2, 4.5:3.8, 4:3.4, 3.6:3.1, 6.5:5.6, 11:9.6, 18:16.2, 16:14.2, 15:13.4}
 
 
@@ -171,7 +172,7 @@ def layers(art, phase):
         if d:
             fill, stroke = style.get('fill', 'none'), style.get('stroke', 'none')
             scale = math.hypot(m[0], m[1]); width = float(style.get('stroke-width', 1))
-            if stroke == N: stroke, width = SOFT, THIN.get(width, width)
+            if stroke in (N, AIR): stroke, width = SOFT if stroke == N else AIR, THIN.get(width, width)
             found.append(dict(d=path(d, m), fill=ROLES.get(fill), stroke=ROLES.get(stroke), width=round(width * scale, 2),
                               opacity=float(style.get('opacity', 1)), clip=clip))
         for child in node: walk(child, m, style, clip)

@@ -1171,6 +1171,16 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    func testWidgetQuestionAtNight() throws {
+        let before = XCUIDevice.shared.appearance
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = before }
+        let app = launch("ready", extraArguments: ["-widgetOffer"])
+        wait(for: app.staticTexts["Show your sparks on the widget?"])
+        capture(app, name: "Night-widget-question")
+        try audit(app)
+    }
+
     func testHigherTrailAtNight() throws {
         let before = XCUIDevice.shared.appearance
         XCUIDevice.shared.appearance = .dark

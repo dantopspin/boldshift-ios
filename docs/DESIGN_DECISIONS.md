@@ -288,12 +288,13 @@ The first spark and the widgets (boards 122 to 125):
 | 189 | Built (136-139): buttons stay blue or orange, a little brighter; links and small text use lighter tints | The same colours as by day | Day colours were too dim to read as text at night |
 | 190 | Built (140-141): launch opens on the logo's own scene, close up, with Pip looking up at the name | The outlined Pip, as now; the logo in a rounded square | The icon seems to open into the app |
 | 191 | Built: cards get a thin lighter edge at night | A stronger shadow; no edge | Shadows disappear on navy |
-| 192 | Built: the shared poster and the Home Screen widget stay light at night | Give them night versions now | A shared picture should look the same to everyone; the widget waits for a drawing |
+| 192 | Built: the shared poster stays light at night. The widget did too, until 197 | Give the poster a night version | A shared picture should look the same to everyone |
 | 193 | Built: at launch Pip stretches up a little, once | The old hop; no movement | Pip is close up and anchored to the corner, so a hop would show its cut edge |
 | 194 | Built: when a tall card lifts the trail at night, sky settles over the moon and snow behind the title | Hide the moon; put the title on a card | White words over a white moon couldn't be read |
 | 195 | Built: switches use the button blue, not the lighter link blue | The lighter blue | A white knob barely showed on it |
 | 196 | Built: short notices are a lighter navy panel at night | Keep them near-black | Near-black vanished into the page |
-| 197 | Drawn (142): the widget at night is the app's night sky with a few still stars | The moon and hills behind the words (143); plain navy | The words stay easy to read at a glance |
-| 198 | Drawn (142): a finished day is warm dark brown fading to navy | The same navy as a waiting day; gold all over | You can tell the day is done without reading |
-| 199 | Drawn (142): the sleeping z's are light at night | Keep them dark, like Pip's outline | They sit on the night itself and disappeared |
-| 200 | Drawn (144): the preview in the app follows the phone too | Always show the light widget | It should show what will be on their Home Screen |
+| 197 | Built (142): the widget at night is the app's night sky with a few still stars | The moon and hills behind the words (143); plain navy | The words stay easy to read at a glance |
+| 198 | Built (142): a finished day is warm dark brown fading to navy | The same navy as a waiting day; gold all over | You can tell the day is done without reading |
+| 199 | Built (142): the sleeping z's are light at night | Keep them dark, like Pip's outline | They sit on the night itself and disappeared |
+| 200 | Built (144): the preview in the app follows the phone too | Always show the light widget | It should show what will be on their Home Screen |
+| 201 | Built: Pip's speed lines and floor line are light at night too, like the z's | Fix only the z's | They had disappeared for the same reason |

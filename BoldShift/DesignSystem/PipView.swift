@@ -13,7 +13,6 @@ struct PipView: View {
     var idle = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.colorScheme) private var colorScheme
     @State private var visible = false
     /// When this spell of movement began; nil while Pip is still. Pip breathes for one full
     /// cycle, then rests, so an open screen isn't redrawn 30 times a second for good.
@@ -34,16 +33,7 @@ struct PipView: View {
                 .offset(y: -size * 0.04 * bob)
         }
         .frame(width: size, height: size)
-        // At night Pip lights up what is around, so the dark outline doesn't sink into the page.
-        .background {
-            if colorScheme == .dark {
-                // Eased, so the light has no edge.
-                RadialGradient(stops: [.init(color: Palette.pipGlow.opacity(0.32), location: 0.2), .init(color: Palette.pipGlow.opacity(0.16), location: 0.48),
-                                       .init(color: Palette.pipGlow.opacity(0.05), location: 0.75), .init(color: Palette.pipGlow.opacity(0), location: 1)],
-                               center: .center, startRadius: 0, endRadius: size * 0.72)
-                    .frame(width: size * 1.44, height: size * 1.44)
-            }
-        }
+        .background { PipGlow() }
         // Pip is the brand's companion, drawn beside text that carries the meaning.
         .accessibilityHidden(true)
         .task(id: mayMove) {

@@ -404,7 +404,7 @@ Suggestions come only from what the user said or did, always say why in one line
 
 ### 10.4 Widgets, Live Activity and reminder (board 52)
 
-- **Widgets (board 124):** `WidgetCard`, shared with the app. Medium: a big Pip on the left, words on the right. Small: Pip above the words. Three states: the shortcut everyone sees first ("One small step", "Open your climb"), waiting ("Ready when you are" and the sparks), and done (warm background, Pip asleep, "Done for today"). Sparks are opt-in. After midnight the done state ends by itself. Always light, like the app. Lock Screen widgets, round and wide, never show progress. Where iOS tints widgets, Pip is one solid shape with the face cut out (`PipArt(silhouette:)`). Signed App Group provisioning is required.
+- **Widgets (board 124):** `WidgetCard`, shared with the app. Medium: a big Pip on the left, words on the right. Small: Pip above the words. Three states: the shortcut everyone sees first ("One small step", "Open your climb"), waiting ("Ready when you are" and the sparks), and done (warm background, Pip asleep, "Done for today"). Sparks are opt-in. After midnight the done state ends by itself. Light or dark with the phone (§28). Lock Screen widgets, round and wide, never show progress. Where iOS tints widgets, Pip is one solid shape with the face cut out (`PipArt(silhouette:)`). Signed App Group provisioning is required.
 - **Live Activity:** only when someone keeps a step on the Lock Screen, never with app lock on. Shows Pip, the exercise's title and "I did it" / "See the step" on `Palette.ink`. Both are links into the app: "I did it" opens the finishing page and saves nothing by itself. Dynamic Island compact: Pip and "Step 12".
 - **Daily reminder:** one a day at a chosen time, quiet on days a step is done. iOS holds 14 one-off reminders (`ReminderPlan`), renewed each time the app opens, so they stop after two weeks away. Buttons: "Open my step" and "In an hour". Never contains progress.
 - **Offer (board 51):** once, after the first spark, with four times to pick from. iOS asks for permission only after a time is picked. Not offered if a reminder is set or notifications are off.
@@ -661,5 +661,7 @@ The climb is built in the core (`EventClimb.plan`): one step a day for the days 
 - On the trail the sun becomes the moon in the same place, with a few still stars (`NightSky`). Nothing twinkles.
 - When a tall card lifts the trail, sky settles over the moon and snow behind the title.
 - Pip keeps its colours and dark outline, with a soft gold glow behind.
-- Always light: the Home Screen widget (and its preview) and the shared camp poster. Always dark: the Live Activity.
+- **Widget (board 142):** a dark sky with a few still stars above the words, or warm brown fading to navy once the day is done. Pip glows (`PipGlow`, shared with the app). The app's preview is the same view. iOS adds its own light along the top of a dark widget; don't correct for it.
+- Lines beside Pip (the sleeping z's, speed lines, the floor) are `pipAir`, light at night, because they sit on the page and not on Pip.
+- Always light: the shared camp poster. Always dark: the Live Activity.
 - `Scripts/test_contrast.py` checks both modes; `testMainPagesAtNight` audits the four tabs.

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the Home Screen widget shows (board 124). Shared, so the app's question previews the real thing.
+/// What the Home Screen widget shows (board 124, and 142 at night). Shared, so the app's question previews the real thing.
 /// System type on purpose: widgets don't carry the app's fonts.
 struct WidgetCard: View {
     enum State: Equatable {
@@ -52,18 +52,42 @@ struct WidgetCard: View {
             }
         }
         .foregroundStyle(Palette.ink)
-        // The widget stays light for now, like its background.
-        .environment(\.colorScheme, .light)
         .minimumScaleFactor(0.7)
         .accessibilityElement(children: .combine)
     }
 
-    static func background(_ state: State) -> LinearGradient {
-        LinearGradient(colors: [state.isDone ? Palette.goldTint : Palette.skyTop, Palette.card], startPoint: .top, endPoint: .bottom)
+    /// Pale sky by day. At night a dark sky with a few still stars, or a warm brown once the day is done.
+    struct Backdrop: View {
+        let state: State
+        @Environment(\.colorScheme) private var colorScheme
+
+        /// Across as a share of the width, down in points: above the words at any size.
+        private static let stars: [(x: CGFloat, y: CGFloat, radius: CGFloat, opacity: Double)] = [
+            (0.07, 18, 1, 0.5), (0.47, 18, 1.2, 0.6), (0.61, 12, 1, 0.45), (0.74, 17, 1.3, 0.7), (0.9, 13, 1, 0.5)
+        ]
+
+        var body: some View {
+            LinearGradient(colors: state.isDone ? [Palette.goldTint, Palette.card] : [Palette.skyTop, Palette.widgetSky],
+                           startPoint: .top, endPoint: .bottom)
+                .overlay {
+                    if colorScheme == .dark, !state.isDone {
+                        Canvas { context, size in
+                            for star in Self.stars {
+                                let r = star.radius
+                                context.fill(SwiftUI.Path(ellipseIn: CGRect(x: star.x * size.width - r, y: star.y - r, width: r * 2, height: r * 2)),
+                                             with: .color(Palette.star.opacity(star.opacity)))
+                            }
+                        }
+                    }
+                }
+                .accessibilityHidden(true)
+        }
     }
 
     private var pip: some View {
-        PipArt(mood: state.isDone ? .resting : .happy, part: .whole, silhouette: silhouette).accessibilityHidden(true)
+        PipArt(mood: state.isDone ? .resting : .happy, part: .whole, silhouette: silhouette)
+            .background { if !silhouette { PipGlow() } }
+            .accessibilityHidden(true)
     }
     private var title: some View {
         Text(state == .shortcut ? "One small step" : state.isDone ? "Done for today" : "Ready when you are").lineLimit(2)

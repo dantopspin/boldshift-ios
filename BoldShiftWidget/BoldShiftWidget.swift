@@ -88,7 +88,7 @@ private struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: WidgetProgressSnapshot.widgetKind, provider: TodayProvider()) { entry in
             TodayWidgetView(entry: entry)
-                .containerBackground(for: .widget) { WidgetCard.background(entry.state()).environment(\.colorScheme, .light) }
+                .containerBackground(for: .widget) { WidgetCard.Backdrop(state: entry.state()) }
                 .widgetURL(StepSurface.stepURL)
         }
         .configurationDisplayName("Today's step")
