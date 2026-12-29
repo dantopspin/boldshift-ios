@@ -306,7 +306,7 @@
     "Authentication did not complete. You can try again." : {
 
     },
-    "Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. New backups include progress, reflections and saved memory photos. Exported files contain private data and are not encrypted by BoldShift." : {
+    "Your progress is part of your iPhone backups, so it moves with you to a new phone. A backup file is an extra copy, for when you don't use iPhone backups or want to delete the app. It holds your progress, reflections and photos. It's private and isn't encrypted by BoldShift." : {
 
     },
     "Back" : {
@@ -354,7 +354,7 @@
     "BoldShift couldn't open your climb" : {
 
     },
-    "BoldShift has no accounts, no ads, no tracking and no analytics. What you write stays on this iPhone. We can't see it." : {
+    "BoldShift has no accounts, no ads, no tracking and no analytics. What you write stays on this iPhone, and in your own iPhone backups if you use them. We can't see it." : {
 
     },
     "BoldShift is communication skills practice, not therapy." : {
@@ -1083,7 +1083,7 @@
     "Only practise in a safe, appropriate setting. You can stop at any time." : {
 
     },
-    "Only when you send it: a backup, your journal as text or a poster. Backups and journal text aren't encrypted by BoldShift, so keep them somewhere you trust. If you share analytics with app developers in iOS Settings, Apple may send us crash reports without your notes." : {
+    "In your iPhone backups, which Apple or your computer keeps for you, and when you send something yourself: a backup file, your journal as text or a poster. Backup files and journal text aren't encrypted by BoldShift, so keep them somewhere you trust. If you share analytics with app developers in iOS Settings, Apple may send us crash reports without your notes." : {
 
     },
     "Only your step count and the BoldShift name are on it. Nothing from your journal is shared." : {
@@ -1107,7 +1107,7 @@
     "Opens tomorrow" : {
 
     },
-    "Optional. A photo of where it happened, or a line about how it felt. Saved only on this iPhone." : {
+    "Optional. A photo of where it happened, or a line about how it felt. Saved on this iPhone." : {
 
     },
     "Optional. It shapes the practice ideas you see first." : {
@@ -1806,7 +1806,7 @@
     "The short version" : {
 
     },
-    "The steps you finish, your answers, notes, photos, brave moments and settings. iOS encrypts your progress while the phone is locked. It is left out of device and iCloud backups." : {
+    "The steps you finish, your answers, notes, photos, brave moments and settings. iOS encrypts your progress while the phone is locked. It is part of your iPhone backups, so it can move with you to a new phone." : {
 
     },
     "The summit" : {
@@ -1848,7 +1848,7 @@
     "This is not a valid supported BoldShift backup." : {
 
     },
-    "This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress." : {
+    "This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files, older iPhone backups and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress." : {
 
     },
     "This reflection is too long. Shorten it and try again." : {
@@ -1944,7 +1944,7 @@
     "Update reminder" : {
 
     },
-    "Use Erase local data in You, or delete the app. Files you exported and Apple purchases stay until you remove them yourself." : {
+    "Use Erase local data in You, or delete the app. Files you exported, older iPhone backups and Apple purchases stay until you remove them yourself." : {
 
     },
     "Used only when you choose to add a photo or speak a note. Speech is turned into text on this iPhone. The sound isn't saved." : {

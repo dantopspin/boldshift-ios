@@ -14,7 +14,7 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 - **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. There are no scores and nothing is recorded.
 - **Growth:** sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
 - **Pricing:** the first 7 steps of each path are free (to Camp 1). BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
-- **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`. Backup and restore use a versioned JSON file including attached memory photos. Older backups remain readable. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
+- **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`, with an identical second copy (`progress-copy.json`) that opens if the first is damaged or missing. Both, and the photos, are part of the owner's iPhone backups. Backup and restore use a versioned JSON file including attached memory photos. Older backups remain readable. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
 - **Not therapy:** the app teaches skills, and links to support resources ("Need more support?").
 
 ## Screens

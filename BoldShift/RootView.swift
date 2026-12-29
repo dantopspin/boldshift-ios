@@ -359,7 +359,7 @@ private struct YouView: View {
                         Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(.relative(presentation: .named))
                                             : String(localized: "Not yet"))
                             .typography(.caption)
-                            .foregroundStyle(lastExport > 0 ? Palette.inkSecondary : Palette.goldText)
+                            .foregroundStyle(Palette.inkSecondary)
                     } label: {
                         RowLabel(kind: .backup, path: path, title: "Backup and restore")
                     }
@@ -407,8 +407,8 @@ private struct BackupDocument: FileDocument {
 private struct BackupView: View {
     let model: AppModel
     @Environment(ToastCenter.self) private var toasts
-    /// When a backup was last exported (seconds since 1970; 0 = never). Device backups skip
-    /// BoldShift, so this is the only copy that moves to a new phone.
+    /// When a backup was last exported (seconds since 1970; 0 = never). iPhone
+    /// backups carry progress to a new phone; this is an extra copy, so "Not yet" is no warning.
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
     private var backupPath: Path {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
@@ -430,12 +430,12 @@ private struct BackupView: View {
     var body: some View {
         Form {
             Section("Export") {
-                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. New backups include progress, reflections and saved memory photos. Exported files contain private data and are not encrypted by BoldShift.")
+                Text("Your progress is part of your iPhone backups, so it moves with you to a new phone. A backup file is an extra copy, for when you don't use iPhone backups or want to delete the app. It holds your progress, reflections and photos. It's private and isn't encrypted by BoldShift.")
                     .typography(.body)
                 LabeledContent("Last backup") {
                     Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)
                                         : String(localized: "Not yet"))
-                        .foregroundStyle(lastExport > 0 ? Palette.inkSecondary : Palette.goldText)
+                        .foregroundStyle(Palette.inkSecondary)
                 }
                 .typography(.label)
                 Button("Export backup") {
@@ -731,7 +731,7 @@ private struct EraseDataControl: View {
             .traySheet(isPresented: $confirming) {
                 VStack(alignment: .leading, spacing: Space.beside) {
                     Text("Erase all BoldShift data on this device?").typography(.title)
-                    Text("This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+                    Text("This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files, older iPhone backups and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HoldToConfirmButton(title: "Hold to erase") {

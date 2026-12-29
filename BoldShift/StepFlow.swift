@@ -560,7 +560,7 @@ struct FinishStepFlow: View {
     private var memory: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
             Text("Keep a memory").typography(.display).accessibilityAddTraits(.isHeader)
-            Text("Optional. A photo of where it happened, or a line about how it felt. Saved only on this iPhone.")
+            Text("Optional. A photo of where it happened, or a line about how it felt. Saved on this iPhone.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
             if loadingPhoto {
                 ProgressView()

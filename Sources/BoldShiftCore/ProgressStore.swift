@@ -70,6 +70,7 @@ public actor ProgressStore {
         // No missing file after this point is treated as a first launch.
         do {
             try Self.prepareDirectory(for: url)
+            Self.includeInDeviceBackup(url.deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true))
             let envelope: Envelope
             do {
                 envelope = try Self.decode(data, curriculum: curriculum, external: false)
@@ -557,14 +558,18 @@ public actor ProgressStore {
     private static func prepareDirectory(for url: URL) throws {
         let directoryURL = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        #if os(iOS)
-        var directory = directoryURL
-        // The product promises local-only storage; explicit exported backups
-        // remain the user's choice. Apply only to the app-owned data directory.
+        includeInDeviceBackup(directoryURL)
+    }
+
+    /// Progress belongs in the owner's own iPhone backup, so it follows them to a new phone.
+    /// Earlier versions left the folder out, and that mark stays on the folder until it's cleared.
+    private static func includeInDeviceBackup(_ folder: URL) {
+        var folder = folder
+        guard (try? folder.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true else { return }
         var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try directory.setResourceValues(values)
-        #endif
+        values.isExcludedFromBackup = false
+        // Saving matters more than the mark, so a failure here never stops a save.
+        try? folder.setResourceValues(values)
     }
 
     private static func writeProtected(_ data: Data, to url: URL) throws {

@@ -195,3 +195,11 @@ Launch, and the plan being made (boards 115–121, approved by the owner on 29 D
 | 121 | A tap counts only after 0.4 s | At once | A double tap on the last answer would skip it |
 | 122 | A soft tap of haptics at the end only | One for every line | Quieter |
 | 123 | The launch picture fades into the app | An instant swap | No flash between the two |
+
+Keeping progress safe:
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 124 | Progress is part of iPhone backups (the owner's decision, 29 December 2026) | Left out, as before; our own cloud | A new phone shouldn't mean starting over |
+| 125 | Two identical copies on the phone; the second opens by itself, with one short message | A recovery screen; a silent switch | Nobody has to fix a file, and nothing is hidden |
+| 126 | "Last backup: Not yet" is grey, not gold | Keep it as a nudge | It's an extra now, not a warning |

@@ -85,3 +85,24 @@ private struct Saved {
     #expect(!FileManager.default.fileExists(atPath: saved.copy.path))
     #expect(throws: CocoaError.self) { try saved.open() }
 }
+
+/// Earlier versions left the folder out of iPhone backups. Opening the app puts it back in.
+@Test func progressAndPhotosAreIncludedInDeviceBackups() async throws {
+    let saved = Saved(); defer { saved.clean() }
+    _ = try saved.start()
+    let photos = saved.folder.appendingPathComponent("photos", isDirectory: true)
+    try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
+    func isLeftOut(_ url: URL) throws -> Bool {
+        // A new URL each time: resource values are cached on the old one.
+        try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+    }
+    for folder in [saved.folder, photos] {
+        var folder = URL(fileURLWithPath: folder.path), values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try folder.setResourceValues(values)
+        #expect(try isLeftOut(folder))
+    }
+    _ = try saved.open()
+    #expect(try !isLeftOut(saved.folder))
+    #expect(try !isLeftOut(photos))
+}

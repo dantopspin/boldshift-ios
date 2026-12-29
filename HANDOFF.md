@@ -109,7 +109,7 @@ Next, in order:
 4. Manual VoiceOver pass and on-device checks (dictation, Face ID, notifications, StoreKit sandbox).
 5. Decisions waiting on you:
    - 3 AM day rollover
-   - include progress in device backups
+   - include progress in device backups (done 2026-12-29, the owner's decision)
    - photos in JSON backups (a zip, or base64 in the file; today they are left out)
    - flip-over camp medallions (date reached and that day's note on the back)
    - a "steady yourself" breath before a step
