@@ -764,7 +764,25 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: row)
         row.tap()
         wait(for: app.textFields.firstMatch)
+        // Reachable without scrolling, clear of the tab bar.
+        let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["Turn on reminder", "Update reminder"])).firstMatch
+        wait(for: save)
+        XCTAssertTrue(save.isHittable)
+        XCTAssertLessThanOrEqual(save.frame.maxY, app.tabBars.firstMatch.frame.minY)
         try audit(app)
+        for _ in 0..<3 { app.swipeUp() }
+        capture(app, name: "Reminders-bottom")
+    }
+
+    func testRemindersLargeText() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let row = app.buttons["Daily reminder"]
+        reveal(row, in: app)
+        row.tap()
+        let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["Turn on reminder", "Update reminder"])).firstMatch
+        reveal(save, in: app)
+        capture(app, name: "Reminders-large-text")
     }
 
     func testYou() throws {

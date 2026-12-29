@@ -10,6 +10,8 @@ A running list of taste and design choices that were not in the owner's request,
 | 29 | The slider track is a stronger tint of the path colour | Grey like other buttons; solid colour; an outline | It is the main action on the page, so it keeps the path colour |
 | 30 | "Choose photo" and "Take photo" use the same grey instead of white | Keep white, as on board 72 | White was also faint on the page |
 | 31 | After a step, the sparks and streak label sits on the right | Smaller label; hide the streak; move Pip | Pip rests on the left there |
+| 32 | At the largest text sizes the reminder button stays in the page, not pinned | Pin it always | Pinned, it would cover much of the screen |
+| 33 | If notifications are off, the message shows right above the pinned button | Leave it at the end of the page; an alert | Seen without scrolling |
 
 ## Boards 54–72 (2026-12-29)
 

@@ -339,6 +339,7 @@ struct ReminderSettingsView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @Environment(ToastCenter.self) private var toasts
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
         return .social
@@ -378,20 +379,9 @@ struct ReminderSettingsView: View {
                     Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
                 .accessibilityElement(children: .combine)
-                Button(manager.scheduled == nil ? "Turn on reminder" : "Update reminder") {
-                    let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
-                    if let hour = parts.hour, let minute = parts.minute {
-                        Task {
-                            await manager.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday)
-                            if manager.scheduled != nil && manager.message == nil {
-                                toasts.show(String(localized: "Reminder set for \(time.formatted(date: .omitted, time: .shortened))"))
-                            }
-                        }
-                    }
+                if dynamicTypeSize.isAccessibilitySize {
+                    saveButton.listRowSeparator(.hidden)
                 }
-                .buttonStyle(PrimaryFillStyle(path: path))
-                .disabled(manager.busy || model.busy)
-                .listRowSeparator(.hidden)
                 if manager.scheduled != nil {
                     Button("Turn off reminder", role: .destructive) { manager.disable() }
                         .typography(.label)
@@ -399,12 +389,21 @@ struct ReminderSettingsView: View {
                         .disabled(manager.busy || model.busy)
                         .frame(minHeight: Metrics.minTapTarget)
                 }
-                if let message = manager.message {
-                    Text(message).typography(.caption)
-                    Button("Open Settings") {
-                        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                    }.frame(minHeight: Metrics.minTapTarget)
+                if dynamicTypeSize.isAccessibilitySize { problem }
+            }
+        }
+        // Pinned, so it's never behind the tab bar. What went wrong shows right above it. At
+        // accessibility sizes both stay in the page, or they'd fill the screen.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if !dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: Space.close) {
+                    problem
+                    saveButton
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, Inset.page)
+                .padding(.vertical, Space.beside)
+                .background(Palette.ground.ignoresSafeArea(edges: .bottom))
             }
         }
         .navigationTitle("Reminders")
@@ -418,8 +417,32 @@ struct ReminderSettingsView: View {
             }
         }
     }
-}
 
+    private var saveButton: some View {
+        Button(manager.scheduled == nil ? "Turn on reminder" : "Update reminder") {
+            let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
+            if let hour = parts.hour, let minute = parts.minute {
+                Task {
+                    await manager.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday)
+                    if manager.scheduled != nil && manager.message == nil {
+                        toasts.show(String(localized: "Reminder set for \(time.formatted(date: .omitted, time: .shortened))"))
+                    }
+                }
+            }
+        }
+        .buttonStyle(PrimaryFillStyle(path: path))
+        .disabled(manager.busy || model.busy)
+    }
+
+    @ViewBuilder private var problem: some View {
+        if let message = manager.message {
+            Text(message).typography(.caption)
+            Button("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }.frame(minHeight: Metrics.minTapTarget)
+        }
+    }
+}
 
 /// Notification priming (adapted from CompactNotificationView): three of Pip's reminders drop
 /// in once, so people see what they're agreeing to before iOS asks. Static under Reduce Motion.
