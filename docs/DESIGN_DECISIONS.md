@@ -320,3 +320,12 @@ The first spark and the widgets (boards 122 to 125):
 | 221 | Built: a second presentation offers only steps not done before | Repeat the same steps | A finished step can't light a second spark |
 | 222 | Built: "Use another line" also on the day itself | Only during setup | A second talk has a different first sentence |
 | 223 | Built: the plans page opened from the plan shows the Public speaking climb | The path they came from | It should show what they were about to start |
+| 224 | Drawn (155): "Until 12 January" sits on the Lifetime card and "Then $79.99" under its price | A crossed-out $79.99; a "-38%" badge; a countdown clock | Both prices are true and the date is real, without pushing |
+| 225 | Drawn (155): Lifetime keeps one card, and only its price changes | A third card for the offer | Two choices stay two choices |
+| 226 | Drawn (155): "Switch paths any time" replaces "Next camp" in the first list | A fourth line | It is now part of Pro, and the list stays at three |
+| 227 | Drawn (156): the offer is one gold line inside the Camp 1 card, once | A page of its own; a notification | They are already deciding there; nothing extra to close |
+| 228 | Drawn (156): the Camp 1 button says "See plans" instead of "Keep climbing" | Leave it as "Keep climbing" | It says what opens |
+| 229 | Drawn (159): closed paths show a small grey lock and "More open at Camp 1" | Hide them; a gold Pro badge on each | They can be earned, so they shouldn't look like something only money opens |
+| 230 | Drawn (160): the big button is "Keep climbing", and "See plans" is the quiet one | "See plans" as the big button | The free way is four steps away; pushing the plans there would feel like a trap |
+| 231 | Drawn (160): the steps left are shown as seven small bars | A sentence only | You see how close it is |
+| 232 | Proposed: a path someone has already started stays open to them | Lock it until the current path reaches Camp 1 | Nobody is shut out of their own progress, also after Pro ends or a presentation |
