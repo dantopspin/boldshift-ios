@@ -99,15 +99,17 @@ struct ClimbView: View {
         let next = model.next(for: profile)
         let today: (number: Int, title: String)? = next.map { (number: $0.day, title: $0.title) }
         return NavigationStack {
-            RehearsalView(situation: rehearsalSituation, path: path, today: today,
+            RehearsalView(situation: rehearsalSituation, path: path, script: rehearsalRecommendation?.script, today: today,
                           onGoToStep: { stepAfterRehearsal = true },
                           backTitle: "Back to Climb",
                           onPractisedLine: { practisedLine = $0 })
         }
     }
+    private var rehearsalRecommendation: PracticeRecommendation? {
+        try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile), step: model.next(for: profile))
+    }
     private var rehearsalSituation: PracticeSituation {
-        if let step = model.next(for: profile) { return RehearsalLibrary.situation(for: step) }
-        return profile.preferredSituation ?? RehearsalLibrary.defaultSituation(for: path)
+        rehearsalRecommendation?.script.situation ?? profile.preferredSituation ?? RehearsalLibrary.defaultSituation(for: path)
     }
     @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
     /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
@@ -139,28 +141,33 @@ struct ClimbView: View {
         baseScreen
             .fullScreenCover(item: $cover, onDismiss: coverDismissed) { coverContent($0) }
             .sheet(item: $sheet, onDismiss: sheetDismissed) { sheetContent($0) }
-            .onChange(of: model.climbRequest?.id, initial: true) { _, _ in openRequested() }
-            .onChange(of: isActive) { _, active in if active { openRequested() } }
-            .onChange(of: model.purchases.checked) { _, _ in openRequested() }
+            .onChange(of: model.climbRequest?.id, initial: true) { _, _ in presentPendingMoment() }
+            .onChange(of: isActive) { _, active in if active { presentPendingMoment() } }
+            .onChange(of: model.purchases.checked) { _, _ in presentPendingMoment() }
+            .onChange(of: model.busy) { _, busy in if !busy { presentPendingMoment() } }
     }
 
     /// Opens what a link, a reminder or the plans page asked for, once nothing else is on screen.
     /// It only opens a page: nothing is started or finished until the person confirms there.
     private func openRequested() {
         guard let request = model.climbRequest else { return }
-        // A page still open or closing asks again once it's gone.
-        if !request.expired && cover != nil { return }
-        guard !request.expired, let today = model.day(for: profile), let next = model.next(for: profile),
+        // Do not dismiss an editor, purchase, rehearsal or pending cover to open a link.
+        guard isActive, !model.busy, cover == nil, sheet == nil, coverAfterSheet == nil else { return }
+        guard !request.expired else { model.clearRequest(); return }
+        if request.kind == .climb { model.clearRequest(); return }
+        guard model.purchases.checked else { return }
+        guard let today = model.day(for: profile), let next = model.next(for: profile),
               progress.availability(today: today, entitled: model.purchases.hasPro) == .ready else {
-            // Purchases are still being checked at launch: `checked` asks again.
-            if model.purchases.checked || request.expired { model.clearRequest() }
+            model.clearRequest()
             return
         }
-        if sheet != nil { sheet = nil; return }  // Its dismissal asks again.
-        guard isActive, coverAfterSheet == nil else { return }
         model.clearRequest()
         let underWay = progress.attempt?.dayOrdinal == today && progress.attempt?.challengeID == next.id
-        if request.kind == .finish && underWay { cover = .step(.finish(next)) } else { showingStep = true }
+        // Legacy unkeyed finish links open the ordinary step, never a finishing page.
+        if request.kind == .finish, let key = request.activityKey {
+            guard key == model.currentAttemptKey, underWay else { return }
+            cover = .step(.finish(next))
+        } else { showingStep = true }
     }
 
     private var timelineScreen: some View {
@@ -257,8 +264,12 @@ struct ClimbView: View {
     }
 
     private func presentPendingMoment() {
-        guard cover == nil, sheet == nil, coverAfterSheet == nil else { return }
-        if model.climbRequest != nil { openRequested(); return }
+        guard isActive, !model.busy, cover == nil, sheet == nil, coverAfterSheet == nil else { return }
+        if model.climbRequest != nil {
+            openRequested()
+            // Dropped/expired requests must not swallow an earned celebration.
+            guard model.climbRequest == nil, cover == nil, sheet == nil else { return }
+        }
         if summitPending {
             summitPending = false
             if progress.reachedSummit { cover = .summit }
@@ -273,7 +284,7 @@ struct ClimbView: View {
         } else if reminderOfferPending {
             reminderOfferPending = false
             Task {
-                guard await model.reminders.canOffer(), cover == nil, sheet == nil else { return }
+                guard await model.reminders.canOffer(), !Task.isCancelled, isActive, cover == nil, sheet == nil else { return }
                 reminderOffered = true
                 sheet = .reminder
             }
@@ -296,7 +307,7 @@ struct ClimbView: View {
                                   coverAfterSheet = .step(.finish(challenge))
                                   sheet = nil
                               },
-                              rehearsalTitle: (try? RehearsalLibrary.script(for: rehearsalSituation))?.title,
+                              rehearsalTitle: rehearsalRecommendation?.script.title,
                               onSwap: model.curriculum?.otherExercise(profile: profile, path: path) == nil ? nil : {
                                   // The line rehearsed for the first exercise belongs to that one.
                                   practisedLine = nil
@@ -824,6 +835,8 @@ private struct ChallengeCard: View {
         return switch suggestion.reason {
         case .returning: "Welcome back. Start gentle; there's nothing to catch up on."
         case .feltHard: "The last step felt too hard, so Pip suggests the gentle version. You can pick any."
+        case .feltNervous: "You said the last step felt very nerve-racking. A gentle version is here if you want it."
+        case .recentHard: "You rated a recent step too hard. You can try the gentle version today."
         case .feltEasy: "The last two felt easy, so Pip suggests the full step."
         case .dailyTime: "You chose 2 minutes a day, so this is the short version."
         case .gentleGoingWell: "Gentle is going well. The full step is here if you want it."
@@ -1018,6 +1031,7 @@ private struct ChallengeCard: View {
 
 /// One selectable version: ring + tint + filled check when selected (DESIGN.md 9).
 private struct VersionOption: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let variant: Variant
     let path: Path
     /// The version's own instruction from the curriculum, when it has one.
@@ -1057,7 +1071,7 @@ private struct VersionOption: View {
                         }
                     }
                     Text(summary).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .lineLimit(3).fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 0)
             }

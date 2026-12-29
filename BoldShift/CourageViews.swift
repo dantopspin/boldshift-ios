@@ -398,7 +398,7 @@ struct BraveMomentsView: View {
         .toolbar {
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
         }
-        .sheet(isPresented: $adding) { BraveMomentSheet(model: model, path: profile?.selectedPath ?? .social) }
+        .sheet(isPresented: $adding) { BraveMomentSheet(model: model, path: profile?.selectedPath ?? .social).holdClimbRoute(model) }
         .confirmationDialog("Remove this moment?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
                             titleVisibility: .visible, presenting: removing) { moment in
             Button("Remove", role: .destructive) { Task { await model.removeBraveMoment(id: moment.id) } }
@@ -434,7 +434,7 @@ struct StepMemoryView: View {
         .floatingSheetStyle()
         .presentationDetents(dynamicTypeSize.isAccessibilitySize || height <= 0 ? [.large] : [.height(height)])
         .presentationDragIndicator(.visible)
-        .sheet(item: $editing) { ReflectionEditor(model: model, target: $0) }
+        .sheet(item: $editing) { ReflectionEditor(model: model, target: $0).holdClimbRoute(model) }
     }
 
     private func content(_ profile: Profile, _ done: Completion) -> some View {
@@ -448,11 +448,15 @@ struct StepMemoryView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Space.beside) {
-                if let photo = model.photo(path: path, id: done.challengeID) {
+                SavedPhotoPreview(model: model, path: path, challengeID: done.challengeID, pixels: 1200) { photo, finished in
                     Color.clear.frame(height: 200)
-                        .overlay { Image(uiImage: photo).resizable().scaledToFill() }
+                        .overlay {
+                            if let photo {
+                                Image(uiImage: photo).resizable().scaledToFill()
+                                    .accessibilityLabel("Your photo from this step")
+                            } else { PhotoPreviewPlaceholder(finished: finished) }
+                        }
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                        .accessibilityElement().accessibilityLabel("Your photo from this step").accessibilityAddTraits(.isImage)
                 }
                 if let note = done.reflection {
                     Text("\u{201C}\(note)\u{201D}").typography(.label).foregroundStyle(Palette.goldText)
@@ -504,6 +508,7 @@ struct CampFlagView: View {
     let camp: Int
     @State private var words = ""
     @State private var choosing = false
+    @State private var confirmingRemoval = false
     @State private var saving = false
     @FocusState private var writing: Bool
     @Environment(\.dismiss) private var dismiss
@@ -513,6 +518,7 @@ struct CampFlagView: View {
     private var profile: Profile? { if case .ready(let profile) = model.launch { profile } else { nil } }
     private var suggestions: [String] { CampFlag.suggestions(from: profile?.campNotes(path: path, camp: camp) ?? []) }
     private var clean: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var existingFlag: Bool { profile?.campFlag(path: path, camp: camp) != nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -536,9 +542,14 @@ struct CampFlagView: View {
             .scrollDismissesKeyboard(.interactively)
             if !writing {
                 VStack(spacing: Space.close) {
-                    Button(saving ? "Saving…" : "Plant it", action: plant)
+                    Button(saving ? "Saving…" : (existingFlag ? "Save words" : "Plant it"), action: plant)
                         .buttonStyle(PrimaryFillStyle(path: path))
-                        .disabled(saving || clean.isEmpty)
+                        .disabled(saving || clean.isEmpty || clean.utf8.count > 512)
+                    if existingFlag {
+                        Button("Remove flag", role: .destructive) { confirmingRemoval = true }
+                            .typography(.button).foregroundStyle(Palette.destructive)
+                            .frame(minHeight: Metrics.minTapTarget).disabled(saving)
+                    }
                     HStack {
                         if !choosing {
                             Button("Choose other words") { withAnimation(Motion.change(reduceMotion)) { choosing = true } }
@@ -556,6 +567,18 @@ struct CampFlagView: View {
         .foregroundStyle(Palette.ink)
         .background(LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(saving || confirmingRemoval)
+        .confirmationDialog("Remove this flag?", isPresented: $confirmingRemoval, titleVisibility: .visible) {
+            Button("Remove flag", role: .destructive) {
+                saving = true
+                Task {
+                    let removed = await model.removeFlag(path: path, camp: camp)
+                    saving = false
+                    if removed { dismiss() }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Your completed steps and journal stay unchanged.") }
         .onAppear {
             guard words.isEmpty else { return }
             words = profile?.campFlag(path: path, camp: camp)?.words ?? suggestions.first ?? ""
@@ -606,7 +629,8 @@ struct CampFlagView: View {
                 .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
                 .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.outline))
                 .accessibilityIdentifier("flag.words")
-            Text("Up to \(CampFlag.maximumLength) characters.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            Text(clean.utf8.count > 512 ? "Those words are too long. Shorten them to keep your flag." : "Up to \(CampFlag.maximumLength) characters.")
+                .typography(.caption).foregroundStyle(clean.utf8.count > 512 ? Palette.emberText : Palette.inkSecondary)
         }
     }
 

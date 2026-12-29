@@ -17,5 +17,9 @@ enum StepSurface {
     static let climbURL = URL(string: "boldshift://climb")!
     static let stepURL = URL(string: "boldshift://step")!
     /// Opens the finishing page. It saves nothing: the person confirms there.
-    static let finishURL = URL(string: "boldshift://finish")!
+    static func finishURL(for key: String) -> URL {
+        var components = URLComponents(url: URL(string: "boldshift://finish")!, resolvingAgainstBaseURL: false)!
+        components.queryItems = [URLQueryItem(name: "attempt", value: key)]
+        return components.url ?? stepURL
+    }
 }

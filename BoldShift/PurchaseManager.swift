@@ -290,7 +290,7 @@ struct ProView: View {
                         message
                     }
                 } else {
-                    trail
+                    if completed < 60 { trail }
                     VStack(alignment: .leading, spacing: Space.peer) {
                         plans
                         message
@@ -310,13 +310,17 @@ struct ProView: View {
 
     private var heading: String {
         if purchases.hasPro { return String(localized: "You're on BoldShift Pro.") }
+        if completed == 60 { return String(localized: "Keep exploring with BoldShift Pro") }
         guard completed >= 7 else { return String(localized: "Keep climbing with BoldShift Pro") }
         guard let next = ahead.camps.first else { return String(localized: "Next up: the summit") }
         return String(localized: "Next up: \(campName(next.number))")
     }
 
     private var summary: String {
-        completed >= 7
+        if completed == 60 {
+            return String(localized: "You've reached this summit. Pro keeps the full three-path curriculum open, including unused exercises to practise privately.")
+        }
+        return completed >= 7
             ? String(localized: "\(60 - completed) more steps to the summit, one at a time, at your pace.")
             : String(localized: "The first 7 steps of each path are free. Pro opens the other 53.")
     }

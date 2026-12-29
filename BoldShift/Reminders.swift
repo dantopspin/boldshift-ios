@@ -11,12 +11,38 @@ final class ReminderManager {
     private(set) var scheduled: ReminderTime? = ReminderManager.saved
     private(set) var busy = false
     private(set) var message: String?
-    /// What was last handed to iOS, so opening the app doesn't write the same plan again.
     @ObservationIgnored private var lastPlan: String?
+    @ObservationIgnored private var pendingRenewal: (done: Bool, quietUntil: Date?)?
+    private(set) var needsSettings = false
 
     nonisolated static let timeKey = "reminder.time", savedCueKey = "reminder.savedCue", offeredKey = "reminder.offered"
-    nonisolated static let categoryID = "boldshift.daily", openAction = "open", laterAction = "later"
-    nonisolated static let snoozeID = "\(ReminderTime.requestID).later"
+    nonisolated static let categoryID = "boldshift.daily", snoozeCategoryID = "boldshift.snooze"
+    nonisolated static let openAction = "open", laterAction = "later"
+    nonisolated static let activeKey = "reminder.activePlan", quietKey = "reminder.quietUntil"
+    nonisolated static let tokenKey = "plan"
+
+    nonisolated static func activePlan() -> (bank: ReminderBank, token: String)? {
+        guard let value = UserDefaults.standard.dictionary(forKey: activeKey),
+              let raw = value["bank"] as? String, let bank = ReminderBank(rawValue: raw),
+              let token = value["token"] as? String else { return nil }
+        return (bank, token)
+    }
+
+    private func saveQuiet(until date: Date?) {
+        if let date { UserDefaults.standard.set(date, forKey: Self.quietKey) }
+        else { UserDefaults.standard.removeObject(forKey: Self.quietKey) }
+    }
+
+    private func finishOperation() {
+        busy = false
+        if pendingRenewal != nil {
+            Task {
+                guard !busy, let pending = pendingRenewal else { return }
+                pendingRenewal = nil
+                await renew(doneToday: pending.done, quietUntil: pending.quietUntil)
+            }
+        }
+    }
 
     private static var saved: ReminderTime? {
         guard let minutes = UserDefaults.standard.object(forKey: timeKey) as? Int else { return nil }
@@ -32,11 +58,6 @@ final class ReminderManager {
             UserDefaults.standard.removeObject(forKey: Self.savedCueKey)
         }
     }
-    private static func requestID(_ index: Int) -> String { "\(ReminderTime.requestID).\(index)" }
-    private static var requestIDs: [String] {
-        [ReminderTime.requestID, snoozeID] + (0..<ReminderPlan.days).map(requestID)
-    }
-
     /// Earlier versions kept one repeating reminder; it becomes the saved time.
     private func adoptRepeatingReminder() async {
         guard scheduled == nil else { return }
@@ -53,24 +74,54 @@ final class ReminderManager {
                 }
             }
         }
-        guard let value, scheduled == nil, !busy else { return }
+        guard let value, scheduled == nil else { return }
         save(value, cue: UserDefaults.standard.string(forKey: "reminder.cue") ?? "")
     }
 
-    /// On every app open and after a step: renews the next two weeks, without today once it's done.
-    func renew(doneToday: Bool) async {
+    /// Renew the rolling plan serially. Never record success until iOS has
+    /// accepted the complete replacement, and retry when pending requests drift.
+    func renew(doneToday: Bool, quietUntil: Date? = nil) async {
+        saveQuiet(until: quietUntil)
+        // A completion during a settings edit is applied immediately after it.
+        if busy { pendingRenewal = (doneToday, quietUntil); return }
+        pendingRenewal = nil
+        busy = true
+        defer { finishOperation() }
         await adoptRepeatingReminder()
-        guard !busy, let time = scheduled else { return }
-        let cue = UserDefaults.standard.string(forKey: Self.savedCueKey) ?? ""
-        let requests = Self.requests(at: time, cue: cue, doneToday: doneToday)
-        let plan = requests.compactMap { ($0.trigger as? UNCalendarNotificationTrigger)?.dateComponents.description }.joined() + cue
-        guard plan != lastPlan else { return }
-        lastPlan = plan
+        guard let time = scheduled else { return }
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: doneToday
-            ? [ReminderTime.requestID, Self.snoozeID] : [ReminderTime.requestID])
-        if doneToday { center.removeDeliveredNotifications(withIdentifiers: Self.requestIDs) }
-        for request in requests { center.add(request, withCompletionHandler: nil) }
+        let status = await authorizationStatus(center)
+        guard !Task.isCancelled else { return }
+        guard status != UNAuthorizationStatus.denied.rawValue,
+              status != UNAuthorizationStatus.notDetermined.rawValue else {
+            needsSettings = status == UNAuthorizationStatus.denied.rawValue
+            if needsSettings { message = String(localized: "Notifications are off. You can enable them in Settings.") }
+            return
+        }
+        needsSettings = false
+        let cue = UserDefaults.standard.string(forKey: Self.savedCueKey) ?? ""
+        let dates = Self.dates(at: time, doneToday: doneToday, quietUntil: quietUntil)
+        let signature = Self.signature(dates, cue: cue)
+        if doneToday {
+            // Silence only the completed journey day, even if the replacement
+            // is rejected. Keep later requests in the previously valid bank.
+            let cutoff = quietUntil ?? Calendar.current.dateInterval(of: .day, for: .now)?.end ?? .now
+            let due = await dueIDs(center, before: cutoff)
+            center.removePendingNotificationRequests(withIdentifiers: Array(due) + ReminderBank.allCases.map(\.snoozeID) + [ReminderTime.requestID, "\(ReminderTime.requestID).later"])
+            center.removeDeliveredNotifications(withIdentifiers: ReminderBank.ownedIDs)
+        }
+        let pending = await pendingIDs(center)
+        if let active = Self.activePlan(), lastPlan == signature,
+           pending.intersection(ReminderBank.ownedIDs).subtracting(ReminderBank.allCases.map(\.snoozeID)) == Set(active.bank.dailyIDs) {
+            return
+        }
+        do {
+            try await replacePlan(center, dates: dates, cue: cue, time: time, explicit: false)
+            message = nil
+        } catch {
+            lastPlan = nil
+            if !Task.isCancelled { message = String(localized: "The reminder could not be saved. Please try again.") }
+        }
     }
 
     /// Whether notifications are off, for the settings page.
@@ -78,8 +129,12 @@ final class ReminderManager {
         guard !busy else { return }
         let status = await authorizationStatus(UNUserNotificationCenter.current())
         guard !Task.isCancelled, !busy else { return }
-        message = status == UNAuthorizationStatus.denied.rawValue
-            ? String(localized: "Notifications are off. You can enable them in Settings.") : nil
+        needsSettings = status == UNAuthorizationStatus.denied.rawValue
+        if needsSettings {
+            message = String(localized: "Notifications are off. You can enable them in Settings.")
+        } else if message == String(localized: "Notifications are off. You can enable them in Settings.") {
+            message = nil
+        }
     }
 
     /// Offer the reminder only to someone who hasn't set one or turned notifications off.
@@ -97,28 +152,95 @@ final class ReminderManager {
     }
     static let cueLimit = 40
 
-    private static func requests(at time: ReminderTime, cue: String, doneToday: Bool) -> [UNNotificationRequest] {
+    private static func dates(at time: ReminderTime, doneToday: Bool, quietUntil: Date?) -> [Date] {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return ReminderPlan.dates(at: time, now: .now, calendar: calendar, doneToday: doneToday, quietUntil: quietUntil)
+    }
+
+    private static func signature(_ dates: [Date], cue: String) -> String {
+        dates.map { String($0.timeIntervalSince1970) }.joined(separator: ",") + "|" + cue
+    }
+
+    private static func requests(dates: [Date], cue: String, bank: ReminderBank, token: String) -> [UNNotificationRequest] {
         let content = UNMutableNotificationContent()
-        // Exactly what the primer shows: Pip's voice, nothing personal.
+        // Exactly what the primer shows, plus a non-personal generation token.
         content.title = String(localized: "Pip is ready when you are")
         content.body = body(cue: cue)
         content.sound = .default
         content.categoryIdentifier = categoryID
-        // No profile, journal, path or progress in a notification. The optional cue is the
-        // person's own words, shown because they chose to add it.
-        let calendar = Calendar.current
-        return ReminderPlan.dates(at: time, now: .now, calendar: calendar, doneToday: doneToday).enumerated().map { index, date in
-            let parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
-            return UNNotificationRequest(identifier: requestID(index), content: content,
+        content.userInfo = [tokenKey: token]
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return zip(bank.dailyIDs, dates).map { id, date in
+            var parts = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+            parts.calendar = calendar
+            return UNNotificationRequest(identifier: id, content: content,
                                          trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false))
         }
     }
 
-    func schedule(hour: Int, minute: Int, cue: String = "", doneToday: Bool) async {
+    private func pendingIDs(_ center: UNUserNotificationCenter) async -> Set<String> {
+        await withCheckedContinuation { continuation in
+            center.getPendingNotificationRequests { requests in
+                continuation.resume(returning: Set(requests.map(\.identifier)))
+            }
+        }
+    }
+
+    private func dueIDs(_ center: UNUserNotificationCenter, before cutoff: Date) async -> Set<String> {
+        await withCheckedContinuation { continuation in
+            center.getPendingNotificationRequests { requests in
+                let due = requests.filter { request in
+                    guard ReminderBank.ownedIDs.contains(request.identifier),
+                          let date = (request.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate() else { return false }
+                    return date < cutoff
+                }
+                continuation.resume(returning: Set(due.map(\.identifier)))
+            }
+        }
+    }
+
+    /// Stage into the inactive bank. An explicit update which fails leaves both
+    /// the previous configuration and its pending notifications untouched.
+    private func replacePlan(_ center: UNUserNotificationCenter, dates: [Date], cue: String,
+                             time: ReminderTime, explicit: Bool) async throws {
+        let bank = Self.activePlan()?.bank.other ?? .a
+        let token = UUID().uuidString
+        let requests = Self.requests(dates: dates, cue: cue, bank: bank, token: token)
+        guard requests.count == ReminderPlan.days else { throw JourneyError.invalidState }
+        center.removePendingNotificationRequests(withIdentifiers: bank.allIDs)
+        do {
+            for request in requests {
+                try Task.checkCancellation()
+                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
+                    center.add(request) { error in
+                        if let error { continuation.resume(throwing: error) }
+                        else { continuation.resume(returning: ()) }
+                    }
+                }
+            }
+            try Task.checkCancellation()
+        } catch {
+            center.removePendingNotificationRequests(withIdentifiers: bank.allIDs)
+            throw error
+        }
+        // The previous bank is only removed once the full new plan was accepted.
+        save(time, cue: cue)
+        UserDefaults.standard.set(["bank": bank.rawValue, "token": token], forKey: Self.activeKey)
+        lastPlan = Self.signature(dates, cue: cue)
+        let obsolete = ReminderBank.legacyIDs + bank.other.allIDs
+        center.removePendingNotificationRequests(withIdentifiers: obsolete)
+        if explicit { center.removeDeliveredNotifications(withIdentifiers: ReminderBank.ownedIDs) }
+    }
+
+    func schedule(hour: Int, minute: Int, cue: String = "", doneToday: Bool, quietUntil: Date? = nil) async {
         guard !busy, let time = ReminderTime(hour: hour, minute: minute) else { return }
         busy = true
-        defer { busy = false }
+        defer { finishOperation() }
         message = nil
+        needsSettings = false
+        saveQuiet(until: quietUntil)
         let center = UNUserNotificationCenter.current()
         do {
             let status = await authorizationStatus(center)
@@ -130,25 +252,18 @@ final class ReminderManager {
                     }
                 }
                 guard granted else {
+                    needsSettings = true
                     message = String(localized: "Notifications are off. You can enable them in Settings.")
                     return
                 }
             } else if status == UNAuthorizationStatus.denied.rawValue {
+                needsSettings = true
                 message = String(localized: "Notifications are off. You can enable them in Settings.")
                 return
             }
-            // Stable identifiers replace whatever was pending before.
-            for request in Self.requests(at: time, cue: cue, doneToday: doneToday) {
-                try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, any Error>) in
-                    center.add(request) { error in
-                        if let error { continuation.resume(throwing: error) }
-                        else { continuation.resume(returning: ()) }
-                    }
-                }
-            }
-            center.removePendingNotificationRequests(withIdentifiers: [ReminderTime.requestID, Self.snoozeID])
-            lastPlan = nil
-            save(time, cue: cue)
+            let effective = pendingRenewal ?? (done: doneToday, quietUntil: quietUntil)
+            let dates = Self.dates(at: time, doneToday: effective.done, quietUntil: effective.quietUntil)
+            try await replacePlan(center, dates: dates, cue: cue, time: time, explicit: true)
         } catch {
             message = String(localized: "The reminder could not be saved. Please try again.")
         }
@@ -165,10 +280,14 @@ final class ReminderManager {
     func disable() {
         guard !busy else { return }
         let center = UNUserNotificationCenter.current()
-        center.removePendingNotificationRequests(withIdentifiers: Self.requestIDs)
-        center.removeDeliveredNotifications(withIdentifiers: Self.requestIDs)
+        center.removePendingNotificationRequests(withIdentifiers: ReminderBank.ownedIDs)
+        center.removeDeliveredNotifications(withIdentifiers: ReminderBank.ownedIDs)
         lastPlan = nil
         save(nil, cue: "")
+        UserDefaults.standard.removeObject(forKey: Self.activeKey)
+        UserDefaults.standard.removeObject(forKey: Self.quietKey)
+        pendingRenewal = nil
+        needsSettings = false
         message = nil
     }
 }
@@ -182,24 +301,42 @@ final class ReminderResponder: NSObject, UNUserNotificationCenterDelegate {
         super.init()
         let center = UNUserNotificationCenter.current()
         center.delegate = self
-        center.setNotificationCategories([UNNotificationCategory(identifier: ReminderManager.categoryID, actions: [
-            UNNotificationAction(identifier: ReminderManager.openAction, title: String(localized: "Open my step"), options: .foreground),
-            UNNotificationAction(identifier: ReminderManager.laterAction, title: String(localized: "In an hour")),
-        ], intentIdentifiers: [])])
+        let openAction = UNNotificationAction(identifier: ReminderManager.openAction, title: String(localized: "Open my step"), options: .foreground)
+        center.setNotificationCategories([
+            UNNotificationCategory(identifier: ReminderManager.categoryID, actions: [
+                openAction,
+                UNNotificationAction(identifier: ReminderManager.laterAction, title: String(localized: "In an hour")),
+            ], intentIdentifiers: []),
+            UNNotificationCategory(identifier: ReminderManager.snoozeCategoryID, actions: [openAction], intentIdentifiers: [])
+        ])
     }
 
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
-                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         switch response.actionIdentifier {
         case ReminderManager.laterAction:
-            center.add(UNNotificationRequest(identifier: ReminderManager.snoozeID, content: response.notification.request.content,
-                                             trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false)), withCompletionHandler: nil)
+            let request = response.notification.request
+            guard let active = ReminderManager.activePlan(),
+                  active.bank.dailyIDs.contains(request.identifier),
+                  request.content.userInfo[ReminderManager.tokenKey] as? String == active.token,
+                  Date.now.timeIntervalSince(response.notification.date) < 24 * 3600,
+                  UserDefaults.standard.object(forKey: ReminderManager.timeKey) != nil,
+                  (UserDefaults.standard.object(forKey: ReminderManager.quietKey) as? Date ?? .distantPast) <= .now,
+                  let content = request.content.mutableCopy() as? UNMutableNotificationContent else { return }
+            content.categoryIdentifier = ReminderManager.snoozeCategoryID
+            let snooze = UNNotificationRequest(identifier: active.bank.snoozeID, content: content,
+                                               trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3600, repeats: false))
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                center.add(snooze) { _ in continuation.resume() }
+            }
+            // A change or completion may have happened whilst iOS accepted it.
+            if ReminderManager.activePlan()?.token != active.token ||
+                (UserDefaults.standard.object(forKey: ReminderManager.quietKey) as? Date ?? .distantPast) > .now {
+                center.removePendingNotificationRequests(withIdentifiers: [active.bank.snoozeID])
+            }
         case ReminderManager.openAction, UNNotificationDefaultActionIdentifier:
-            let open = open
-            Task { @MainActor in open() }
+            await open()
         default: break
         }
-        completionHandler()
     }
 }
 
@@ -265,6 +402,8 @@ struct ReminderOffer: View {
                 VStack(spacing: Space.close) {
                     if let message = model.reminders.message {
                         Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                    if model.reminders.needsSettings {
                         Button("Open Settings") {
                             if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                         }
@@ -322,7 +461,7 @@ struct ReminderOffer: View {
         guard let hour = parts.hour, let minute = parts.minute else { return }
         let time = text(picked)
         Task {
-            await model.reminders.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday)
+            await model.reminders.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday, quietUntil: model.reminderQuietUntil)
             guard model.reminders.message == nil, model.reminders.scheduled != nil else { return }
             toasts.show(String(localized: "Reminder set for \(time)"))
             dismiss()
@@ -423,7 +562,7 @@ struct ReminderSettingsView: View {
             let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
             if let hour = parts.hour, let minute = parts.minute {
                 Task {
-                    await manager.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday)
+                    await manager.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday, quietUntil: model.reminderQuietUntil)
                     if manager.scheduled != nil && manager.message == nil {
                         toasts.show(String(localized: "Reminder set for \(time.formatted(date: .omitted, time: .shortened))"))
                     }
@@ -437,9 +576,11 @@ struct ReminderSettingsView: View {
     @ViewBuilder private var problem: some View {
         if let message = manager.message {
             Text(message).typography(.caption)
-            Button("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }.frame(minHeight: Metrics.minTapTarget)
+            if manager.needsSettings {
+                Button("Open Settings") {
+                    if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+                }.frame(minHeight: Metrics.minTapTarget)
+            }
         }
     }
 }
