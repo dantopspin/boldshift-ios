@@ -460,7 +460,16 @@ public struct PathProgress: Codable, Equatable, Sendable {
         // The two-minute preference is a lasting default, even after easy steps.
         if preference == .gentle { return VersionSuggestion(variant: .gentle, reason: .dailyTime) }
         let lastTwo = completions.suffix(2)
-        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.rating == .easy }) {
+        // Private practice is not evidence that the corresponding real-world
+        // step felt easy, so it never leads straight to the full step. Two in a row that
+        // went fine lead to the small real one; private stays one tap away.
+        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .alternative && ($0.rating == .right || $0.rating == .easy) }) {
+            return VersionSuggestion(variant: .gentle, reason: .privateGoingWell)
+        }
+        if completions.last?.variant == .alternative {
+            return VersionSuggestion(variant: .alternative, reason: .stayingPrivate)
+        }
+        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant != .alternative && $0.rating == .easy }) {
             return VersionSuggestion(variant: .standard, reason: .feltEasy)
         }
         if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .gentle && ($0.rating == .right || $0.rating == .easy) }) {
@@ -572,7 +581,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
 
 public struct VersionSuggestion: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
-        case returning, feltHard, feltNervous, recentHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, usual
+        case returning, feltHard, feltNervous, recentHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, stayingPrivate, privateGoingWell, usual
     }
     public let variant: Variant
     public let reason: Reason

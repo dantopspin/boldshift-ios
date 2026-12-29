@@ -286,18 +286,94 @@ public struct RehearsalSession: Equatable, Sendable {
     }
 }
 
-/// Recommendations are derived from explicit difficulty feedback only.
-/// Historical review never edits the completion or requires a purchase.
-public struct RevisitSuggestion: Equatable, Sendable, Identifiable {
+/// An earned step the person explicitly rated hard. Review never mutates it.
+public struct RevisitSuggestion: Codable, Equatable, Sendable, Identifiable {
     public let challengeID: Int
     public let path: Path
     public let dayOrdinal: Int
     public var id: Int { challengeID }
 }
+
+/// Device-only display preferences, not a log of viewing or finishing rehearsals.
+/// Keyed by the earned completion rather than its slot or current catalog order.
+public struct RevisitPreferences: Codable, Equatable, Sendable {
+    public enum Decision: String, Codable, Sendable { case postpone, hide }
+    private struct Entry: Codable, Equatable, Sendable {
+        let step: RevisitSuggestion
+        /// Nil means intentionally hidden until the person resets suggestions.
+        let until: Int?
+    }
+    private var entries: [Entry] = []
+    public init() {}
+    public static let maximumEntries = 180
+
+    public static func read(_ data: Data?) -> Self {
+        guard let data, data.count <= 32_768,
+              let value = try? JSONDecoder().decode(Self.self, from: data),
+              value.entries.count <= maximumEntries,
+              value.entries.allSatisfy({ entry in
+                  entry.step.challengeID > 0 && (-3_000_000...3_000_000).contains(entry.step.dayOrdinal)
+                  && (entry.until.map { $0 >= entry.step.dayOrdinal && $0 <= 3_000_000 } ?? true)
+              }) else { return Self() }
+        // Fail closed to empty display preferences if duplicate records are malformed.
+        for (index, entry) in value.entries.enumerated() {
+            if value.entries.prefix(index).contains(where: { $0.step == entry.step }) { return Self() }
+        }
+        return value
+    }
+
+    public func isSuppressed(_ step: RevisitSuggestion, today: Int) -> Bool {
+        guard let entry = entries.first(where: { $0.step == step }) else { return false }
+        return entry.until.map { today < $0 } ?? true
+    }
+
+    public func hasChoices(for path: Path) -> Bool { entries.contains { $0.step.path == path } }
+
+    /// Accept only a real hard-rated completion in the supplied current path.
+    /// A replayed UI command or changed rating cannot suppress an unrelated step.
+    @discardableResult
+    public mutating func choose(_ decision: Decision, step: RevisitSuggestion,
+                                progress: PathProgress, today: Int) -> Bool {
+        guard (-3_000_000...2_999_993).contains(today), today >= step.dayOrdinal,
+              progress.path == step.path, progress.hardRevisits(today: today).contains(step) else { return false }
+        let retained = entries.filter { $0.step != step && !($0.until.map { $0 <= today } ?? false) }
+        guard retained.count < Self.maximumEntries else { return false }
+        entries = retained + [Entry(step: step, until: decision == .postpone ? today + 7 : nil)]
+        return true
+    }
+
+    public mutating func reset(path: Path) { entries.removeAll { $0.step.path == path } }
+}
+
 public extension PathProgress {
-    var suggestedRevisits: [RevisitSuggestion] {
-        completions.reversed().filter { $0.rating == .hard }.prefix(3).map {
+    /// Always accessible manually, including a just-completed step and one the
+    /// person has removed from recommendations. Future-dated history is excluded.
+    func hardRevisits(today: Int) -> [RevisitSuggestion] {
+        guard (-3_000_000...3_000_000).contains(today) else { return [] }
+        return completions.reversed().filter { $0.rating == .hard && $0.dayOrdinal <= today }.map {
             RevisitSuggestion(challengeID: $0.challengeID, path: path, dayOrdinal: $0.dayOrdinal)
         }
+    }
+
+    /// Two optional suggestions, no urgency or memory-strength estimate. A hard
+    /// step gets a two-day breathing space. Cycle the order by saved civil day
+    /// without recording what was viewed. Prefer one relevant situation when possible.
+    func suggestedRevisits(today: Int, preferences: RevisitPreferences = .init(),
+                           preferred: PracticeSituation? = nil, curriculum: Curriculum? = nil) -> [RevisitSuggestion] {
+        let eligible = hardRevisits(today: today).filter {
+            today - $0.dayOrdinal >= 2 && !preferences.isSuppressed($0, today: today)
+        }
+        guard !eligible.isEmpty else { return [] }
+        let offset = (today % eligible.count + eligible.count) % eligible.count
+        var ordered = Array(eligible.dropFirst(offset)) + Array(eligible.prefix(offset))
+        if let preferred, let curriculum,
+           let index = ordered.firstIndex(where: { item in
+               guard let step = curriculum.exercise(path: path, id: item.challengeID) else { return false }
+               return RehearsalLibrary.situation(for: step) == preferred
+           }), index != 0 {
+            let match = ordered.remove(at: index)
+            ordered.insert(match, at: 0)
+        }
+        return Array(ordered.prefix(2))
     }
 }

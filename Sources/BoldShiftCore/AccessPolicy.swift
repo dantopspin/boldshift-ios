@@ -63,6 +63,24 @@ public struct ReminderTime: Equatable, Sendable {
 public enum ReminderPlan {
     public static let days = 14
 
+    /// A small, generic copy rotation: no notification-open tracking, no
+    /// progress or path content, and no change to the chosen reminder time.
+    public enum Tone: Int, CaseIterable, Hashable, Sendable {
+        case smallStep, privatePractice, welcome, ownPace
+    }
+
+    /// Stable over renewals, DST changes and relaunches. Rotate by the local
+    /// civil day, not request index, so rescheduling doesn't restart the sequence.
+    public static func tone(for date: Date, calendar: Calendar) -> Tone {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        guard let anchor = gregorian.date(from: DateComponents(year: 2001, month: 1, day: 1)),
+              let day = gregorian.dateComponents([.day], from: anchor, to: gregorian.startOfDay(for: date)).day
+        else { return .smallStep }
+        let choices = Tone.allCases
+        return choices[(day % choices.count + choices.count) % choices.count]
+    }
+
     public static func dates(at time: ReminderTime, now: Date, calendar: Calendar, doneToday: Bool,
                              quietUntil: Date? = nil) -> [Date] {
         let today = calendar.startOfDay(for: now)

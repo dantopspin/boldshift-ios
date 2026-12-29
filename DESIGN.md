@@ -305,7 +305,7 @@ At most one subtle ambient loop on screen at once. Idle hops and sparks are off 
 ### 8.3 Key sequences
 
 1. **Day complete:** platform flips to path colour with a check (`snappy`) → +XP badge pops (`celebrate`) → the streak number ticks up → Pip hops along a dotted arc to the next stop (`hop`) → the camera follows (`camera`) → the completion card rises (`celebrate`). Total under 1.6 s, and tapping skips to the end.
-2. **Camp reached (every 7th day):** the above, then one confetti burst and Pip cheering. Once per camp, never repeated on revisit.
+2. **Camp reached (every 7th day):** the above, then one confetti burst (64 pieces, 2.2 s) and Pip cheering. Once per camp, never repeated on revisit. Every other day gets eight small gold sparks and no confetti; the summit gets sixteen. None of it plays with Reduce Motion or Low Power Mode.
 3. **Nothing at risk:** the scene never darkens and Pip never looks sad because a day was missed.
 
 ### 8.4 Reduce Motion
@@ -375,6 +375,8 @@ Suggestions come only from what the user said or did, always say why in one line
 | Last step felt very nerve-racking, with no rating | Gentle |
 | A rated step among the last three felt too hard, and none since felt better | Gentle |
 | Daily time is 2 minutes | Gentle |
+| Last two steps were both private and felt just right or too easy | Gentle, the small real-life step |
+| Last step was private | Private |
 | Last two steps both felt too easy | Standard |
 | Last two steps were gentle and felt just right or too easy | Standard |
 | Last step was gentle | Gentle |
@@ -400,7 +402,7 @@ Suggestions come only from what the user said or did, always say why in one line
 
 ### 10.4 Widgets, Live Activity and reminder (board 52)
 
-- **Widgets:** Pip, "One small step", "Open your climb", in small and medium, plus a round and a wide Lock Screen widget. Nothing personal appears. Where iOS tints widgets, Pip is one solid shape with the face cut out (`PipArt(silhouette:)`). A progress version needs an App Group and the owner's decision.
+- **Widgets:** Pip, "One small step", "Open your climb", in small and medium, plus a round and a wide Lock Screen widget. Generic by default. Optional Home Screen progress shows only cumulative completed steps, Pip growth and a same-day completion cue. Lock Screen widgets remain generic. Where iOS tints widgets, Pip is one solid shape with the face cut out (`PipArt(silhouette:)`). Signed App Group provisioning is required.
 - **Live Activity:** only when someone keeps a step on the Lock Screen, never with app lock on. Shows Pip, the exercise's title and "I did it" / "See the step" on `Palette.ink`. Both are links into the app: "I did it" opens the finishing page and saves nothing by itself. Dynamic Island compact: Pip and "Step 12".
 - **Daily reminder:** one a day at a chosen time, quiet on days a step is done. iOS holds 14 one-off reminders (`ReminderPlan`), renewed each time the app opens, so they stop after two weeks away. Buttons: "Open my step" and "In an hour". Never contains progress.
 - **Offer (board 51):** once, after the first spark, with four times to pick from. iOS asks for permission only after a time is picked. Not offered if a reminder is set or notifications are off.

@@ -2,15 +2,29 @@ import ActivityKit
 import SwiftUI
 import WidgetKit
 
-private struct TodayEntry: TimelineEntry { let date: Date }
+private struct TodayEntry: TimelineEntry {
+    let date: Date
+    var progress: WidgetProgressSnapshot.Display? = nil
+}
 
 private struct TodayProvider: TimelineProvider {
     func placeholder(in context: Context) -> TodayEntry { TodayEntry(date: .now) }
     func getSnapshot(in context: Context, completion: @escaping (TodayEntry) -> Void) {
-        completion(TodayEntry(date: .now))
+        let now = Date.now
+        completion(TodayEntry(date: now, progress: context.isPreview ? nil : snapshot()?.display(at: now)))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<TodayEntry>) -> Void) {
-        completion(Timeline(entries: [TodayEntry(date: .now)], policy: .never))
+        let now = Date.now
+        guard let snapshot = snapshot() else {
+            completion(Timeline(entries: [TodayEntry(date: now)], policy: .never))
+            return
+        }
+        let entries = snapshot.timelineDates(from: now).map { TodayEntry(date: $0, progress: snapshot.display(at: $0)) }
+        completion(Timeline(entries: entries, policy: .never))
+    }
+    private func snapshot() -> WidgetProgressSnapshot? {
+        guard let url = WidgetProgressSnapshot.fileURL() else { return nil }
+        return WidgetProgressSnapshot.read(at: url)
     }
 }
 
@@ -27,6 +41,8 @@ private struct WidgetPip: View {
 }
 
 private struct TodayWidgetView: View {
+    let entry: TodayEntry
+    @Environment(\.redactionReasons) private var redactionReasons
     @Environment(\.widgetFamily) private var family
     var body: some View {
         switch family {
@@ -46,9 +62,24 @@ private struct TodayWidgetView: View {
             .accessibilityElement(children: .combine)
         default:
             VStack(alignment: .leading, spacing: 0) {
-                WidgetPip(size: PipSize.small)
-                Spacer(minLength: Space.close)
-                words
+                if let progress = entry.progress, !redactionReasons.contains(.privacy) {
+                    WidgetPip(size: PipSize.mini + (PipSize.small - PipSize.mini) * CGFloat(progress.growth))
+                        .frame(width: PipSize.small, height: PipSize.small)
+                        .privacySensitive()
+                    Spacer(minLength: Space.close)
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text(progress.completedSteps == 1 ? "1 step completed" : "\(progress.completedSteps) steps completed")
+                            .font(.headline)
+                        Text(progress.doneToday == true ? "You took a step today" : "Open your climb")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    .minimumScaleFactor(0.8)
+                    .privacySensitive()
+                } else {
+                    WidgetPip(size: PipSize.small)
+                    Spacer(minLength: Space.close)
+                    words
+                }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
@@ -63,17 +94,17 @@ private struct TodayWidgetView: View {
     }
 }
 
-/// A privacy-safe doorway, not a claim about saved progress. No App Group or
-/// secondary writer is required; tapping opens the protected application.
+/// Generic by default; the optional Home Screen projection is read-only.
+/// Lock Screen families remain generic. Tapping opens the protected application.
 private struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
-        StaticConfiguration(kind: "BoldShiftToday", provider: TodayProvider()) { _ in
-            TodayWidgetView()
+        StaticConfiguration(kind: WidgetProgressSnapshot.widgetKind, provider: TodayProvider()) { entry in
+            TodayWidgetView(entry: entry)
                 .containerBackground(.background, for: .widget)
                 .widgetURL(StepSurface.stepURL)
         }
         .configurationDisplayName("Today's step")
-        .description("Pip, one tap from today's step. No private information appears.")
+        .description("Pip, one tap from today's step. Optional Home Screen progress; Lock Screen stays private.")
         .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }

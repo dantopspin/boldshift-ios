@@ -924,6 +924,29 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    func testRevisitSuggestionsCanBeHiddenAndReset() throws {
+        continueAfterFailure = false
+        let app = launch("growthRecap", extraArguments: ["-tab", "practice"])
+        let options = app.buttons["practice.revisit.options.4"]
+        reveal(options, in: app)
+        options.tap()
+        let hide = app.buttons["Hide this suggestion"]
+        wait(for: hide)
+        hide.tap()
+        XCTAssertTrue(options.waitForNonExistence(timeout: 5))
+        let other = app.buttons["Other difficult steps"]
+        reveal(other, in: app)
+        other.tap()
+        let savedStep = app.buttons["practice.revisit.4"]
+        reveal(savedStep, in: app)
+        XCTAssertTrue(savedStep.exists, "Hiding a recommendation must not remove access")
+        let reset = app.buttons["Reset revisit suggestions"]
+        reveal(reset, in: app)
+        reset.tap()
+        reveal(options, in: app)
+        XCTAssertTrue(options.exists)
+    }
+
     /// Mockups 38 and 41.
     func testJournalAndPoster() throws {
         let app = launch("ready", extraArguments: ["-tab", "growth"])

@@ -86,3 +86,19 @@ private func calendar(_ zone: String) -> Calendar {
     // The home day ends before the local date does, so today's local 17:00 is valid.
     #expect(local.isDate(dates[0], inSameDayAs: now))
 }
+
+@Test func reminderWordingRotatesWithoutRestartingOnRenewalOrDST() throws {
+    let local = calendar("America/New_York")
+    let time = try #require(ReminderTime(hour: 19, minute: 0))
+    let now = try #require(local.date(from: DateComponents(year: 2026, month: 3, day: 5, hour: 12)))
+    let dates = ReminderPlan.dates(at: time, now: now, calendar: local, doneToday: false)
+    let tones = dates.map { ReminderPlan.tone(for: $0, calendar: local) }
+    #expect(tones.count == 14)
+    #expect(Set(tones).count == 4)
+    #expect(zip(tones, tones.dropFirst()).allSatisfy { $0.0 != $0.1 })
+    let renewed = ReminderPlan.dates(at: time, now: now, calendar: local, doneToday: true)
+    #expect(Array(renewed.prefix(13)) == Array(dates.dropFirst()))
+    #expect(Array(renewed.prefix(13).map { ReminderPlan.tone(for: $0, calendar: local) }) == Array(tones.dropFirst()))
+    let older = try #require(local.date(from: DateComponents(year: 1999, month: 3, day: 1)))
+    #expect(ReminderPlan.Tone.allCases.contains(ReminderPlan.tone(for: older, calendar: local)))
+}

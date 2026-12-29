@@ -28,6 +28,13 @@ enum Motion {
     static func change(_ reduceMotion: Bool) -> Animation { reduceMotion ? crossFade : smooth }
     /// Something was finished.
     static func finish(_ reduceMotion: Bool) -> Animation { reduceMotion ? crossFade : celebrate }
+    /// Bounded celebration artwork. Daily steps use the small local spark;
+    /// full-screen confetti is a camp milestone only.
+    static let sparkCount = 8
+    static let summitSparkCount = 16
+    static let campConfettiCount = 64
+    static let campBurstDuration: Double = 2.2
+    static let celebrationFrameInterval: Double = 1 / 30
     /// A transient notice stays longer at accessibility sizes; a live drag
     /// pauses the timer in the toast view.
     static let toastDuration: Double = 2.4

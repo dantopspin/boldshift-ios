@@ -215,3 +215,14 @@ Small fixes, 29 December 2026:
 | 131 | After a break there's one button, and it opens the step's page | Start at once; two buttons | They see what to do before it counts as started |
 | 132 | While a step is under way the link says "What to do"; stopping is on that page | "Change or stop"; two links | Reading it again is what people need most |
 | 133 | Apple's rating request waits until the celebration is closed | Three seconds after the camp; never | It never covers their moment |
+
+Merging the second round of PR 7, 29 December 2026:
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 134 | Two private steps in a row that went fine lead to the gentle real-life step | Stay private until they choose; suggest it after one, or after three | The climb is about real life, and the way out should be small |
+| 135 | An unrated private step keeps private practice | Count it as fine | No answer isn't a yes |
+| 136 | The third reminder says "However today goes, a small step counts." | Three texts instead of four; change the title too | It no longer repeats the title, and it doesn't push |
+| 137 | A widget that can't be updated keeps its setting and says so once | Turn it off; say nothing | The person chose it, and a full phone is temporary |
+| 138 | Confetti only at camps; other days get small sparks | Confetti every day, as before | Camps feel special, and it uses less battery |
+| 139 | The reminder preview is one plain card | Three cards dropping in | It shows exactly what will arrive |

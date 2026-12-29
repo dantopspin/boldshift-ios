@@ -182,7 +182,31 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
         if day != 2 { try progress.rate(challengeID: challenge.id, rating: day == 6 ? .right : .hard) }
     }
     let before = progress
-    #expect(progress.suggestedRevisits.map(\.challengeID) == [5,4,3])
+    #expect(progress.hardRevisits(today: 6).map(\.challengeID) == [5,4,3,1])
+    #expect(progress.suggestedRevisits(today: 6).map(\.challengeID) == [4,3])
+    #expect(progress.hardRevisits(today: 3).map(\.challengeID) == [3,1])
+    #expect(progress.suggestedRevisits(today: 8) != progress.suggestedRevisits(today: 9))
+    #expect(progress.suggestedRevisits(today: Int.max).isEmpty)
+    let item = try #require(progress.hardRevisits(today: 8).first)
+    var preferences = RevisitPreferences()
+    let postponed = preferences.choose(.postpone, step: item, progress: progress, today: 8)
+    #expect(postponed)
+    #expect(preferences.isSuppressed(item, today: 14))
+    #expect(!preferences.isSuppressed(item, today: 15))
+    let hidden = preferences.choose(.hide, step: item, progress: progress, today: 15)
+    #expect(hidden)
+    #expect(!progress.suggestedRevisits(today: 30, preferences: preferences).contains(item))
+    #expect(progress.hardRevisits(today: 30).contains(item))
+    let wrongPath = preferences.choose(.hide, step: item, progress: PathProgress(path: .speaking), today: 15)
+    #expect(!wrongPath)
+    let notYetEarned = preferences.choose(.hide, step: item, progress: progress, today: 4)
+    #expect(!notYetEarned)
+    #expect(RevisitPreferences.read(try JSONEncoder().encode(preferences)) == preferences)
+    #expect(RevisitPreferences.read(Data(repeating: 0, count: 32_769)) == RevisitPreferences())
+    preferences.reset(path: .speaking)
+    #expect(preferences.hasChoices(for: .social))
+    preferences.reset(path: .social)
+    #expect(!preferences.hasChoices(for: .social))
     #expect(progress == before)
 }
 
@@ -502,4 +526,39 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     #expect(profile == before)
     try profile.mutate(.social) { try $0.rate(challengeID: second.id, rating: .right) }
     #expect(try RehearsalLibrary.recommendation(for: profile, today: 12).reason == .pathDefault)
+}
+
+
+@Test func contextualRecommendationKeepsPrivatePracticeAndRejectsForeignStep() throws {
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    profile.preferredSituation = .interview
+    let first = try rehearsalTestChallenge(1)
+    let foreign = try rehearsalTestChallenge(2, path: .speaking)
+    let recommendation = try RehearsalLibrary.recommendation(for: profile, today: 1, step: foreign)
+    #expect(recommendation.step == nil)
+    #expect(recommendation.script.situation == .conversation)
+    try profile.mutate(.social) {
+        try $0.begin(first, variant: .alternative, today: 1, entitled: false)
+        _ = try $0.complete(first, today: 1, entitled: false)
+        try $0.rate(challengeID: first.id, rating: .easy)
+    }
+    let before = profile
+    let privateAgain = try RehearsalLibrary.recommendation(for: profile, today: 2)
+    #expect(privateAgain.script.steps.count == 1)
+    #expect(privateAgain.reason == .gentlerPractice)
+    #expect(profile == before)
+}
+
+@Test func explicitTalkAndGroupContextsWorkAcrossBothExerciseBanks() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let talk = try #require(curriculum.exercise(path: .speaking, id: 130))
+    let alternateTalk = try #require(curriculum.exercise(path: .speaking, id: 1130))
+    let group = try #require(curriculum.exercise(path: .speaking, id: 1147))
+    let question = try #require(curriculum.exercise(path: .speaking, id: 1148))
+    #expect(RehearsalLibrary.situation(for: talk, preferred: .call) == .presentation)
+    #expect(RehearsalLibrary.situation(for: alternateTalk, preferred: .interview) == .presentation)
+    #expect(RehearsalLibrary.situation(for: group, preferred: .call) == .group)
+    #expect(RehearsalLibrary.situation(for: question, preferred: .interview) == .interview)
+    #expect(RehearsalLibrary.situation(for: question) == .presentation)
 }

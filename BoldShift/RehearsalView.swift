@@ -113,7 +113,7 @@ struct RehearsalView: View {
             }
         }
         .animation(Motion.change(reduceMotion), value: inFeedback)
-        .haptic(.choose, trigger: session.selectedChoice?.id)
+        .haptic(.choose, trigger: session.selectedChoice?.id) { _, new in new != nil }
     }
 
     @ViewBuilder private func content(_ step: RehearsalStep, session: RehearsalSession, locked: Bool) -> some View {

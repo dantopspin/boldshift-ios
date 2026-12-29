@@ -357,7 +357,14 @@ struct FinishStepFlow: View {
                     .allowsHitTesting(false)
             }
         }
-        .haptic(.finish, trigger: burst) { _, new in new > 0 && celebration != .steady }
+        .signatureHaptic(.spark, trigger: burst) { _, new in
+            guard new > 0 else { return false }
+            return celebration == .gentle || celebration == .bright
+        }
+        .signatureHaptic(.camp, trigger: burst) { _, new in
+            guard new > 0, case .camp = celebration else { return false }
+            return true
+        }
         .sound(.spark, trigger: burst) { _, new in
             guard new > 0 else { return false }
             if case .camp = celebration { return false }
@@ -426,10 +433,8 @@ struct FinishStepFlow: View {
 
     private var confettiPieces: Int {
         switch celebration {
-        case .camp: 220
-        case .bright: 140
-        case .gentle: 50
-        case .steady: 0
+        case .camp: Motion.campConfettiCount
+        case .bright, .gentle, .steady: 0
         }
     }
 
@@ -627,6 +632,9 @@ struct FinishStepFlow: View {
         VStack(spacing: Space.beside) {
             PipView(size: PipSize.hero, mood: celebration == .steady ? .relieved : .celebrating)
                 .background {
+                    if celebration == .bright || celebration == .gentle {
+                        SparkBurst(trigger: burst, size: PipSize.hero)
+                    }
                     // Too hard: no confetti, a slow warm glow instead.
                     Circle().fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.55), Palette.pipGlow.opacity(0)],
                                                  center: .center, startRadius: 10, endRadius: 170))
@@ -691,7 +699,8 @@ struct FinishStepFlow: View {
     }
 
     private var successLine: LocalizedStringKey {
-        switch celebration {
+        if challenge.day == 60 { return "You reached the end of this climb. Every step counts." }
+        return switch celebration {
         case .camp: "Seven steps of courage, and Pip is brighter for every one."
         case .steady: "That took real nerve. Pip will offer a gentler version next time, and that's fine."
         case .gentle: "The gentle version counts in full. You showed up, and Pip is a little brighter."
@@ -734,11 +743,13 @@ struct ConfettiBurst: View {
     let trigger: Int
     let colors: [Color]
     @State private var start: Date?
-    var pieces = 140
-    private let duration = 3.6
+    var pieces = Motion.campConfettiCount
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let duration = Motion.campBurstDuration
 
     var body: some View {
-        TimelineView(.animation(paused: start == nil)) { context in
+        TimelineView(.animation(minimumInterval: Motion.celebrationFrameInterval, paused: start == nil)) { context in
             Canvas { canvas, size in
                 guard let start, !colors.isEmpty, pieces > 0 else { return }
                 let t = context.date.timeIntervalSince(start)
@@ -746,12 +757,18 @@ struct ConfettiBurst: View {
                 for index in 0..<pieces { drawPiece(index, time: t, canvas: canvas, size: size) }
             }
         }
-        .onChange(of: trigger) { _, _ in start = .now }
-        .task(id: trigger) {
-            guard trigger > 0 else { return }
+        .onChange(of: trigger) { _, new in
+            if new > 0 && scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled { start = .now }
+        }
+        .task(id: start) {
+            guard start != nil else { return }
             do { try await Task.sleep(for: .seconds(duration)) } catch { return }
+            guard !Task.isCancelled else { return }
             start = nil
         }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { start = nil } }
+        .onChange(of: reduceMotion) { _, on in if on { start = nil } }
+        .onDisappear { start = nil }
         .accessibilityHidden(true)
     }
 

@@ -25,7 +25,7 @@ struct PracticeView: View {
     /// The situation chosen in onboarding, or the one that fits the current path.
     private var suggestion: PracticeSituation {
         if let recommendation { return recommendation.script.situation }
-        return preferred ?? RehearsalLibrary.defaultSituation(for: selectedPath)
+        return RehearsalLibrary.compatibleSituation(preferred, for: selectedPath) ?? RehearsalLibrary.defaultSituation(for: selectedPath)
     }
     /// The rest, starting with the one chosen in onboarding.
     private var others: [PracticeSituation] {
@@ -34,17 +34,24 @@ struct PracticeView: View {
     }
     private var chosen: PracticeSituation? {
         guard case .ready(let profile) = model.launch else { return preferred }
-        return profile.preferredSituation ?? preferred
+        return RehearsalLibrary.compatibleSituation(profile.preferredSituation ?? preferred, for: selectedPath)
     }
-    /// Steps rated too hard on this path, to try again in private.
-    private var revisits: [(suggestion: RevisitSuggestion, step: Int, script: RehearsalScript)] {
-        guard case .ready(let profile) = model.launch, let curriculum = model.curriculum else { return [] }
+    private struct RevisitRow: Identifiable {
+        let suggestion: RevisitSuggestion
+        let step: Int
+        let script: RehearsalScript
+        var id: Int { suggestion.id }
+    }
+    @State private var selectedRevisit: RevisitRow?
+    @State private var allRevisitsExpanded = false
+
+    private func revisitRows(_ items: [RevisitSuggestion], profile: Profile, curriculum: Curriculum) -> [RevisitRow] {
         let progress = profile.progress(for: selectedPath)
-        return progress.suggestedRevisits.compactMap { item in
+        return items.compactMap { item in
             guard let index = progress.completions.firstIndex(where: { $0.challengeID == item.challengeID }),
-                  let script = try? RehearsalLibrary.revisit(challengeID: item.challengeID, path: selectedPath,
+                  let script = try? RehearsalLibrary.revisit(challengeID: item.challengeID, path: item.path,
                                                              profile: profile, curriculum: curriculum) else { return nil }
-            return (item, index + 1, script)
+            return RevisitRow(suggestion: item, step: index + 1, script: script)
         }
     }
     private var summitProfile: Profile? {
@@ -64,7 +71,21 @@ struct PracticeView: View {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
                     suggestedCard(suggestion, recommendation: recommendation)
                     prepareCard
-                    if !revisits.isEmpty { tryAgain.padding(.top, Space.beside) }
+                    TimelineView(.periodic(from: .now, by: 60)) { context in
+                        if case .ready(let profile) = model.launch, let curriculum = model.curriculum,
+                           let day = model.day(for: profile, date: context.date) {
+                            let progress = profile.progress(for: selectedPath)
+                            let hard = progress.hardRevisits(today: day)
+                            if !hard.isEmpty {
+                                let suggested = progress.suggestedRevisits(today: day, preferences: model.revisitPreferences,
+                                    preferred: RehearsalLibrary.compatibleSituation(profile.preferredSituation, for: selectedPath),
+                                    curriculum: curriculum)
+                                tryAgain(suggestions: revisitRows(suggested, profile: profile, curriculum: curriculum),
+                                         all: revisitRows(hard, profile: profile, curriculum: curriculum))
+                                    .padding(.top, Space.beside)
+                            }
+                        }
+                    }
                     if let profile = summitProfile, let curriculum = model.curriculum {
                         NavigationLink {
                             ExtraPracticeView(profile: profile, curriculum: curriculum)
@@ -101,6 +122,13 @@ struct PracticeView: View {
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
+        .fullScreenCover(item: $selectedRevisit) { item in
+            NavigationStack {
+                RehearsalView(situation: item.script.situation, path: item.suggestion.path, script: item.script)
+            }
+            .holdClimbRoute(model)
+        }
+        .onChange(of: selectedPath) { _, _ in allRevisitsExpanded = false }
     }
 
     private var prepareCard: some View {
@@ -120,35 +148,77 @@ struct PracticeView: View {
         .cardSurface()
     }
 
-    private var tryAgain: some View {
+    private func tryAgain(suggestions: [RevisitRow], all: [RevisitRow]) -> some View {
         VStack(alignment: .leading, spacing: Space.beside) {
             Eyebrow("Try again, privately")
-            ForEach(revisits, id: \.suggestion.id) { item in
-                RehearsalLink(style: PressableButtonStyle()) {
-                    RehearsalView(situation: item.script.situation, path: selectedPath, script: item.script)
-                } label: {
-                    HStack(spacing: Space.beside) {
-                        Text("\(item.step)").typography(.label).foregroundStyle(Palette.goldText)
-                            .frame(width: Metrics.iconTile, height: Metrics.iconTile)
-                            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                            .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            Text(item.script.title).typography(.label).foregroundStyle(Palette.ink)
-                                .multilineTextAlignment(.leading)
-                            Text("You said step \(item.step) felt too hard").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                                .multilineTextAlignment(.leading)
-                        }
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
-                            .accessibilityHidden(true)
+            ForEach(suggestions) { item in revisitRow(item, suggested: true) }
+            if suggestions.isEmpty {
+                Text("No suggested revisits right now. You can revisit a past step whenever you want.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            let other = all.filter { item in !suggestions.contains { $0.id == item.id } }
+            if !other.isEmpty {
+                DisclosureGroup(isExpanded: $allRevisitsExpanded) {
+                    VStack(spacing: Space.close) {
+                        ForEach(other) { item in revisitRow(item, suggested: false) }
                     }
-                    .padding(Inset.card)
-                    .cardSurface()
+                    .padding(.top, Space.close)
+                } label: {
+                    Text("Other difficult steps").typography(.label)
                 }
+                .padding(Inset.card)
+                .cardSurface()
+            }
+            if model.revisitPreferences.hasChoices(for: selectedPath) {
+                Button("Reset revisit suggestions") { model.resetRevisits(path: selectedPath) }
+                    .typography(.caption).foregroundStyle(Palette.action(for: selectedPath))
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .disabled(model.busy)
             }
             Text("No pressure. Trying again never changes your progress.")
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
+    }
+
+    private func revisitRow(_ item: RevisitRow, suggested: Bool) -> some View {
+        HStack(spacing: Space.close) {
+            Button { selectedRevisit = item } label: {
+                HStack(spacing: Space.beside) {
+                    Text("\(item.step)").typography(.label).foregroundStyle(Palette.goldText)
+                        .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text(item.script.title).typography(.label).foregroundStyle(Palette.ink)
+                            .multilineTextAlignment(.leading)
+                        Text("You said step \(item.step) felt too hard").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .multilineTextAlignment(.leading)
+                    }
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: Metrics.minTapTarget)
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityIdentifier("practice.revisit.\(item.id)")
+            if suggested {
+                Menu {
+                    Button("Suggest again in a week") { model.chooseRevisit(.postpone, step: item.suggestion) }
+                    Button("Hide this suggestion") { model.chooseRevisit(.hide, step: item.suggestion) }
+                } label: {
+                    Image(systemName: "ellipsis.circle").typography(.label)
+                        .foregroundStyle(Palette.inkSecondary)
+                        .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                }
+                .accessibilityLabel("Options for \(item.script.title)")
+                .accessibilityIdentifier("practice.revisit.options.\(item.id)")
+                .disabled(model.busy)
+            }
+        }
+        .padding(Inset.card)
+        .cardSurface()
     }
 
     private func suggestedCard(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
