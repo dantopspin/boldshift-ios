@@ -7,6 +7,17 @@ public enum Nerves: Int, Codable, CaseIterable, Comparable, Sendable {
     public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
 
+/// Day 1 and today, side by side, at the first camp.
+public struct LookBack: Equatable, Sendable {
+    public let first: Completion
+    public let latest: Completion
+    /// How nervous each one felt, only when the latest felt calmer: it never reads as a step back.
+    public var calmer: (first: Nerves, latest: Nerves)? {
+        guard let before = first.felt, let now = latest.felt, now < before else { return nil }
+        return (before, now)
+    }
+}
+
 /// One finished step where both questions were answered.
 public struct NerveCheck: Equatable, Identifiable, Sendable {
     public enum Outcome: Equatable, Sendable { case better, asGuessed, harder }
@@ -77,6 +88,12 @@ extension PathProgress {
             guard let guess = item.expected, let felt = item.felt else { return nil }
             return NerveCheck(step: index + 1, guess: guess, felt: felt)
         }
+    }
+
+    /// Their first step beside the latest one, once a whole camp lies between them.
+    public var lookBack: LookBack? {
+        guard completions.count >= 7, let first = completions.first, let latest = completions.last else { return nil }
+        return LookBack(first: first, latest: latest)
     }
 
     /// Steps that felt easier than guessed.

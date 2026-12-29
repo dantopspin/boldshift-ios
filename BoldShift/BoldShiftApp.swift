@@ -83,6 +83,7 @@ final class AppModel {
     @ObservationIgnored private var store: ProgressStore?
     @ObservationIgnored private var savedSetup: Profile?
     @ObservationIgnored private var offersReminderOnClimb = false
+    @ObservationIgnored private var opensFirstStep = false
 
     /// This is a device display preference, not a rehearsal history or part of
     /// the progress archive. Debug seeds never read or change real preferences.
@@ -483,6 +484,7 @@ final class AppModel {
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
             clearRevisitPreferences()
+            opensFirstStep = variant != nil
             publishProfile(await opened.snapshot())
         } catch {
             message = String(localized: "Your setup could not be saved. Please try again.")
@@ -518,6 +520,11 @@ final class AppModel {
         guard case .onboarding = launch, let savedSetup else { return }
         self.savedSetup = nil
         launch = .ready(savedSetup)
+    }
+    /// True once, after "Start step 1" in setup: the step is done right there, before the trail.
+    func takeFirstStepHere() -> Bool {
+        defer { opensFirstStep = false }
+        return opensFirstStep
     }
     /// True once, on the first Climb after a first win made during setup.
     func takeReminderOffer() -> Bool {
@@ -1128,6 +1135,7 @@ enum DebugSeed: String, CaseIterable {
                     if let rating = ratings[day - 1] { try progress.rate(challengeID: challenge.id, rating: rating) }
                 }
                 if seed == .summit { try? progress.rate(challengeID: challenge.id, rating: .right) }
+                if seed == .campEve && day == 1 { try progress.recordNerves(challengeID: challenge.id, felt: .quite) }
                 if seed == .campEve && day == 2 {
                     try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)
                 }

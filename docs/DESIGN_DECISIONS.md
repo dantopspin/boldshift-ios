@@ -378,3 +378,12 @@ The first spark and the widgets (boards 122 to 125):
 | 279 | Built: event steps never give the "your last chat felt easier" reason | Count them as chats | Most are rehearsals, so it wouldn't be true |
 | 280 | Kept from pull request 9: the first exercise in setup can be swapped for the other one | Only from the step's page, later | A first step that doesn't fit is a reason to leave; it stays one quiet line |
 | 281 | Kept from pull request 8: Pip is smaller on "What's coming up?", which now has six answers | Fewer answers; scrolling | Every answer in view without scrolling |
+| 282 | Built (178): "Start step 1" opens the step on its own page, straight after setup | Land on the trail with the step under way, as before | The first win comes before anyone has to learn the app |
+| 283 | Built (178): the page shows the exact instruction and "I did it" | A short line and a button per exercise ("I noticed one"), as drawn | Setup lets people choose the exercise and its version, so a fixed line could be wrong |
+| 284 | Built (178): no slider on this first one | Slide to start, like every other step | They already said yes a moment ago |
+| 285 | Built (179): no "And the step itself?" on the first result | Ask for a rating every time | Only the spark to take in |
+| 286 | Built (179): Pip keeps the first spark by itself | Ask "Keep this one?" | Nothing to decide |
+| 287 | Built (180): the reminder question waits until tomorrow's step is picked | Ask straight after the spark | One question at a time, and there's something to be reminded of |
+| 288 | Built (181): how nervous they were shows only if today was calmer; otherwise only the two titles | Always show both; skip the page | It never reads as a step back |
+| 289 | Built (181): a page of its own, without a price; "See what's next" opens the plans | Day 1 on the plans page itself | The proud moment isn't an advert |
+| 290 | Built (181): the camp flag comes after the look back and the plans | Flag first | The two pages about the camp stay together |

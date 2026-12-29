@@ -213,3 +213,19 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     #expect(!Person(goal: "I\u{2019}m tired of hiding").goalNeedsFor)
     #expect(!Person().goalNeedsFor)
 }
+
+@Test func lookBackWaitsForACampAndShowsNervesOnlyWhenCalmer() throws {
+    #expect(try profile(steps: 6).progress(for: .social).lookBack == nil)
+    var value = try profile(steps: 7)
+    let plain = try #require(value.progress(for: .social).lookBack)
+    #expect(plain.first.challengeID == 101 && plain.latest.challengeID == 107)
+    #expect(plain.calmer == nil)
+    try value.mutate(.social) {
+        try $0.recordNerves(challengeID: 101, felt: .little)
+        try $0.recordNerves(challengeID: 107, felt: .quite)
+    }
+    #expect(value.progress(for: .social).lookBack?.calmer == nil)
+    try value.mutate(.social) { try $0.recordNerves(challengeID: 107, felt: .calm) }
+    let calmer = try #require(value.progress(for: .social).lookBack?.calmer)
+    #expect(calmer.first == .little && calmer.latest == .calm)
+}

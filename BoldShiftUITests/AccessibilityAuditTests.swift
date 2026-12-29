@@ -567,7 +567,7 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Nothing yet"])
     }
 
-    private func reachFirstExercise(_ app: XCUIApplication) {
+    private func reachFirstExercise(_ app: XCUIApplication, largeText: Bool = false) {
         let getStarted = app.buttons["Get started"]
         wait(for: getStarted)
         if !getStarted.isHittable { app.swipeUp() }
@@ -584,6 +584,13 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Skip"].tap()
         wait(for: app.buttons["Continue"])
         app.buttons["Skip"].tap()
+        if largeText {
+            // Nothing is timed at this size: the plan waits for a tap.
+            let see = app.buttons["See your climb"]
+            wait(for: see)
+            reveal(see, in: app)
+            see.tap()
+        }
         wait(for: app.buttons["Start step 1"])
         wait(for: app.staticTexts["onboarding.firstExerciseInstruction"])
     }
@@ -655,9 +662,71 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
         reveal(app.buttons["Start step 1"], in: app)
         app.buttons["Start step 1"].tap()
+        // Board 178: the step is done right there, before the trail.
+        wait(for: app.staticTexts["here.instruction"])
+        XCTAssertEqual(app.staticTexts["here.instruction"].label, chosenInstruction)
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "First-here")
+        try audit(app)
+        app.buttons["Later"].tap()
+        XCTAssertTrue(app.staticTexts["here.instruction"].waitForNonExistence(timeout: 5))
+        let gotIt = app.buttons["Got it"]
+        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
         wait(for: app.buttons["I did it"])
         app.buttons["What to do"].tap()
         wait(for: app.staticTexts[chosenInstruction])
+    }
+
+    /// Boards 178–180: from setup to the first spark and tomorrow's step, without a stop on the way.
+    func testFirstStepRightAfterSetup() throws {
+        continueAfterFailure = false
+        try firstStepHere(launch("fresh"), audited: true)
+    }
+
+    func testFirstStepRightAfterSetupLargeText() throws {
+        continueAfterFailure = false
+        try firstStepHere(launch("fresh", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]), audited: false)
+    }
+
+    private func firstStepHere(_ app: XCUIApplication, audited: Bool) throws {
+        let size = audited ? "" : "-AX5"
+        reachFirstExercise(app, largeText: !audited)
+        let quite = app.buttons["nerves.2"]
+        reveal(quite, in: app)
+        quite.tap()
+        reveal(app.buttons["Start step 1"], in: app)
+        app.buttons["Start step 1"].tap()
+        wait(for: app.staticTexts["here.title"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "First-here-standard" + size)
+        app.buttons.matching(identifier: "I did it").allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        let felt = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'A little'")).firstMatch
+        wait(for: felt)
+        RunLoop.current.run(until: .now + 1)
+        reveal(felt, in: app)
+        felt.tap()
+        let hold = app.buttons["Hold to light it"]
+        wait(for: hold)
+        hold.press(forDuration: 1.4)
+        let pick = app.buttons["Pick tomorrow's"]
+        wait(for: pick)
+        XCTAssertTrue(app.staticTexts["Easier than you guessed"].exists)
+        XCTAssertTrue(app.staticTexts["Your first spark"].exists)
+        // The trail behind the page has the same words on its card.
+        XCTAssertFalse(app.buttons.matching(identifier: "Just right").allElementsBoundByIndex.contains { $0.isHittable })
+        RunLoop.current.run(until: .now + 2)
+        capture(app, name: "First-spark-result" + size)
+        if audited { try audit(app) }
+        pick.tap()
+        wait(for: app.staticTexts["Which one tomorrow?"])
+        RunLoop.current.run(until: .now + 2)
+        XCTAssertFalse(app.staticTexts["When should Pip knock?"].exists, "One question at a time")
+        capture(app, name: "First-tomorrow" + size)
+        let choice = app.buttons["tomorrow.choice"].firstMatch
+        reveal(choice, in: app)
+        choice.tap()
+        wait(for: app.staticTexts["When should Pip knock?"])
     }
 
     func testRecoveryDoesNotReset() throws {
@@ -771,11 +840,11 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(choice.isSelected)
     }
 
-    private func lightSpark(_ app: XCUIApplication) {
+    private func lightSpark(_ app: XCUIApplication, then next: XCUIElement? = nil) {
         let hold = app.buttons["Hold to light it"]
         wait(for: hold)
         hold.press(forDuration: 1.4)
-        wait(for: app.buttons["Back to my climb"])
+        wait(for: next ?? app.buttons["Back to my climb"])
     }
 
     /// Boards 49 and 53: the plans page names the next camp, and the camp guide leads to it.
@@ -837,10 +906,13 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
         hold.press(forDuration: 1.4)
         wait(for: app.staticTexts["Your first spark is lit"])
-        wait(for: app.buttons["Back to my climb"])
+        wait(for: app.buttons["Pick tomorrow's"])
         RunLoop.current.run(until: .now + 1.5)
         try audit(app)
-        app.buttons["Back to my climb"].tap()
+        app.buttons["Pick tomorrow's"].tap()
+        wait(for: app.buttons["tomorrow.choice"].firstMatch)
+        RunLoop.current.run(until: .now + 1)
+        app.buttons["tomorrow.choice"].firstMatch.tap()
         wait(for: app.staticTexts["When should Pip knock?"])
         try audit(app)
         // iOS writes the time with a narrow space, so match around it.
@@ -884,8 +956,8 @@ final class AccessibilityAuditTests: XCTestCase {
         hold.tap()
         wait(for: app.staticTexts["Keep your finger on the button a little longer."])
         hold.tap()
-        wait(for: app.staticTexts["Your first spark is lit"])
-        wait(for: app.staticTexts["Just as you guessed, and you did it."])
+        wait(for: app.staticTexts["Just as you guessed"])
+        wait(for: app.staticTexts["Pip will keep this one. You'll see it again at Camp 1."])
         capture(app, name: "First-spark-compared")
     }
 
@@ -1360,11 +1432,21 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["I did it"].tap()
         wait(for: app.buttons["Skip"])
         RunLoop.current.run(until: .now + 1)
-        app.buttons["Skip"].tap()
-        lightSpark(app)
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'A little'")).firstMatch.tap()
+        let look = app.buttons["See how far you've come"]
+        lightSpark(app, then: look)
         RunLoop.current.run(until: .now + 1)
         capture(app, name: "Camp-result")
-        app.buttons["Back to my climb"].tap()
+        look.tap()
+        // Board 181: day 1 beside today, then the plans, and the flag is still offered after them.
+        wait(for: app.staticTexts["Camp 1. This is how nervous you were."])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Camp-look-back")
+        try audit(app)
+        app.buttons["See what's next"].tap()
+        wait(for: app.buttons["Not now"])
+        capture(app, name: "Camp-plans")
+        app.buttons["Not now"].tap()
         wait(for: app.buttons["Plant it"])
         XCTAssertTrue(app.buttons["Plant it"].isEnabled)
         try audit(app)

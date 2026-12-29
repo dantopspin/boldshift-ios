@@ -61,6 +61,8 @@ struct ClimbView: View {
     @State private var celebration = 0
     /// Mockup 36: the summit, once when it's reached and from the summit card after.
     @State private var summitPending = false
+    /// "See what's next" was tapped on the look back at Camp 1.
+    @State private var plansPending = false
     /// A camp was just reached and there are words of theirs to put on its flag.
     @State private var flagPending: Int?
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
@@ -103,16 +105,27 @@ struct ClimbView: View {
                               onRehearse: { coverAfterCover = .rehearsal },
                               onStarted: { justStarted = true })
             }
-        case .finish(let challenge):
-            FinishStepFlow(model: model, subject: .step(challenge), path: path, completedBefore: progress.completedCount,
-                           variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
-                           sparksBefore: profile.sparks(for: path), earlierNote: earliestNote, campNames: campNames,
-                           isFirst: !firstSparkShown && totalSteps == 0,
-                           onFinished: {
-                               // Before the page slides away, so the old "Step done" card never flashes behind it.
-                               if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
-                           })
+        case .here(let challenge): finishFlow(challenge, here: true)
+        case .finish(let challenge): finishFlow(challenge)
         }
+    }
+
+    private func finishFlow(_ challenge: Challenge, here: Bool = false) -> some View {
+        FinishStepFlow(model: model, subject: .step(challenge), path: path, completedBefore: progress.completedCount,
+                       variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
+                       sparksBefore: profile.sparks(for: path), earlierNote: earliestNote, campNames: campNames,
+                       isFirst: !firstSparkShown && totalSteps == 0, startsHere: here,
+                       onFinished: {
+                           // Before the page slides away, so the old "Step done" card never flashes behind it.
+                           if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
+                       },
+                       onPlans: model.purchases.checked && !model.purchases.hasPro ? { plansPending = true } : nil)
+    }
+
+    /// Two exercises wait for a choice on the card for tomorrow.
+    private var choosingTomorrow: Bool {
+        guard let today = model.day(for: profile), progress.completions.last?.dayOrdinal == today else { return false }
+        return (model.curriculum?.nextChoices(profile: profile, path: path).count ?? 0) > 1 && !profile.pickedNext(for: path)
     }
 
     private var rehearsalCover: some View {
@@ -219,6 +232,14 @@ struct ClimbView: View {
                 widgetAskPending = true
                 presentPendingMoment()
             }
+            .onAppear {
+                guard model.takeFirstStepHere(), cover == nil, let challenge = model.next(for: profile),
+                      progress.attempt?.challengeID == challenge.id else { return }
+                // Straight from setup: the trail comes after the first spark.
+                var still = Transaction()
+                still.disablesAnimations = true
+                withTransaction(still) { cover = .step(.here(challenge)) }
+            }
             .task {
                 guard model.takeReminderOffer(), !reminderOffered else { return }
                 // The trail first, then the question about tomorrow.
@@ -295,8 +316,9 @@ struct ClimbView: View {
         if totalSteps == 1 && !firstSparkShown {
             // Lit on the finishing page itself; what's left is the question about tomorrow.
             firstSparkShown = true
-            reminderOfferPending = !reminderOffered
         }
+        // Asked after the first spark; again on the next two steps if that visit ended before the question.
+        if totalSteps <= 3 { reminderOfferPending = !reminderOffered }
         presentPendingMoment()
     }
 
@@ -403,7 +425,10 @@ struct ClimbView: View {
             // Dropped/expired requests must not swallow an earned celebration.
             guard model.climbRequest == nil, cover == nil, sheet == nil else { return }
         }
-        if summitPending {
+        if plansPending {
+            plansPending = false
+            sheet = .pro
+        } else if summitPending {
             summitPending = false
             if progress.reachedSummit { cover = .summit }
         } else if let camp = flagPending {
@@ -416,8 +441,11 @@ struct ClimbView: View {
             askedThisVisit = true
             sheet = .event(.after)
         } else if reminderOfferPending {
+            // One question at a time: which step tomorrow comes first, and is seen before this one.
+            guard !choosingTomorrow else { return }
             reminderOfferPending = false
             Task {
+                do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
                 guard await model.reminders.canOffer(), !Task.isCancelled, isActive, cover == nil, sheet == nil else { return }
                 reminderOffered = true
                 askedThisVisit = true
