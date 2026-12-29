@@ -1,14 +1,8 @@
 import SwiftUI
 enum Metrics {
-    static let pageInset: CGFloat = 18
-    static let cardPadding: CGFloat = 18
-    static let small: CGFloat = 8
-    static let medium: CGFloat = 12
-    static let large: CGFloat = 24
     static let cardRadius: CGFloat = 24
     static let buttonRadius: CGFloat = 15
     static let minTapTarget: CGFloat = 44
-    static let tight: CGFloat = 4
     static let iconTile: CGFloat = 36
     static let iconTileRadius: CGFloat = 12
     static let rowHeight: CGFloat = 60
@@ -26,7 +20,9 @@ enum Metrics {
     static let trailAspect: CGFloat = 1.22
     static let posterWidth: CGFloat = 360
     static let posterHeight: CGFloat = 640
-    static let posterGlyph: CGFloat = 116
+    static let posterPip: CGFloat = 232
+    static let posterPreviewHeight: CGFloat = 420
+    static let stepMark: CGFloat = 30
     static let pressedScale: CGFloat = 0.97
     // A subtle non-motion press state that retains AA contrast on brand surfaces.
     static let pressedOpacity: Double = 0.95
@@ -34,4 +30,34 @@ enum Metrics {
     static let slideCommitFraction: CGFloat = 0.85
     static let toastDismissDistance: CGFloat = 24
     static let toastFlickDistance: CGFloat = 56
+    static let toastDragStart: CGFloat = 12
+    static let slideTrackInset: CGFloat = 4
+    static let recordMark: CGFloat = 12
+}
+
+/// Gaps between things, in multiples of 4. Pick by what the two things are to
+/// each other, not by eye: the closer the relationship, the smaller the gap.
+/// The gap around a group is always larger than any gap inside it.
+enum Space {
+    /// One thought: a title and the line that explains it.
+    static let tight: CGFloat = 4
+    /// Parts of one control: chip next to chip, an icon and its label.
+    static let close: CGFloat = 8
+    /// Belongs to: a number beside its tip, a heading above its list, options of one question.
+    static let beside: CGFloat = 12
+    /// Same kind, next one: tip after tip, card after card.
+    static let peer: CGFloat = 20
+    /// New subject.
+    static let section: CGFloat = 32
+    /// New moment: around a celebration or a welcome.
+    static let hero: CGFloat = 48
+}
+
+/// Padding inside things, from an edge to its content.
+enum Inset {
+    static let page: CGFloat = 20
+    static let card: CGFloat = 20
+    static let button: CGFloat = 16
+    static let chip: CGFloat = 12
+    static let row: CGFloat = 12
 }

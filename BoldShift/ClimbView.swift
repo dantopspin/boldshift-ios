@@ -214,7 +214,7 @@ struct ClimbView: View {
             }
         case .steps:
             NavigationStack {
-                ScrollView { AllStepsList(model: model, profile: profile).padding(Metrics.pageInset) }
+                ScrollView { AllStepsList(model: model, profile: profile).padding(Inset.page) }
                     .brandPage()
                     .navigationTitle("All steps")
                     .navigationBarTitleDisplayMode(.inline)
@@ -256,9 +256,9 @@ struct ClimbView: View {
                                   coverAfterSheet = .rehearsal
                                   sheet = nil
                               })
-                    .padding(.horizontal, Metrics.pageInset)
-                    .padding(.top, Metrics.large)
-                    .padding(.bottom, Metrics.small)
+                    .padding(.horizontal, Inset.page)
+                    .padding(.top, Space.section)
+                    .padding(.bottom, Space.close)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepSheetHeight = $0 }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -303,11 +303,11 @@ struct ClimbView: View {
     /// an accessibility-size title and card into the trail's fixed viewport.
     private func accessibleScreen(today: Int?) -> some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.large) {
+            VStack(alignment: .leading, spacing: Space.peer) {
                 ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
                             subtitleAction: { sheet = .camp(min(progress.currentCamp, 8)) })
                 bottomPanel(today: today)
-                VStack(alignment: .leading, spacing: Metrics.medium) {
+                VStack(alignment: .leading, spacing: Space.beside) {
                     PipView(size: Metrics.practicePip * CGFloat(progress.pipScale),
                             mood: progress.reachedSummit ? .celebrating : .happy,
                             glow: false, idle: false)
@@ -317,12 +317,12 @@ struct ClimbView: View {
                     Button("All steps") { showingSteps = true }
                         .buttonStyle(SecondaryFillStyle())
                 }
-                .padding(Metrics.cardPadding)
+                .padding(Inset.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.vertical, Metrics.medium)
+            .padding(.horizontal, Inset.page)
+            .padding(.vertical, Space.beside)
         }
         .clippedBelowStatusBar()
         .accessibilityIdentifier("climb.accessible")
@@ -342,8 +342,8 @@ struct ClimbView: View {
             // The line under the title opens the current camp's guide (mockup 27).
             ScreenTitle(LocalizedStringKey(path.title), subtitle: subtitle,
                         subtitleAction: { sheet = .camp(min(progress.completedCount / 7 + 1, 8)) })
-                .padding(.horizontal, Metrics.pageInset)
-                .padding(.top, Metrics.small)
+                .padding(.horizontal, Inset.page)
+                .padding(.top, Space.close)
             if !reduceMotion {
                 CampFireworks(path: path, trigger: campCelebration).ignoresSafeArea()
             }
@@ -352,8 +352,8 @@ struct ClimbView: View {
             bottomPanel(today: today)
                 .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: celebration)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelTop = $0 }
-                .padding(.horizontal, Metrics.pageInset)
-                .padding(.bottom, Metrics.medium)
+                .padding(.horizontal, Inset.page)
+                .padding(.bottom, Space.beside)
         }
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
@@ -377,7 +377,7 @@ struct ClimbView: View {
         case .summit:
             if progress.completions.last?.dayOrdinal == today && !closedCompletion.hasSuffix("-\(today)") { completionCard } else {
                 BarCard {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
                         Text("All 8 camps · Step 60").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                         Text("60 steps of courage").typography(.cardTitle)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
@@ -427,15 +427,15 @@ struct ClimbView: View {
                     let eyebrow = Text("Step \(challenge.day) · Whenever you're ready").typography(.caption).textCase(.uppercase)
                         .foregroundStyle(Palette.inkSecondary)
                     let tag = Text("Gentle first").typography(.caption).foregroundStyle(Palette.goldText)
-                        .padding(.horizontal, Metrics.small).padding(.vertical, 3)
+                        .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
                     ViewThatFits(in: .horizontal) {
                         HStack {
                             eyebrow.lineLimit(1)
-                            Spacer(minLength: Metrics.small)
+                            Spacer(minLength: Space.close)
                             if gentle { tag }
                         }
-                        VStack(alignment: .leading, spacing: Metrics.tight) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             eyebrow.fixedSize(horizontal: false, vertical: true)
                             if gentle { tag }
                         }
@@ -456,7 +456,7 @@ struct ClimbView: View {
             } else if let challenge = model.next(for: profile) {
                 let active = progress.attempt.flatMap { $0.challengeID == challenge.id && $0.dayOrdinal == today ? $0 : nil }
                 BarCard {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
                         Text(active == nil ? stepEyebrow(challenge.day) : String(localized: "Step \(challenge.day) · \(active!.variant.title) version"))
                             .typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
                         Text(challenge.title).typography(.cardTitle)
@@ -476,7 +476,7 @@ struct ClimbView: View {
                         // A 44 pt tap area that takes only 30 pt of the card's height.
                         .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
                         .contentShape(Rectangle())
-                        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -7)
+                        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -Space.close)
                         .coachMark(CoachMark(id: "gentle", order: 2, title: String(localized: "A gentler version, any day"),
                                              message: String(localized: "Every step has a smaller version. Pick it whenever today calls for it. It still counts.")))
                     }
@@ -494,10 +494,10 @@ struct ClimbView: View {
     /// Mockup 17: after Done, the next step waits for tomorrow; practise or open the journal meanwhile.
     private var tomorrowCard: some View {
         let next = progress.completedCount < 60 ? stepTitles[safe: progress.completedCount] : nil
-        return VStack(alignment: .leading, spacing: Metrics.small) {
-            HStack(spacing: Metrics.medium) {
+        return VStack(alignment: .leading, spacing: Space.beside) {
+            HStack(spacing: Space.beside) {
                 IconTile(kind: .clock, path: path)
-                VStack(alignment: .leading, spacing: 0) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Eyebrow("Next step opens tomorrow")
                     Text(next ?? String(localized: "Your next step")).typography(.cardTitle)
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
@@ -507,8 +507,8 @@ struct ClimbView: View {
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             let actions = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: Metrics.small))
-                : AnyLayout(HStackLayout(spacing: Metrics.small))
+                ? AnyLayout(VStackLayout(spacing: Space.beside))
+                : AnyLayout(HStackLayout(spacing: Space.beside))
             actions {
                 Button("Open journal") { showingJournal = true }
                     .buttonStyle(SecondaryFillStyle())
@@ -516,7 +516,7 @@ struct ClimbView: View {
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
         }
-        .padding(Metrics.cardPadding - 2)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
@@ -548,22 +548,22 @@ struct ClimbView: View {
         let secondary = secondary(), primary = primary()
         return Group {
             if dynamicTypeSize.isAccessibilitySize {
-                VStack(spacing: Metrics.small) { primary; secondary }
+                VStack(spacing: Space.beside) { primary; secondary }
             } else {
                 ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Metrics.small) { secondary; primary }
-                    VStack(spacing: Metrics.small) { primary; secondary }
+                    HStack(spacing: Space.beside) { secondary; primary }
+                    VStack(spacing: Space.beside) { primary; secondary }
                 }
             }
         }
-        .padding(.top, Metrics.tight)
+        .padding(.top, Space.tight)
     }
 
     /// The taller bottom card used by moments (Camp 1 reached, welcome back).
     private func momentCard<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.small + 2) { content() }
+        VStack(alignment: .leading, spacing: Space.beside) { content() }
             .lineLimit(nil)
-            .padding(Metrics.cardPadding)
+            .padding(Inset.card)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
             .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
@@ -579,8 +579,8 @@ struct ClimbView: View {
     }
 
     private var completionCard: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            HStack(spacing: Metrics.small) {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            HStack(spacing: Space.beside) {
                 Image(systemName: "checkmark")
                     .font(.body.weight(.heavy))
                     .foregroundStyle(Palette.onAction)
@@ -600,8 +600,8 @@ struct ClimbView: View {
             if let last = progress.completions.last {
                 Eyebrow("How challenging was it? · Optional")
                 let choices = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: Metrics.small))
-                    : AnyLayout(HStackLayout(spacing: Metrics.small))
+                    ? AnyLayout(VStackLayout(spacing: Space.close))
+                    : AnyLayout(HStackLayout(spacing: Space.close))
                 choices {
                     ForEach([DifficultyRating.easy, .right, .hard], id: \.self) { rating in
                         let on = last.rating == rating
@@ -635,7 +635,7 @@ struct ClimbView: View {
                     }
                     .buttonStyle(PrimaryFillStyle(path: path))
                 }
-                .padding(.top, Metrics.tight)
+                .padding(.top, Space.tight)
                 if let rating = last.rating {
                     Text(ratingReply(rating, after: last.variant))
                         .typography(.caption)
@@ -646,7 +646,7 @@ struct ClimbView: View {
                 }
             }
         }
-        .padding(Metrics.cardPadding)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
@@ -660,10 +660,10 @@ private struct BarCard<Content: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.medium))
-            : AnyLayout(HStackLayout(spacing: Metrics.medium))
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.beside))
+            : AnyLayout(HStackLayout(spacing: Space.beside))
         layout { content }
-            .padding(.vertical, 14).padding(.leading, 16).padding(.trailing, 12)
+            .padding(.vertical, Inset.row).padding(.leading, Inset.button).padding(.trailing, Inset.row)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
             .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
@@ -681,8 +681,8 @@ private struct BarButton: View {
             Text(title).typography(.button)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
-                .padding(.horizontal, 20)
-                .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Metrics.small : 0)
+                .padding(.horizontal, Inset.button)
+                .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Space.close : 0)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 48)
                 .background(enabled ? Palette.action(for: path) : Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
                 .background(alignment: .bottom) {
@@ -726,7 +726,7 @@ private struct ChallengeCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             Text(active.map { "Step \(challenge.day) of 60 · \($0.variant.title) version" } ?? "Step \(challenge.day) of 60")
                 .typography(.caption)
                 .textCase(.uppercase)
@@ -751,33 +751,33 @@ private struct ChallengeCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if !challenge.proTip.isEmpty {
                     // Mockup 2: Pip's tip in a gold card.
-                    HStack(alignment: .top, spacing: 10) {
+                    HStack(alignment: .top, spacing: Space.beside) {
                         PipView(size: 34, glow: false, idle: false)
                         (Text("Pip's tip: ").foregroundStyle(Palette.goldText) + Text(challenge.proTip))
                             .typography(.caption)
                             .foregroundStyle(Palette.onGold)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+                    .padding(.horizontal, Inset.row).padding(.vertical, Inset.row)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
                 }
                 if let practisedLine {
                     // Pocket-ready: the line you rehearsed, right where you'll need it.
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
                         Text("The line you practised").typography(.caption).textCase(.uppercase).tracking(0.5)
                             .foregroundStyle(Palette.goldText)
                         Text("\u{201C}\(practisedLine)\u{201D}").typography(.cardTitle).foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(Metrics.medium)
+                    .padding(Inset.row)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
                     .accessibilityElement(children: .combine)
                 }
                 if available.count > 1 {
                     Eyebrow("Choose your version")
-                    VStack(spacing: Metrics.small) {
+                    VStack(spacing: Space.beside) {
                         ForEach(available, id: \.self) { variant in
                             VersionOption(variant: variant, path: challenge.path,
                                           detail: variant == .standard ? nil : challenge.text(for: variant),
@@ -790,9 +790,9 @@ private struct ChallengeCard: View {
                 }
                 if let onRehearse, active == nil {
                     Button(action: onRehearse) {
-                        HStack(spacing: Metrics.medium) {
+                        HStack(spacing: Space.beside) {
                             IconTile(kind: .practice, path: challenge.path)
-                            VStack(alignment: .leading, spacing: 1) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("Rehearse it with Pip first").typography(.label).foregroundStyle(Palette.ink)
                                 Text("3 short parts. Nothing is recorded.").typography(.caption).foregroundStyle(Palette.inkSecondary)
                             }
@@ -800,7 +800,7 @@ private struct ChallengeCard: View {
                             Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
                                 .accessibilityHidden(true)
                         }
-                        .padding(Metrics.medium)
+                        .padding(Inset.row)
                         .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
                         .contentShape(Rectangle())
                     }
@@ -852,7 +852,7 @@ private struct VersionOption: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: Metrics.medium) {
+            HStack(spacing: Space.beside) {
                 ZStack {
                     Circle().strokeBorder(selected ? .clear : Palette.disabledMark, lineWidth: 2)
                     if selected {
@@ -861,13 +861,13 @@ private struct VersionOption: View {
                     }
                 }
                 .frame(width: 22, height: 22)
-                VStack(alignment: .leading, spacing: 1) {
-                    HStack(spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    HStack(spacing: Space.close) {
                         Text(variant.title).typography(.button)
                         if suggested {
                             Text("Suggested").typography(.caption)
                                 .foregroundStyle(Palette.goldText)
-                                .padding(.horizontal, 7).padding(.vertical, 2)
+                                .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
                                 .background(Palette.goldTint, in: Capsule())
                         }
                     }
@@ -876,7 +876,7 @@ private struct VersionOption: View {
                 }
                 Spacer(minLength: 0)
             }
-            .padding(.horizontal, 14).padding(.vertical, 10)
+            .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
             .foregroundStyle(Palette.ink)
             .background(selected ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
             .overlay(RoundedRectangle(cornerRadius: Metrics.chipCardRadius).strokeBorder(selected ? Palette.fill(for: path) : Palette.hairline,
@@ -1014,7 +1014,7 @@ struct TrailScene: View {
             let oy = geometry.size.height - 844 * s
             let ahead = showsPip && frontDone && front < 60 && !campLimit
             let feet = geometry.frame(in: .global).minY + oy + (ahead ? (pipResting ? 504 : 472) : 612) * s
-            let lift = floor.isFinite ? max(0, feet + Metrics.medium - floor) : 0
+            let lift = floor.isFinite ? max(0, feet + Space.beside - floor) : 0
             ZStack(alignment: .topLeading) {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
                 Canvas { context, size in draw(context, size: size, s: s, oy: oy) }
@@ -1038,13 +1038,13 @@ struct TrailScene: View {
                     Text("Camp \(camp) · Step \(camp * 7)")
                         .typography(.caption)
                         .foregroundStyle(Palette.goldText)
-                        .padding(.horizontal, Metrics.small).padding(.vertical, Metrics.tight)
+                        .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
                         .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
                         .dynamicTypeSize(.large)
                         .offset(x: anchor.0 * s, y: oy + anchor.1 * s)
                 }
                 if showsPip, progress.completedCount > 0 {
-                    HStack(spacing: 6) {
+                    HStack(spacing: Space.close) {
                         SparkleShape().fill(Palette.gold).frame(width: 13, height: 13)
                         // The count ticks over when a step is finished (native numeric text, no library).
                         Text(progress.completedCount == 1 ? "1 spark" : "\(progress.completedCount) sparks")
@@ -1052,7 +1052,7 @@ struct TrailScene: View {
                             .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(progress.completedCount)))
                             .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: progress.completedCount)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
                     .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .shadow(color: Palette.ink.opacity(0.08), radius: 6, y: 4)
                     .dynamicTypeSize(.large)
@@ -1070,7 +1070,7 @@ struct TrailScene: View {
                         Text(nextTitle).typography(.caption).foregroundStyle(Palette.ink).lineLimit(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
                     .frame(maxWidth: 134 * s, alignment: .leading)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .shadow(color: Palette.ink.opacity(0.08), radius: 6, y: 4)
@@ -1109,7 +1109,7 @@ struct TrailScene: View {
                             .typography(.caption)
                             .foregroundStyle(Palette.ink)
                             .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 11).padding(.vertical, 9)
+                            .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
                             .frame(width: 100 * s, alignment: .leading)
                             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
                             .overlay(alignment: .topLeading) {
@@ -1382,9 +1382,9 @@ private struct AllStepsList: View {
     private var openCamp: Int { expanded ?? progress.currentCamp }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.peer) {
             ForEach(progress.camps) { camp in
-                VStack(alignment: .leading, spacing: Metrics.small) {
+                VStack(alignment: .leading, spacing: Space.beside) {
                     Button {
                         withAnimation(reduceMotion ? nil : Motion.smooth) {
                             expanded = openCamp == camp.number ? 0 : camp.number
@@ -1392,7 +1392,7 @@ private struct AllStepsList: View {
                     } label: {
                         HStack {
                             BrandGlyph(kind: camp.isSummit ? .summit : .camp)
-                            VStack(alignment: .leading, spacing: Metrics.small) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text(camp.isSummit ? "Summit" : "Camp \(camp.number)")
                                     .typography(.cardTitle)
                                 Text(model.curriculum?.campName(path: profile.selectedPath, number: camp.number) ?? "Steps \(camp.firstStep)–\(camp.lastStep)")
@@ -1415,7 +1415,7 @@ private struct AllStepsList: View {
                         }
                     }
                 }
-                .padding(Metrics.cardPadding)
+                .padding(Inset.card)
                 .background(camp.reached ? Palette.goldTint : Palette.card,
                             in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
             }
@@ -1426,11 +1426,11 @@ private struct AllStepsList: View {
         let done = step <= progress.completedCount
         let current = step == progress.completedCount + 1
         let title = model.curriculum?.resolved(profile: profile, path: profile.selectedPath, day: step)?.title ?? "Step \(step)"
-        return HStack(alignment: .top, spacing: Metrics.medium) {
+        return HStack(alignment: .top, spacing: Space.beside) {
             Image(systemName: done ? "checkmark.circle.fill" : current ? "circle.inset.filled" : "circle")
                 .foregroundStyle(done ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Metrics.small) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 Text("\(step). \(title)").typography(.body)
                 Text(done ? "Completed" : current ? "Next step" : "Ahead").typography(.caption)
                     .foregroundStyle(Palette.inkSecondary)
@@ -1505,26 +1505,42 @@ private struct CampGuide: View {
     @Environment(\.dismiss) private var dismiss
     @State private var camp = 1
 
-    private let tips: [(String, String)] = [
-        (String(localized: "Small counts"), String(localized: "A nod or a glance is a real step. You don't have to talk to finish one.")),
-        (String(localized: "Pick the moment"), String(localized: "Choose a setting that feels safe and ordinary, like a shop or a queue.")),
-        (String(localized: "Notice, don't judge"), String(localized: "Afterwards, note one thing you noticed, not how well you did.")),
-    ]
+    /// What helps depends on the path: a nod is no use to someone practising a talk.
+    private var tips: [(String, String)] {
+        let worked = String(localized: "Afterwards, note one thing that worked, not how well you did.")
+        return switch path {
+        case .social: [
+            (String(localized: "Small counts"), String(localized: "A nod or a glance is a real step. You don't have to talk to finish one.")),
+            (String(localized: "Pick the moment"), String(localized: "Choose a setting that feels safe and ordinary, like a shop or a queue.")),
+            (String(localized: "Notice, don't judge"), String(localized: "Afterwards, note one thing you noticed, not how well you did.")),
+        ]
+        case .speaking: [
+            (String(localized: "One sentence is enough"), String(localized: "Say, sign or write one clear thought. You don't need an audience.")),
+            (String(localized: "Start somewhere quiet"), String(localized: "A room on your own is a good first stage. Recording yourself is optional.")),
+            (String(localized: "Notice, don't judge"), worked),
+        ]
+        case .assertiveness: [
+            (String(localized: "Small choices count"), String(localized: "Picking a drink or a seat is a real step. It doesn't have to be a big moment.")),
+            (String(localized: "Keep the stakes low"), String(localized: "Start with someone you feel safe with, or practise privately first.")),
+            (String(localized: "Notice, don't judge"), worked),
+        ]
+        }
+    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.medium + 2) {
+            VStack(alignment: .leading, spacing: Space.section) {
                 ScrollView(.horizontal) {
-                    HStack(spacing: Metrics.small) {
+                    HStack(spacing: Space.close) {
                         ForEach(1...8, id: \.self) { number in
                             let reached = progress.completedCount >= number * 7
                             Button { camp = number } label: {
-                                HStack(spacing: 4) {
+                                HStack(spacing: Space.tight) {
                                     if reached { Image(systemName: "checkmark").font(.caption2.weight(.black)) }
                                     Text("Camp \(number)")
                                 }
                                 .typography(.label)
-                                .padding(.horizontal, Metrics.medium).frame(minHeight: 36)
+                                .padding(.horizontal, Inset.chip).frame(minHeight: Metrics.minTapTarget)
                                 .foregroundStyle(camp == number ? Palette.onAction : Palette.ink)
                                 .background(camp == number ? Palette.action(for: path) : Palette.cardMuted, in: Capsule())
                             }
@@ -1534,44 +1550,55 @@ private struct CampGuide: View {
                     }
                 }
                 .scrollIndicators(.hidden)
-                HStack(spacing: Metrics.medium) {
-                    IconTile(kind: .tent, path: path)
-                    VStack(alignment: .leading, spacing: 0) {
-                        Text(status).typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
-                        Text(names[safe: camp - 1] ?? "").typography(.title)
+                // Runs to the screen edge, so a cut-off chip reads as "scroll", not as a mistake.
+                .contentMargins(.horizontal, Inset.page, for: .scrollContent)
+                .padding(.horizontal, -Inset.page)
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    HStack(spacing: Space.beside) {
+                        IconTile(kind: .tent, path: path)
+                        VStack(alignment: .leading, spacing: Space.tight) {
+                            Text(status).typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                            Text(names[safe: camp - 1] ?? "").typography(.title)
+                        }
                     }
-                }
-                .accessibilityElement(children: .combine)
-                VStack(spacing: 0) {
-                    ForEach(camp * 7 - 6...camp * 7, id: \.self) { number in
-                        stepRow(number)
-                        if number < camp * 7 { Divider().padding(.leading, 44) }
+                    .accessibilityElement(children: .combine)
+                    VStack(spacing: 0) {
+                        ForEach(camp * 7 - 6...camp * 7, id: \.self) { number in
+                            stepRow(number)
+                            if number < camp * 7 { Divider().padding(.leading, Metrics.stepMark + Space.beside) }
+                        }
                     }
+                    .padding(.horizontal, Inset.card)
+                    .padding(.vertical, Space.tight)
+                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: 1))
                 }
-                .padding(.horizontal, Metrics.medium + 2)
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: 1))
-                Eyebrow("What helps")
-                ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
-                    HStack(alignment: .top, spacing: Metrics.medium) {
-                        Text("\(index + 1)").typography(.caption).foregroundStyle(Palette.action(for: path))
-                            .frame(width: 26, height: 26).background(Palette.tint(for: path), in: Circle())
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(tip.0).typography(.label)
-                            Text(tip.1).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    Eyebrow("What helps")
+                    VStack(alignment: .leading, spacing: Space.peer) {
+                        ForEach(Array(tips.enumerated()), id: \.offset) { index, tip in
+                            HStack(alignment: .top, spacing: Space.beside) {
+                                Text("\(index + 1)").typography(.caption).foregroundStyle(Palette.action(for: path))
+                                    .frame(width: 26, height: 26).background(Palette.tint(for: path), in: Circle())
+                                VStack(alignment: .leading, spacing: Space.tight) {
+                                    Text(tip.0).typography(.label)
+                                    Text(tip.1).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
                         }
                     }
                 }
-                Button("Got it") { dismiss() }
-                    .buttonStyle(PrimaryFillStyle(path: path))
-                    .padding(.top, Metrics.small)
-                Button("All 60 steps", action: onAllSteps)
-                    .typography(.button).foregroundStyle(Palette.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                VStack(spacing: Space.beside) {
+                    Button("Got it") { dismiss() }
+                        .buttonStyle(PrimaryFillStyle(path: path))
+                    Button("All 60 steps", action: onAllSteps)
+                        .typography(.button).foregroundStyle(Palette.inkSecondary)
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                }
             }
-            .padding(.horizontal, 22)
-            .padding(.top, Metrics.large)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.section)
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.card.ignoresSafeArea())
@@ -1590,7 +1617,7 @@ private struct CampGuide: View {
     private func stepRow(_ number: Int) -> some View {
         let done = number <= progress.completedCount
         let current = number == progress.completedCount + 1
-        return HStack(spacing: Metrics.medium) {
+        return HStack(spacing: Space.beside) {
             ZStack {
                 if done {
                     Circle().fill(Palette.fill(for: path))
@@ -1600,13 +1627,13 @@ private struct CampGuide: View {
                     Text("\(number)").typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
             }
-            .frame(width: 30, height: 30)
+            .frame(width: Metrics.stepMark, height: Metrics.stepMark)
             Text(titles[safe: number - 1] ?? "").typography(.label)
                 .foregroundStyle(done || current ? Palette.ink : Palette.inkSecondary)
             Spacer(minLength: 0)
             if current { Text("Today").typography(.caption).foregroundStyle(Palette.goldText) }
         }
-        .frame(minHeight: 50)
+        .frame(minHeight: 52)
         .accessibilityElement(children: .combine)
         .accessibilityValue(done ? "Done" : current ? "Today" : "Coming up")
     }
@@ -1623,10 +1650,10 @@ private struct FirstSparkView: View {
     @State private var lit = false
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: Space.beside) {
             Text("Step 1 done").typography(.caption).textCase(.uppercase).tracking(0.5)
                 .foregroundStyle(Palette.goldText)
-                .padding(.top, Metrics.large * 2)
+                .padding(.top, Space.hero)
             Text(lit ? "Your first spark is lit" : "Light your first spark")
                 .typography(.display).multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
@@ -1642,7 +1669,7 @@ private struct FirstSparkView: View {
                 SparkBurst(trigger: lit ? 1 : 0, size: 230)
             }
             .frame(width: 220, height: 220)
-            .padding(.top, Metrics.small)
+            .padding(.top, Space.close)
             .onLongPressGesture(minimumDuration: Motion.holdDuration) {
                 light()
             } onPressingChanged: { pressing in
@@ -1657,11 +1684,11 @@ private struct FirstSparkView: View {
             Text(lit ? "That counts. See you on the trail." : "Hold Pip to light it · or just tap Continue")
                 .typography(.caption).foregroundStyle(Palette.goldText)
             Spacer(minLength: 0)
-            HStack(spacing: Metrics.small) {
+            HStack(spacing: Space.close) {
                 stat("1 step", "of courage")
                 stat("\(max(0, 7 - completed)) to go", "until Camp 1")
             }
-            HStack(spacing: Metrics.small) {
+            HStack(spacing: Space.beside) {
                 ShareLink(item: String(localized: "I took my first step on BoldShift.")) {
                     BrandIcon(kind: .backup, size: 22, showsAccent: false)
                         .foregroundStyle(Palette.action(for: path))
@@ -1673,8 +1700,8 @@ private struct FirstSparkView: View {
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
         }
-        .padding(.horizontal, 22)
-        .padding(.bottom, Metrics.small)
+        .padding(.horizontal, Inset.page)
+        .padding(.bottom, Space.close)
         .foregroundStyle(Palette.ink)
         .background(LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
@@ -1685,11 +1712,11 @@ private struct FirstSparkView: View {
     }
 
     private func stat(_ value: LocalizedStringKey, _ label: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Space.tight) {
             Text(value).typography(.title)
             Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
-        .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+        .padding(.horizontal, Inset.chip).padding(.vertical, Inset.row)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }
@@ -1710,13 +1737,13 @@ private struct SummitView: View {
     private var nextPath: Path? { Path.allCases.first { $0 != path && profile.progress(for: $0).completedCount < 60 } }
 
     var body: some View {
-        VStack(spacing: Metrics.medium) {
-            VStack(spacing: Metrics.tight) {
+        VStack(spacing: Space.beside) {
+            VStack(spacing: Space.tight) {
                 Text("\(path.title) · Step 60").typography(.caption).textCase(.uppercase).tracking(0.5)
                     .foregroundStyle(Palette.goldText)
                 Text("Summit reached.").typography(.display).accessibilityAddTraits(.isHeader)
             }
-            .padding(.top, Metrics.large)
+            .padding(.top, Space.peer)
             GeometryReader { geometry in
                 let w = geometry.size.width, h = geometry.size.height
                 let peak = CGPoint(x: w / 2, y: h * 0.42)
@@ -1746,12 +1773,12 @@ private struct SummitView: View {
             }
             .mask(LinearGradient(stops: [.init(color: Palette.ink, location: 0.75), .init(color: Palette.ink.opacity(0), location: 1)],
                                  startPoint: .top, endPoint: .bottom))
-            .padding(.horizontal, -22)
+            .padding(.horizontal, -Inset.page)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityHidden(true)
             Text("Sixty steps of courage, one at a time. Look how far you've come.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
-            HStack(spacing: Metrics.small) {
+            HStack(spacing: Space.close) {
                 stat("60", "sparks")
                 stat("8", "camps")
                 stat("\(days)", days == 1 ? "day" : "days")
@@ -1771,8 +1798,8 @@ private struct SummitView: View {
                 .typography(.button).foregroundStyle(Palette.inkSecondary)
                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
         }
-        .padding(.horizontal, 22)
-        .padding(.bottom, Metrics.small)
+        .padding(.horizontal, Inset.page)
+        .padding(.bottom, Space.close)
         .foregroundStyle(Palette.ink)
         .background(LinearGradient(colors: [Palette.sunrise, Palette.goldTint, Palette.ground], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .haptic(.success, trigger: burst) { _, new in new > 0 }
@@ -1784,11 +1811,11 @@ private struct SummitView: View {
     }
 
     private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Space.tight) {
             Text(value).typography(.title)
             Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
-        .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+        .padding(.horizontal, Inset.chip).padding(.vertical, Inset.row)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }

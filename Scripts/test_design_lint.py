@@ -22,5 +22,10 @@ class LintTests(unittest.TestCase):
     def test_network(self):
         self.assertTrue(lint_source("let (data, _) = try await URLSession.shared.data(from: url)", "Sources/BoldShiftCore/Sync.swift"))
         self.assertFalse(lint_source("Link(\"Terms\", destination: termsURL)", "BoldShift/PurchaseManager.swift"))
+    def test_raw_spacing(self):
+        for bad in ("VStack(spacing: 14) {", ".padding(.top, 6)", ".padding(10)", ".padding(x ? 0 : -7)", ".padding()", ".padding(.horizontal)", "spacing: Space.beside + 2"):
+            self.assertTrue(lint_source(bad, "BoldShift/App.swift"), bad)
+        for good in ("VStack(spacing: 0) {", "HStack(spacing: Space.close) {", ".padding(.top, Space.peer)", ".padding(.vertical, big ? 0 : -Space.close)", "width - Inset.page * 2"):
+            self.assertFalse(lint_source(good, "BoldShift/App.swift"), good)
 if __name__ == "__main__":
     unittest.main()

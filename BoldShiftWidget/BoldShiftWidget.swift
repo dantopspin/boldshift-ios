@@ -19,7 +19,7 @@ private struct TodayProvider: TimelineProvider {
 private struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "BoldShiftToday", provider: TodayProvider()) { _ in
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 Image(systemName: "flame.fill")
                     .foregroundStyle(StepSurface.flame)
                     .font(.title)
@@ -42,10 +42,10 @@ private struct TodayWidget: Widget {
 private struct StepLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StepActivityAttributes.self) { context in
-            HStack(spacing: 12) {
+            HStack(spacing: Space.beside) {
                 Image(systemName: "flame.fill").foregroundStyle(StepSurface.flame).font(.title2)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(context.isStale ? "Ready when you are" : "Your step is in progress").font(.caption)
                         .foregroundStyle(.secondary)
                     Text(context.isStale ? "Open BoldShift" : context.state.title)
@@ -54,7 +54,7 @@ private struct StepLiveActivity: Widget {
                 Spacer(minLength: 0)
                 Image(systemName: "arrow.up.right").accessibilityHidden(true)
             }
-            .padding()
+            .padding(Inset.button)
             .widgetURL(StepSurface.climbURL)
             .accessibilityElement(children: .combine)
         } dynamicIsland: { context in

@@ -122,7 +122,6 @@ final class AccessibilityAuditTests: XCTestCase {
         let standard = instruction.label
         let version = app.descendants(matching: .any).matching(identifier: "onboarding.exerciseVersion").firstMatch
         wait(for: version)
-        version.tap()
         let privateVersion = app.buttons["Practise privately"]
         wait(for: privateVersion)
         privateVersion.tap()
@@ -326,6 +325,82 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: start)
         start.tap()
         wait(for: app.buttons["See how it might land"])
+        try audit(app)
+    }
+
+    /// Mockup 40: with no step left today, the way back is a real button and the list is honest.
+    func testRehearsalDone() throws {
+        let app = launch("growthRecap")
+        app.tabBars.buttons["Practice"].tap()
+        let done = app.staticTexts["Rehearsal done."]
+        wait(for: app.buttons["Start rehearsal"])
+        app.buttons["Start rehearsal"].tap()
+        for _ in 0..<12 where !done.exists {
+            let submit = app.buttons["See how it might land"], tried = app.buttons["I tried it"], next = app.buttons["Continue"]
+            if next.exists, next.isHittable {
+                next.tap()
+            } else if tried.exists, tried.isHittable {
+                if !tried.isEnabled { app.scrollViews.buttons.firstMatch.tap() }
+                tried.tap()
+            } else if submit.waitForExistence(timeout: 3) {
+                if !submit.isEnabled { app.scrollViews.buttons.firstMatch.tap() }
+                submit.tap()
+            }
+            _ = done.waitForExistence(timeout: 1)
+        }
+        wait(for: done)
+        XCTAssertTrue(app.staticTexts["Chose a reply"].exists)
+        capture(app, name: "rehearsal-done")
+        try audit(app)
+        app.buttons["Back to Practice"].tap()
+        wait(for: app.buttons["Start rehearsal"])
+    }
+
+    /// Mockups 39 and 42: versions are in view, and the guide's tips belong to the chosen path.
+    func testSpeakingPathVersionsAndGuide() throws {
+        let app = launch("fresh")
+        wait(for: app.buttons["Get started"])
+        app.buttons["Get started"].tap()
+        let speaking = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Public speaking'")).firstMatch
+        wait(for: speaking)
+        speaking.tap()
+        app.buttons["Continue"].tap()
+        for _ in 0..<3 {
+            wait(for: app.buttons["Skip"])
+            app.buttons["Skip"].tap()
+        }
+        wait(for: app.buttons["Start step 1"])
+        XCTAssertTrue(app.buttons["Standard"].isSelected)
+        XCTAssertTrue(app.buttons["Practise privately"].exists)
+        capture(app, name: "versions")
+        try audit(app)
+        app.buttons["Start later"].tap()
+        let guide = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Clear beginnings'")).firstMatch
+        wait(for: guide)
+        guide.tap()
+        wait(for: app.buttons["Camp 1"])
+        capture(app, name: "guide-top")
+        reveal(app.buttons["Got it"], in: app)
+        XCTAssertTrue(app.staticTexts["One sentence is enough"].exists)
+        XCTAssertFalse(app.staticTexts["Small counts"].exists)
+        capture(app, name: "guide-bottom")
+        try audit(app)
+    }
+
+    /// Mockups 38 and 41.
+    func testJournalAndPoster() throws {
+        let app = launch("ready", extraArguments: ["-tab", "growth"])
+        reveal(app.buttons["Progress poster"], in: app)
+        app.buttons["Progress poster"].tap()
+        wait(for: app.buttons["Share poster"])
+        XCTAssertTrue(app.buttons["Share as text"].isHittable)
+        capture(app, name: "poster")
+        try audit(app)
+        app.navigationBars.buttons.firstMatch.tap()
+        reveal(app.buttons["All entries"], in: app)
+        app.buttons["All entries"].tap()
+        wait(for: app.staticTexts["Journal"])
+        capture(app, name: "journal")
         try audit(app)
     }
 

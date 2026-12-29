@@ -135,7 +135,7 @@ struct ReminderSettingsView: View {
                 Text("Choose a time that suits you. Reminders use your device's local time and are optional.")
                     .typography(.body)
                 DatePicker("Time", selection: $time, displayedComponents: .hourAndMinute)
-                VStack(alignment: .leading, spacing: Metrics.tight) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Tie it to a routine · Optional").typography(.label)
                     TextField("After my first coffee", text: $cue)
                         .typography(.body)
@@ -149,8 +149,8 @@ struct ReminderSettingsView: View {
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(.vertical, Metrics.tight)
-                VStack(alignment: .leading, spacing: 2) {
+                .padding(.vertical, Space.tight)
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Your reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
                     Text("Pip is ready when you are").typography(.label)
                     Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -213,7 +213,7 @@ private struct ReminderPrimer: View {
     }
 
     var body: some View {
-        VStack(spacing: Metrics.small) {
+        VStack(spacing: Space.close) {
             ZStack(alignment: .top) {
                 ForEach(lines.indices, id: \.self) { index in
                     previewCard(index)
@@ -224,7 +224,7 @@ private struct ReminderPrimer: View {
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.vertical, Metrics.small)
+        .padding(.vertical, Space.close)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Example reminder: Pip is ready when you are. \(message)")
         .task {
@@ -250,10 +250,10 @@ private struct ReminderPrimer: View {
     }
 
     private func notification(_ title: String, _ body: String, behind: Bool) -> some View {
-        HStack(spacing: Metrics.medium) {
+        HStack(spacing: Space.beside) {
             PipView(size: 40, glow: false, idle: false)
                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-            VStack(alignment: .leading, spacing: 1) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 HStack {
                     Text("BoldShift").typography(.caption).foregroundStyle(Palette.inkSecondary)
                     Spacer()
@@ -267,7 +267,7 @@ private struct ReminderPrimer: View {
         }
         // Cards behind the front one are plain, so no text peeks out under it.
         .opacity(behind ? 0 : 1)
-        .padding(Metrics.medium)
+        .padding(Inset.row)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius + 4))
         .shadow(color: Palette.ink.opacity(0.08), radius: 10, y: 6)
     }

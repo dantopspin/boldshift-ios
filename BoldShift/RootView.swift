@@ -57,7 +57,7 @@ struct RootView: View {
             switch model.launch {
             case .loading:
                 // On brand while the climb opens: Pip on the ground colour, never a white screen.
-                VStack(spacing: Metrics.medium) {
+                VStack(spacing: Space.beside) {
                     PipView(size: 110)
                     Text("Opening BoldShift").typography(.label).foregroundStyle(Palette.inkSecondary)
                 }
@@ -93,7 +93,7 @@ struct PrimaryButton: View {
             Text(title)
                 .typography(.button)
                 .multilineTextAlignment(.center)
-                .padding(Metrics.medium)
+                .padding(Inset.row)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
                 .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
                 .background(enabled ? Palette.action(for: path) : Palette.cardMuted,
@@ -182,20 +182,20 @@ private struct YouView: View {
         let title = Text(item.title).typography(.label).foregroundStyle(Palette.ink)
         let current = Text("Current").typography(.caption)
             .foregroundStyle(Palette.action(for: item))
-            .padding(.horizontal, 7).padding(.vertical, 2)
+            .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
             .background(Palette.tint(for: item), in: Capsule())
         let count = Text("\(profile.progress(for: item).completedCount)/60").typography(.label).foregroundStyle(Palette.inkSecondary)
         if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: Metrics.tight) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 title.fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: Metrics.small) {
+                HStack(spacing: Space.close) {
                     if item == path { current }
                     count
                 }
             }
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
         } else {
-            HStack(spacing: Metrics.medium) {
+            HStack(spacing: Space.beside) {
                 dot
                 title
                 if item == path { current }
@@ -212,17 +212,18 @@ private struct YouView: View {
     var body: some View {
         Form {
             Section {
-                VStack(alignment: .leading, spacing: Metrics.medium) {
-                    ScreenTitle("You")
-                    HStack(spacing: Metrics.medium) {
+                VStack(alignment: .leading, spacing: Space.peer) {
+                    // The list row clips at its edge; the heavy "Y" leans past it.
+                    ScreenTitle("You").padding(.leading, Space.tight)
+                    HStack(spacing: Space.beside) {
                         PipView(size: 60, glow: false)
-                        VStack(alignment: .leading, spacing: 2) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
                             Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
                         }
                         Spacer(minLength: 0)
                     }
-                    .padding(Metrics.cardPadding)
+                    .padding(Inset.card)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     .accessibilityElement(children: .combine)
                     if !model.purchases.checked {
@@ -230,10 +231,10 @@ private struct YouView: View {
                     } else if !model.purchases.hasPro {
                         // Button beside the text, or below it at accessibility sizes.
                         let proLayout = dynamicTypeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.medium))
-                            : AnyLayout(HStackLayout(spacing: Metrics.medium))
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.beside))
+                            : AnyLayout(HStackLayout(spacing: Space.beside))
                         proLayout {
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text("BoldShift Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                                 Text("All 60 steps, every path").typography(.cardTitle)
                                 Text("Free plan: the first 7 steps of each path.").typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -243,7 +244,7 @@ private struct YouView: View {
                                 .buttonStyle(PrimaryFillStyle(path: path))
                                 .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                         }
-                        .padding(Metrics.cardPadding)
+                        .padding(Inset.card)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                         .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: 1.5))
                     }
@@ -255,7 +256,7 @@ private struct YouView: View {
                 // Pro owners keep a way back to their plan: Manage and Restore live on that sheet.
                 Section {
                     Button { showingPro = true } label: {
-                        HStack(spacing: Metrics.medium) {
+                        HStack(spacing: Space.beside) {
                             RowLabel(kind: .tent, path: path, title: "BoldShift Pro")
                             Spacer(minLength: 0)
                             Text("Active").typography(.caption).foregroundStyle(Palette.goldText)
@@ -330,8 +331,9 @@ private struct YouView: View {
         }
         .scrollContentBackground(.hidden)
         .supportTray(isPresented: $showingSupport)
-        .listSectionSpacing(Metrics.medium + 4)
-        .contentMargins(.top, Metrics.small, for: .scrollContent)
+        .listSectionSpacing(Space.peer)
+        .contentMargins(.top, Space.close, for: .scrollContent)
+        .contentMargins(.horizontal, Inset.page, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, Metrics.rowHeight - 8)
         .clippedBelowStatusBar()
         .background(Palette.ground.ignoresSafeArea())
@@ -482,10 +484,10 @@ private struct RecoveryView: View {
         // The most worrying moment in the app: lead with "safe", one clear next step,
         // the backup as the second, and erase as a quiet link behind a hold.
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.large) {
+            VStack(alignment: .leading, spacing: Space.peer) {
                 PipView(size: 104, mood: .listening, glow: false)
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Metrics.small) {
+                VStack(alignment: .leading, spacing: Space.close) {
                     Text("Your progress is safe").typography(.caption).textCase(.uppercase).tracking(0.5)
                         .foregroundStyle(Palette.goldText)
                     Text("BoldShift couldn't open your climb").typography(.display)
@@ -498,23 +500,23 @@ private struct RecoveryView: View {
                 Button("Try again") { Task { await model.load() } }
                     .buttonStyle(PrimaryFillStyle(path: .social))
                 if model.curriculum != nil {
-                    VStack(alignment: .leading, spacing: Metrics.small + 2) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
                         Text("Have a backup?").typography(.cardTitle)
                         Text("Choose a BoldShift backup file to restore from it. The unreadable original is kept privately, so nothing is lost.")
                             .typography(.caption).foregroundStyle(Palette.inkSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Button("Choose a backup") { importing = true }
                             .buttonStyle(SecondaryFillStyle())
-                            .padding(.top, Metrics.tight)
+                            .padding(.top, Space.tight)
                     }
-                    .padding(Metrics.cardPadding)
+                    .padding(Inset.card)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                 }
                 EraseDataControl(model: model)
                     .frame(maxWidth: .infinity)
             }
-            .padding(Metrics.pageInset)
-            .padding(.top, Metrics.large)
+            .padding(Inset.page)
+            .padding(.top, Space.section)
         }
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
@@ -582,7 +584,7 @@ private struct RecoveryCopiesView: View {
                 } else {
                     ForEach(files) { file in
                         HStack {
-                            VStack(alignment: .leading, spacing: Metrics.small) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text(file.requiresLocalPhotos ? "Local progress copy" : "Recovery copy")
                                 if file.requiresLocalPhotos {
                                     Text("Some photos may be unavailable").typography(.caption)
@@ -678,7 +680,7 @@ private struct EraseDataControl: View {
             .disabled(model.busy || model.reminders.busy || privacy.authenticating || model.purchases.operation != .idle)
             // CDialog: destructive actions confirm with a hold, in a tray.
             .traySheet(isPresented: $confirming) {
-                VStack(alignment: .leading, spacing: Metrics.medium) {
+                VStack(alignment: .leading, spacing: Space.beside) {
                     Text("Erase all BoldShift data on this device?").typography(.title)
                     Text("This permanently removes saved progress, reflections, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)

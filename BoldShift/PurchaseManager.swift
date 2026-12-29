@@ -214,7 +214,7 @@ struct ProView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: Space.peer) {
                 HStack(alignment: .top) {
                     PipView(size: 76, mood: purchases.hasPro ? .celebrating : .happy)
                     Spacer()
@@ -226,14 +226,14 @@ struct ProView: View {
                     .accessibilityLabel("Not now")
                     .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                 }
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: Space.close) {
                     Text(completed == 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
                         .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                     // Once bought, the sheet confirms instead of selling.
                     Text(purchases.hasPro ? "You're on BoldShift Pro." : "Keep climbing with BoldShift Pro")
                         .typography(.display).accessibilityAddTraits(.isHeader)
                 }
-                VStack(alignment: .leading, spacing: 10) {
+                VStack(alignment: .leading, spacing: Space.beside) {
                     feature(.climb, "All 60 steps on every path")
                     feature(.tent, "Every camp, through to the summit")
                     feature(.lock, "Your progress stays yours, always")
@@ -252,8 +252,8 @@ struct ProView: View {
                     Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
                 let footerLayout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: Metrics.small))
-                    : AnyLayout(HStackLayout(spacing: Metrics.medium))
+                    ? AnyLayout(VStackLayout(spacing: Space.close))
+                    : AnyLayout(HStackLayout(spacing: Space.beside))
                 footerLayout {
                     Button("Restore") { Task { await purchases.restore() } }
                         .disabled(purchases.operation != .idle)
@@ -269,9 +269,9 @@ struct ProView: View {
                 .foregroundStyle(Palette.action(for: path))
                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             }
-            .padding(.horizontal, 22)
-            .padding(.top, Metrics.medium)
-            .padding(.bottom, Metrics.large)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.beside)
+            .padding(.bottom, Space.section)
         }
         .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(Palette.ink)
@@ -286,20 +286,20 @@ struct ProView: View {
     }
 
     private func feature(_ kind: BrandIcon.Kind, _ text: LocalizedStringKey) -> some View {
-        HStack(spacing: Metrics.medium) {
+        HStack(spacing: Space.beside) {
             IconTile(kind: kind, path: path)
             Text(text).typography(.label)
         }
     }
 
     private var plans: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             if purchases.operation == .loading { ProgressView("Loading plans").frame(maxWidth: .infinity) }
             ForEach(ordered) { product in
                 let on = product.id == chosen?.id
                 let monthly = product.type == .autoRenewable
                 Button { chosenID = product.id } label: {
-                    HStack(spacing: Metrics.medium) {
+                    HStack(spacing: Space.beside) {
                         ZStack {
                             if on {
                                 Circle().fill(Palette.fill(for: path))
@@ -310,7 +310,7 @@ struct ProView: View {
                         }
                         .frame(width: 22, height: 22)
                         .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: 1) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text(monthly ? "Monthly" : "Lifetime").typography(.label)
                             Text(monthly ? "Cancel anytime" : "One-time purchase")
                                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -318,7 +318,7 @@ struct ProView: View {
                         Spacer(minLength: 0)
                         Text(product.displayPrice).typography(.cardTitle)
                     }
-                    .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+                    .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
                     .foregroundStyle(Palette.ink)
                     .background(on ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
                     .overlay(RoundedRectangle(cornerRadius: Metrics.optionCardRadius)
@@ -340,7 +340,7 @@ struct ProView: View {
                 }
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(purchases.operation != .idle)
-                .padding(.top, Metrics.small)
+                .padding(.top, Space.close)
                 Text(monthly ? "\(chosen.displayPrice) a month, renews automatically until cancelled. Cancel anytime in your Apple account settings. Your earned steps and journal stay free."
                      : "\(chosen.displayPrice) once. No subscription. Your earned steps and journal stay free.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)

@@ -11,7 +11,7 @@
 0000000000000000000000A3 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "BoldShiftWidget/Info.plist"; sourceTree = SOURCE_ROOT; };
 000000000000000000000097 = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BoldShiftWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 000000000000000000000098 = { isa = PBXNativeTarget; buildConfigurationList = 00000000000000000000009C; buildPhases = (000000000000000000000099,00000000000000000000009A,00000000000000000000009B); buildRules = (); dependencies = (); name = BoldShiftWidget; productName = BoldShiftWidget; productReference = 000000000000000000000097; productType = "com.apple.product-type.app-extension"; };
-000000000000000000000099 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000092,000000000000000000000096); runOnlyForDeploymentPostprocessing = 0; };
+000000000000000000000099 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (000000000000000000000092,000000000000000000000096,0000000000000000000000B9); runOnlyForDeploymentPostprocessing = 0; };
 00000000000000000000009A = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 00000000000000000000009B = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
 00000000000000000000009F = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (0000000000000000000000A0); name = "Embed App Extensions"; runOnlyForDeploymentPostprocessing = 0; };
@@ -78,6 +78,7 @@
 000000000000000000000016 = { isa = PBXBuildFile; fileRef = 000000000000000000000015; };
 000000000000000000000017 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoldShift/DesignSystem/Palette.swift"; sourceTree = SOURCE_ROOT; };
 000000000000000000000018 = { isa = PBXBuildFile; fileRef = 000000000000000000000017; };
+0000000000000000000000B9 = { isa = PBXBuildFile; fileRef = 000000000000000000000019; };
 000000000000000000000019 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoldShift/DesignSystem/Metrics.swift"; sourceTree = SOURCE_ROOT; };
 00000000000000000000001A = { isa = PBXBuildFile; fileRef = 000000000000000000000019; };
 00000000000000000000001B = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "BoldShift/DesignSystem/Typography.swift"; sourceTree = SOURCE_ROOT; };

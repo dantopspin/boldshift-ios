@@ -90,7 +90,7 @@ struct PrivacyGate: View {
     }
 
     private var cover: some View {
-        VStack(spacing: Metrics.large) {
+        VStack(spacing: Space.peer) {
             Image(systemName: "lock.shield")
                 .typography(.display)
                 .accessibilityHidden(true)
@@ -106,7 +106,7 @@ struct PrivacyGate: View {
                 }
             }
         }
-        .padding(Metrics.pageInset)
+        .padding(Inset.page)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())

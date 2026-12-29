@@ -115,15 +115,15 @@ struct OnboardingView: View {
             // colliding with the mascot or placing the first action off-screen.
             GeometryReader { geometry in
                 ScrollView {
-                    VStack(alignment: .leading, spacing: Metrics.medium) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
                         PipView(size: 150, idle: !showingSupport && !importingBackup && setupBackup == nil && !inspectingBackup && model.message == nil)
                             .accessibilityElement(children: .ignore)
                             .accessibilityHidden(false)
                             .accessibilityLabel("Pip, a small flame")
                             .accessibilityAddTraits(.isImage)
                             .frame(maxWidth: .infinity)
-                            .padding(.top, Metrics.large)
-                        Spacer(minLength: Metrics.large)
+                            .padding(.top, Space.peer)
+                        Spacer(minLength: Space.peer)
                         Text("BoldShift").typography(.cardTitle)
                         Text("Confidence is a skill.\nTrain it.")
                             .typography(.display)
@@ -132,22 +132,22 @@ struct OnboardingView: View {
                         Text("Practise what to say with Pip, then build confidence through small real-world steps.")
                             .typography(.body)
                             .foregroundStyle(Palette.inkSecondary)
-                        VStack(alignment: .leading, spacing: Metrics.small) {
+                        VStack(alignment: .leading, spacing: Space.beside) {
                             promise(.climb, "60 steps, eight camps, one summit")
                             promise(.tent, "No deadlines, no streak punishment")
                             promise(.lock, "Private, saved on this iPhone")
                         }
-                        .padding(.top, Metrics.tight)
+                        .padding(.top, Space.tight)
                         PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
-                            .padding(.top, Metrics.small)
+                            .padding(.top, Space.close)
                         Button("Restore a backup") { importingBackup = true }
                             .typography(.button)
                             .foregroundStyle(Palette.action(for: path))
                             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         footnote
                     }
-                    .padding(.horizontal, Metrics.pageInset)
-                    .padding(.bottom, Metrics.small)
+                    .padding(.horizontal, Inset.page)
+                    .padding(.bottom, Space.close)
                     .frame(minHeight: geometry.size.height, alignment: .bottom)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -157,7 +157,7 @@ struct OnboardingView: View {
     }
 
     private func promise(_ kind: BrandIcon.Kind, _ text: LocalizedStringKey) -> some View {
-        HStack(spacing: Metrics.medium) {
+        HStack(spacing: Space.beside) {
             IconTile(kind: kind, path: path)
             Text(text).typography(.button)
         }
@@ -167,11 +167,11 @@ struct OnboardingView: View {
 
     private var footnote: some View {
         ViewThatFits(in: .horizontal) {
-            HStack(spacing: Metrics.tight) {
+            HStack(spacing: Space.tight) {
                 Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
                 supportLink
             }
-            VStack(spacing: Metrics.tight) {
+            VStack(spacing: Space.tight) {
                 Text("Skills practice, not therapy.").foregroundStyle(Palette.inkSecondary)
                 supportLink
             }
@@ -195,22 +195,22 @@ struct OnboardingView: View {
     private var questionScreen: some View {
         VStack(alignment: .leading, spacing: 0) {
             topBar
-                .padding(.horizontal, Metrics.pageInset)
+                .padding(.horizontal, Inset.page)
             ScrollView {
-                    VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                    VStack(alignment: .leading, spacing: Space.peer) {
                         switch step {
                         case .path: pathQuestion
                         case .situation: situationQuestion
                         default: timeQuestion
                         }
                     }
-                    .padding(.horizontal, Metrics.pageInset)
-                    .padding(.top, Metrics.small)
+                    .padding(.horizontal, Inset.page)
+                    .padding(.top, Space.close)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .id(step)
                 }
                 .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Metrics.small) {
+            VStack(spacing: Space.beside) {
                 let renderedStep = step
                 PrimaryButton(title: String(localized: "Continue"), path: path) {
                     guard step == renderedStep else { return }
@@ -218,15 +218,15 @@ struct OnboardingView: View {
                 }
                 if step == .path { footnote }
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.top, Metrics.small)
-            .padding(.bottom, Metrics.small)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.close)
+            .padding(.bottom, Space.close)
         }
     }
 
     private var topBar: some View {
         let renderedStep = step
-        return HStack(spacing: Metrics.medium) {
+        return HStack(spacing: Space.beside) {
             Button {
                 guard step == renderedStep else { return }
                 back()
@@ -234,9 +234,10 @@ struct OnboardingView: View {
                 Image(systemName: "chevron.left")
                     .font(.body.weight(.bold))
                     .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.leading, -10)
+            .padding(.leading, -Space.beside)
             .accessibilityLabel("Back")
             SegmentBar(done: step.progress.done, current: step.progress.current, path: path)
             Button("Skip") {
@@ -251,7 +252,7 @@ struct OnboardingView: View {
     }
 
     private var pathQuestion: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             Eyebrow("Question 1 of 3")
             Text("What would you like to get better at?")
                 .typography(.display)
@@ -260,7 +261,7 @@ struct OnboardingView: View {
             Text("Pick one path to start. You can switch any time.")
                 .typography(.body)
                 .foregroundStyle(Palette.inkSecondary)
-                .padding(.bottom, Metrics.tight)
+                .padding(.bottom, Space.tight)
             ForEach(Path.allCases, id: \.self) { item in
                 PathCard(path: item, selected: path == item) { path = item }
             }
@@ -270,10 +271,10 @@ struct OnboardingView: View {
     /// The first useful interaction is the same validated engine used in Practice,
     /// not a tutorial imitation. A user can leave without recording a response.
     private var practiceScreen: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            topBar.padding(.horizontal, Metrics.pageInset)
+        VStack(alignment: .leading, spacing: Space.beside) {
+            topBar.padding(.horizontal, Inset.page)
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.medium) {
+                VStack(alignment: .leading, spacing: Space.beside) {
                     Eyebrow("Try it with Pip")
                     Text("Find the words first").typography(.display)
                         .accessibilityAddTraits(.isHeader)
@@ -294,12 +295,12 @@ struct OnboardingView: View {
                                 Text(choice.text).typography(.label)
                             }
                             if let perspective = session.perspective {
-                                VStack(alignment: .leading, spacing: Metrics.small) {
+                                VStack(alignment: .leading, spacing: Space.tight) {
                                     Eyebrow("How it might land")
                                     Text(perspective).typography(.body)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
-                                .padding(Metrics.cardPadding)
+                                .padding(Inset.card)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                             }
@@ -310,10 +311,10 @@ struct OnboardingView: View {
                             .typography(.body).foregroundStyle(Palette.inkSecondary)
                     }
                 }
-                .padding(.horizontal, Metrics.pageInset)
+                .padding(.horizontal, Inset.page)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Metrics.small) {
+            VStack(spacing: Space.beside) {
                 if let session = introSession {
                     switch session.phase {
                     case .responding:
@@ -338,8 +339,8 @@ struct OnboardingView: View {
                     PrimaryButton(title: String(localized: "Continue"), path: path, action: leavePractice)
                 }
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.bottom, Metrics.small)
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.close)
         }
     }
 
@@ -367,10 +368,10 @@ struct OnboardingView: View {
     }
 
     private var situationQuestion: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             PipBubble("Which situation would you like to prepare for first?")
                 .accessibilityFocused($questionFocused)
-                .padding(.bottom, Metrics.tight)
+                .padding(.bottom, Space.tight)
             ForEach(PracticeSituation.allCases, id: \.self) { item in
                 ChoiceRow(title: item.title, selected: situation == item, path: path) {
                     situation = situation == item ? nil : item
@@ -383,10 +384,10 @@ struct OnboardingView: View {
     }
 
     private var timeQuestion: some View {
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             PipBubble("How much time do you have on most days?")
                 .accessibilityFocused($questionFocused)
-                .padding(.bottom, Metrics.tight)
+                .padding(.bottom, Space.tight)
             TimeOption(bars: 1, title: "2 minutes", detail: "Gentle versions to start",
                        selected: preference == .gentle, path: path) { preference = .gentle }
             TimeOption(bars: 2, title: "5 minutes", detail: "Standard steps",
@@ -402,27 +403,30 @@ struct OnboardingView: View {
     // MARK: Reveal (mockup 10)
 
     private var reveal: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
-            HStack(spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            HStack(spacing: Space.beside) {
                 Button { move(to: .time) } label: {
                     Image(systemName: "chevron.left")
                         .font(.body.weight(.bold))
                         .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back")
                 SegmentBar(done: 3, current: 3, path: path)
             }
-            .padding(.horizontal, Metrics.pageInset)
+            .padding(.horizontal, Inset.page)
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.medium + 4) {
-                    Text("Your climb is ready")
-                        .typography(.caption).textCase(.uppercase).tracking(0.5)
-                        .foregroundStyle(Palette.action(for: path))
-                    Text("\(path.title), one step at a time")
-                        .typography(.display)
-                        .accessibilityAddTraits(.isHeader)
-                        .accessibilityFocused($questionFocused)
+                VStack(alignment: .leading, spacing: Space.peer) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text("Your climb is ready")
+                            .typography(.caption).textCase(.uppercase).tracking(0.5)
+                            .foregroundStyle(Palette.action(for: path))
+                        Text("\(path.title), one step at a time")
+                            .typography(.display)
+                            .accessibilityAddTraits(.isHeader)
+                            .accessibilityFocused($questionFocused)
+                    }
                     if let challenge = firstStep {
                         firstExercise(challenge)
                     }
@@ -430,12 +434,12 @@ struct OnboardingView: View {
                         .aspectRatio(354 / 250, contentMode: .fit)
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Metrics.small) {
+                        HStack(spacing: Space.close) {
                             stat("60", "steps")
                             stat("8", "camps")
                             stat("1", "step a day")
                         }
-                        VStack(spacing: Metrics.small) {
+                        VStack(spacing: Space.close) {
                             stat("60", "steps")
                             stat("8", "camps")
                             stat("1", "step a day")
@@ -445,10 +449,10 @@ struct OnboardingView: View {
                         .typography(.body)
                         .foregroundStyle(Palette.inkSecondary)
                 }
-                .padding(.horizontal, Metrics.pageInset)
+                .padding(.horizontal, Inset.page)
             }
             .scrollBounceBehavior(.basedOnSize)
-            VStack(spacing: Metrics.tight) {
+            VStack(spacing: Space.beside) {
                 PrimaryButton(title: String(localized: "Start step 1"), path: path) { finish(startNow: true) }
                     .disabled(firstStep?.supports(firstVariant) != true)
                 Button("Start later") { finish(startNow: false) }
@@ -457,27 +461,17 @@ struct OnboardingView: View {
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                     .disabled(firstStep == nil)
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.bottom, Metrics.small)
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.close)
         }
     }
 
     private func firstExercise(_ challenge: Challenge) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             Eyebrow("Your first step")
             Text(challenge.title).typography(.cardTitle)
                 .accessibilityIdentifier("onboarding.firstExerciseTitle")
-            Picker(selection: $firstVariant) {
-                ForEach([Variant.standard, .gentle, .alternative].filter { challenge.supports($0) }, id: \.self) { variant in
-                    Text(variant.title).tag(variant)
-                }
-            } label: {
-                Text("Exercise version")
-            }
-            .pickerStyle(.menu)
-            .tint(Palette.action(for: path))
-            .frame(minHeight: Metrics.minTapTarget)
-            .accessibilityIdentifier("onboarding.exerciseVersion")
+            versionChoices(challenge)
             if let instruction = challenge.text(for: firstVariant) {
                 Text(instruction).typography(.body)
                     .fixedSize(horizontal: false, vertical: true)
@@ -486,17 +480,44 @@ struct OnboardingView: View {
             Text("Practise only in a safe, appropriate setting. You can change or stop the step later.")
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
-        .padding(Metrics.cardPadding)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+    }
+
+    /// The versions side by side, not in a menu: a menu always opens in the system font.
+    private func versionChoices(_ challenge: Challenge) -> some View {
+        let variants = [Variant.standard, .gentle, .alternative].filter { challenge.supports($0) }
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: Space.close) { ForEach(variants, id: \.self) { versionChip($0) } }
+            VStack(alignment: .leading, spacing: Space.close) { ForEach(variants, id: \.self) { versionChip($0) } }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Exercise version")
+        .accessibilityIdentifier("onboarding.exerciseVersion")
+    }
+
+    private func versionChip(_ variant: Variant) -> some View {
+        let on = variant == firstVariant
+        return Button { firstVariant = variant } label: {
+            Text(variant.title).typography(.caption).fontWeight(.heavy)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Inset.chip)
+                .frame(minHeight: Metrics.minTapTarget)
+                .foregroundStyle(on ? Palette.onAction : Palette.ink)
+                .background(on ? Palette.action(for: path) : Palette.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(on ? Color.clear : Palette.hairline, lineWidth: 1.5))
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: Space.tight) {
             Text(value).typography(.title)
             Text(label).typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
-        .padding(.horizontal, Metrics.medium).padding(.vertical, 10)
+        .padding(.horizontal, Inset.chip).padding(.vertical, Inset.row)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }
@@ -573,7 +594,7 @@ struct SegmentBar: View {
     var total = 3
     var label: LocalizedStringKey = "Setup progress"
     var body: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: Space.close) {
             ForEach(0..<total, id: \.self) { index in
                 Capsule()
                     .fill(index < done ? Palette.fill(for: path)
@@ -597,12 +618,12 @@ struct PipBubble: View {
     init(_ text: LocalizedStringResource) { self.text = String(localized: text) }
     init(text: String, mood: PipView.Mood = .happy) { self.text = text; self.mood = mood }
     var body: some View {
-        HStack(alignment: .bottom, spacing: 10) {
+        HStack(alignment: .bottom, spacing: Space.beside) {
             PipView(size: 56, mood: mood, glow: false, idle: false)
             TypewriterText(text: text)
                 .typography(.button)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14).padding(.vertical, Metrics.medium)
+                .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.card, in: UnevenRoundedRectangle(
                     topLeadingRadius: Metrics.bubbleRadius, bottomLeadingRadius: Metrics.bubbleTailRadius,
@@ -638,7 +659,7 @@ struct SelectableCard<Content: View>: View {
     var body: some View {
         Button(action: action) {
             content
-                .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+                .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .foregroundStyle(Palette.ink)
                 .background(selected ? Palette.tint(for: path) : Palette.card,
@@ -658,13 +679,13 @@ private struct PathCard: View {
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: Space.beside) {
                 Circle().fill(Palette.fill(for: path)).frame(width: 14, height: 14)
                     .frame(width: 44, height: 44)
                     .background(selected ? Palette.card : Palette.tint(for: path),
                                 in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius + 2))
                     .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(path.title).typography(.cardTitle)
                     Text(path.summary).typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -683,7 +704,7 @@ struct ChoiceRow: View {
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
-            HStack(spacing: Metrics.medium) {
+            HStack(spacing: Space.beside) {
                 SelectionMark(selected: selected, path: path)
                 Text(title).typography(.button)
                 Spacer(minLength: 0)
@@ -701,8 +722,8 @@ private struct TimeOption: View {
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
-            HStack(spacing: Metrics.medium) {
-                HStack(alignment: .bottom, spacing: 2) {
+            HStack(spacing: Space.beside) {
+                HStack(alignment: .bottom, spacing: 2) {  // design-lint: ignore -- gap inside a drawn signal-bars glyph
                     ForEach(0..<4, id: \.self) { index in
                         Capsule().fill(index < bars ? Palette.fill(for: path) : Palette.hairline)
                             .frame(width: 4, height: CGFloat(6 + index * 4))
@@ -710,7 +731,7 @@ private struct TimeOption: View {
                 }
                 .frame(width: 22, height: 18, alignment: .bottom)
                 .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(title).typography(.button)
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }

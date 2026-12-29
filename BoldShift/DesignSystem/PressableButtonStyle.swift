@@ -33,7 +33,7 @@ struct SecondaryFillStyle: ButtonStyle {
             .typography(.button)
             .multilineTextAlignment(.center)
             .foregroundStyle(enabled ? Palette.ink : Palette.inkSecondary)
-            .padding(.horizontal, Metrics.small)
+            .padding(.horizontal, Inset.chip)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(fill, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             .modifier(PressFeedback(pressed: configuration.isPressed))
@@ -49,7 +49,7 @@ struct PrimaryFillStyle: ButtonStyle {
             .typography(.button)
             .multilineTextAlignment(.center)
             .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
-            .padding(.horizontal, Metrics.small)
+            .padding(.horizontal, Inset.chip)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background(enabled ? Palette.action(for: path) : Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             .background(alignment: .bottom) {

@@ -41,13 +41,13 @@ struct PracticeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// Two columns, or one at accessibility sizes so titles never break mid-word.
     private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 10), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
+        Array(repeating: GridItem(.flexible(), spacing: Space.beside), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
     }
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: Space.peer) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
                     prepareCard
                     suggestedCard(suggestion, recommendation: recommendation)
@@ -58,12 +58,12 @@ struct PracticeView: View {
                             RowLabel(kind: .write, path: selectedPath, title: "More to explore")
                         }
                         .buttonStyle(PressableButtonStyle())
-                        .padding(Metrics.cardPadding)
+                        .padding(Inset.card)
                         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     }
-                    VStack(alignment: .leading, spacing: Metrics.small) {
-                        Eyebrow("Situations").padding(.leading, Metrics.tight)
-                        LazyVGrid(columns: columns, spacing: 10) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        Eyebrow("Situations")
+                        LazyVGrid(columns: columns, spacing: Space.beside) {
                             ForEach(others, id: \.self) { situation in
                                 tile(situation.title, detail: String(localized: "3 short parts"), icon: situation.icon) {
                                     RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
@@ -74,9 +74,10 @@ struct PracticeView: View {
                             }
                         }
                     }
+                    .padding(.top, Space.beside)
                 }
-                .padding(.horizontal, Metrics.pageInset)
-                .padding(.bottom, Metrics.large)
+                .padding(.horizontal, Inset.page)
+                .padding(.bottom, Space.section)
             }
             .foregroundStyle(Palette.ink)
             .clippedBelowStatusBar()
@@ -86,7 +87,7 @@ struct PracticeView: View {
     }
 
     private var prepareCard: some View {
-        VStack(alignment: .leading, spacing: Metrics.small) {
+        VStack(alignment: .leading, spacing: Space.close) {
             Eyebrow("Something coming up?")
             Text("Prepare now").typography(.title)
             Text("Find useful words for a real situation, then practise with Pip.")
@@ -97,14 +98,14 @@ struct PracticeView: View {
             }
             .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
-        .padding(Metrics.cardPadding)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
     private func suggestedCard(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            let heading = VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            let heading = VStack(alignment: .leading, spacing: Space.tight) {
                 Text("Suggested for you")
                     .typography(.caption).textCase(.uppercase).tracking(0.5)
                     .foregroundStyle(Palette.goldText)
@@ -116,7 +117,7 @@ struct PracticeView: View {
                 PipView(size: 60, glow: false)
                 heading
             } else {
-                HStack(spacing: Metrics.medium) {
+                HStack(spacing: Space.beside) {
                     PipView(size: 60, glow: false)
                     heading
                 }
@@ -130,7 +131,7 @@ struct PracticeView: View {
             }
             .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
-        .padding(Metrics.cardPadding)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
@@ -151,16 +152,16 @@ struct PracticeView: View {
     private func tile<Destination: View>(_ title: String, detail: String, icon: BrandIcon.Kind,
                                          @ViewBuilder destination: () -> Destination) -> some View {
         NavigationLink(destination: destination) {
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: Space.beside) {
                 IconTile(kind: icon, path: selectedPath)
                 Spacer(minLength: 0)
-                VStack(alignment: .leading, spacing: 1) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(title).typography(.label).multilineTextAlignment(.leading)
                         .fixedSize(horizontal: false, vertical: true)
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
             }
-            .padding(14)
+            .padding(Inset.button)
             .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
             .foregroundStyle(Palette.ink)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -232,19 +233,19 @@ struct GrowthView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Metrics.medium + 4) {
+                VStack(alignment: .leading, spacing: Space.peer) {
                     ScreenTitle("Growth", subtitle: path.title)
                     TimelineView(.periodic(from: .now, by: 60)) { context in
-                        VStack(spacing: Metrics.medium + 4) {
+                        VStack(spacing: Space.peer) {
                             statsCard(now: context.date)
                             MonthCalendar(model: model, profile: profile, now: context.date)
                         }
                     }
-                    braveMoments
-                    journal
+                    braveMoments.padding(.top, Space.beside)
+                    journal.padding(.top, Space.beside)
                 }
-                .padding(.horizontal, Metrics.pageInset)
-                .padding(.bottom, Metrics.large)
+                .padding(.horizontal, Inset.page)
+                .padding(.bottom, Space.section)
             }
             .foregroundStyle(Palette.ink)
             .clippedBelowStatusBar()
@@ -258,10 +259,10 @@ struct GrowthView: View {
     @ViewBuilder private var braveMoments: some View {
         let steps = model.photoSteps(path: path, in: progress.completions)
         if !steps.isEmpty {
-            VStack(alignment: .leading, spacing: Metrics.small) {
-                Eyebrow("Where you were brave").padding(.leading, Metrics.tight)
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Eyebrow("Where you were brave")
                 ScrollView(.horizontal) {
-                    LazyHStack(spacing: Metrics.medium) {
+                    LazyHStack(spacing: Space.beside) {
                         ForEach(Array(steps.enumerated()), id: \.element.challengeID) { index, completion in
                             if let photo = model.photo(path: path, id: completion.challengeID) {
                                 Button { reflection = ReflectionTarget(path: path, completion: completion) } label: {
@@ -273,7 +274,7 @@ struct GrowthView: View {
                             }
                         }
                     }
-                    .padding(.horizontal, Metrics.tight).padding(.vertical, Metrics.small + 4)
+                    .padding(.horizontal, Space.tight).padding(.vertical, Space.beside)
                 }
                 .scrollIndicators(.hidden)
                 .scrollClipDisabled()
@@ -293,11 +294,11 @@ struct GrowthView: View {
         let away = (campsReached >= 8 ? 60 : next * 7) - progress.completedCount
         let name = model.curriculum?.campName(path: path, number: next) ?? ""
         let recap = model.day(for: profile, date: now).map { progress.weeklyRecap(endingAt: $0) }
-        return VStack(alignment: .leading, spacing: 14) {
+        return VStack(alignment: .leading, spacing: Space.beside) {
             // Three across, or stacked at accessibility sizes so labels never break mid-word.
             let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.small))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: Metrics.small))
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close))
+                : AnyLayout(HStackLayout(alignment: .top, spacing: Space.close))
             layout {
                 stat("\(progress.completedCount)", of: "/ 60", label: "steps done", id: "steps")
                 stat("\(campsReached)", of: "/ 8", label: "camps reached", id: "camps")
@@ -317,7 +318,7 @@ struct GrowthView: View {
                 weeklyDetails(recap)
             }
         }
-        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .accessibilityElement(children: .contain)
@@ -327,7 +328,7 @@ struct GrowthView: View {
     /// Counts match the seven-day statistic above, not a lifetime trend or a
     /// psychological score. No additional text when there's nothing to report.
     private func weeklyDetails(_ recap: WeeklyRecap) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.tight) {
+        VStack(alignment: .leading, spacing: Space.tight) {
             if recap.gentleCount + recap.privateCount > 0 {
                 let versions = [
                     recap.standardCount > 0 ? String(localized: "\(recap.standardCount) standard") : nil,
@@ -354,8 +355,8 @@ struct GrowthView: View {
     }
 
     private func stat(_ value: String, of total: String?, label: LocalizedStringKey, id: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            HStack(alignment: .firstTextBaseline, spacing: 3) {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.tight) {
                 Text(value).typography(.title)
                 if let total { Text(total).typography(.label).foregroundStyle(Palette.inkSecondary) }
             }
@@ -371,22 +372,22 @@ struct GrowthView: View {
     }
 
     private var journal: some View {
-        VStack(alignment: .leading, spacing: Metrics.small) {
-            Eyebrow("Journal").padding(.leading, Metrics.tight)
+        VStack(alignment: .leading, spacing: Space.beside) {
+            Eyebrow("Journal")
             if let latest {
                 Button { reflection = latest } label: { JournalCard(model: model, profile: profile, target: latest) }
                     .buttonStyle(PressableButtonStyle())
             }
             VStack(spacing: 0) {
                 NavigationLink { JournalView(model: model) } label: { row(.write, "All entries") }
-                Divider().padding(.leading, 60)
+                Divider().padding(.leading, Metrics.iconTile + Space.beside)
                 NavigationLink { SkillCheckInView(model: model) } label: { row(.haptic, "Skill check-in") }
                 if progress.completedCount > 0 {
-                    Divider().padding(.leading, 60)
-                    NavigationLink { CampPosterView(completedCount: progress.completedCount) } label: { row(.backup, "Progress poster") }
+                    Divider().padding(.leading, Metrics.iconTile + Space.beside)
+                    NavigationLink { CampPosterView(completedCount: progress.completedCount, path: path) } label: { row(.backup, "Progress poster") }
                 }
             }
-            .padding(.horizontal, 14)
+            .padding(.horizontal, Inset.button)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         }
     }
@@ -493,13 +494,13 @@ private struct MonthCalendar: View {
         let sparks = records.filter(\.done).count
         let caption = sparks == 1 ? String(localized: "1 practised day")
             : String(localized: "\(sparks) practised days")
-        let columns = Array(repeating: GridItem(.flexible(), spacing: Metrics.tight), count: 7)
-        VStack(alignment: .leading, spacing: Metrics.small) {
+        let columns = Array(repeating: GridItem(.flexible(), spacing: Space.tight), count: 7)
+        VStack(alignment: .leading, spacing: Space.beside) {
             let headerLayout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Metrics.tight))
-                : AnyLayout(HStackLayout(alignment: .center, spacing: Metrics.small))
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.tight))
+                : AnyLayout(HStackLayout(alignment: .center, spacing: Space.beside))
             headerLayout {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(title).typography(.cardTitle)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityAddTraits(.isHeader)
@@ -511,7 +512,7 @@ private struct MonthCalendar: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if earliest < 0 {
-                    HStack(spacing: Metrics.tight) {
+                    HStack(spacing: Space.tight) {
                         monthButton("chevron.left", label: "Previous month", enabled: monthOffset > earliest) { offset = monthOffset - 1 }
                         monthButton("chevron.right", label: "Next month", enabled: monthOffset < 0) { offset = monthOffset + 1 }
                     }
@@ -522,7 +523,7 @@ private struct MonthCalendar: View {
                 // information. Give them full-width rows instead of capping type.
                 accessibleMonth(records)
             } else {
-                LazyVGrid(columns: columns, spacing: 2) {
+                LazyVGrid(columns: columns, spacing: Space.tight) {
                     // Each cell needs its own identity: header, blanks and days share one grid.
                     ForEach(ordered.map { 1000 + $0 }, id: \.self) { index in
                         Text(symbols[index - 1000]).typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -543,7 +544,7 @@ private struct MonthCalendar: View {
                 .accessibilityIdentifier("growth.calendar.grid")
             }
         }
-        .padding(.horizontal, Metrics.cardPadding).padding(.vertical, Metrics.medium + 4)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .onChange(of: profile.selectedPath) { _, _ in offset = 0 }
@@ -578,20 +579,20 @@ private struct MonthCalendar: View {
 
     private func accessibleMonth(_ records: [MonthDay]) -> some View {
         let meaningful = records.filter { $0.done || $0.isToday }
-        return VStack(alignment: .leading, spacing: Metrics.medium) {
+        return VStack(alignment: .leading, spacing: Space.beside) {
             if meaningful.isEmpty {
                 Text("No practised dates in this month.")
                     .typography(.body).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 ForEach(meaningful) { record in
-                    HStack(alignment: .top, spacing: Metrics.small) {
+                    HStack(alignment: .top, spacing: Space.close) {
                         if record.done {
                             SparkleShape().fill(Palette.gold)
-                                .frame(width: Metrics.medium, height: Metrics.medium)
+                                .frame(width: Metrics.recordMark, height: Metrics.recordMark)
                                 .accessibilityHidden(true)
                         }
-                        VStack(alignment: .leading, spacing: Metrics.tight) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text(record.date, format: homeStyle(.dateTime.weekday(.wide).month(.wide).day()))
                                 .typography(.body).fixedSize(horizontal: false, vertical: true)
                             Text(record.status).typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -609,7 +610,7 @@ private struct MonthCalendar: View {
     }
 
     private func cell(_ record: MonthDay) -> some View {
-        VStack(spacing: 1) {
+        VStack(spacing: 0) {
             Text("\(record.day)").typography(.caption)
                 .fontWeight(record.isToday || record.done ? .heavy : .semibold)
                 .foregroundStyle(record.isToday ? Palette.action(for: profile.selectedPath) : Palette.inkSecondary)
@@ -654,7 +655,7 @@ private struct JournalCard: View {
         return today == target.completion.dayOrdinal ? String(localized: "Today · Step \(step)") : String(localized: "Step \(step)")
     }
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: Space.close) {
             HStack {
                 Text(when).typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                 Spacer()
@@ -662,7 +663,7 @@ private struct JournalCard: View {
                     Text(rating == .easy ? "Too easy" : rating == .right ? "Just right" : "Too hard")
                         .typography(.caption)
                         .foregroundStyle(Palette.action(for: target.path))
-                        .padding(.horizontal, Metrics.small).padding(.vertical, 3)
+                        .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
                         .background(Palette.tint(for: target.path), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
                 }
             }
@@ -677,10 +678,10 @@ private struct JournalCard: View {
                 PolaroidPhoto(image: photo, caption: "", tilt: -1.5)
                     .frame(maxWidth: 190)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, Metrics.small)
+                    .padding(.vertical, Space.close)
             }
         }
-        .padding(.horizontal, Metrics.medium + 4).padding(.vertical, 14)
+        .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.journal, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
         .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.journalLine, lineWidth: 1.5))
@@ -747,15 +748,15 @@ struct JournalView: View {
     var body: some View {
         let visible = groups
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.medium + 2) {
-                Text("Your steps and reflections · private")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            VStack(alignment: .leading, spacing: Space.peer) {
+                // In the page, not the navigation bar: the bar clips the hook of the "J".
+                ScreenTitle("Journal", subtitle: String(localized: "Your steps and reflections · private"))
                 ScrollView(.horizontal) {
-                    HStack(spacing: Metrics.small) {
+                    HStack(spacing: Space.close) {
                         ForEach(Filter.allCases, id: \.self) { item in
                             Button { filter = item } label: {
                                 Text(label(item)).typography(.label)
-                                    .padding(.horizontal, 14).frame(minHeight: 38)
+                                    .padding(.horizontal, Inset.chip).frame(minHeight: 40)
                                     .foregroundStyle(filter == item ? Palette.onAction : Palette.ink)
                                     .background(filter == item ? Palette.action(for: profile?.selectedPath ?? .social) : Palette.card, in: Capsule())
                                     .overlay(Capsule().strokeBorder(filter == item ? Color.clear : Palette.hairline, lineWidth: 1))
@@ -766,38 +767,45 @@ struct JournalView: View {
                     }
                 }
                 .scrollIndicators(.hidden)
+                .contentMargins(.horizontal, Inset.page, for: .scrollContent)
+                .padding(.horizontal, -Inset.page)
                 if visible.isEmpty {
                     Text("No entries here yet. Completed steps appear in the journal; notes are always optional.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary)
-                        .padding(.top, Metrics.small)
+                        .padding(.top, Space.close)
                 }
                 ForEach(visible) { group in
-                    VStack(alignment: .leading, spacing: Metrics.small) {
-                        Eyebrow(LocalizedStringKey(group.title)).padding(.leading, Metrics.tight)
-                        ForEach(group.entries) { entry in
-                            Button { reflection = entry } label: {
-                                if let profile { JournalCard(model: model, profile: profile, target: entry) }
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        Eyebrow(LocalizedStringKey(group.title))
+                        VStack(alignment: .leading, spacing: Space.peer) {
+                            ForEach(group.entries) { entry in
+                                Button { reflection = entry } label: {
+                                    if let profile { JournalCard(model: model, profile: profile, target: entry) }
+                                }
+                                .buttonStyle(PressableButtonStyle())
                             }
-                            .buttonStyle(PressableButtonStyle())
                         }
                     }
+                    .padding(.top, Space.beside)
                 }
                 if !revisits.isEmpty, filter == .all || filter == .hard {
-                    VStack(alignment: .leading, spacing: Metrics.small) {
-                        Eyebrow("Worth another try · Optional").padding(.leading, Metrics.tight)
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        Eyebrow("Worth another try · Optional")
                         ForEach(revisits) { revisit in revisitRow(revisit) }
                         Text("No pressure. Revisiting never changes your progress.")
                             .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     }
-                    .padding(.top, Metrics.small)
+                    .padding(.top, Space.beside)
                 }
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.bottom, Metrics.large)
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.section)
         }
         .navigationTitle("Journal")
+        .navigationBarTitleDisplayMode(.inline)
         .brandPage()
         .toolbar {
+            ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
             if !exportText.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     // Readable text, not the JSON backup: for keeping or sharing your notes.
@@ -865,11 +873,11 @@ struct JournalView: View {
             NavigationLink {
                 RehearsalView(situation: script.situation, path: revisit.path, script: script)
             } label: {
-                HStack(spacing: Metrics.medium) {
+                HStack(spacing: Space.beside) {
                     Text("\(step(target))").typography(.label).foregroundStyle(Palette.goldText)
                         .frame(width: Metrics.iconTile, height: Metrics.iconTile)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                    VStack(alignment: .leading, spacing: 1) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
                         Text(script.title).typography(.label).foregroundStyle(Palette.ink)
                         Text("Rated too hard · \(date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()))")
                             .typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -877,7 +885,7 @@ struct JournalView: View {
                     Spacer(minLength: 0)
                     Text("Try gently").typography(.label).foregroundStyle(Palette.action(for: revisit.path))
                 }
-                .padding(Metrics.medium + 2)
+                .padding(.horizontal, Inset.card).padding(.vertical, Inset.row)
                 .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
             }
             .buttonStyle(PressableButtonStyle())
@@ -919,7 +927,7 @@ struct ReflectionEditor: View {
                     DictationButton(path: target.path) { words in
                         note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
                     }
-                    .padding(.vertical, Metrics.tight)
+                    .padding(.vertical, Space.tight)
                     Text("Optional. Saved on this device. Leave blank to remove the reflection.")
                         .typography(.caption)
                 }
@@ -987,7 +995,7 @@ private struct PersonalPracticeView: View {
                         Text("No personal exercises yet.").foregroundStyle(Palette.inkSecondary)
                     }
                     ForEach(profile.personalPractices.reversed()) { item in
-                        VStack(alignment: .leading, spacing: Metrics.small) {
+                        VStack(alignment: .leading, spacing: Space.tight) {
                             Text(item.title).typography(.cardTitle)
                             Text(item.path.title).typography(.caption)
                             if item.completedDay == nil {
@@ -1077,7 +1085,7 @@ private struct SkillCheckInView: View {
                     }
                     ForEach(records) { item in
                         HStack {
-                            VStack(alignment: .leading, spacing: Metrics.small) {
+                            VStack(alignment: .leading, spacing: Space.tight) {
                                 Text(item.ease.title)
                                 Text(dayTitle(item.day)).typography(.caption)
                             }
@@ -1133,7 +1141,7 @@ struct PolaroidPhoto: View {
     var tilt: Double = 0
 
     var body: some View {
-        VStack(spacing: Metrics.small) {
+        VStack(spacing: Space.close) {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .overlay { Image(uiImage: image).resizable().scaledToFill() }
@@ -1143,8 +1151,8 @@ struct PolaroidPhoto: View {
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding([.top, .horizontal], Metrics.small + 2)
-        .padding(.bottom, Metrics.small + 4)
+        .padding([.top, .horizontal], Space.close)
+        .padding(.bottom, Space.beside)
         .background(Palette.card)
         .shadow(color: Palette.ink.opacity(0.14), radius: 8, y: 4)
         .rotationEffect(.degrees(tilt))
@@ -1197,11 +1205,11 @@ private struct PrepareLibraryView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.large) {
+            VStack(alignment: .leading, spacing: Space.section) {
                 ScreenTitle("Prepare now", subtitle: String(localized: "Choose what's coming up. Practise privately before the real thing."))
                 ForEach(ordered, id: \.self) { situation in
-                    VStack(alignment: .leading, spacing: Metrics.small) {
-                        HStack(spacing: Metrics.small) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        HStack(spacing: Space.beside) {
                             IconTile(kind: situation.icon, path: path)
                             Text(situation.title).typography(.cardTitle)
                                 .accessibilityAddTraits(.isHeader)
@@ -1211,7 +1219,7 @@ private struct PrepareLibraryView: View {
                                 NavigationLink {
                                     PrepareScenarioView(scenario: scenario, path: path)
                                 } label: {
-                                    HStack(spacing: Metrics.small) {
+                                    HStack(spacing: Space.beside) {
                                         Text(scenario.title).typography(.label)
                                             .fixedSize(horizontal: false, vertical: true)
                                         Spacer(minLength: 0)
@@ -1220,7 +1228,7 @@ private struct PrepareLibraryView: View {
                                             .foregroundStyle(Palette.inkSecondary)
                                             .accessibilityHidden(true)
                                     }
-                                    .padding(Metrics.cardPadding)
+                                    .padding(Inset.card)
                                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
                                     .foregroundStyle(Palette.ink)
                                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
@@ -1234,8 +1242,8 @@ private struct PrepareLibraryView: View {
                     }
                 }
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.bottom, Metrics.large)
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.section)
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
@@ -1251,17 +1259,17 @@ private struct PrepareScenarioView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.medium) {
+            VStack(alignment: .leading, spacing: Space.beside) {
                 ScreenTitle(LocalizedStringKey(scenario.title), subtitle: String(localized: "Take a moment to find the words that work for you."))
-                VStack(alignment: .leading, spacing: Metrics.medium) {
-                    HStack(spacing: Metrics.small) {
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    HStack(spacing: Space.beside) {
                         PipView(size: 52, glow: false, idle: false)
                         Text("Before you begin").typography(.cardTitle)
                     }
                     Text(scenario.cue).typography(.body)
                         .fixedSize(horizontal: false, vertical: true)
                 }
-                .padding(Metrics.cardPadding)
+                .padding(Inset.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                 if let quick = try? scenario.quickScript() {
@@ -1282,8 +1290,8 @@ private struct PrepareScenarioView: View {
                 Text("No recording, scores or saved answers. You can stop whenever you want.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.bottom, Metrics.large)
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.section)
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())

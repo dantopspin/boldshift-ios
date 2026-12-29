@@ -103,6 +103,9 @@
     "60 steps, eight camps, one summit" : {
 
     },
+    " of 60" : {
+
+    },
     "A gentle nudge at the time you choose. Never more than one a day." : {
 
     },
@@ -116,6 +119,9 @@
 
     },
     "A preference, not a target. You can change any step's version before you start." : {
+
+    },
+    "A room on your own is a good first stage. Recording yourself is optional." : {
 
     },
     "A small action to practice" : {
@@ -137,6 +143,9 @@
 
     },
     "After a break, Pip suggests the gentle version. Nothing was lost, and there's no catching up to do." : {
+
+    },
+    "Afterwards, note one thing that worked, not how well you did." : {
 
     },
     "Afterwards, note one thing you noticed, not how well you did." : {
@@ -215,6 +224,9 @@
 
     },
     "BoldShift progress poster, %lld of 60 steps completed" : {
+
+    },
+    "Built your own line" : {
 
     },
     "Calm" : {
@@ -336,6 +348,9 @@
     "Choose your version" : {
 
     },
+    "Chose a reply" : {
+
+    },
     "Climb" : {
 
     },
@@ -455,6 +470,9 @@
 
     },
     "Example reminder: Pip is ready when you are. Today's step takes about a minute." : {
+
+    },
+    "Exercise version" : {
 
     },
     "Expanded" : {
@@ -584,6 +602,12 @@
 
     },
     "Keep practising this path" : {
+
+    },
+    "Keep the stakes low" : {
+
+    },
+    "Kept the talk going" : {
 
     },
     "Leave" : {
@@ -749,6 +773,9 @@
     "OK" : {
 
     },
+    "One sentence is enough" : {
+
+    },
     "One small step, at your pace." : {
 
     },
@@ -762,6 +789,9 @@
 
     },
     "Only practise in a safe, appropriate setting. You can stop at any time." : {
+
+    },
+    "Only your step count and the BoldShift name are on it. Nothing from your journal is shared." : {
 
     },
     "Open journal" : {
@@ -813,6 +843,9 @@
     "Pick the moment" : {
 
     },
+    "Picking a drink or a seat is a real step. It doesn't have to be a big moment." : {
+
+    },
     "Pip" : {
 
     },
@@ -856,6 +889,9 @@
 
     },
     "Practised" : {
+
+    },
+    "Practised it your way" : {
 
     },
     "Preferences" : {
@@ -999,6 +1035,9 @@
     "Saved exercises" : {
 
     },
+    "Say, sign or write one clear thought. You don't need an audience." : {
+
+    },
     "See details" : {
 
     },
@@ -1056,6 +1095,9 @@
     "Small but real" : {
 
     },
+    "Small choices count" : {
+
+    },
     "Small counts" : {
 
     },
@@ -1092,10 +1134,16 @@
     "Start rehearsal" : {
 
     },
+    "Start somewhere quiet" : {
+
+    },
     "Start step" : {
 
     },
     "Start step 1" : {
+
+    },
+    "Start with someone you feel safe with, or practise privately first." : {
 
     },
     "Start with the gentle version" : {
@@ -1265,9 +1313,6 @@
     "This file is not a valid supported BoldShift backup." : {
 
     },
-    "This image includes only your completed step count and the BoldShift wordmark. Nothing from your journal is shared." : {
-
-    },
     "This is not a valid supported BoldShift backup." : {
 
     },
@@ -1374,6 +1419,9 @@
 
     },
     "What would you like to get better at?" : {
+
+    },
+    "What you practised" : {
 
     },
     "Which situation would you like to prepare for first?" : {

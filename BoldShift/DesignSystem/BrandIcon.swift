@@ -158,7 +158,7 @@ struct ScreenTitle<Trailing: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.tight) {
+        VStack(alignment: .leading, spacing: Space.tight) {
             Text(title).typography(.display)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
                 .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.7)
@@ -166,19 +166,19 @@ struct ScreenTitle<Trailing: View>: View {
                 .accessibilityAddTraits(.isHeader)
             if subtitle != nil || Trailing.self != EmptyView.self {
                 if dynamicTypeSize.isAccessibilitySize {
-                    VStack(alignment: .leading, spacing: Metrics.small) {
+                    VStack(alignment: .leading, spacing: Space.close) {
                         subtitleText.fixedSize(horizontal: false, vertical: true)
                         trailing
                     }
                 } else {
                     // The trailing control drops below the subtitle when there's no room.
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Metrics.medium) {
+                        HStack(spacing: Space.beside) {
                             subtitleText.lineLimit(1)
                             Spacer(minLength: 0)
                             trailing
                         }
-                        VStack(alignment: .leading, spacing: Metrics.small) {
+                        VStack(alignment: .leading, spacing: Space.close) {
                             subtitleText.fixedSize(horizontal: false, vertical: true)
                             trailing
                         }
@@ -192,7 +192,7 @@ struct ScreenTitle<Trailing: View>: View {
     @ViewBuilder private var subtitleText: some View {
         if let subtitle, let subtitleAction {
             Button(action: subtitleAction) {
-                HStack(spacing: 4) {
+                HStack(spacing: Space.tight) {
                     Text(subtitle).typography(.caption).foregroundStyle(Palette.inkSecondary)
                     Image(systemName: "chevron.right").font(.caption2.weight(.bold)).foregroundStyle(Palette.inkSecondary)
                         .accessibilityHidden(true)
@@ -201,7 +201,7 @@ struct ScreenTitle<Trailing: View>: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -10)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -Space.beside)
         } else if let subtitle {
             Text(subtitle).typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
@@ -238,7 +238,7 @@ struct RowLabel: View {
     let title: LocalizedStringKey
 
     var body: some View {
-        HStack(spacing: Metrics.medium) {
+        HStack(spacing: Space.beside) {
             IconTile(kind: kind, path: path)
             // Wrapped labels stay left-aligned (buttons centre multi-line text by default).
             Text(title).typography(.label).multilineTextAlignment(.leading)

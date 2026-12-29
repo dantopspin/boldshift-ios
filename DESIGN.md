@@ -127,10 +127,23 @@ Rules:
 
 ### 5.1 Grid and spacing
 
-- 4 pt base grid. Allowed gaps: 2, 4, 6, 8, 10, 12, 14, 16, 18, 22, 24, 28.
-- **Page inset:** 18 pt left and right for every floating element (header, today bar, tab bar, banners).
-- **Card padding:** 12 (compact bars), 14–16 (banners), 18 (content cards), 22 (sheets).
-- **Inside a card:** 6–10 between text lines and groups, 8–10 between stacked buttons.
+Every gap is a multiple of 4, named for the relationship between the two things (`Space` in `Metrics.swift`). Pick by relationship, never by eye: the closer it is, the smaller the gap. Mockup 44 shows it on a real screen.
+
+| Token | pt | The two things are |
+|---|---|---|
+| `Space.tight` | 4 | One thought: a title and the line that explains it |
+| `Space.close` | 8 | Parts of one control: chip next to chip, an icon and its label |
+| `Space.beside` | 12 | Belongs to: a number beside its tip, a heading above its list, stacked buttons, options of one question |
+| `Space.peer` | 20 | Same kind, next one: tip after tip, card after card |
+| `Space.section` | 32 | A new subject |
+| `Space.hero` | 48 | A new moment: around a celebration or a welcome |
+
+Padding, from an edge to its content (`Inset`): `page` 20, `card` 20, `button` 16, `chip` 12, `row` 12.
+
+- **Outside beats inside:** the gap around a group is always larger than any gap within it, at every level of nesting.
+- **Headings lean down:** 12 to their own content, 32 from whatever came before.
+- Sizes of drawn things (marks, tracks, Dynamic Island offsets) are `Metrics`, not spacing.
+- `Scripts/design_lint.py` rejects raw numbers and token sums in `spacing:` and `.padding`.
 
 ### 5.2 Corner radii
 

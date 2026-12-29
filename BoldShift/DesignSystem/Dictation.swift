@@ -190,8 +190,8 @@ struct DictationButton: View {
 
     @ViewBuilder private var control: some View {
         if available {
-            VStack(alignment: .leading, spacing: Metrics.small) {
-                HStack(spacing: Metrics.medium) {
+            VStack(alignment: .leading, spacing: Space.close) {
+                HStack(spacing: Space.beside) {
                     Image(systemName: "mic.fill")
                         .font(.title3.weight(.bold))
                         .foregroundStyle(Palette.onAction)
@@ -216,7 +216,7 @@ struct DictationButton: View {
                         .accessibilityHint("Double-tap to start or stop dictating. You can also touch and hold to speak.")
                         .accessibilityAddTraits(.isButton)
                         .accessibilityAction { if pressed { end(keep: true) } else { begin() } }
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
                         if dictation.status == .listening {
                             Text(cancelling ? "Release to cancel" : "Listening · \(dictation.seconds) s of \(Dictation.limit)")
                                 .typography(.label)

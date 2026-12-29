@@ -31,7 +31,7 @@ private struct FlowShell<Content: View, Footer: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: Metrics.medium) {
+            HStack(spacing: Space.beside) {
                 if showsClose {
                     Button(action: onClose) {
                         Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
@@ -44,20 +44,20 @@ private struct FlowShell<Content: View, Footer: View>: View {
                 }
                 SegmentBar(done: page, current: page, path: path, total: totalPages, label: label)
             }
-            .padding(.horizontal, Metrics.pageInset)
-            .padding(.top, Metrics.small)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.close)
             ScrollView {
                 content
-                    .padding(.horizontal, Metrics.pageInset)
-                    .padding(.top, Metrics.large)
+                    .padding(.horizontal, Inset.page)
+                    .padding(.top, Space.peer)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .scrollBounceBehavior(.basedOnSize)
             .scrollDismissesKeyboard(.interactively)
             if !hidesFooter {
-                VStack(spacing: Metrics.small) { footer }
-                    .padding(.horizontal, Metrics.pageInset)
-                    .padding(.bottom, Metrics.small)
+                VStack(spacing: Space.beside) { footer }
+                    .padding(.horizontal, Inset.page)
+                    .padding(.bottom, Space.close)
             }
         }
         .background(Palette.ground.ignoresSafeArea())
@@ -130,7 +130,7 @@ struct StartStepFlow: View {
     }
 
     private var commit: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             PipView(size: 120, mood: .curious)
                 .frame(maxWidth: .infinity)
             Text("Step \(challenge.day) · \(variant.title) version").typography(.caption)
@@ -148,7 +148,7 @@ struct StartStepFlow: View {
     }
 
     private var offYouGo: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             PipView(size: 140, mood: .celebrating)
                 .frame(maxWidth: .infinity)
             Text("Off you go.").typography(.display).accessibilityAddTraits(.isHeader)
@@ -161,11 +161,11 @@ struct StartStepFlow: View {
     }
 
     private func card(eyebrow: LocalizedStringKey, text: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: Space.tight) {
             Text(eyebrow).typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
             Text(text).typography(.label).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(Metrics.medium)
+        .padding(Inset.row)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
         .accessibilityElement(children: .combine)
@@ -182,7 +182,7 @@ struct StepCueControl: View {
     var body: some View {
         if !privacy.enabled, let key = model.activityKey {
             let enabled = model.stepActivity.activeKey == key
-            VStack(spacing: Metrics.tight) {
+            VStack(spacing: Space.tight) {
                 Button(enabled ? "Remove Lock Screen cue" : "Keep on Lock Screen") {
                     Task { await model.setStepActivity(!enabled, for: challenge) }
                 }
@@ -212,12 +212,12 @@ private struct SlideToCommit: View {
 
     var body: some View {
         GeometryReader { geometry in
-            let travel = max(0, geometry.size.width - knob - Metrics.small)
+            let travel = max(0, geometry.size.width - knob - Metrics.slideTrackInset * 2)
             let offset = done ? travel : min(max(0, translation ?? 0), travel)
             ZStack(alignment: .leading) {
                 Capsule().fill(Palette.tint(for: path))
                 Capsule().fill(Palette.fill(for: path).opacity(0.25))
-                    .frame(width: knob + Metrics.small + offset)
+                    .frame(width: knob + Metrics.slideTrackInset * 2 + offset)
                 Text(title).typography(.button).foregroundStyle(Palette.action(for: path))
                     .frame(maxWidth: .infinity)
                     .opacity(1 - Double(offset / max(travel, 1)) * 0.8)
@@ -227,7 +227,7 @@ private struct SlideToCommit: View {
                             .font(.body.weight(.heavy)).foregroundStyle(Palette.onAction)
                     }
                     .frame(width: knob, height: knob)
-                    .padding(4)
+                    .padding(Metrics.slideTrackInset)
                     .offset(x: offset)
                     .gesture(
                         DragGesture(coordinateSpace: .global)
@@ -248,7 +248,7 @@ private struct SlideToCommit: View {
             }
             .animation(reduceMotion || translation != nil || done ? nil : Motion.snappy, value: offset)
         }
-        .frame(height: knob + Metrics.small)
+        .frame(height: knob + Metrics.slideTrackInset * 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(title))
         .accessibilityAddTraits(.isButton)
@@ -497,19 +497,19 @@ struct FinishStepFlow: View {
     }
 
     private var howItWent: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             PipView(size: 92, mood: .listening)
             Text("Step \(challenge.day) · \(challenge.title)").typography(.caption).textCase(.uppercase)
                 .tracking(0.5).foregroundStyle(Palette.goldText)
             Text("How did it go?").typography(.display).accessibilityAddTraits(.isHeader)
             Text("Optional. It helps Pip suggest the right version next time.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
-            VStack(spacing: Metrics.small) {
+            VStack(spacing: Space.beside) {
                 ratingOption(.easy, "Too easy", "Ready for a little more")
                 ratingOption(.right, "Just right", "A good stretch")
                 ratingOption(.hard, "Too hard", "Gentler next time, and that's fine")
             }
-            .padding(.top, Metrics.tight)
+            .padding(.top, Space.tight)
         }
     }
 
@@ -517,8 +517,8 @@ struct FinishStepFlow: View {
         Button {
             withAnimation(reduceMotion ? nil : Motion.snappy) { rating = rating == value ? nil : value }
         } label: {
-            HStack(spacing: Metrics.medium) {
-                VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: Space.beside) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text(title).typography(.label).foregroundStyle(Palette.ink)
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
@@ -527,7 +527,7 @@ struct FinishStepFlow: View {
                     .font(.title3).foregroundStyle(rating == value ? Palette.action(for: path) : Palette.disabledMark)
                     .accessibilityHidden(true)
             }
-            .padding(Metrics.medium)
+            .padding(Inset.row)
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
             .background(rating == value ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
             .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius)
@@ -541,7 +541,7 @@ struct FinishStepFlow: View {
     }
 
     private var memory: some View {
-        VStack(alignment: .leading, spacing: Metrics.medium) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             Text("Keep a memory").typography(.display).accessibilityAddTraits(.isHeader)
             Text("Optional. A photo of where it happened, or a line about how it felt. Saved only on this iPhone.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
@@ -570,7 +570,7 @@ struct FinishStepFlow: View {
                     .accessibilityLabel("Remove photo")
                 }
             } else {
-                HStack(spacing: Metrics.small) {
+                HStack(spacing: Space.beside) {
                     PhotosPicker(selection: $pickedItem, matching: .images) {
                         Label("Choose photo", systemImage: "photo.on.rectangle")
                     }
@@ -586,7 +586,7 @@ struct FinishStepFlow: View {
                     .typography(.caption).foregroundStyle(Palette.emberText)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            VStack(alignment: .leading, spacing: Metrics.tight) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 Text("A note · Optional").typography(.label)
                 TextField("What happened? How did it feel?", text: $note, axis: .vertical)
                     .typography(.body)
@@ -597,7 +597,7 @@ struct FinishStepFlow: View {
                     .onChange(of: note) { _, new in
                         if new.hasSuffix("\n") { note = String(new.dropLast()); noteFocused = false }
                     }
-                    .padding(Metrics.medium)
+                    .padding(Inset.row)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
                     .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius).strokeBorder(Palette.hairline, lineWidth: 1))
             }
@@ -605,7 +605,7 @@ struct FinishStepFlow: View {
     }
 
     private var success: some View {
-        VStack(spacing: Metrics.medium) {
+        VStack(spacing: Space.beside) {
             PipView(size: 190, mood: celebration == .steady ? .encouraging : .celebrating)
                 .background {
                     // Too hard: no confetti, a slow warm glow instead.
@@ -616,7 +616,7 @@ struct FinishStepFlow: View {
                         .opacity(celebration == .steady ? (glow || reduceMotion ? 1 : 0) : 0)
                         .accessibilityHidden(true)
                 }
-                .padding(.top, Metrics.large)
+                .padding(.top, Space.peer)
             if case .camp(let number) = celebration {
                 Text("Camp \(number) reached").typography(.caption).textCase(.uppercase).tracking(0.5)
                     .foregroundStyle(Palette.goldText)
@@ -630,28 +630,28 @@ struct FinishStepFlow: View {
             Text(successLine)
                 .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 6) {
+            HStack(spacing: Space.close) {
                 SparkleShape().fill(Palette.gold).frame(width: 16, height: 16).accessibilityHidden(true)
                 Text(sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.label).foregroundStyle(Palette.goldText)
                     .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(sparks)))
             }
-            .padding(.horizontal, 14).padding(.vertical, 8)
+            .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
             .background(Palette.goldTint, in: Capsule())
             .accessibilityElement(children: .combine)
             if case .camp = celebration, let earlierNote {
                 // Proof of growth in their own words.
-                VStack(alignment: .leading, spacing: Metrics.tight) {
+                VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Back on Step \(earlierNote.step), you wrote:").typography(.caption).foregroundStyle(Palette.inkSecondary)
                     Text("“\(earlierNote.text)”").typography(.label).foregroundStyle(Palette.ink)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("Look how far you've come.").typography(.caption).foregroundStyle(Palette.goldText)
                 }
-                .padding(Metrics.medium)
+                .padding(Inset.row)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                 .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: 1))
                 .accessibilityElement(children: .combine)
-                .padding(.top, Metrics.small)
+                .padding(.top, Space.close)
             }
         }
         .frame(maxWidth: .infinity)

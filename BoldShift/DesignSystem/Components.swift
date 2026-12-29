@@ -40,7 +40,7 @@ private struct TrayContainer<Content: View>: View {
     var body: some View {
         ScrollView {
             content()
-                .padding(Metrics.cardPadding + Metrics.tight)
+                .padding(Inset.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
@@ -139,17 +139,17 @@ private struct ToastView: View {
         GeometryReader { proxy in
             ZStack {
                 if let toast = center.current {
-                    HStack(spacing: Metrics.small) {
+                    HStack(spacing: Space.close) {
                         SparkleShape().fill(Palette.gold).frame(width: 14, height: 14)
                             .accessibilityHidden(true)
                         Text(toast.message).typography(.label).foregroundStyle(Palette.onAction)
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : expanded ? 2 : 1)
                             .fixedSize(horizontal: !expanded, vertical: expanded)
                     }
-                    .padding(.horizontal, 18)
-                    .padding(.vertical, expanded ? 10 : 0)
+                    .padding(.horizontal, Inset.button)
+                    .padding(.vertical, expanded ? Space.beside : 0)
                     .frame(minWidth: 126, minHeight: 38)
-                    .frame(maxWidth: expanded ? proxy.size.width - 2 * Metrics.pageInset : nil)
+                    .frame(maxWidth: expanded ? proxy.size.width - 2 * Inset.page : nil)
                     .background(Palette.ink, in: Capsule())
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         if !wide && width > 180 { wide = true }
@@ -166,7 +166,7 @@ private struct ToastView: View {
                             let moved = -value.translation.height
                             let projected = -value.predictedEndTranslation.height
                             if moved >= Metrics.toastDismissDistance ||
-                                (moved >= Metrics.medium && projected >= Metrics.toastFlickDistance) {
+                                (moved >= Metrics.toastDragStart && projected >= Metrics.toastFlickDistance) {
                                 center.dismiss(toast)
                             }
                         })
@@ -185,7 +185,7 @@ private struct ToastView: View {
                     .accessibilityAction(named: Text("Dismiss notification")) { center.dismiss(toast) }
                 }
             }
-            .padding(.top, expanded ? proxy.safeAreaInsets.top + 4 : 11)
+            .padding(.top, expanded ? proxy.safeAreaInsets.top + 4 : 11)  // design-lint: ignore -- the toast grows out of the Dynamic Island, a fixed hardware position
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .ignoresSafeArea()
             .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: center.current)
@@ -390,18 +390,18 @@ private struct CoachMarkOverlay: View {
             }
             .fill(Palette.ink.opacity(0.6), style: FillStyle(eoFill: true))
             .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: Metrics.small) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 Text(mark.title).typography(.cardTitle)
                 Text(mark.message).typography(.body).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Got it", action: done)
                     .buttonStyle(PrimaryFillStyle(path: .social))
-                    .padding(.top, Metrics.tight)
+                    .padding(.top, Space.tight)
             }
-            .padding(Metrics.cardPadding)
-            .frame(width: min(size.width - Metrics.pageInset * 2, 340), alignment: .leading)
+            .padding(Inset.card)
+            .frame(width: min(size.width - Inset.page * 2, 340), alignment: .leading)
             .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-            .offset(x: Metrics.pageInset, y: below ? hole.maxY + Metrics.medium : max(Metrics.pageInset, hole.minY - 200))
+            .offset(x: Inset.page, y: below ? hole.maxY + Space.beside : max(Inset.page, hole.minY - 200))
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
         }
@@ -420,8 +420,8 @@ extension View {
     /// "Need more support?" (DESIGN.md 10.8): honest about what BoldShift is, in a tray.
     func supportTray(isPresented: Binding<Bool>) -> some View {
         traySheet(isPresented: isPresented) {
-            VStack(alignment: .leading, spacing: Metrics.medium) {
-                HStack(spacing: Metrics.medium) {
+            VStack(alignment: .leading, spacing: Space.beside) {
+                HStack(spacing: Space.beside) {
                     PipView(size: 52, glow: false, idle: false)
                     Text("Need more support?").typography(.title)
                 }
