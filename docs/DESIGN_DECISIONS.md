@@ -256,3 +256,5 @@ The first spark and the widgets (boards 122 to 125):
 | 157 | The widget question waits for a visit without the reminder question, and for no step under way | Ask at once | One question at a time |
 | 158 | The widget is always light, like the app | Follow dark mode | Pip and the gold keep their colours |
 | 159 | The widget counts sparks, brave moments included | Steps only | The same number as everywhere else |
+| 160 | VoiceOver reads the Growth chart's scale and key, each as one line | Keep them hidden, since every row already says its guess and result | Words on the screen should be there for everyone |
+| 161 | A dimmed list behind a short page stays hidden from VoiceOver; the test allows it, and a second test checks the page alone | Let VoiceOver read the list too; always open the page full screen | You can't use the list while the page is open |

@@ -27,7 +27,10 @@ final class AccessibilityAuditTests: XCTestCase {
     private var auditCount = 0
 
     /// Audits the screen and keeps a picture of it, so one run also shows every screen it covered.
-    private func audit(_ app: XCUIApplication, types: XCUIAccessibilityAuditType = .all) throws {
+    /// `overList`: the page is a short sheet with a dimmed list showing above it. iOS hides that list
+    /// from VoiceOver, as it should, but the audit still sees its words and reports them without an element.
+    /// Pass it only when another test audits the same page covering the whole screen.
+    private func audit(_ app: XCUIApplication, types: XCUIAccessibilityAuditType = .all, overList: Bool = false) throws {
         auditCount += 1
         let test = name.split(separator: " ").last.map { $0.dropLast() } ?? ""
         capture(app, name: "\(test)-\(auditCount)")
@@ -35,6 +38,7 @@ final class AccessibilityAuditTests: XCTestCase {
             // The trail scene is decorative and hidden from VoiceOver; its drawn stops and
             // posts are not controls, so contrast checks on its pixels are false positives.
             if issue.auditType == .contrast, issue.element?.identifier == "trailScene" { return true }
+            if overList, issue.auditType == .elementDetection, issue.element == nil { return true }
             // One line per issue in the log, naming the element, so failures are quick to find.
             let element = issue.element
             print("AUDIT \(issue.auditType) | \(issue.compactDescription) | \(issue.detailedDescription) | id=\(element?.identifier ?? "") | label=\(element?.label ?? "") | type=\(element.map { String(describing: $0.elementType) } ?? "") | frame=\(element?.frame ?? .zero)")
@@ -786,7 +790,30 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(past, in: app)
         past.tap()
         wait(for: app.buttons["Add a note"])
-        try audit(app)
+        XCTAssertTrue(app.staticTexts["Comfortable Acknowledgment"].exists)
+        XCTAssertTrue(app.staticTexts["You did this one. Add a line about it whenever you like."].exists)
+        // testPastStepLargeText audits this page with nothing behind it.
+        try audit(app, overList: true)
+    }
+
+    /// At accessibility sizes the page fills the screen, so every word the audit sees is its own.
+    func testPastStepLargeText() throws {
+        continueAfterFailure = false
+        let app = launch("campLimit", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityM"
+        ])
+        openCampGuide(app)
+        reveal(app.buttons["All 60 steps"], in: app)
+        app.buttons["All 60 steps"].tap()
+        wait(for: app.navigationBars["All steps"])
+        let camp = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Camp 1' AND value == 'Collapsed'")).firstMatch
+        wait(for: camp)
+        camp.tap()
+        let past = app.buttons.matching(NSPredicate(format: "label BEGINSWITH '2. '")).firstMatch
+        reveal(past, in: app)
+        past.tap()
+        wait(for: app.buttons["Add a note"])
+        try audit(app, types: [.elementDetection, .hitRegion, .textClipped, .sufficientElementDescription])
     }
 
     /// Reaching a camp with a note written on the way offers the flag, already filled in.

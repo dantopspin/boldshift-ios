@@ -166,7 +166,7 @@ struct NervesCard: View {
             }
             .typography(.caption).foregroundStyle(Palette.inkSecondary)
             .padding(.leading, Self.labelWidth + Space.beside)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .combine)
             ForEach(recent) { check in
                 HStack(spacing: Space.beside) {
                     Text("Step \(check.step)").typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -185,7 +185,7 @@ struct NervesCard: View {
                 HStack(spacing: Space.close) { feltDot; Text("Really") }
             }
             .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .combine)
         }
     }
 
