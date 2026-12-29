@@ -169,3 +169,5 @@ A new drawing style for Pip (boards 104–114, drawn, waiting for the owner):
 | 100 | A pose per screen: hiding, worried, shaking at the microphone, proud, relieved | One pose with different faces | Each screen tells its part without words |
 | 101 | A calm, simple Pip on the Climb; props only on full pages | The same busy poses everywhere | Seen every day, and small |
 | 102 | Relieved, not cheering, when it felt harder | Encouraging, as today | Cheering a hard moment is tone-deaf |
+| 103 | Outline `#39435F`, about 15% thinner, with a slight hand-drawn wobble (the owner asked for looser, lighter lines) | Near-black `#1B2440`; warm brown; twice the wobble | Softer against the scenery; more wobble made Pip lumpy |
+| 104 | Pupils and mouths stay near-black | The same soft colour | The eyes keep their life |
