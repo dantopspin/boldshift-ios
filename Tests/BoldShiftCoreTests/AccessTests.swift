@@ -55,3 +55,24 @@ private func calendar(_ zone: String) -> Calendar {
     #expect(LifetimeValue.months(lifetime: 1000, monthly: 1) == nil)
     #expect(LifetimeValue.months(lifetime: 10, monthly: 0) == nil)
 }
+
+@Test func reminderReplacementBanksNeverOverwriteTheActivePlan() {
+    let a = Set(ReminderBank.a.allIDs), b = Set(ReminderBank.b.allIDs)
+    let legacy = Set(ReminderBank.legacyIDs)
+    #expect(a.count == 15 && b.count == 15)
+    #expect(a.isDisjoint(with: b) && a.isDisjoint(with: legacy) && b.isDisjoint(with: legacy))
+    #expect(ReminderBank.a.other == .b && ReminderBank.b.other == .a)
+    #expect(Set(ReminderBank.ownedIDs) == a.union(b).union(legacy))
+}
+
+@Test func reminderSilentUntilTheJourneyDayEndsWhenTravelling() throws {
+    let local = calendar("America/Los_Angeles"), home = calendar("Asia/Aqtobe")
+    let now = try #require(local.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 8)))
+    let quiet = try #require(home.dateInterval(of: .day, for: now)?.end)
+    let time = try #require(ReminderTime(hour: 17, minute: 0))
+    let dates = ReminderPlan.dates(at: time, now: now, calendar: local, doneToday: true, quietUntil: quiet)
+    #expect(dates.count == ReminderPlan.days)
+    #expect(dates.allSatisfy { $0 >= quiet && $0 > now })
+    // The home day ends before the local date does, so today's local 17:00 is valid.
+    #expect(local.isDate(dates[0], inSameDayAs: now))
+}

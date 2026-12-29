@@ -63,19 +63,34 @@ public struct ReminderTime: Equatable, Sendable {
 public enum ReminderPlan {
     public static let days = 14
 
-    public static func dates(at time: ReminderTime, now: Date, calendar: Calendar, doneToday: Bool) -> [Date] {
+    public static func dates(at time: ReminderTime, now: Date, calendar: Calendar, doneToday: Bool,
+                             quietUntil: Date? = nil) -> [Date] {
         let today = calendar.startOfDay(for: now)
         // One spare day, for when today's time has passed or today's step is done.
-        let candidates = (0...days).compactMap { offset -> Date? in
-            guard !(offset == 0 && doneToday),
+        let candidates = (0...(days + 1)).compactMap { offset -> Date? in
+            guard !(offset == 0 && doneToday && quietUntil == nil),
                   let day = calendar.date(byAdding: .day, value: offset, to: today),
                   // A time skipped by a clock change moves to the next valid minute that day.
                   let date = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: day),
-                  date > now else { return nil }
+                  date > now, quietUntil.map({ date >= $0 }) ?? true else { return nil }
             return date
         }
         return Array(candidates.prefix(days))
     }
+}
+
+/// Two disjoint sets of notification IDs let the app stage a replacement
+/// before cancelling the last known good plan. At most 28 daily requests exist.
+public enum ReminderBank: String, CaseIterable, Sendable {
+    case a, b
+    public var other: ReminderBank { self == .a ? .b : .a }
+    public var dailyIDs: [String] { (0..<ReminderPlan.days).map { "\(ReminderTime.requestID).\(rawValue).\($0)" } }
+    public var snoozeID: String { "\(ReminderTime.requestID).\(rawValue).later" }
+    public var allIDs: [String] { dailyIDs + [snoozeID] }
+    public static var legacyIDs: [String] {
+        [ReminderTime.requestID, "\(ReminderTime.requestID).later"] + (0..<ReminderPlan.days).map { "\(ReminderTime.requestID).\($0)" }
+    }
+    public static var ownedIDs: [String] { legacyIDs + allCases.flatMap(\.allIDs) }
 }
 
 /// What Pro opens next on a path: up to two camps by number, then everything up to the summit.

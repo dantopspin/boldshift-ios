@@ -1005,6 +1005,8 @@ private func date(_ s: String) throws -> Date {
         (1...60).compactMap { catalog.candidates(path: path, day: $0).last?.proTip }
     }
     #expect(Set(alternateTips).count == 180)
+    #expect(Set(options.map(\.proTip)).count == 360)
+    #expect(Set(options.map(\.description)).count == 360)
     for path in Path.allCases {
         for day in 1...60 {
             let choices = catalog.candidates(path: path, day: day)
@@ -1474,6 +1476,9 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     try check([(.standard, .easy), (.standard, .easy)], after: 2, .gentle, .returning)
     try check([(.standard, .hard)], .gentle, .feltHard)
     try check([(.gentle, .easy), (.gentle, .easy)], .standard, .feltEasy)
+    try check([(.gentle, .easy), (.gentle, .easy)], time: .gentle, .gentle, .dailyTime)
+    try check([(.standard, .hard), (.standard, nil)], .gentle, .recentHard)
+    try check([(.standard, .easy), (.standard, nil), (.standard, .easy)], .standard, .usual)
     try check([(.gentle, .right)], .gentle, .stayingGentle)
     try check([(.gentle, .right), (.gentle, .right)], .standard, .gentleGoingWell)
     try check([(.gentle, .right), (.gentle, nil)], .gentle, .stayingGentle)
