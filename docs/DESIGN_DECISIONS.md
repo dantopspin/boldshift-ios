@@ -310,3 +310,9 @@ The first spark and the widgets (boards 122 to 125):
 | 211 | Built: the question after the event stays under the title for a week | Until it's answered; only that one time | Easy to answer later, and it doesn't nag |
 | 212 | Built: without a date, the line says "Add a date" | No line at all | One quiet way to start the countdown |
 | 213 | Built: the camp guide moved to All steps while an event is on | Two lines under the title | The title keeps one thing to tap |
+| 214 | Drawn (150): one row on You, "Something coming up?", between the profile and Pro | A card on the Climb; inside Practice | You holds what's about the person; the Climb keeps one thing to do |
+| 215 | Drawn (151): the same two questions as setup, when and what worries you, without the guess and the first line | Only the date; the whole setup again | Enough to choose the steps, and nothing they've done before |
+| 216 | Drawn (152): the plan is shown before anything changes, with the path it's on and what stays saved | Save after the last question; a separate path question | It can switch their path, so it asks first |
+| 217 | Drawn (153): someone out of free steps sees the plan, then that it needs Pro | Say it on You, before the questions; open the plans page directly | They see what they'd pay for, and nobody is surprised later |
+| 218 | Drawn (153): counting down the days and the opening line on the day stay free | Pro only | It's a fair way out, and a reason to come back |
+| 219 | Drawn (154): the same row then shows the date, and opens the countdown sheet | Remove the row while an event is on | One place for it, before and after |
