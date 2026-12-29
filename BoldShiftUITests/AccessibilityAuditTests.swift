@@ -164,7 +164,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["event.day.1"].tap()
         wait(for: app.buttons["Skip"])
         app.buttons["Skip"].tap()
-        wait(for: app.staticTexts["One small step before your presentation"])
+        wait(for: app.staticTexts["One step before your presentation"])
         capture(app, name: "Plan-tomorrow")
         app.buttons["Start later"].tap()
         let start = app.buttons["Start"]
@@ -276,7 +276,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(dismiss.exists)
         XCTAssertTrue(start.isEnabled)
         start.tap()
-        wait(for: app.buttons["Continue"])
+        wait(for: app.buttons["Nothing yet"])
     }
 
     private func reachFirstExercise(_ app: XCUIApplication) {

@@ -42,6 +42,8 @@ public actor ProgressStore {
     private var profile: Profile
     private var erased = false
     public private(set) var legacyPhotoIssues = 0
+    /// The main file was missing or damaged at launch, and its second copy opened instead.
+    public private(set) var openedSecondCopy = false
 
     public init(url: URL, initial: Profile? = nil, curriculum: Curriculum? = nil) throws {
         self.url = url
@@ -50,6 +52,13 @@ public actor ProgressStore {
         do {
             data = try Self.boundedRead(at: url, limit: Self.maximumProfileBytes)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // A missing file with a second copy beside it is a loss, never a first launch.
+            if let copy = try Self.secondCopy(of: url, curriculum: curriculum) {
+                try Self.save(copy, to: url)
+                profile = copy
+                openedSecondCopy = true
+                return
+            }
             guard let initial else { throw error }
             try initial.validate()
             try curriculum?.validateHistory(initial)
@@ -61,13 +70,30 @@ public actor ProgressStore {
         // No missing file after this point is treated as a first launch.
         do {
             try Self.prepareDirectory(for: url)
-            let envelope = try Self.decode(data, curriculum: curriculum, external: false)
+            let envelope: Envelope
+            do {
+                envelope = try Self.decode(data, curriculum: curriculum, external: false)
+            } catch JourneyError.unsupportedVersion {
+                // A newer app wrote this. It isn't damaged, so nothing may replace it.
+                throw JourneyError.unsupportedVersion
+            } catch {
+                guard let copy = try? Self.secondCopy(of: url, curriculum: curriculum) else { throw error }
+                // Keep the unreadable bytes before anything takes their place.
+                try Self.writeProtected(data, to: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(UUID())))
+                try Self.save(copy, to: url)
+                profile = copy
+                openedSecondCopy = true
+                return
+            }
             var loaded = envelope.profile
             if envelope.version == 1 {
                 let migrated = try Self.migrateLegacyPhotos(loaded, at: url)
                 loaded = migrated.profile
                 legacyPhotoIssues = migrated.skipped
                 try Self.save(loaded, to: url)
+            } else if !FileManager.default.fileExists(atPath: Self.secondCopyURL(for: url).path) {
+                // Progress saved before second copies existed gets one now.
+                try? Self.writeProtected(data, to: Self.secondCopyURL(for: url))
             }
             profile = loaded
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
@@ -467,12 +493,14 @@ public actor ProgressStore {
             guard values.isDirectory == true, values.isSymbolicLink != true else { throw JourneyError.invalidState }
             try FileManager.default.removeItem(at: photos)
         }
-        if let primary = entries.first(where: { $0.lastPathComponent == url.lastPathComponent }) {
-            let values = try primary.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        // The second copy goes before the main file, or an interrupted erase would bring it back.
+        for name in [secondCopyURL(for: url).lastPathComponent, url.lastPathComponent] {
+            guard let file = entries.first(where: { $0.lastPathComponent == name }) else { continue }
+            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
             guard values.isRegularFile == true, values.isSymbolicLink != true else {
                 throw JourneyError.invalidState
             }
-            try FileManager.default.removeItem(at: primary)
+            try FileManager.default.removeItem(at: file)
         }
     }
 
@@ -500,6 +528,30 @@ public actor ProgressStore {
         let data = try manifestData(profile)
         try prepareDirectory(for: url)
         try writeProtected(data, to: url)
+        // Written only after the main file is safely in place, so one of the two is always whole.
+        // It holds the same bytes, so whatever someone deletes is gone from both.
+        // Progress is already saved, so a failure here must not undo or report the change:
+        // the copy from before stays until the next save.
+        try? writeProtected(data, to: secondCopyURL(for: url))
+    }
+
+    /// `progress.json` has `progress-copy.json` beside it, with the same protection.
+    static func secondCopyURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-copy.json")
+    }
+
+    /// The second copy, checked as strictly as the main file. Nil when there isn't one.
+    private static func secondCopy(of url: URL, curriculum: Curriculum?) throws -> Profile? {
+        let data: Data
+        do {
+            data = try boundedRead(at: secondCopyURL(for: url), limit: maximumProfileBytes)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
+        }
+        let envelope = try decode(data, curriculum: curriculum, external: false)
+        // Version 1 still needs its photos migrated, which only the main file goes through.
+        guard envelope.version == 2 else { throw JourneyError.invalidState }
+        return envelope.profile
     }
 
     private static func prepareDirectory(for url: URL) throws {

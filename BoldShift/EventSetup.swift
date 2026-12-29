@@ -441,7 +441,7 @@ private struct EventPlanView: View {
 
     private var count: Int { plan.challengeIDs.count }
     private var heading: LocalizedStringKey {
-        count == 1 ? "One small step before your presentation" : "\(count) small steps to your presentation"
+        count == 1 ? "One step before your presentation" : "\(count) small steps to your presentation"
     }
     private var pace: LocalizedStringKey {
         switch count {
@@ -458,26 +458,52 @@ private struct EventPlanView: View {
     }
 
     var body: some View {
+        if dynamicTypeSize.isAccessibilitySize { largeText } else { trail }
+    }
+
+    /// Very large text gets one scrolling page, like the questions before it, instead of the trail.
+    private var largeText: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.peer) {
+                back
+                PipView(size: PipSize.large, mood: .nervous).frame(maxWidth: .infinity)
+                Text(heading).typography(.title).accessibilityAddTraits(.isHeader)
+                if let when { Label(when, systemImage: "flag.fill").typography(.label) }
+                Text(pace).typography(.label).foregroundStyle(Palette.inkSecondary)
+                PrimaryButton(title: String(localized: "Take the first step"), path: plan.path, action: onStart)
+                QuietButton(title: "Start later", action: onLater)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Inset.page)
+        }
+    }
+
+    private var back: some View {
+        Button(action: onBack) {
+            Image(systemName: "chevron.left")
+                .font(.body.weight(.bold))
+                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.leading, -Space.beside)
+        .accessibilityLabel("Back")
+    }
+
+    private var trail: some View {
         ZStack(alignment: .top) {
             TrailScene(progress: PathProgress(path: plan.path), path: plan.path, floor: panelTop, pipMood: .nervous)
                 .ignoresSafeArea()
-                // Drawn stops, chips and Pip are one picture; the title and the line below say it all.
+                // Drawn stops, chips and Pip are one picture, named as on the Climb.
                 .accessibilityElement(children: .ignore)
-                .accessibilityHidden(true)
+                .accessibilityLabel("Trail, with Pip at the start")
+                .accessibilityIdentifier("trailScene")
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.close) {
                         // Beside the arrow, so two lines end above the summit's flag.
                         HStack(alignment: .firstTextBaseline, spacing: 0) {
-                            Button(action: onBack) {
-                                Image(systemName: "chevron.left")
-                                    .font(.body.weight(.bold))
-                                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                                    .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.leading, -Space.beside)
-                            .accessibilityLabel("Back")
+                            back
                             Text(heading).typography(.display).accessibilityAddTraits(.isHeader)
                                 .fixedSize(horizontal: false, vertical: true)
                         }

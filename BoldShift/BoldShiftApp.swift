@@ -190,12 +190,15 @@ final class AppModel {
             let enableVariety = true
             #endif
             if enableVariety, await opened.snapshot().exerciseSeed == nil {
-                try await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
+                // Optional: a full disk here must not look like lost progress.
+                try? await opened.transaction { $0.enableExerciseVariety(seed: UInt64.random(in: 1...UInt64.max)) }
             }
             let snapshot = await opened.snapshot()
             store = opened
             launch = .ready(snapshot)
-            if await opened.legacyPhotoIssues > 0 {
+            if await opened.openedSecondCopy {
+                message = String(localized: "BoldShift's main file couldn't be read, so it opened the second copy it keeps. Check that your last step is there.")
+            } else if await opened.legacyPhotoIssues > 0 {
                 message = String(localized: "Some older photos could not be migrated. Their original files were kept on this device; new backups include attached photos only.")
             }
         } catch {

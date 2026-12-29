@@ -223,8 +223,10 @@ private func date(_ s: String) throws -> Date {
     let reopened = try ProgressStore(url: url, initial: initial)
     let snapshot = await reopened.snapshot()
     #expect(snapshot.selectedPath == .speaking)
+    // With both copies damaged, it stops and touches nothing.
     let corrupt = Data("not json".utf8)
     try corrupt.write(to: url)
+    try corrupt.write(to: ProgressStore.secondCopyURL(for: url))
     #expect(throws: (any Error).self) { try ProgressStore(url: url, initial: initial) }
     #expect(try Data(contentsOf: url) == corrupt)
 }
@@ -638,7 +640,8 @@ private func date(_ s: String) throws -> Date {
         try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: catalog)
     }
     #expect(try Data(contentsOf: url) == future)
-    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
+    // Only the file itself and its second copy: nothing was moved aside.
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 2)
 }
 
 @Test func personalPracticeDoesNotAffectJourneyAndIsIdempotent() throws {

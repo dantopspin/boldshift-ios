@@ -71,6 +71,7 @@ struct MakingClimbView: View {
     let lines: [MakingLine]
     let onDone: () -> Void
 
+    @ScaledMetric(relativeTo: .title2) private var mark: CGFloat = 28
     @State private var done = 0
     @State private var skippable = false
     @State private var left = false
@@ -124,7 +125,8 @@ struct MakingClimbView: View {
 
     private func row(_ index: Int) -> some View {
         let isDone = index < done
-        return HStack(spacing: Space.beside) {
+        // The mark grows with the text, and stays by the first line when a fact wraps.
+        return HStack(alignment: .firstTextBaseline, spacing: Space.beside) {
             ZStack {
                 if isDone {
                     Image(systemName: "checkmark.circle.fill").font(.title2.weight(.bold))
@@ -136,7 +138,7 @@ struct MakingClimbView: View {
                     Image(systemName: "circle").font(.title2).foregroundStyle(Palette.disabledMark)
                 }
             }
-            .frame(width: 28, height: 28)
+            .frame(width: mark)
             .accessibilityHidden(true)
             Text(isDone ? lines[index].fact : lines[index].doing)
                 .typography(.cardTitle)
