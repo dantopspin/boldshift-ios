@@ -342,6 +342,14 @@ public struct RevisitPreferences: Codable, Equatable, Sendable {
         return true
     }
 
+    /// Finishing a suggested private revisit puts it aside for a week, without
+    /// retaining a rehearsal log, transcript, or changing earned progress.
+    @discardableResult
+    public mutating func pauseAfterPractice(step: RevisitSuggestion, progress: PathProgress, today: Int) -> Bool {
+        guard !isSuppressed(step, today: today) else { return false }
+        return choose(.postpone, step: step, progress: progress, today: today)
+    }
+
     public mutating func reset(path: Path) { entries.removeAll { $0.step.path == path } }
 }
 
@@ -359,17 +367,17 @@ public extension PathProgress {
     /// step gets a two-day breathing space. Cycle the order by saved civil day
     /// without recording what was viewed. Prefer one relevant situation when possible.
     func suggestedRevisits(today: Int, preferences: RevisitPreferences = .init(),
-                           preferred: PracticeSituation? = nil, curriculum: Curriculum? = nil) -> [RevisitSuggestion] {
+                           preferred: PracticeSituation? = nil, context: PracticeSituation? = nil, curriculum: Curriculum? = nil) -> [RevisitSuggestion] {
         let eligible = hardRevisits(today: today).filter {
             today - $0.dayOrdinal >= 2 && !preferences.isSuppressed($0, today: today)
         }
         guard !eligible.isEmpty else { return [] }
         let offset = (today % eligible.count + eligible.count) % eligible.count
         var ordered = Array(eligible.dropFirst(offset)) + Array(eligible.prefix(offset))
-        if let preferred, let curriculum,
+        if let target = context ?? preferred, let curriculum,
            let index = ordered.firstIndex(where: { item in
                guard let step = curriculum.exercise(path: path, id: item.challengeID) else { return false }
-               return RehearsalLibrary.situation(for: step) == preferred
+               return RehearsalLibrary.situation(for: step, preferred: preferred) == target
            }), index != 0 {
             let match = ordered.remove(at: index)
             ordered.insert(match, at: 0)

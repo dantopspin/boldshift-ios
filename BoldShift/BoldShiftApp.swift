@@ -123,6 +123,15 @@ final class AppModel {
         }
     }
 
+    func practisedRevisit(_ step: RevisitSuggestion) {
+        guard !busy, case .ready(let profile) = launch, profile.selectedPath == step.path,
+              let today = day(for: profile) else { return }
+        var changed = revisitPreferences
+        if changed.pauseAfterPractice(step: step, progress: profile.progress(for: step.path), today: today) {
+            saveRevisitPreferences(changed)
+        }
+    }
+
     func resetRevisits(path: Path) {
         guard !busy, case .ready(let profile) = launch, profile.selectedPath == path else { return }
         var changed = revisitPreferences
@@ -459,7 +468,8 @@ final class AppModel {
     }
 
     func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference,
-                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil) async {
+                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil,
+                          useOtherExercise: Bool = false) async {
         guard !busy, case .onboarding = launch, let curriculum else { return }
         busy = true
         defer { busy = false }
@@ -467,7 +477,7 @@ final class AppModel {
             let profile = try Profile.startingJourney(timezoneID: TimeZone.current.identifier,
                 selectedPath: path, preference: preference, preferredSituation: situation,
                 exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: expected,
-                curriculum: curriculum, now: .now)
+                useOtherExercise: useOtherExercise, curriculum: curriculum, now: .now)
             // One initial write includes the optional attempt. Never publish an
             // intermediate ready profile and race a second begin operation.
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)

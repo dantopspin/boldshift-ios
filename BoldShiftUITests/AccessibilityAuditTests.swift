@@ -580,6 +580,35 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(app.buttons["I did it"].exists)
     }
 
+    func testOnboardingSwapsExerciseAndKeepsItWhenStartingLater() throws {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        reachFirstExercise(app)
+        let title = app.staticTexts["onboarding.firstExerciseTitle"]
+        let original = title.label
+        let swap = app.buttons["onboarding.swapFirstExercise"]
+        let quite = app.buttons["nerves.2"]
+        reveal(quite, in: app)
+        quite.tap()
+        XCTAssertTrue(quite.isSelected)
+        reveal(swap, in: app, above: true)
+        swap.tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", original), object: title)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        let chosen = title.label
+        reveal(quite, in: app)
+        XCTAssertFalse(quite.isSelected)
+        reveal(app.buttons["Start later"], in: app)
+        app.buttons["Start later"].tap()
+        wait(for: app.staticTexts[chosen])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        wait(for: app.staticTexts[chosen])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+    }
+
     func testOnboardingBeginsOnlyPreviewedVariant() throws {
         let app = launch("fresh")
         reachFirstExercise(app)

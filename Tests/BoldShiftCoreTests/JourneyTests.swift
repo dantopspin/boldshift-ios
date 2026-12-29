@@ -1475,7 +1475,7 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     try check([], .standard, .usual)
     try check([], time: .gentle, .gentle, .dailyTime)
     try check([(.standard, .right)], .standard, .usual)
-    // A break comes before everything else.
+    // A break after full real-world practice suggests a gentle return.
     try check([(.standard, .easy), (.standard, .easy)], after: 2, .gentle, .returning)
     try check([(.standard, .hard)], .gentle, .feltHard)
     try check([(.gentle, .easy), (.gentle, .easy)], .standard, .feltEasy)
@@ -1493,11 +1493,67 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     try check([(.alternative, .right), (.alternative, .easy)], .gentle, .privateGoingWell)
     try check([(.alternative, .right), (.alternative, nil)], .alternative, .stayingPrivate)
     try check([(.standard, .easy), (.alternative, .easy)], .alternative, .stayingPrivate)
-    try check([(.alternative, .hard)], .gentle, .feltHard)
-    try check([(.alternative, .easy)], time: .gentle, .gentle, .dailyTime)
-    try check([(.alternative, .easy)], after: 3, .gentle, .returning)
+    try check([(.alternative, .hard)], .alternative, .stayingPrivate)
+    try check([(.alternative, .easy)], time: .gentle, .alternative, .stayingPrivate)
+    try check([(.alternative, .easy)], after: 3, .alternative, .returningPrivate)
+    try check([(.alternative, .easy), (.alternative, .easy)], after: 3, .alternative, .returningPrivate)
+    try check([(.alternative, .right), (.alternative, .right)], time: .gentle, .gentle, .privateGoingWell)
+    try check([(.alternative, .easy), (.alternative, .hard)], .alternative, .stayingPrivate)
     try check([(.alternative, .easy), (.gentle, .easy)], .gentle, .stayingGentle)
 }
+@Test func privatePracticeRatedVeryNervousWithoutDifficultyRatingStaysPrivate() throws {
+    var progress = try practised([(.alternative, nil)])
+    let last = try #require(progress.completions.last)
+    try progress.recordNerves(challengeID: last.challengeID, felt: .very)
+    #expect(progress.suggestion(today: 2, preference: .standard) == VersionSuggestion(variant: .alternative, reason: .stayingPrivate))
+}
+
+@Test func adaptiveSuggestionPreservesExplicitUnfinishedChoiceAndIgnoresFutureEvidence() throws {
+    var progress = try practised([(.standard, .hard)])
+    let next = try challenge(2)
+    try progress.begin(next, variant: .alternative, today: 2, entitled: false)
+    #expect(progress.suggestion(today: 2, preference: .standard).reason == .continuingChoice)
+    #expect(progress.suggestion(today: 5, preference: .gentle) == VersionSuggestion(variant: .alternative, reason: .continuingChoice))
+    #expect(progress.suggestion(today: 0, preference: .standard) == VersionSuggestion(variant: .standard, reason: .usual))
+    progress.deferAttempt()
+    #expect(progress.suggestion(today: 5, preference: .standard) == VersionSuggestion(variant: .gentle, reason: .returning))
+    #expect(progress.completedCount == 1)
+}
+
+@Test func onboardingExplicitSwapSurvivesInitialWriteWithOrWithoutAttempt() async throws {
+    let curriculum = try bundledCurriculum()
+    let now = try date("2026-12-28T19:01:00Z")
+    for path in Path.allCases {
+        for seed in [nil, UInt64(42)] as [UInt64?] {
+            let offered = try #require(curriculum.offered(path: path, day: 1, seed: seed))
+            let other = try #require(curriculum.candidates(path: path, day: 1).first { $0.id != offered.id })
+            for variant in [nil, Variant.alternative] as [Variant?] {
+                let profile = try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,
+                    preference: .gentle, preferredSituation: nil, exerciseSeed: seed, preview: other,
+                    variant: variant, expected: variant == nil ? nil : .quite, useOtherExercise: true,
+                    curriculum: curriculum, now: now)
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let url = folder.appendingPathComponent("progress.json")
+                _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
+                let opened = try ProgressStore(url: url, curriculum: curriculum)
+                let snapshot = await opened.snapshot()
+                #expect(snapshot == profile)
+                #expect(curriculum.resolved(profile: snapshot, path: path, day: 1) == other)
+                let progress = snapshot.progress(for: path)
+                #expect(progress.attempt?.variant == variant)
+                #expect(progress.attempt?.expected == (variant == nil ? nil : .quite))
+                #expect(progress.completedCount == 0 && progress.xp == 0)
+            }
+            #expect(throws: JourneyError.unavailable) {
+                try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,
+                    preference: .standard, preferredSituation: nil, exerciseSeed: seed, preview: offered,
+                    variant: nil, useOtherExercise: true, curriculum: curriculum, now: now)
+            }
+        }
+    }
+}
+
 @Test func otherExerciseSwapsBackAndIsSettledByStarting() throws {
     let curriculum = try bundledCurriculum()
     var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard, exerciseSeed: 7)

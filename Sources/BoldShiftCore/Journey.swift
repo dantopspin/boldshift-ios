@@ -499,36 +499,41 @@ public struct PathProgress: Codable, Equatable, Sendable {
     /// The version to suggest and why, so the screen can say it. The first match wins,
     /// and it only ever suggests: every version stays one tap away.
     public func suggestion(today: Int, preference: StartingPreference) -> VersionSuggestion {
-        if (-3_000_000...3_000_000).contains(today), let last = completions.last, today - last.dayOrdinal > 1 {
-            return VersionSuggestion(variant: .gentle, reason: .returning)
+        let validDay = (-3_000_000...3_000_000).contains(today)
+        let history = validDay ? completions.filter { $0.dayOrdinal <= today } : completions
+        // An unfinished, explicitly chosen version is not evidence of difficulty.
+        if validDay, let attempt, attempt.dayOrdinal <= today {
+            return VersionSuggestion(variant: attempt.variant, reason: .continuingChoice)
         }
+        let returning = validDay && (history.last.map { today - $0.dayOrdinal > 1 } ?? false)
+        let lastTwo = history.suffix(2)
+        // Private practice must not automatically escalate to real-world practice
+        // because of a break, anxiety, a hard rating, or the two-minute preference.
+        if history.last?.variant == .alternative {
+            if returning { return VersionSuggestion(variant: .alternative, reason: .returningPrivate) }
+            if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .alternative && ($0.rating == .right || $0.rating == .easy) }) {
+                return VersionSuggestion(variant: .gentle, reason: .privateGoingWell)
+            }
+            return VersionSuggestion(variant: .alternative, reason: .stayingPrivate)
+        }
+        if returning { return VersionSuggestion(variant: .gentle, reason: .returning) }
         // "Very nervous" on the last step, with no rating to say otherwise.
-        if let last = completions.last, last.rating == nil, last.felt == .very {
+        if let last = history.last, last.rating == nil, last.felt == .very {
             return VersionSuggestion(variant: .gentle, reason: .feltNervous)
         }
-        let recent = completions.suffix(3).compactMap(\.rating)
+        let recent = history.suffix(3).compactMap(\.rating)
         if recent.last == .hard {
-            return VersionSuggestion(variant: .gentle, reason: completions.last?.rating == .hard ? .feltHard : .recentHard)
+            return VersionSuggestion(variant: .gentle, reason: history.last?.rating == .hard ? .feltHard : .recentHard)
         }
         // The two-minute preference is a lasting default, even after easy steps.
         if preference == .gentle { return VersionSuggestion(variant: .gentle, reason: .dailyTime) }
-        let lastTwo = completions.suffix(2)
-        // Private practice is not evidence that the corresponding real-world
-        // step felt easy, so it never leads straight to the full step. Two in a row that
-        // went fine lead to the small real one; private stays one tap away.
-        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .alternative && ($0.rating == .right || $0.rating == .easy) }) {
-            return VersionSuggestion(variant: .gentle, reason: .privateGoingWell)
-        }
-        if completions.last?.variant == .alternative {
-            return VersionSuggestion(variant: .alternative, reason: .stayingPrivate)
-        }
         if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant != .alternative && $0.rating == .easy }) {
             return VersionSuggestion(variant: .standard, reason: .feltEasy)
         }
         if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .gentle && ($0.rating == .right || $0.rating == .easy) }) {
             return VersionSuggestion(variant: .standard, reason: .gentleGoingWell)
         }
-        if completions.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
+        if history.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
         return VersionSuggestion(variant: .standard, reason: .usual)
     }
     public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool, expected: Nerves? = nil,
@@ -634,7 +639,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
 
 public struct VersionSuggestion: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
-        case returning, feltHard, feltNervous, recentHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, stayingPrivate, privateGoingWell, usual
+        case returning, returningPrivate, continuingChoice, feltHard, feltNervous, recentHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, stayingPrivate, privateGoingWell, usual
     }
     public let variant: Variant
     public let reason: Reason
@@ -792,15 +797,17 @@ public struct Profile: Codable, Equatable, Sendable {
         self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress(path: $0)) })
     }
     /// Assemble setup and its optional first attempt before the first durable write.
-    /// The exact exercise shown on the reveal must still match the seeded offer.
-    /// Starting later saves only the profile; beginning never grants an award.
+    /// The exact exercise shown on the reveal must still match the seeded offer
+    /// or its explicitly selected other exercise. Starting later saves the choice
+    /// without starting an attempt; beginning never grants an award.
     public static func startingJourney(timezoneID: String, selectedPath: Path,
                                        preference: StartingPreference, preferredSituation: PracticeSituation?,
                                        exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil,
-                                       curriculum: Curriculum, now: Date) throws -> Profile {
+                                       useOtherExercise: Bool = false, curriculum: Curriculum, now: Date) throws -> Profile {
         var profile = try Profile(timezoneID: timezoneID, selectedPath: selectedPath,
                                   preference: preference, preferredSituation: preferredSituation,
                                   exerciseSeed: exerciseSeed)
+        if useOtherExercise { try profile.swapNextExercise(path: selectedPath, curriculum: curriculum) }
         guard curriculum.resolved(profile: profile, path: selectedPath, day: 1) == preview else {
             throw JourneyError.unavailable
         }

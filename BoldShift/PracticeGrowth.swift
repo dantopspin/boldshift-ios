@@ -79,9 +79,12 @@ struct PracticeView: View {
                             let progress = profile.progress(for: selectedPath)
                             let hard = progress.hardRevisits(today: day)
                             if !hard.isEmpty {
+                                let step = progress.availability(today: day, entitled: model.purchases.hasPro) == .ready
+                                    ? model.next(for: profile) : nil
+                                let context = try? RehearsalLibrary.recommendation(for: profile, today: day, step: step)
                                 let suggested = progress.suggestedRevisits(today: day, preferences: model.revisitPreferences,
                                     preferred: RehearsalLibrary.compatibleSituation(profile.preferredSituation, for: selectedPath),
-                                    curriculum: curriculum)
+                                    context: context?.script.situation, curriculum: curriculum)
                                 tryAgain(suggestions: revisitRows(suggested, profile: profile, curriculum: curriculum),
                                          all: revisitRows(hard, profile: profile, curriculum: curriculum))
                                     .padding(.top, Space.beside)
@@ -126,7 +129,8 @@ struct PracticeView: View {
         }
         .fullScreenCover(item: $selectedRevisit) { item in
             NavigationStack {
-                RehearsalView(situation: item.script.situation, path: item.suggestion.path, script: item.script)
+                RehearsalView(situation: item.script.situation, path: item.suggestion.path, script: item.script,
+                              onRevisitPractised: { model.practisedRevisit(item.suggestion) })
             }
             .holdClimbRoute(model)
         }
@@ -268,6 +272,8 @@ struct PracticeView: View {
             return String(localized: "Welcome back. Try one private part, with no need to catch up.")
         case .gentlerPractice:
             return String(localized: "A shorter private practice is available. Take it at your own pace.")
+        case .upcomingEvent:
+            return String(localized: "For your upcoming event. Practise privately with Pip.")
         case .preferredSituation:
             return String(localized: "You chose this situation. Practise privately with Pip.")
         case .pathDefault, nil:

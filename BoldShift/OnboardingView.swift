@@ -52,6 +52,7 @@ struct OnboardingView: View {
     @State private var preference: StartingPreference = .standard
     @State private var firstVariant: Variant = .standard
     @State private var firstGuess: Nerves?
+    @State private var useOtherFirstExercise = false
     @State private var saving = false
     /// The climb is shown being made once, not again after going back.
     @State private var made = false
@@ -87,6 +88,11 @@ struct OnboardingView: View {
         .tint(Palette.accent(for: path))
         .disabled(model.busy || inspectingBackup || saving)
         .onChange(of: step) { _, _ in questionFocused = true }
+        .onChange(of: path) { _, newPath in
+            useOtherFirstExercise = false
+            firstGuess = nil
+            situation = RehearsalLibrary.compatibleSituation(situation, for: newPath)
+        }
         .supportTray(isPresented: $showingSupport)
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
@@ -412,12 +418,12 @@ struct OnboardingView: View {
             PipBubble("Which situation would you like to prepare for first?")
                 .accessibilityFocused($questionFocused)
                 .padding(.bottom, Space.tight)
-            ForEach(PracticeSituation.allCases, id: \.self) { item in
+            ForEach(PracticeSituation.allCases.filter { RehearsalLibrary.compatibleSituation($0, for: path) != nil }, id: \.self) { item in
                 ChoiceRow(title: item.title, selected: situation == item, path: path) {
                     situation = situation == item ? nil : item
                 }
             }
-            Text("Optional. It shapes the practice ideas you see first.")
+            Text("Optional. It shapes the practice ideas you see first on this path.")
                 .typography(.caption)
                 .foregroundStyle(Palette.inkSecondary)
         }
@@ -515,6 +521,19 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("onboarding.firstExerciseInstruction")
             }
+            if otherFirstExercise != nil {
+                Button("Show me the other exercise") {
+                    useOtherFirstExercise.toggle()
+                    firstGuess = nil
+                    if firstStep?.supports(firstVariant) != true {
+                        firstVariant = preference == .gentle && firstStep?.supports(.gentle) == true ? .gentle : .standard
+                    }
+                }
+                .typography(.button)
+                .foregroundStyle(Palette.accent(for: path))
+                .frame(minHeight: Metrics.minTapTarget)
+                .accessibilityIdentifier("onboarding.swapFirstExercise")
+            }
             VStack(alignment: .leading, spacing: Space.beside) {
                 Text("How nervous are you?").typography(.label)
                 NervesScale(selection: $firstGuess, path: path)
@@ -569,7 +588,12 @@ struct OnboardingView: View {
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }
 
-    private var firstStep: Challenge? { model.curriculum?.offered(path: path, day: 1, seed: exerciseSeed) }
+    private var offeredFirstExercise: Challenge? { model.curriculum?.offered(path: path, day: 1, seed: exerciseSeed) }
+    private var otherFirstExercise: Challenge? {
+        guard let first = offeredFirstExercise else { return nil }
+        return model.curriculum?.candidates(path: path, day: 1).first { $0.id != first.id }
+    }
+    private var firstStep: Challenge? { useOtherFirstExercise ? otherFirstExercise : offeredFirstExercise }
 
     // MARK: Navigation
 
@@ -624,9 +648,10 @@ struct OnboardingView: View {
               !startNow || preview.supports(firstVariant) else { return }
         saving = true
         let variant: Variant? = startNow ? firstVariant : nil
+        let useOther = useOtherFirstExercise
         Task {
             await model.finishOnboarding(path: path, situation: situation, preference: preference,
-                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: startNow ? firstGuess : nil)
+                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: startNow ? firstGuess : nil, useOtherExercise: useOther)
             saving = false
         }
     }
