@@ -293,3 +293,7 @@ The first spark and the widgets (boards 122 to 125):
 | 194 | Built: when a tall card lifts the trail at night, sky settles over the moon and snow behind the title | Hide the moon; put the title on a card | White words over a white moon couldn't be read |
 | 195 | Built: switches use the button blue, not the lighter link blue | The lighter blue | A white knob barely showed on it |
 | 196 | Built: short notices are a lighter navy panel at night | Keep them near-black | Near-black vanished into the page |
+| 197 | Drawn (142): the widget at night is the app's night sky with a few still stars | The moon and hills behind the words (143); plain navy | The words stay easy to read at a glance |
+| 198 | Drawn (142): a finished day is warm dark brown fading to navy | The same navy as a waiting day; gold all over | You can tell the day is done without reading |
+| 199 | Drawn (142): the sleeping z's are light at night | Keep them dark, like Pip's outline | They sit on the night itself and disappeared |
+| 200 | Drawn (144): the preview in the app follows the phone too | Always show the light widget | It should show what will be on their Home Screen |
