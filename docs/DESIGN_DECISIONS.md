@@ -116,3 +116,20 @@ Still open, to settle before building:
 - Event tomorrow: one step only. Event later than two weeks, or not sure: no countdown.
 - A missed day: the remaining steps move closer together or drop out; never a telling-off.
 - After the event: ask how it went, then "What's coming up next?"
+
+The day itself and what comes next, boards 92–103 (drawn, waiting for approval):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 72 | The day itself is always free, even without Pro | Part of the last Pro steps | Never charge someone minutes before their event |
+| 73 | One minute only: a guess, the line, go | A last full rehearsal | Too late to practise; calm matters |
+| 74 | "How nervous will you be up there?", with Skip | "Right now?"; no question | It matches the question afterwards, so the comparison is fair |
+| 75 | "Did it happen?" is asked the next time the app opens | A notification after the event | We don't know the hour, and they may be with people |
+| 76 | "Not this time" gets "That's okay. Your 9 steps still count." | Go straight to a new date | No shame; three ways on |
+| 77 | The summit shows the guess, how it felt, and the total | Confetti and sparks only | Proof is the reward |
+| 78 | The flag has three ready lines and "Write my own" | Typing only | One tap |
+| 79 | "What's coming up next?" comes right after the flag | The next day | The best moment to start again |
+| 80 | The second offer comes after the next climb is chosen, on the free plan only | On the summit page | The win stays free of selling |
+| 81 | The finished climb stays as a flag on the new trail | Only in Growth | Shows what they've already done |
+
+Open: "Another presentation" on the free plan, once the 7 free steps of that path are used. Suggestion: a short climb made of steps already done, and Pro for new ones.
