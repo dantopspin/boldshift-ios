@@ -71,3 +71,17 @@ The owner approved all 27 on 2026-12-29.
 | 26 | Store subtitle "Small brave steps, every day" | "Confidence, step by step"; "Practise being brave" | Says what you do |
 | 27 | Version 1.0.0 | Stay on 0.1.0 until TestFlight | It is the first public version |
 
+
+The first two days, boards 79–88 (drawn, waiting for approval):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 48 | First question is "What's coming up?", not which path | Keep the path question; ask both | People arrive with an event, not a skill category. The answer picks the path |
+| 49 | "Nothing yet" leads to the climb as it is today | Require an event | Not everyone has a date |
+| 50 | The plan shows which steps need Pro before the first step | Say so at the lock | No surprise two days before the event |
+| 51 | First step is said out loud, inside the app | A real-world task on day one | The win happens in the first two minutes |
+| 52 | The guess against how it felt is the reward | Sparks and confetti only | It's proof, and no other screen gives it |
+| 53 | Tomorrow's time is picked before the offer | Offer first | The return matters more than the sale |
+| 54 | One offer after the first win, with "Continue for free" | Before the first step; only after step 7 | They have felt the value, and it's easy to close |
+| 55 | Yearly with a 7-day trial, and Monthly; Lifetime left out here | Monthly and Lifetime as now | Needs the owner's decision |
+| 56 | The reminder never names the event | "Your presentation is in 8 days" | Others can read a Lock Screen |
