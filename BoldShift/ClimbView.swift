@@ -1236,6 +1236,8 @@ struct TrailScene: View {
                     Button(action: onStepsBehind) {
                     HStack(spacing: Space.close) {
                         SparkleShape().fill(Palette.gold).frame(width: 13, height: 13)
+                        // Two short lines: side by side they would cover Pip's platform.
+                        VStack(alignment: .leading, spacing: 0) {
                         // The count ticks over when a step is finished (native numeric text, no library).
                         Text(sparks == 1 ? "1 spark" : "\(sparks) sparks")
                             .typography(.caption).foregroundStyle(Palette.goldText)
@@ -1244,6 +1246,7 @@ struct TrailScene: View {
                         // Quiet on purpose: it appears from the second day and is just absent after a gap.
                         if let days = daysInARowText(daysInARow) {
                             Text(days).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
                         }
                     }
                     .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
@@ -1256,7 +1259,7 @@ struct TrailScene: View {
                     .buttonStyle(PressableButtonStyle())
                     .dynamicTypeSize(.large)
                     // Just above whichever bottom card is showing, never under it.
-                    .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - 44) - Space.close)
+                    .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - (daysInARow >= 2 ? 60 : 44)) - Space.close)
                 }
                 if !frontDone, !largeText, front < 60, stepTitles.indices.contains(front), !(showsPip && campSlot == .near) {
                     let nextTitle = stepTitles[front]
