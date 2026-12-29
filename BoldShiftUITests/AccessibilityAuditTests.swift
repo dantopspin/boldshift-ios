@@ -42,7 +42,7 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
-    func testOnboardingWelcomeLargeText() {
+    func testOnboardingWelcomeLargeText() throws {
         continueAfterFailure = false
         let app = launch("fresh", extraArguments: [
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
@@ -55,6 +55,8 @@ final class AccessibilityAuditTests: XCTestCase {
         attachment.name = "Welcome-large-text"
         attachment.lifetime = .keepAlways
         add(attachment)
+        // Scrolled: nothing unnamed may appear for VoiceOver.
+        try audit(app, types: .sufficientElementDescription)
         start.tap()
         wait(for: app.buttons["Continue"])
     }
@@ -217,6 +219,12 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// The start flow (slide to start, off you go) and the finish flow (rating, memory,
     /// success), audited page by page.
+    func testOneStepToCampIsSingular() {
+        let app = launch("campEve", extraArguments: ["-tab", "growth"])
+        let line = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1 step to Camp 1")).firstMatch
+        wait(for: line)
+    }
+
     func testStepFlows() throws {
         _ = try completeStepFlow(auditScreens: true)
     }

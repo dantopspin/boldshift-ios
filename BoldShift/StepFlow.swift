@@ -35,6 +35,7 @@ private struct FlowShell<Content: View, Footer: View>: View {
                 if showsClose {
                     Button(action: onClose) {
                         Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
                             .frame(width: 38, height: 38)
                             .background(Palette.card, in: Circle())
                             .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
@@ -562,6 +563,7 @@ struct FinishStepFlow: View {
                         cancelPhotoLoad()
                     } label: {
                         Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.onAction)
+                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                             .frame(width: 34, height: 34).background(Palette.ink.opacity(0.6), in: Circle())
                             .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                     }
@@ -630,7 +632,7 @@ struct FinishStepFlow: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
                 SparkleShape().fill(Palette.gold).frame(width: 16, height: 16).accessibilityHidden(true)
-                Text("\(sparks) sparks").typography(.label).foregroundStyle(Palette.goldText)
+                Text(sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.label).foregroundStyle(Palette.goldText)
                     .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(sparks)))
             }
             .padding(.horizontal, 14).padding(.vertical, 8)

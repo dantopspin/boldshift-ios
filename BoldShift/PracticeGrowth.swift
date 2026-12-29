@@ -79,6 +79,7 @@ struct PracticeView: View {
                 .padding(.bottom, Metrics.large)
             }
             .foregroundStyle(Palette.ink)
+            .clippedBelowStatusBar()
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
@@ -246,6 +247,7 @@ struct GrowthView: View {
                 .padding(.bottom, Metrics.large)
             }
             .foregroundStyle(Palette.ink)
+            .clippedBelowStatusBar()
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
@@ -288,7 +290,7 @@ struct GrowthView: View {
 
     private func statsCard(now: Date) -> some View {
         let next = min(campsReached + 1, 8)
-        let away = next * 7 - progress.completedCount
+        let away = (campsReached >= 8 ? 60 : next * 7) - progress.completedCount
         let name = model.curriculum?.campName(path: path, number: next) ?? ""
         let recap = model.day(for: profile, date: now).map { progress.weeklyRecap(endingAt: $0) }
         return VStack(alignment: .leading, spacing: 14) {
@@ -305,7 +307,9 @@ struct GrowthView: View {
             }
             CampBar(done: progress.completedCount, path: path)
             Text(progress.reachedSummit ? String(localized: "Summit reached. Look how far you've come.")
-                 : campsReached >= 8 ? String(localized: "\(60 - progress.completedCount) steps to the summit")
+                 : campsReached >= 8 ? (away == 1 ? String(localized: "1 step to the summit")
+                                       : String(localized: "\(60 - progress.completedCount) steps to the summit"))
+                 : away == 1 ? String(localized: "1 step to Camp \(next) · \(name)")
                  : String(localized: "\(away) steps to Camp \(next) · \(name)"))
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
             if let recap, recap.gentleCount + recap.privateCount > 0 || recap.ratedCount > 0 {

@@ -220,6 +220,7 @@ struct RehearsalView: View {
                 Spacer()
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
+                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                         .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
                         .background(Palette.card, in: Circle())
                 }

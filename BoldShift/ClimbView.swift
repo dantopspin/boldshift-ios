@@ -324,6 +324,7 @@ struct ClimbView: View {
             .padding(.horizontal, Metrics.pageInset)
             .padding(.vertical, Metrics.medium)
         }
+        .clippedBelowStatusBar()
         .accessibilityIdentifier("climb.accessible")
     }
 
@@ -1057,7 +1058,7 @@ struct TrailScene: View {
                     .dynamicTypeSize(.large)
                     // Just above whichever bottom card is showing, never under it.
                     .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - 44))
-                    .accessibilityLabel("\(progress.completedCount) steps behind you")
+                    .accessibilityLabel(progress.completedCount == 1 ? "1 step behind you" : "\(progress.completedCount) steps behind you")
                 }
                 if !frontDone, !largeText, front < 60, stepTitles.indices.contains(front), !(showsPip && campSlot == .near) {
                     let nextTitle = stepTitles[front]

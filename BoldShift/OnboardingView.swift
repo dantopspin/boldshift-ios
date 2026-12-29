@@ -96,7 +96,7 @@ struct OnboardingView: View {
             }
             Button("Cancel", role: .cancel) { setupBackup = nil }
         } message: { candidate in
-            Text("This backup contains \(candidate.completed) completed steps. Restore it instead of starting a new climb.")
+            Text("This backup contains \(completedSteps(candidate.completed)). Restore it instead of starting a new climb.")
         }
     }
 
@@ -151,6 +151,7 @@ struct OnboardingView: View {
                     .frame(minHeight: geometry.size.height, alignment: .bottom)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+                .clippedBelowStatusBar()
             }
         }
     }

@@ -436,6 +436,27 @@ extension View {
     }
 }
 
+// MARK: - Status bar
+
+/// Everything below the top safe area; the other edges stay open for bars and shadows.
+private struct BelowStatusBar: Shape {
+    func path(in rect: CGRect) -> SwiftUI.Path {
+        let reach: CGFloat = 400
+        return SwiftUI.Path(CGRect(x: rect.minX - reach, y: rect.minY, width: rect.width + reach * 2, height: rect.height + reach))
+    }
+}
+
+extension View {
+    /// Keeps scrolled text from running under the clock on pages without a navigation bar.
+    /// A clip rather than a cover, so VoiceOver has no extra element to land on.
+    func clippedBelowStatusBar() -> some View { clipShape(BelowStatusBar()) }
+}
+
+/// "1 completed step", "4 completed steps".
+func completedSteps(_ count: Int) -> String {
+    count == 1 ? String(localized: "1 completed step") : String(localized: "\(count) completed steps")
+}
+
 // MARK: - Brand pages
 
 extension View {

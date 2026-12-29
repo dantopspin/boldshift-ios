@@ -333,6 +333,7 @@ private struct YouView: View {
         .listSectionSpacing(Metrics.medium + 4)
         .contentMargins(.top, Metrics.small, for: .scrollContent)
         .environment(\.defaultMinListRowHeight, Metrics.rowHeight - 8)
+        .clippedBelowStatusBar()
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
         .toolbar(.hidden, for: .navigationBar)
@@ -464,7 +465,7 @@ private struct BackupView: View {
             }
             Button("Cancel", role: .cancel) { pendingData = nil; flow = .idle }
         } message: {
-            Text("This backup contains \(pendingCount) completed steps. It replaces current progress and photos. Your previous progress is retained; if a photo is unavailable, its local reference is kept.")
+            Text("This backup contains \(completedSteps(pendingCount)). It replaces current progress and photos. Your previous progress is retained; if a photo is unavailable, its local reference is kept.")
         }
     }
 }
@@ -549,7 +550,7 @@ private struct RecoveryView: View {
             }
             Button("Cancel", role: .cancel) { candidate = nil }
         } message: {
-            Text("This backup has \(completed) completed steps. The original unreadable file will be retained privately.")
+            Text("This backup has \(completedSteps(completed)). The original unreadable file will be retained privately.")
         }
     }
 }
