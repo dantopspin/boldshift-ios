@@ -19,7 +19,7 @@ RULES = [
      "Skills practice, not therapy: no clinical or guaranteed-outcome claims."),
     ("spelling", r"\b(to|can|could|will|would|and|you|we|I|then|or)\s+practice\b",
      "British spelling: the verb is \"practise\" (the noun stays \"practice\")."),
-    ("timing tag", r"\(\d+\s*(s|m|h|sec|min)\)", "Leftover timing note: say the time in the sentence or leave it out."),
+    ("timing tag", r"\(\d+(?:\s*[–-]\s*\d+)?\s*(s|m|h|sec|min)\)", "Leftover timing note: say the time in the sentence or leave it out."),
 ]
 TITLE_MAX = 30  # the Climb card shows the title on one line
 
@@ -40,20 +40,29 @@ def main() -> int:
             for variant in ("gentle", "alternative"):
                 if not item.get(variant):
                     findings.append(f"{where}: no {variant} version.")
-    # The alternate bank was designed for variety: every new exercise needs a
-    # specific tip, not the same safety reminder repeated 60 times. Existing
-    # canonical copy is kept separately for its historical editorial review.
-    seen_tips = {}
-    for path, items in data.get("alternateChallenges", {}).items():
-        for item in items:
-            where = f"{path} step {item['day']} · exercise {item['id']}"
-            tip = " ".join((item.get("proTip") or "").casefold().split())
-            if not tip:
-                findings.append(f"{where}: missing exercise-specific tip.")
-            elif tip in seen_tips:
-                findings.append(f"{where}: duplicates tip from {seen_tips[tip]}.")
-            else:
-                seen_tips[tip] = where
+    # Both banks have been editorially refined. Prevent exact repetition and
+    # missing items across paths, not just in the alternate bank.
+    seen = {field: {} for field in FIELDS}
+    ids = set()
+    for bank in ("challenges", "alternateChallenges"):
+        for path, items in data.get(bank, {}).items():
+            if len(items) != 60 or {item["day"] for item in items} != set(range(1, 61)):
+                findings.append(f"{bank} {path}: expected one exercise for each of 60 days.")
+            for item in items:
+                where = f"{path} step {item['day']} · exercise {item['id']}"
+                if item["id"] in ids:
+                    findings.append(f"{where}: duplicate exercise ID.")
+                ids.add(item["id"])
+                for field in FIELDS:
+                    normalized = " ".join((item.get(field) or "").casefold().split())
+                    if not normalized:
+                        findings.append(f"{where}: missing {field}.")
+                    elif normalized in seen[field]:
+                        findings.append(f"{where}: duplicates {field} from {seen[field][normalized]}.")
+                    else:
+                        seen[field][normalized] = where
+    if len(ids) != 360:
+        findings.append(f"Expected 360 unique exercises; found {len(ids)}.")
     for path, names in data["pathWeekNames"].items():
         for camp in range(1, 9):
             if not (names.get(str(camp)) or "").strip():
