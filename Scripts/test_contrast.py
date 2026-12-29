@@ -5,7 +5,7 @@ import unittest
 from pathlib import Path
 
 DESIGN = Path(__file__).resolve().parents[1] / "BoldShift/DesignSystem"
-SOURCE = (DESIGN / "Palette.swift").read_text()
+SOURCE = "".join((DESIGN / name).read_text() for name in ("Palette.swift", "PathPalette.swift"))
 METRICS = (DESIGN / "Metrics.swift").read_text()
 def color(name):
     match = re.search(r"static let " + name + r" = color\(0x([A-Fa-f0-9]{6})\)", SOURCE)

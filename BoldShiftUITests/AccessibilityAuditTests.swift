@@ -207,6 +207,94 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    private func slideToStart(_ app: XCUIApplication) {
+        let slider = app.buttons["Slide to start"]
+        wait(for: slider)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        let back = app.buttons["Back to my climb"]
+        wait(for: back)
+        back.tap()
+        wait(for: app.buttons["I did it"])
+    }
+
+    /// Boards 49 and 53: the plans page names the next camp, and the camp guide leads to it.
+    func testPlansPageFromCampGuide() throws {
+        let app = launch("campLimit")
+        wait(for: app.buttons["Keep climbing"])
+        app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 8 of 60'")).firstMatch.tap()
+        let plans = app.buttons["guide.plans"]
+        wait(for: plans)
+        capture(app, name: "Guide-plans")
+        plans.tap()
+        wait(for: app.staticTexts["Next up: Everyday exchanges"])
+        XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 8))
+        try audit(app)
+    }
+
+    func testPlansPageLargeText() throws {
+        let app = launch("campLimit", extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXL"])
+        let keep = app.buttons["Keep climbing"]
+        wait(for: keep)
+        reveal(keep, in: app)
+        keep.tap()
+        wait(for: app.staticTexts["Next up: Everyday exchanges"])
+        capture(app, name: "Plans-large")
+        let restore = app.buttons["Restore"]
+        for _ in 0..<8 where !restore.isHittable { app.swipeUp() }
+        XCTAssertTrue(restore.isHittable)
+        capture(app, name: "Plans-large-end")
+    }
+
+    /// Board 53: after the first day the limit card is one quiet line.
+    func testLimitCardIsOneLineLater() throws {
+        let app = launch("campLimit", extraArguments: ["-climb.limitCardSeen", "introvert-7-1"])
+        wait(for: app.buttons["See plans"])
+        XCTAssertFalse(app.buttons["Keep climbing"].exists)
+        try audit(app)
+        app.buttons["Practise for free"].tap()
+        wait(for: app.staticTexts["Practice"])
+    }
+
+    /// Board 51: the reminder is offered once, after the first spark, and can be declined.
+    func testFirstStepOffersReminder() throws {
+        let app = launch("firstStep")
+        let start = app.buttons["Start"]
+        wait(for: start)
+        start.tap()
+        wait(for: app.buttons["Start step"])
+        app.buttons["Start step"].tap()
+        slideToStart(app)
+        // The Live Activity's "I did it" opens the finishing page and saves nothing by itself.
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish")!)
+        let skip = app.buttons["Skip"]
+        wait(for: skip)
+        skip.tap()
+        wait(for: app.buttons["Finish step"])
+        app.buttons["Finish step"].tap()
+        wait(for: app.buttons["Back to my climb"])
+        app.buttons["Back to my climb"].tap()
+        let go = app.buttons["Continue"]
+        wait(for: go)
+        go.tap()
+        wait(for: app.staticTexts["When should Pip knock?"])
+        try audit(app)
+        // iOS writes the time with a narrow space, so match around it.
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning'")).firstMatch.tap()
+        XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind me at 9:00'")).firstMatch.waitForExistence(timeout: 3))
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(app.staticTexts["When should Pip knock?"].waitForNonExistence(timeout: 5))
+    }
+
+    /// Reminders and the widget open the step page; "finish" does too when nothing is under way.
+    func testLinksOpenTheStep() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        wait(for: app.buttons["See plans"])
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish")!)
+        wait(for: app.buttons["Start step"])
+        XCTAssertFalse(app.buttons["Finish step"].exists)
+    }
+
     func testWelcomeBack() throws {
         let app = launch("welcomeBack")
         wait(for: app.buttons["Start gently"])
@@ -614,15 +702,12 @@ final class StoreKitFlowTests: XCTestCase {
         let buy = app.buttons["Continue with Lifetime"]
         reveal(buy, in: app)
         buy.tap()
-        wait(app.staticTexts["You're on BoldShift Pro."])
-        let close = app.buttons["Not now"]
-        reveal(close, in: app)
-        close.tap()
-        let start = app.buttons["Start"]
-        wait(start)
-        let gotIt = app.buttons["Got it"]
-        if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
-        start.tap()
+        wait(app.staticTexts["The whole trail is open."])
+        let picture = XCTAttachment(screenshot: app.screenshot())
+        picture.name = "After-buying"
+        picture.lifetime = .keepAlways
+        add(picture)
+        app.buttons["Go to step 8"].tap()
         let startStep = app.buttons["Start step"]
         reveal(startStep, in: app)
         startStep.tap()

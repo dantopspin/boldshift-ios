@@ -1,4 +1,6 @@
-# Widget implementation design (not yet a widget target)
+# Widget design
+
+**Status, 2026-12-29:** the generic widget is built in small, medium and two Lock Screen sizes (DESIGN.md 10.4). The progress version below still needs the owner to register an App Group.
 
 ## Decision
 Use one small Home Screen widget with a generic practice prompt by default. No lock-screen widget initially. An opt-in progress variant can be considered later; never reveal the chosen path, mood, notes, personal exercises, check-ins, entitlement or exact timestamps.

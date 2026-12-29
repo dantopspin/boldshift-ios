@@ -155,7 +155,12 @@ struct MainView: View {
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
         .environment(\.soundsEnabled, soundsEnabled)
-        .sheet(isPresented: $showingPro) { ProView(purchases: model.purchases, path: profile.selectedPath, completed: profile.progress(for: profile.selectedPath).completedCount) }
+        .onChange(of: model.climbRequest?.id, initial: true) { _, id in
+            guard id != nil else { return }
+            showingPro = false
+            tab = .climb
+        }
+        .sheet(isPresented: $showingPro) { ProView(model: model, profile: profile) }
     }
 }
 

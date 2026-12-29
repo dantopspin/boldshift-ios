@@ -181,7 +181,7 @@ struct StepCueControl: View {
                 }
                 .buttonStyle(SecondaryFillStyle())
                 .disabled(model.stepActivity.busy || model.busy)
-                Text("Optional: shows only this exercise’s title on the Lock Screen.")
+                Text("Optional: shows only this exercise’s title and step number on the Lock Screen.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -644,7 +644,7 @@ struct FinishStepFlow: View {
 
     private var successLine: LocalizedStringKey {
         switch celebration {
-        case .camp: "Seven steps of courage. Pip is brighter, and the next stretch opens tomorrow."
+        case .camp: "Seven steps of courage, and Pip is brighter for every one."
         case .steady: "That took real nerve. Pip will offer a gentler version next time, and that's fine."
         case .gentle: "The gentle version counts in full. You showed up, and Pip is a little brighter."
         case .bright: "That took courage. Pip is a little brighter, and your next step opens tomorrow."

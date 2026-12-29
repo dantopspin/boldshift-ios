@@ -14,70 +14,146 @@ private struct TodayProvider: TimelineProvider {
     }
 }
 
+/// Pip for system surfaces: in full colour, or as a shape where iOS tints everything.
+private struct WidgetPip: View {
+    let size: CGFloat
+    @Environment(\.widgetRenderingMode) private var rendering
+    var body: some View {
+        PipArt(silhouette: rendering != .fullColor)
+            .frame(width: size, height: size)
+            .widgetAccentable()
+            .accessibilityHidden(true)
+    }
+}
+
+private struct TodayWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    var body: some View {
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                WidgetPip(size: PipSize.mini)
+            }
+            .accessibilityElement()
+            .accessibilityLabel("Open your climb")
+        case .accessoryRectangular:
+            HStack(spacing: Space.close) {
+                WidgetPip(size: PipSize.mini)
+                words
+                Spacer(minLength: 0)
+            }
+            .accessibilityElement(children: .combine)
+        default:
+            VStack(alignment: .leading, spacing: 0) {
+                WidgetPip(size: PipSize.small)
+                Spacer(minLength: Space.close)
+                words
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+        }
+    }
+    private var words: some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Text("One small step").font(.headline)
+            Text("Open your climb").font(.caption).foregroundStyle(.secondary)
+        }
+        .minimumScaleFactor(0.8)
+    }
+}
+
 /// A privacy-safe doorway, not a claim about saved progress. No App Group or
 /// secondary writer is required; tapping opens the protected application.
 private struct TodayWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "BoldShiftToday", provider: TodayProvider()) { _ in
-            VStack(alignment: .leading, spacing: Space.close) {
-                Image(systemName: "flame.fill")
-                    .foregroundStyle(StepSurface.flame)
-                    .font(.title)
-                    .accessibilityHidden(true)
-                Spacer(minLength: 0)
-                Text("One small step").font(.headline)
-                Text("Open your climb").font(.caption).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-            .containerBackground(.background, for: .widget)
-            .widgetURL(StepSurface.climbURL)
-            .accessibilityElement(children: .combine)
+            TodayWidgetView()
+                .containerBackground(.background, for: .widget)
+                .widgetURL(StepSurface.stepURL)
         }
         .configurationDisplayName("Today's step")
-        .description("A quiet shortcut to your climb. No private information appears.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .description("Pip, one tap from today's step. No private information appears.")
+        .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular])
     }
 }
 
 private struct StepLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: StepActivityAttributes.self) { context in
-            HStack(spacing: Space.beside) {
-                Image(systemName: "flame.fill").foregroundStyle(StepSurface.flame).font(.title2)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(context.isStale ? "Ready when you are" : "Your step is in progress").font(.caption)
-                        .foregroundStyle(.secondary)
-                    Text(context.isStale ? "Open BoldShift" : context.state.title)
-                        .font(.headline).lineLimit(2)
+            VStack(alignment: .leading, spacing: Space.beside) {
+                HStack(spacing: Space.beside) {
+                    WidgetPip(size: PipSize.mini)
+                    StepWords(state: context.state, stale: context.isStale)
+                    Spacer(minLength: 0)
                 }
-                Spacer(minLength: 0)
-                Image(systemName: "arrow.up.right").accessibilityHidden(true)
+                if !context.isStale { StepLinks() }
             }
             .padding(Inset.button)
-            .widgetURL(StepSurface.climbURL)
-            .accessibilityElement(children: .combine)
+            .foregroundStyle(Palette.onAction)
+            .activityBackgroundTint(Palette.ink)
+            .activitySystemActionForegroundColor(Palette.onAction)
+            .widgetURL(StepSurface.stepURL)
         } dynamicIsland: { context in
             DynamicIsland {
-                DynamicIslandExpandedRegion(.leading) {
-                    Image(systemName: "flame.fill").foregroundStyle(StepSurface.flame)
-                }
+                DynamicIslandExpandedRegion(.leading) { WidgetPip(size: PipSize.mini) }
                 DynamicIslandExpandedRegion(.center) {
-                    Text(context.isStale ? "Open BoldShift" : context.state.title)
-                        .font(.headline).lineLimit(2)
+                    StepWords(state: context.state, stale: context.isStale)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    Text("Open your climb").font(.caption).foregroundStyle(.secondary)
+                    if !context.isStale { StepLinks() }
                 }
             } compactLeading: {
-                Image(systemName: "flame.fill").foregroundStyle(StepSurface.flame)
+                WidgetPip(size: islandPip)
             } compactTrailing: {
-                Image(systemName: context.isStale ? "arrow.up.right" : "mountain.2")
+                if let step = context.state.step, !context.isStale {
+                    Text("Step \(step)").font(.caption.weight(.bold)).foregroundStyle(Palette.pipGlow)
+                } else {
+                    Image(systemName: "mountain.2").foregroundStyle(Palette.pipGlow).accessibilityLabel("Open BoldShift")
+                }
             } minimal: {
-                Image(systemName: "flame.fill").foregroundStyle(StepSurface.flame)
+                WidgetPip(size: islandPip)
             }
-            .widgetURL(StepSurface.climbURL)
+            .widgetURL(StepSurface.stepURL)
         }
+    }
+    /// The Dynamic Island's own height leaves room for no more.
+    private let islandPip: CGFloat = 24
+}
+
+private struct StepWords: View {
+    let state: StepActivityAttributes.ContentState
+    let stale: Bool
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Text(stale ? "Ready when you are" : "Your step is in progress").font(.caption)
+                .foregroundStyle(Palette.onAction.opacity(0.75))
+            Text(stale ? String(localized: "Open BoldShift") : state.title)
+                .font(.headline).lineLimit(2)
+        }
+        .foregroundStyle(Palette.onAction)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Links, not background actions: both open BoldShift, behind its lock if one is set.
+private struct StepLinks: View {
+    var body: some View {
+        HStack(spacing: Space.close) {
+            Link(destination: StepSurface.finishURL) {
+                label("I did it").foregroundStyle(Palette.ink)
+                    .background(Palette.pipGlow, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            }
+            Link(destination: StepSurface.stepURL) {
+                label("See the step").foregroundStyle(Palette.onAction)
+                    .background(Palette.onAction.opacity(0.16), in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            }
+        }
+    }
+    private func label(_ title: LocalizedStringKey) -> some View {
+        Text(title).font(.subheadline.weight(.heavy)).lineLimit(1).minimumScaleFactor(0.8)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
     }
 }
 

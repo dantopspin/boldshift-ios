@@ -19,7 +19,7 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, journal, note(ReflectionTarget), camp(Int)
+        case step, steps, pro, journal, reminder, note(ReflectionTarget), camp(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
@@ -27,6 +27,7 @@ struct ClimbView: View {
             case .steps: "steps"
             case .pro: "pro"
             case .journal: "journal"
+            case .reminder: "reminder"
             case .note(let target): "note-\(target.id)"
             }
         }
@@ -46,6 +47,10 @@ struct ClimbView: View {
         nonmutating set { sheet = newValue.map { .note($0) } }
     }
     @State private var stepSheetHeight: CGFloat = 0
+    @State private var reminderSheetHeight: CGFloat = 0
+    /// The reminder is offered once, right after the first spark.
+    @State private var reminderOfferPending = false
+    @AppStorage(ReminderManager.offeredKey) private var reminderOffered = false
     /// Top of the bottom card in window space; the trail keeps Pip above it.
     @State private var panelTop: CGFloat = .infinity
     /// "path-day" of the completion card the user closed with Done (mockup 17 replaces it).
@@ -130,6 +135,28 @@ struct ClimbView: View {
         baseScreen
             .fullScreenCover(item: $cover, onDismiss: coverDismissed) { coverContent($0) }
             .sheet(item: $sheet, onDismiss: sheetDismissed) { sheetContent($0) }
+            .onChange(of: model.climbRequest?.id, initial: true) { _, _ in openRequested() }
+            .onChange(of: isActive) { _, active in if active { openRequested() } }
+            .onChange(of: model.purchases.checked) { _, _ in openRequested() }
+    }
+
+    /// Opens what a link, a reminder or the plans page asked for, once nothing else is on screen.
+    /// It only opens a page: nothing is started or finished until the person confirms there.
+    private func openRequested() {
+        guard let request = model.climbRequest else { return }
+        // A page still open or closing asks again once it's gone.
+        if !request.expired && cover != nil { return }
+        guard !request.expired, let today = model.day(for: profile), let next = model.next(for: profile),
+              progress.availability(today: today, entitled: model.purchases.hasPro) == .ready else {
+            // Purchases are still being checked at launch: `checked` asks again.
+            if model.purchases.checked || request.expired { model.clearRequest() }
+            return
+        }
+        if sheet != nil { sheet = nil; return }  // Its dismissal asks again.
+        guard isActive, coverAfterSheet == nil else { return }
+        model.clearRequest()
+        let underWay = progress.attempt?.dayOrdinal == today && progress.attempt?.challengeID == next.id
+        if request.kind == .finish && underWay { cover = .step(.finish(next)) } else { showingStep = true }
     }
 
     private var timelineScreen: some View {
@@ -196,12 +223,17 @@ struct ClimbView: View {
 
     @ViewBuilder private func sheetContent(_ current: ClimbSheet) -> some View {
         switch current {
-        case .pro: ProView(purchases: model.purchases, path: path, completed: progress.completedCount)
+        case .pro: ProView(model: model, profile: profile)
         case .camp(let number):
-            CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles) {
+            CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles,
+                      onPlans: model.purchases.checked && !model.purchases.hasPro ? { sheet = .pro } : nil) {
                 sheet = .steps
             }
         case .step: stepSheet
+        case .reminder:
+            ReminderOffer(model: model, path: path, onHeight: { reminderSheetHeight = $0 })
+                .presentationDetents(dynamicTypeSize.isAccessibilitySize || reminderSheetHeight <= 0
+                                     ? [.large] : [.height(reminderSheetHeight)])
         case .note(let target): ReflectionEditor(model: model, target: target)
         case .journal:
             NavigationStack {
@@ -221,13 +253,22 @@ struct ClimbView: View {
 
     private func presentPendingMoment() {
         guard cover == nil, sheet == nil, coverAfterSheet == nil else { return }
+        if model.climbRequest != nil { openRequested(); return }
         if summitPending {
             summitPending = false
             if progress.reachedSummit { cover = .summit }
         } else if firstSparkPending && !firstSparkShown {
             firstSparkPending = false
             firstSparkShown = true
+            reminderOfferPending = !reminderOffered
             cover = .firstSpark
+        } else if reminderOfferPending {
+            reminderOfferPending = false
+            Task {
+                guard await model.reminders.canOffer(), cover == nil, sheet == nil else { return }
+                reminderOffered = true
+                sheet = .reminder
+            }
         }
     }
 
@@ -385,7 +426,10 @@ struct ClimbView: View {
         case .clockBehind:
             BarCard { Text("The date is earlier than your last saved step. Your progress is safe.").typography(.body) }
         case .completeToday:
-            if closedCompletion == "\(path.rawValue)-\(today)" {
+            if closedCompletion == "\(path.rawValue)-\(today)", needsPro {
+                // Nothing opens tomorrow without Pro, so don't promise it.
+                limitCard(today: today).transition(.opacity)
+            } else if closedCompletion == "\(path.rawValue)-\(today)" {
                 tomorrowCard.transition(.opacity)
             } else {
                 completionCard
@@ -395,24 +439,7 @@ struct ClimbView: View {
             if !model.purchases.checked {
                 BarCard { ProgressView("Checking access").frame(maxWidth: .infinity) }
             } else {
-                // First free camp is an achievement. A lapsed subscription
-                // must not imply that someone who went further is back there.
-                let firstCamp = progress.completedCount == 7
-                momentCard {
-                    Text(firstCamp ? String(localized: "Camp 1 reached · 7 steps of courage")
-                         : String(localized: "\(progress.completedCount) steps of courage"))
-                        .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(firstCamp ? "You made it to Camp 1." : "Your progress is still here.")
-                        .typography(.title).fixedSize(horizontal: false, vertical: true)
-                    Text("The trail goes on to the summit: \(60 - progress.completedCount) more steps, on every path, with BoldShift Pro. Your sparks and journal stay yours either way.")
-                        .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-                    momentButtons {
-                        Button("Practise for free", action: onPractice).buttonStyle(SecondaryFillStyle())
-                    } primary: {
-                        Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
-                    }
-                }
+                limitCard(today: today)
             }
         case .ready:
             if let challenge = model.next(for: profile),
@@ -484,6 +511,59 @@ struct ClimbView: View {
                     }
                 }
             }
+        }
+    }
+
+    /// The next step is one Pro opens, and this person doesn't have it.
+    private var needsPro: Bool {
+        progress.completedCount >= 7 && !progress.reachedSummit && model.purchases.checked && !model.purchases.hasPro
+    }
+    /// "path-steps-day" the full limit card was first seen; from the next day it's one line.
+    @AppStorage("climb.limitCardSeen") private var limitCardSeen = ""
+
+    /// The free steps are done, or a plan has ended. The full card on the day it first appears,
+    /// then one quiet line. Reaching the first camp is an achievement; a lapsed plan must not
+    /// imply that someone who went further is back there.
+    @ViewBuilder private func limitCard(today: Int) -> some View {
+        let firstCamp = progress.completedCount == 7
+        let place = "\(path.rawValue)-\(progress.completedCount)-"
+        let next = progress.completedCount + 1
+        let title = stepTitles[safe: progress.completedCount] ?? ""
+        let camp = campNames[safe: progress.completedCount / 7] ?? ""
+        if limitCardSeen.hasPrefix(place) && limitCardSeen != "\(place)\(today)" {
+            BarCard {
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    Text("Step \(next) · With Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                    Text(title).typography(.cardTitle)
+                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+                        .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.85)
+                    Button("Practise for free", action: onPractice)
+                        .typography(.caption).foregroundStyle(Palette.action(for: path)).underline()
+                        .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+                        .contentShape(Rectangle())
+                        .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 0 : -Space.close)
+                }
+                Spacer(minLength: 0)
+                BarButton(title: String(localized: "See plans"), path: path) { showingPro = true }
+            }
+        } else {
+            momentCard {
+                Text(firstCamp ? String(localized: "Camp 1 reached · 7 steps of courage")
+                     : String(localized: "\(progress.completedCount) steps of courage"))
+                    .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(firstCamp ? "You made it to Camp 1." : "Your progress is still here.")
+                    .typography(.title).fixedSize(horizontal: false, vertical: true)
+                Text(firstCamp ? "Next is Camp 2, \(camp). BoldShift Pro opens it and the rest of the trail. Your sparks and journal stay yours either way."
+                     : "Next is step \(next), \(title). It opens with BoldShift Pro. Your sparks and journal stay yours either way.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+                momentButtons {
+                    Button("Practise for free", action: onPractice).buttonStyle(SecondaryFillStyle())
+                } primary: {
+                    Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
+                }
+            }
+            .onAppear { limitCardSeen = "\(place)\(today)" }
         }
     }
 
@@ -594,6 +674,7 @@ struct ClimbView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Text(progress.reachedSummit ? "Look how far you've come. Keep practising whenever you like."
+                 : needsPro ? "That took courage. Pip is a little brighter."
                  : "That took courage. Pip is a little brighter, and your next step is ready tomorrow.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
             if let last = progress.completions.last {
@@ -1589,7 +1670,10 @@ private struct CampGuide: View {
     let initial: Int
     let names: [String]
     let titles: [String]
+    /// Set only while the later camps need Pro.
+    var onPlans: (() -> Void)?
     let onAllSteps: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
     @State private var camp = 1
 
@@ -1660,6 +1744,20 @@ private struct CampGuide: View {
                     .padding(.vertical, Space.tight)
                     .cardSurface()
                     .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
+                    if let onPlans, camp >= 2, progress.completedCount < camp * 7 {
+                        let layout = dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close))
+                            : AnyLayout(HStackLayout(spacing: Space.beside))
+                        layout {
+                            Text("This camp opens with BoldShift Pro.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            Button("See plans", action: onPlans)
+                                .typography(.label).foregroundStyle(Palette.action(for: path))
+                                .frame(minHeight: Metrics.minTapTarget)
+                                .accessibilityIdentifier("guide.plans")
+                        }
+                    }
                 }
                 VStack(alignment: .leading, spacing: Space.beside) {
                     Eyebrow("What helps")
@@ -1704,6 +1802,7 @@ private struct CampGuide: View {
 
     private func stepRow(_ number: Int) -> some View {
         let done = number <= progress.completedCount
+        let needsPlan = onPlans != nil && number > 7
         let current = number == progress.completedCount + 1
         return HStack(spacing: Space.beside) {
             ZStack {
@@ -1719,11 +1818,11 @@ private struct CampGuide: View {
             Text(titles[safe: number - 1] ?? "").typography(.label)
                 .foregroundStyle(done || current ? Palette.ink : Palette.inkSecondary)
             Spacer(minLength: 0)
-            if current { Text("Today").typography(.caption).foregroundStyle(Palette.goldText) }
+            if current { Text(needsPlan ? "Next" : "Today").typography(.caption).foregroundStyle(Palette.goldText) }
         }
         .frame(minHeight: 52)
         .accessibilityElement(children: .combine)
-        .accessibilityValue(done ? "Done" : current ? "Today" : "Coming up")
+        .accessibilityValue(done ? "Done" : current ? (needsPlan ? "Next, with Pro" : "Today") : "Coming up")
     }
 }
 

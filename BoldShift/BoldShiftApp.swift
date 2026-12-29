@@ -3,26 +3,51 @@ import Observation
 
 @main
 struct BoldShiftApp: App {
-    @State private var model = AppModel()
+    @State private var model: AppModel
     @Environment(\.scenePhase) private var scenePhase
-    init() { BrandAppearance.apply() }
+    /// Notification taps arrive before the first screen, so this is ready from the start.
+    private let responder: ReminderResponder
+    init() {
+        BrandAppearance.apply()
+        let model = AppModel()
+        _model = State(initialValue: model)
+        responder = ReminderResponder { [weak model] in model?.request(.step) }
+    }
     var body: some Scene {
         WindowGroup {
             PrivacyGate(model: model)
                 .preferredColorScheme(.light)
                 .task { await model.purchases.monitor() }
                 .onOpenURL { url in
-                    if url.scheme == "boldshift", url.host == "climb" { ClimbRoute.request() }
-                }
-                .task(id: scenePhase) {
-                    if scenePhase == .active {
-                        await model.purchases.refresh()
-                        await model.reconcileStepActivity()
+                    guard url.scheme == "boldshift" else { return }
+                    switch url.host {
+                    case "climb": ClimbRoute.request()
+                    case "step": model.request(.step)
+                    case "finish": model.request(.finish)
+                    default: break
                     }
                 }
+                .task(id: scenePhase) {
+                    guard scenePhase == .active else { return }
+                    // At launch `monitor` checks purchases and the token below handles the rest.
+                    if case .loading = model.launch { return }
+                    await model.purchases.refresh()
+                    await model.reconcileStepActivity()
+                    await model.renewReminders()
+                }
                 .task(id: model.activityReconciliationToken) { await model.reconcileStepActivity() }
+                .task(id: model.reminderToken) { await model.renewReminders() }
         }
     }
+}
+
+struct ClimbRequest: Equatable {
+    /// The step page, or finishing the step that's under way.
+    enum Kind { case step, finish }
+    let kind: Kind
+    var id = UUID()
+    var madeAt = Date.now
+    var expired: Bool { Date.now.timeIntervalSince(madeAt) > 120 }
 }
 
 @MainActor @Observable
@@ -37,6 +62,11 @@ final class AppModel {
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
     var message: String?
+    /// Somewhere on Climb that a link, a reminder or the plans page asked to open. Kept until
+    /// Climb can show it, and dropped after two minutes so it never opens out of the blue.
+    private(set) var climbRequest: ClimbRequest?
+    func request(_ kind: ClimbRequest.Kind) { climbRequest = ClimbRequest(kind: kind) }
+    func clearRequest() { climbRequest = nil }
     @ObservationIgnored private var store: ProgressStore?
 
     /// The only activity identity is a saved current-day attempt.
@@ -54,6 +84,23 @@ final class AppModel {
         return activityKey ?? "no-active-step"
     }
 
+    /// A step done today on any path: the reminder has nothing left to say until tomorrow.
+    var doneToday: Bool {
+        guard case .ready(let profile) = launch, let today = day(for: profile) else { return false }
+        return Path.allCases.contains { profile.progress(for: $0).completions.last?.dayOrdinal == today }
+    }
+    var reminderToken: String {
+        if case .ready = launch { return doneToday ? "done" : "open" }
+        return "waiting"
+    }
+    func renewReminders() async {
+        #if DEBUG
+        guard DebugSeed.requested == nil else { return }
+        #endif
+        guard case .ready = launch else { return }
+        await reminders.renew(doneToday: doneToday)
+    }
+
     func reconcileStepActivity() async {
         if PrivacyLock.persistedEnabled {
             await stepActivity.reconcile(keeping: nil)
@@ -66,7 +113,7 @@ final class AppModel {
         await stepActivity.reconcile(keeping: activityKey)
     }
 
-    /// Explicit opt-in: only the curriculum title appears on the Lock Screen.
+    /// Explicit opt-in: only the exercise's title and step number appear on the Lock Screen.
     func setStepActivity(_ enabled: Bool, for challenge: Challenge) async {
         #if DEBUG
         guard DebugSeed.requested == nil else { return }
@@ -86,7 +133,7 @@ final class AppModel {
         calendar.timeZone = zone
         guard let expires = calendar.dateInterval(of: .day, for: now)?.end else { return }
         do {
-            try await stepActivity.enable(key: key, title: challenge.title, expiresAt: expires)
+            try await stepActivity.enable(key: key, title: challenge.title, step: challenge.day, expiresAt: expires)
             await reconcileStepActivity()
         } catch {
             message = String(localized: "Live Activities are unavailable. You can still finish your step in BoldShift.")
@@ -114,7 +161,7 @@ final class AppModel {
             guard let url = Bundle.main.url(forResource: "content", withExtension: "json") else {
                 throw JourneyError.invalidState
             }
-            let loaded = try Curriculum.load(Data(contentsOf: url))
+            let loaded = try await Task.detached(priority: .userInitiated) { try Curriculum.load(Data(contentsOf: url)) }.value
             curriculum = loaded
             #if DEBUG
             // A seeded relaunch can verify the exact scratch file just saved
@@ -209,7 +256,7 @@ final class AppModel {
             store = nil
             photoCache.removeAllObjects()
             reminders.disable()
-            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "backup.lastExport", "reminder.cue"] {
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey] {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()
@@ -514,6 +561,8 @@ final class AppModel {
 enum DebugSeed: String, CaseIterable {
     /// No progress yet: onboarding.
     case fresh
+    /// Set up, nothing done yet: finishing the first step lights the spark and offers a reminder.
+    case firstStep
     /// Three steps done, the last one yesterday: an ordinary day.
     case ready
     /// Seven steps done without Pro: the Camp 1 free limit (mockup 34).
@@ -538,7 +587,7 @@ enum DebugSeed: String, CaseIterable {
     static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
         // Per-day screen flags from earlier runs would hide moments (a closed completion card,
         // a glide already played), so every seeded launch starts from a clean slate.
-        for key in ["climb.closedCompletion", "climb.arrivedStep"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.firstSparkShown", ReminderManager.offeredKey] { UserDefaults.standard.removeObject(forKey: key) }
         let files = FileManager.default
         try? files.removeItem(at: url.deletingLastPathComponent())
         try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -549,6 +598,7 @@ enum DebugSeed: String, CaseIterable {
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
         case .fresh, .recovery, .ready: (3, 1)
+        case .firstStep: (0, 1)
         case .campLimit: (7, 1)
         case .campEve: (6, 1)
         case .welcomeBack: (4, 10)
@@ -559,7 +609,7 @@ enum DebugSeed: String, CaseIterable {
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
         var profile = try Profile(timezoneID: timezone, selectedPath: .social, preference: .standard)
         try profile.mutate(.social) { progress in
-            for day in 1...steps {
+            for day in stride(from: 1, through: steps, by: 1) {
                 guard let challenge = curriculum.challenge(path: .social, day: day) else { throw JourneyError.invalidState }
                 // One step a day, ending `lastDaysAgo` days before today.
                 let on = seed == .growthRecap && day == 1 ? today - 40 : today - lastDaysAgo - (steps - day)

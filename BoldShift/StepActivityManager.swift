@@ -29,7 +29,7 @@ final class StepActivityManager {
     }
 
     /// Only called by an explicit button. A live activity is a cue, never a writer.
-    func enable(key: String, title: String, expiresAt: Date) async throws {
+    func enable(key: String, title: String, step: Int, expiresAt: Date) async throws {
         guard !busy, !Task.isCancelled, !PrivacyLock.persistedEnabled, expiresAt > .now else { throw JourneyError.unavailable }
         busy = true
         defer { busy = false }
@@ -37,7 +37,7 @@ final class StepActivityManager {
         if activeKey == key { return }
         guard ActivityAuthorizationInfo().areActivitiesEnabled, !PrivacyLock.persistedEnabled,
               !Task.isCancelled, expiresAt > .now else { throw JourneyError.unavailable }
-        let state = StepActivityAttributes.ContentState(title: title, expiresAt: expiresAt)
+        let state = StepActivityAttributes.ContentState(title: title, step: step, expiresAt: expiresAt)
         _ = try Activity<StepActivityAttributes>.request(attributes: StepActivityAttributes(key: key),
                                  content: ActivityContent(state: state, staleDate: expiresAt), pushType: nil)
         activeKey = key

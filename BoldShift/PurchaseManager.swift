@@ -197,93 +197,285 @@ final class PurchaseManager {
     }
 }
 
-/// Plans, as in mockup 7: Pip, what Pro adds, Monthly and Lifetime as selectable rows,
-/// one Continue button, the renewal terms, then Restore, Manage and Terms.
+/// Links the plans page needs. Terms is Apple's standard agreement.
+enum ProLinks {
+    static let terms = URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!
+    /// BoldShift's own policy page. App Review requires one for subscriptions; the link
+    /// appears on the plans page as soon as an address is set here.
+    static let privacy: URL? = nil
+}
+
+/// Plans, as on boards 49 and 50: Pip, what comes next on this path, Monthly and Lifetime as
+/// selectable rows, one Continue button with its terms, what stays free, then the links.
+/// Buying here turns the page into a thank-you that leads to the next step.
 struct ProView: View {
-    let purchases: PurchaseManager
-    let path: Path
-    /// Steps done on the current path, for the "Camp 1 reached" line.
-    var completed = 0
+    let model: AppModel
+    let profile: Profile
     @Environment(\.dismiss) private var dismiss
     @State private var managing = false
     @State private var chosenID: Product.ID?
+    /// Plans were on offer here, so Pro turning on is news worth a page of its own.
+    @State private var offered = false
+    @State private var unlocked = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    private var purchases: PurchaseManager { model.purchases }
+    private var path: Path { profile.selectedPath }
+    private var completed: Int { profile.progress(for: path).completedCount }
+    private var ahead: TrailAhead { TrailAhead(completed: completed) }
     private var ordered: [Product] { purchases.products }
     private var chosen: Product? { ordered.first { $0.id == chosenID } ?? ordered.first }
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private func campName(_ number: Int) -> String { model.curriculum?.campName(path: path, number: number) ?? String(localized: "Camp \(number)") }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.peer) {
-                HStack(alignment: .top) {
-                    PipView(size: PipSize.medium, mood: purchases.hasPro ? .celebrating : .happy)
-                    Spacer()
-                    CloseButton(label: "Not now") { dismiss() }
-                }
-                VStack(alignment: .leading, spacing: Space.close) {
-                    Text(completed == 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
-                        .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
-                    // Once bought, the sheet confirms instead of selling.
-                    Text(purchases.hasPro ? "You're on BoldShift Pro." : "Keep climbing with BoldShift Pro")
-                        .typography(.display).accessibilityAddTraits(.isHeader)
-                }
-                VStack(alignment: .leading, spacing: Space.beside) {
-                    feature(.climb, "All 60 steps on every path")
-                    feature(.tent, "Every camp, through to the summit")
-                    feature(.lock, "Your progress stays yours, always")
-                }
-                if !purchases.checked {
-                    ProgressView("Checking access").frame(maxWidth: .infinity)
-                } else if purchases.hasPro {
-                    Label("Pro is active", systemImage: "checkmark.circle.fill")
-                        .typography(.label).foregroundStyle(Palette.action(for: path))
-                    Button("Keep climbing") { dismiss() }
-                        .buttonStyle(PrimaryFillStyle(path: path))
-                } else {
-                    plans
-                }
-                if let message = purchases.message {
-                    Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
-                let footerLayout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(spacing: Space.close))
-                    : AnyLayout(HStackLayout(spacing: Space.beside))
-                footerLayout {
-                    Button("Restore") { Task { await purchases.restore() } }
-                        .disabled(purchases.operation != .idle)
-                        .frame(minHeight: Metrics.minTapTarget)
-                    Button("Manage") { managing = true }
-                        .disabled(purchases.operation != .idle)
-                        .frame(minHeight: Metrics.minTapTarget)
-                    Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!)
-                        .frame(minHeight: Metrics.minTapTarget)
-                }
-                .typography(.label)
-                .underline()
-                .foregroundStyle(Palette.action(for: path))
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            }
-            .padding(.horizontal, Inset.page)
-            .padding(.top, Space.beside)
-            .padding(.bottom, Space.section)
+        Group {
+            if unlocked && purchases.hasPro { thanks } else { plansPage }
         }
-        .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(Palette.ink)
-        .background(Palette.card.ignoresSafeArea())
+        .background((unlocked ? Palette.ground : Palette.card).ignoresSafeArea())
         .floatingSheetStyle()
         .manageSubscriptionsSheet(isPresented: $managing)
         .presentationDragIndicator(.visible)
+        .haptic(.finish, trigger: unlocked) { _, new in new }
+        .onChange(of: purchases.checked && !purchases.hasPro, initial: true) { _, offering in
+            if offering { offered = true }
+        }
+        .onChange(of: purchases.hasPro) { _, active in
+            guard active, offered else { return }
+            withAnimation(Motion.change(reduceMotion)) { unlocked = true }
+        }
         .task {
             await purchases.refresh()
             if !purchases.hasPro { await purchases.loadProducts() }
         }
     }
 
-    private func feature(_ kind: BrandIcon.Kind, _ text: LocalizedStringKey) -> some View {
-        HStack(spacing: Space.beside) {
-            IconTile(kind: kind, path: path)
-            Text(text).typography(.label)
+    // MARK: Plans
+
+    private var plansPage: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.section) {
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    HStack(alignment: .top) {
+                        PipView(size: PipSize.medium, mood: .celebrating)
+                        Spacer()
+                        CloseButton(label: "Not now") { dismiss() }
+                    }
+                    VStack(alignment: .leading, spacing: Space.close) {
+                        Text(completed == 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
+                            .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                        Text(heading).typography(.display).accessibilityAddTraits(.isHeader)
+                        if !purchases.hasPro {
+                            Text(summary).typography(.body).foregroundStyle(Palette.inkSecondary)
+                        }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                if !purchases.checked {
+                    ProgressView("Checking access").frame(maxWidth: .infinity)
+                } else if purchases.hasPro {
+                    VStack(alignment: .leading, spacing: Space.peer) {
+                        Label("Pro is active", systemImage: "checkmark.circle.fill")
+                            .typography(.label).foregroundStyle(Palette.action(for: path))
+                        Button("Keep climbing") { dismiss() }
+                            .buttonStyle(PrimaryFillStyle(path: path))
+                        message
+                    }
+                } else {
+                    trail
+                    VStack(alignment: .leading, spacing: Space.peer) {
+                        plans
+                        message
+                    }
+                }
+                VStack(spacing: Space.close) {
+                    if !purchases.hasPro { alwaysFree }
+                    links
+                }
+            }
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.section)
+            .padding(.bottom, Space.section)
         }
+        .scrollBounceBehavior(.basedOnSize)
+    }
+
+    private var heading: String {
+        if purchases.hasPro { return String(localized: "You're on BoldShift Pro.") }
+        guard completed >= 7 else { return String(localized: "Keep climbing with BoldShift Pro") }
+        guard let next = ahead.camps.first else { return String(localized: "Next up: the summit") }
+        return String(localized: "Next up: \(campName(next.number))")
+    }
+
+    private var summary: String {
+        completed >= 7
+            ? String(localized: "\(60 - completed) more steps to the summit, one at a time, at your pace.")
+            : String(localized: "The first 7 steps of each path are free. Pro opens the other 53.")
+    }
+
+    /// The way up from here: the next camps by name, then the rest to the summit.
+    private var trail: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(ahead.camps.enumerated()), id: \.element.id) { index, camp in
+                stop(campName(camp.number), steps(camp.first, camp.last), current: index == 0 && completed >= 7) {
+                    Text("\(camp.number)").typography(.cardTitle)
+                }
+            }
+            stop(ahead.moreCamps == 0 ? String(localized: "The summit")
+                 : ahead.moreCamps == 1 ? String(localized: "1 more camp, then the summit")
+                 : String(localized: "\(ahead.moreCamps) more camps, then the summit"),
+                 String(localized: "\(steps(ahead.restFirst, 60)), plus the other two paths"), last: true) {
+                BrandIcon(kind: .climb, size: 20)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private func steps(_ first: Int, _ last: Int) -> String {
+        first == last ? String(localized: "Step \(first)") : String(localized: "Steps \(first)–\(last)")
+    }
+
+    private func stop<Mark: View>(_ title: String, _ detail: String, current: Bool = false, last: Bool = false,
+                                  @ViewBuilder mark: () -> Mark) -> some View {
+        HStack(alignment: .top, spacing: Space.beside) {
+            mark()
+                .foregroundStyle(current ? Palette.onAction : Palette.action(for: path))
+                .minimumScaleFactor(0.5)
+                .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+                .background(current ? Palette.action(for: path) : Palette.tint(for: path), in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).typography(.label)
+                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.bottom, last ? 0 : Space.peer)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topLeading) {
+            if !last {
+                DashedLine()
+                    .stroke(Palette.action(for: path).opacity(0.3),
+                            style: StrokeStyle(lineWidth: Stroke.selected, lineCap: .round, dash: [4, 5]))
+                    .frame(width: Metrics.iconTile)
+                    .padding(.top, Metrics.iconTile + Space.tight)
+                    .padding(.bottom, Space.tight)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private struct DashedLine: Shape {
+        func path(in rect: CGRect) -> SwiftUI.Path {
+            SwiftUI.Path { $0.move(to: CGPoint(x: rect.midX, y: rect.minY)); $0.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) }
+        }
+    }
+
+    @ViewBuilder private var message: some View {
+        if let message = purchases.message {
+            Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
+    }
+
+    private var alwaysFree: some View {
+        HStack(spacing: Space.beside) {
+            BrandIcon(kind: .lock).foregroundStyle(Palette.goldText)
+            Text("Always free: the first 7 steps of each path, your journal and every rehearsal.")
+                .typography(.caption).foregroundStyle(Palette.goldText)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+    }
+
+    private var links: some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: Space.close))
+            : AnyLayout(HStackLayout(spacing: Space.peer))
+        return layout {
+            Button("Restore") { Task { await purchases.restore() } }
+                .disabled(purchases.operation != .idle)
+                .frame(minHeight: Metrics.minTapTarget)
+            Button("Manage") { managing = true }
+                .disabled(purchases.operation != .idle)
+                .frame(minHeight: Metrics.minTapTarget)
+            Link("Terms", destination: ProLinks.terms)
+                .frame(minHeight: Metrics.minTapTarget)
+            if let privacy = ProLinks.privacy {
+                Link("Privacy", destination: privacy)
+                    .frame(minHeight: Metrics.minTapTarget)
+            }
+        }
+        .typography(.label)
+        .underline()
+        .foregroundStyle(Palette.action(for: path))
+        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+    }
+
+    // MARK: After buying
+
+    private var thanks: some View {
+        let next = model.next(for: profile)
+        let ready = model.day(for: profile).map { profile.progress(for: path).availability(today: $0, entitled: true) } == .ready
+        return VStack(spacing: Space.section) {
+            ScrollView {
+                VStack(spacing: Space.close) {
+                    PipView(size: PipSize.hero, mood: .celebrating)
+                    Text("The whole trail is open.").typography(.display).accessibilityAddTraits(.isHeader)
+                    Text("Thank you for backing BoldShift. All 60 steps on every path are yours.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(.top, Space.hero)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .defaultScrollAnchor(.center, for: .alignment)
+            VStack(spacing: Space.section) {
+                if let next, !dynamicTypeSize.isAccessibilitySize {
+                    HStack(spacing: Space.beside) {
+                        IconTile(kind: .climb, path: path)
+                        VStack(alignment: .leading, spacing: Space.tight) {
+                            Text("Step \(next.day) · \(next.title)").typography(.label)
+                            Text(ready ? "Ready when you are" : "Opens tomorrow")
+                                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(Inset.card)
+                    .cardSurface()
+                    .accessibilityElement(children: .combine)
+                }
+                if let next, ready {
+                    Button("Go to step \(next.day)") {
+                        model.request(.step)
+                        dismiss()
+                    }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+                } else {
+                    Button("Back to my climb") { dismiss() }
+                        .buttonStyle(PrimaryFillStyle(path: path))
+                }
+            }
+        }
+        .padding(.horizontal, Inset.page)
+        .padding(.bottom, Space.beside)
+    }
+
+    // MARK: Plan rows
+
+    /// "Pays for itself in 6 months", only when both of the store's prices are here to prove it.
+    private var lifetimeDetail: String {
+        if let lifetime = ordered.first(where: { $0.id == ProProduct.lifetime.rawValue }),
+           let monthly = ordered.first(where: { $0.id == ProProduct.monthly.rawValue }),
+           lifetime.priceFormatStyle.currencyCode == monthly.priceFormatStyle.currencyCode,
+           let months = LifetimeValue.months(lifetime: lifetime.price, monthly: monthly.price) {
+            return String(localized: "Pays for itself in \(months) months")
+        }
+        return String(localized: "One-time purchase")
     }
 
     private var plans: some View {
@@ -306,7 +498,7 @@ struct ProView: View {
                         .accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: Space.tight) {
                             Text(monthly ? "Monthly" : "Lifetime").typography(.label)
-                            Text(monthly ? "Cancel anytime" : "One-time purchase")
+                            Text(monthly ? String(localized: "Cancel anytime") : lifetimeDetail)
                                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         }
                         Spacer(minLength: 0)
@@ -333,8 +525,8 @@ struct ProView: View {
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(purchases.operation != .idle)
                 .padding(.top, Space.close)
-                Text(monthly ? "\(chosen.displayPrice) a month, renews automatically until cancelled. Cancel anytime in your Apple account settings. Your earned steps and journal stay free."
-                     : "\(chosen.displayPrice) once. No subscription. Your earned steps and journal stay free.")
+                Text(monthly ? "\(chosen.displayPrice) a month, renews automatically until cancelled. Cancel anytime in your Apple account settings."
+                     : "\(chosen.displayPrice) once. No subscription, nothing to cancel.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)

@@ -4,7 +4,22 @@
     "" : {
 
     },
+    "%@ a month, renews automatically until cancelled. Cancel anytime in your Apple account settings." : {
+
+    },
+    "%@ once. No subscription, nothing to cancel." : {
+
+    },
     "%@ · 3 parts" : {
+
+    },
+    "%@, plus the other two paths" : {
+
+    },
+    "%lld more camps, then the summit" : {
+
+    },
+    "%lld more steps to the summit, one at a time, at your pace." : {
 
     },
     "For today's step" : {
@@ -127,6 +142,9 @@
     "%lld/60" : {
 
     },
+    "1 more camp, then the summit" : {
+
+    },
     "1 spark" : {
 
     },
@@ -158,9 +176,6 @@
 
     },
     " of 60" : {
-
-    },
-    "A gentle nudge at the time you choose. Never more than one a day." : {
 
     },
     "A gentler version, any day" : {
@@ -217,9 +232,6 @@
     "All 60 steps" : {
 
     },
-    "All 60 steps on every path" : {
-
-    },
     "All 60 steps, every path" : {
 
     },
@@ -227,6 +239,9 @@
 
     },
     "All steps" : {
+
+    },
+    "Always free: the first 7 steps of each path, your journal and every rehearsal." : {
 
     },
     "App lock is on. Use Face ID, Touch ID or your device passcode when returning to BoldShift." : {
@@ -245,6 +260,9 @@
 
     },
     "Back" : {
+
+    },
+    "Back to my climb" : {
 
     },
     "Back to Practice" : {
@@ -357,6 +375,9 @@
     "Camp 1 reached · 7 free steps done" : {
 
     },
+    "Camp 1 reached · 7 steps of courage" : {
+
+    },
     "camps" : {
 
     },
@@ -385,9 +406,6 @@
 
     },
     "Choose a setting that feels safe and ordinary, like a shop or a queue." : {
-
-    },
-    "Choose a time that suits you. Reminders use your device's local time and are optional." : {
 
     },
     "Choose an appropriate, low-stakes action. You can stop or change your mind at any time." : {
@@ -511,7 +529,7 @@
     "Erasure did not finish. Some recovery copies may have been deleted. Your active progress was not intentionally replaced. Try again." : {
 
     },
-    "Every camp, through to the summit" : {
+    "Evening" : {
 
     },
     "Every step has a smaller version. Pick it whenever today calls for it. It still counts." : {
@@ -563,6 +581,9 @@
 
     },
     "Giving a presentation" : {
+
+    },
+    "Go to step %lld" : {
 
     },
     "Go to today's step" : {
@@ -632,6 +653,9 @@
 
     },
     "If things feel heavy, talk to someone you trust, your doctor or a local helpline. If you or someone else is in danger, call your local emergency number now." : {
+
+    },
+    "In an hour" : {
 
     },
     "Journal" : {
@@ -707,6 +731,9 @@
     "Look how far you've come. Keep practising whenever you like." : {
 
     },
+    "Lunch" : {
+
+    },
     "Making a phone call" : {
 
     },
@@ -743,10 +770,22 @@
     "Mood" : {
 
     },
+    "Morning" : {
+
+    },
     "Need more support?" : {
 
     },
     "New day starts" : {
+
+    },
+    "Next" : {
+
+    },
+    "Next is Camp 2, %@. BoldShift Pro opens it and the rest of the trail. Your sparks and journal stay yours either way." : {
+
+    },
+    "Next is step %lld, %@. It opens with BoldShift Pro. Your sparks and journal stay yours either way." : {
 
     },
     "Next · Step %lld" : {
@@ -756,6 +795,15 @@
 
     },
     "Next step opens tomorrow" : {
+
+    },
+    "Next up: %@" : {
+
+    },
+    "Next up: the summit" : {
+
+    },
+    "Next, with Pro" : {
 
     },
     "No check-ins yet." : {
@@ -824,6 +872,12 @@
     "OK" : {
 
     },
+    "Once a day, and only on days you haven't done your step." : {
+
+    },
+    "One gentle nudge a day, at the time you choose." : {
+
+    },
     "One sentence is enough" : {
 
     },
@@ -834,6 +888,9 @@
 
     },
     "One step at a time. At your pace." : {
+
+    },
+    "One-time purchase" : {
 
     },
     "Only practise in a safe, appropriate setting. Stop whenever you need to." : {
@@ -848,6 +905,9 @@
     "Open journal" : {
 
     },
+    "Open my step" : {
+
+    },
     "Open Settings" : {
 
     },
@@ -860,10 +920,19 @@
     "Opens BoldShift on today's step." : {
 
     },
+    "Opens tomorrow" : {
+
+    },
     "Optional. It shapes the practice ideas you see first." : {
 
     },
     "Optional. Saved on this device. Leave blank to remove the reflection." : {
+
+    },
+    "Optional: shows only this exercise’s title and step number on the Lock Screen." : {
+
+    },
+    "Other" : {
 
     },
     "Part %lld of %lld" : {
@@ -880,6 +949,9 @@
 
     },
     "Pay once, keep it for good" : {
+
+    },
+    "Pays for itself in %lld months" : {
 
     },
     "Permanently delete this recovery copy?" : {
@@ -907,6 +979,9 @@
 
     },
     "Pip plays the other person. Choose your replies; nothing is recorded or saved." : {
+
+    },
+    "Pip stays quiet on days you've done your step. After two weeks away, reminders stop until you open BoldShift again." : {
 
     },
     "Pip, lit" : {
@@ -984,6 +1059,9 @@
     "Ready for the real thing?" : {
 
     },
+    "Ready when you are" : {
+
+    },
     "Recover from this backup?" : {
 
     },
@@ -1018,6 +1096,9 @@
 
     },
     "Reload plans" : {
+
+    },
+    "Remind me at %@" : {
 
     },
     "Reminder set for %@" : {
@@ -1105,6 +1186,9 @@
 
     },
     "Setup progress" : {
+
+    },
+    "Seven steps of courage, and Pip is brighter for every one." : {
 
     },
     "Share" : {
@@ -1203,6 +1287,9 @@
     "Step %lld" : {
 
     },
+    "Step %lld · %@" : {
+
+    },
     "Step %lld · %@ version" : {
       "localizations" : {
         "en" : {
@@ -1265,6 +1352,9 @@
         }
       }
     },
+    "Step %lld · With Pro" : {
+
+    },
     "Step %lld, done." : {
 
     },
@@ -1275,6 +1365,9 @@
 
     },
     "steps" : {
+
+    },
+    "Steps %lld–%lld" : {
 
     },
     "steps done" : {
@@ -1304,6 +1397,9 @@
     "Terms" : {
 
     },
+    "Thank you for backing BoldShift. All 60 steps on every path are yours." : {
+
+    },
     "Thanks for telling us. Your next step will suggest the gentle version." : {
 
     },
@@ -1313,10 +1409,16 @@
     "That took courage. Pip is a little brighter, and your next step is ready tomorrow." : {
 
     },
+    "That took courage. Pip is a little brighter." : {
+
+    },
     "The backup could not be installed. Existing progress has not been replaced." : {
 
     },
     "The date is earlier than your last saved step. Your progress is safe." : {
+
+    },
+    "The first 7 steps of each path are free. Pro opens the other 53." : {
 
     },
     "The full step, as described above" : {
@@ -1337,10 +1439,16 @@
     "The purchase is awaiting approval. Access will update when it is confirmed." : {
 
     },
-    "The reminder could not be saved. Your previous reminder has not been intentionally removed." : {
+    "The reminder could not be saved. Please try again." : {
+
+    },
+    "The summit" : {
 
     },
     "The trail goes on to the summit: %lld more steps, on every path, with BoldShift Pro. Your sparks and journal stay yours either way." : {
+
+    },
+    "The whole trail is open." : {
 
     },
     "This attempt is no longer current. Choose a version and start again." : {
@@ -1356,6 +1464,9 @@
 
     },
     "This backup has %lld completed steps. The original unreadable file will be retained privately." : {
+
+    },
+    "This camp opens with BoldShift Pro." : {
 
     },
     "This file is not a valid supported BoldShift backup." : {
@@ -1469,6 +1580,9 @@
     "What you practised" : {
 
     },
+    "When should Pip knock?" : {
+
+    },
     "Which situation would you like to prepare for first?" : {
 
     },
@@ -1554,7 +1668,7 @@
     "Your progress is safe" : {
 
     },
-    "Your progress stays yours, always" : {
+    "Your progress is still here." : {
 
     },
     "Your progress, your choice." : {
