@@ -133,7 +133,9 @@ struct MakingClimbView: View {
                         .foregroundStyle(Palette.onAction, Palette.action(for: path))
                         .transition(reduceMotion ? .opacity : .scale(scale: 0.6).combined(with: .opacity))
                 } else if index == done {
-                    ProgressView().tint(Palette.action(for: path))
+                    // A spinner has no baseline of its own, so it borrows the empty mark's and stays by the words.
+                    Image(systemName: "circle").font(.title2).hidden()
+                        .overlay { ProgressView().tint(Palette.action(for: path)) }
                 } else {
                     Image(systemName: "circle").font(.title2).foregroundStyle(Palette.disabledMark)
                 }

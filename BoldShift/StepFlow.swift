@@ -188,7 +188,7 @@ struct StepCueControl: View {
     var body: some View {
         if !privacy.enabled, let key = model.activityKey {
             let enabled = model.stepActivity.activeKey == key
-            VStack(spacing: Space.tight) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 Button(enabled ? "Remove Lock Screen cue" : "Keep on Lock Screen") {
                     Task { await model.setStepActivity(!enabled, for: challenge) }
                 }

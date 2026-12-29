@@ -1237,7 +1237,7 @@ private struct SkillCheckInView: View {
         List {
             if let profile {
                 Section(profile.selectedPath.title) {
-                    Text("How does practicing this skill feel right now?")
+                    Text("How does practising this skill feel right now?")
                     Picker("Your experience", selection: $ease) {
                         Text("Choose if you want").tag(nil as SkillEase?)
                         ForEach(SkillEase.allCases, id: \.self) { item in

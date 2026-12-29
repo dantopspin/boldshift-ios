@@ -258,3 +258,8 @@ The first spark and the widgets (boards 122 to 125):
 | 159 | The widget counts sparks, brave moments included | Steps only | The same number as everywhere else |
 | 160 | VoiceOver reads the Growth chart's scale and key, each as one line | Keep them hidden, since every row already says its guess and result | Words on the screen should be there for everyone |
 | 161 | A dimmed list behind a short page stays hidden from VoiceOver; the test allows it, and a second test checks the page alone | Let VoiceOver read the list too; always open the page full screen | You can't use the list while the page is open |
+| 162 | Drawn (126): the paywall opens with the person's own trail, blue walked and gold ahead | Pip on white with a list of camps, as now; a feature table | It shows what Pro opens without explaining it |
+| 163 | Drawn (126): the two plans side by side, with the button always in view | Stacked rows, with the button after them, as now | Price and button on one screen, no scrolling |
+| 164 | Drawn (127): at Camp 1 the paywall leads with their own guess against how it went, only when it's true | The same page for everyone; quotes from other people | Their own result is the honest reason to go on |
+| 165 | Drawn (128): when prices don't load, one button to try again and "Nothing was charged" | "Reload plans" above a small note, as now | It should not look broken |
+| 166 | Drawn (129): the step page has one big button; Lock Screen and Change step become two quiet ones | Three stacked buttons and a caption, as now; hide them in a menu | One thing to do |

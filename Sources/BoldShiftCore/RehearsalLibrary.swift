@@ -73,7 +73,7 @@ public enum RehearsalLibrary {
             practice = "Rehearse a small boundary privately. Consider context and shared obligations; disengage if a situation becomes unsafe."
         case .interview:
             title = "Prepare for an interview"
-            first = "Imagine an interviewer asking about a skill you have practiced. How might you begin?"
+            first = "Imagine an interviewer asking about a skill you have practised. How might you begin?"
             options = [
                 c("example", "One example is a project where I…", "A relevant example can support your answer."),
                 c("clarify", "Could you tell me which part you'd like me to focus on?", "Clarifying a broad question may help you give a useful answer."),
