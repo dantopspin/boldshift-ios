@@ -112,7 +112,18 @@ public struct Curriculum: Decodable, Sendable {
            let id = progress.assignedChallengeID ?? progress.attempt?.challengeID {
             return exercise(path: path, id: id)
         }
-        return offered(path: path, day: day, seed: profile.exerciseSeed)
+        let first = offered(path: path, day: day, seed: profile.exerciseSeed)
+        guard profile.swappedDay(for: path) == day else { return first }
+        return candidates(path: path, day: day).first { $0.id != first?.id } ?? first
+    }
+
+    /// The slot's second exercise, while the next step can still be changed: starting it settles the choice.
+    public func otherExercise(profile: Profile, path: Path) -> Challenge? {
+        let progress = profile.progress(for: path)
+        guard progress.completedCount < 60, progress.assignedChallengeID == nil, progress.attempt == nil else { return nil }
+        let day = progress.completedCount + 1
+        guard let current = resolved(profile: profile, path: path, day: day) else { return nil }
+        return candidates(path: path, day: day).first { $0.id != current.id }
     }
 
     public func resolvedOrder(profile: Profile, path: Path) -> [Challenge] {
@@ -371,13 +382,27 @@ public struct PathProgress: Codable, Equatable, Sendable {
         return count
     }
     public func recommendation(today: Int, preference: StartingPreference) -> Variant {
-        if (-3_000_000...3_000_000).contains(today), let last = completions.last, today - last.dayOrdinal > 1 { return .gentle }
+        suggestion(today: today, preference: preference).variant
+    }
+    /// The version to suggest and why, so the screen can say it. The first match wins,
+    /// and it only ever suggests: every version stays one tap away.
+    public func suggestion(today: Int, preference: StartingPreference) -> VersionSuggestion {
+        if (-3_000_000...3_000_000).contains(today), let last = completions.last, today - last.dayOrdinal > 1 {
+            return VersionSuggestion(variant: .gentle, reason: .returning)
+        }
         let recent = completions.suffix(3).compactMap(\.rating)
-        if recent.last == .hard { return .gentle }
-        if recent.count >= 2 && recent.suffix(2).allSatisfy({ $0 == .easy }) { return .standard }
-        if completions.last?.variant == .gentle { return .gentle }
+        if recent.last == .hard { return VersionSuggestion(variant: .gentle, reason: .feltHard) }
+        if recent.count >= 2 && recent.suffix(2).allSatisfy({ $0 == .easy }) {
+            return VersionSuggestion(variant: .standard, reason: .feltEasy)
+        }
         // Daily time is a lasting default (You › Daily time), not only the first step's.
-        return preference == .gentle ? .gentle : .standard
+        if preference == .gentle { return VersionSuggestion(variant: .gentle, reason: .dailyTime) }
+        let lastTwo = completions.suffix(2)
+        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .gentle && ($0.rating == .right || $0.rating == .easy) }) {
+            return VersionSuggestion(variant: .standard, reason: .gentleGoingWell)
+        }
+        if completions.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
+        return VersionSuggestion(variant: .standard, reason: .usual)
     }
     public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool) throws {
         guard completedCount < 60 else { throw JourneyError.finished }
@@ -468,6 +493,14 @@ public struct PathProgress: Codable, Equatable, Sendable {
     }
 }
 
+public struct VersionSuggestion: Equatable, Sendable {
+    public enum Reason: Equatable, Sendable {
+        case returning, feltHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, usual
+    }
+    public let variant: Variant
+    public let reason: Reason
+}
+
 /// Optional exercises do not alter journey completion, XP, or streaks.
 public struct PersonalPractice: Codable, Equatable, Identifiable, Sendable {
     public let id: UUID
@@ -495,6 +528,8 @@ public struct Profile: Codable, Equatable, Sendable {
     public var preferredSituation: PracticeSituation?
     public private(set) var exerciseSeed: UInt64?
     public private(set) var paths: [Path: PathProgress]
+    /// The one step per path where the user asked for the other exercise. Absent in older files.
+    private var swappedDays: [String: Int]?
     private var personalPracticeRecords: [PersonalPractice]?
     private var skillCheckInRecords: [SkillCheckIn]?
     public var personalPractices: [PersonalPractice] { personalPracticeRecords ?? [] }
@@ -581,6 +616,15 @@ public struct Profile: Codable, Equatable, Sendable {
     public mutating func enableExerciseVariety(seed: UInt64) {
         if exerciseSeed == nil { exerciseSeed = seed }
     }
+    public func swappedDay(for path: Path) -> Int? { swappedDays?[path.rawValue] }
+    /// Switches the next step to its other exercise, or back. Refused once the step has been started.
+    public mutating func swapNextExercise(path: Path, curriculum: Curriculum) throws {
+        guard curriculum.otherExercise(profile: self, path: path) != nil else { throw JourneyError.unavailable }
+        let day = progress(for: path).completedCount + 1
+        var days = swappedDays ?? [:]
+        days[path.rawValue] = days[path.rawValue] == day ? nil : day
+        swappedDays = days.isEmpty ? nil : days
+    }
     public func progress(for path: Path) -> PathProgress { paths[path] ?? PathProgress(path: path) }
     public mutating func mutate(_ path: Path, _ action: (inout PathProgress) throws -> Void) throws {
         let previous = progress(for: path)
@@ -621,7 +665,8 @@ public struct Profile: Codable, Equatable, Sendable {
                   item.title.utf8.count <= 512 && (-3_000_000...3_000_000).contains(item.createdDay) &&
                   (item.completedDay.map { $0 >= item.createdDay && (-3_000_000...3_000_000).contains($0) } ?? true)
               }), skillCheckIns.count <= 600, Set(skillCheckIns.map(\.id)).count == skillCheckIns.count,
-              skillCheckIns.allSatisfy({ (-3_000_000...3_000_000).contains($0.day) })
+              skillCheckIns.allSatisfy({ (-3_000_000...3_000_000).contains($0.day) }),
+              (swappedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) })
         else { throw JourneyError.invalidState }
         for path in Path.allCases {
             let days = skillCheckIns.filter { $0.path == path }.map(\.day).sorted()

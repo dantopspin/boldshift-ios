@@ -24,7 +24,13 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(element.waitForExistence(timeout: 8), "Screen didn't appear", file: file, line: line)
     }
 
+    private var auditCount = 0
+
+    /// Audits the screen and keeps a picture of it, so one run also shows every screen it covered.
     private func audit(_ app: XCUIApplication, types: XCUIAccessibilityAuditType = .all) throws {
+        auditCount += 1
+        let test = name.split(separator: " ").last.map { $0.dropLast() } ?? ""
+        capture(app, name: "\(test)-\(auditCount)")
         try app.performAccessibilityAudit(for: types) { issue in
             // The trail scene is decorative and hidden from VoiceOver; its drawn stops and
             // posts are not controls, so contrast checks on its pixels are false positives.
@@ -384,6 +390,45 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["One sentence is enough"].exists)
         XCTAssertFalse(app.staticTexts["Small counts"].exists)
         capture(app, name: "guide-bottom")
+        try audit(app)
+    }
+
+    /// Mockup 45: both exercises are reachable, and starting begins the one on screen.
+    func testStepPageShowsTheOtherExercise() throws {
+        let app = launch("ready")
+        let details = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gentle version' OR label == 'See details'")).firstMatch
+        wait(for: details)
+        details.tap()
+        let swap = app.buttons["Show me the other exercise"]
+        wait(for: swap)
+        XCTAssertTrue(app.buttons["Start step"].isHittable, "Starting is in view without scrolling")
+        capture(app, name: "step")
+        try audit(app)
+        let titles = ["A Moment in View", "Choose an Easy Opening"]
+        let first = titles.first { app.staticTexts[$0].exists }
+        let other = titles.first { $0 != first }!
+        XCTAssertNotNil(first)
+        swap.tap()
+        wait(for: app.staticTexts[other])
+        capture(app, name: "step-other")
+        let start = app.buttons["Start step"]
+        reveal(start, in: app)
+        start.tap()
+        XCTAssertTrue(app.staticTexts[other].waitForExistence(timeout: 5))
+    }
+
+    /// Mockup 46: a step rated too hard can be tried again from Practice, full screen.
+    func testPracticeTryAgain() throws {
+        let app = launch("growthRecap", extraArguments: ["-tab", "practice"])
+        wait(for: app.buttons["Start rehearsal"])
+        capture(app, name: "practice")
+        let again = app.buttons.matching(NSPredicate(format: "label CONTAINS 'felt too hard'")).firstMatch
+        reveal(again, in: app)
+        capture(app, name: "practice-lower")
+        try audit(app)
+        again.tap()
+        wait(for: app.buttons["Leave rehearsal"])
+        XCTAssertFalse(app.tabBars.firstMatch.isHittable)
         try audit(app)
     }
 

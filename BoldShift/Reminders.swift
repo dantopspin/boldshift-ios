@@ -251,7 +251,7 @@ private struct ReminderPrimer: View {
 
     private func notification(_ title: String, _ body: String, behind: Bool) -> some View {
         HStack(spacing: Space.beside) {
-            PipView(size: 40, glow: false, idle: false)
+            PipView(size: PipSize.mini, glow: false, idle: false)
                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
             VStack(alignment: .leading, spacing: Space.tight) {
                 HStack {
@@ -269,6 +269,6 @@ private struct ReminderPrimer: View {
         .opacity(behind ? 0 : 1)
         .padding(Inset.row)
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius + 4))
-        .shadow(color: Palette.ink.opacity(0.08), radius: 10, y: 6)
+        .elevation(.raised)
     }
 }

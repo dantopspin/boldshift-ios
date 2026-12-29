@@ -79,13 +79,7 @@ struct RehearsalView: View {
         }()
         return VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: Space.beside) {
-                Button { leaving = true } label: {
-                    Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
-                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                        .background(Palette.card, in: Circle())
-                        .shadow(color: Palette.ink.opacity(0.06), radius: 4, y: 2)
-                }
-                .accessibilityLabel("Leave rehearsal")
+                CloseButton(label: "Leave rehearsal") { leaving = true }
                 SegmentBar(done: session.completedParts, current: session.completedParts, path: path, total: total, label: "Rehearsal progress")
                 Text("\(min(session.completedParts + 1, total))/\(total)")
                     // The bar already says "Part n of total" to VoiceOver.
@@ -118,8 +112,8 @@ struct RehearsalView: View {
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: inFeedback)
-        .haptic(.selection, trigger: session.selectedChoice?.id)
+        .animation(Motion.change(reduceMotion), value: inFeedback)
+        .haptic(.choose, trigger: session.selectedChoice?.id)
     }
 
     @ViewBuilder private func content(_ step: RehearsalStep, session: RehearsalSession, locked: Bool) -> some View {
@@ -184,7 +178,7 @@ struct RehearsalView: View {
         let lines = session.perspective.map { [$0] } ?? session.compositionPerspectives
         return VStack(alignment: .leading, spacing: Space.beside) {
             HStack(spacing: Space.beside) {
-                PipView(size: 46, mood: .encouraging, glow: false)
+                PipView(size: PipSize.mini, mood: .encouraging, glow: false)
                 Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
             }
             ForEach(lines, id: \.self) { line in
@@ -211,7 +205,7 @@ struct RehearsalView: View {
         .background(
             UnevenRoundedRectangle(topLeadingRadius: Metrics.trayRadius, topTrailingRadius: Metrics.trayRadius)
                 .fill(Palette.goldTint)
-                .shadow(color: Palette.ink.opacity(0.10), radius: 16, y: -6)
+                .elevation(.floating)
                 .ignoresSafeArea(edges: .bottom)
         )
         .accessibilityElement(children: .contain)
@@ -223,18 +217,12 @@ struct RehearsalView: View {
         VStack(spacing: Space.beside) {
             HStack {
                 Spacer()
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
-                        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                        .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                        .background(Palette.card, in: Circle())
-                }
-                .accessibilityLabel("Close")
+                CloseButton { dismiss() }
             }
             ScrollView {
                 VStack(spacing: Space.section) {
                     VStack(spacing: Space.close) {
-                        PipView(size: 220, mood: .celebrating)
+                        PipView(size: PipSize.hero, mood: .celebrating)
                         Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
                         Text(session.script.steps.count == 1
                              ? String(localized: "You finished one private practice part. That counts.")
@@ -248,6 +236,7 @@ struct RehearsalView: View {
             }
             .defaultScrollAnchor(.center, for: .alignment)
             .scrollBounceBehavior(.basedOnSize)
+            .scrollClipDisabled() // the card's soft shadow reaches past its edges
             .scrollIndicators(.hidden)
             VStack(spacing: Space.beside) {
                 if today != nil {
@@ -266,7 +255,7 @@ struct RehearsalView: View {
         }
         .padding(.horizontal, Inset.page)
         .padding(.bottom, Space.close)
-        .haptic(.success, trigger: true)
+        .haptic(.finish, trigger: true)
     }
 
     private func todayCard(_ today: (number: Int, title: String)) -> some View {
@@ -283,7 +272,7 @@ struct RehearsalView: View {
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .cardSurface()
     }
 
     /// What you just did, one line per kind of part (mockup 40). Skipped parts are left out.
@@ -308,7 +297,7 @@ struct RehearsalView: View {
             }
             .padding(Inset.card)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            .cardSurface()
         }
     }
 
@@ -330,7 +319,7 @@ struct RehearsalView: View {
 
     private var leaveTray: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: 52, mood: .resting, glow: false, idle: false)
+            PipView(size: PipSize.small, mood: .resting, glow: false, idle: false)
             Text("Leave this rehearsal?").typography(.title)
             Text("Nothing is saved. You can start again any time.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
@@ -371,7 +360,7 @@ struct RehearsalView: View {
         guard var current = session, current.token == expected else { return }
         do {
             try change(&current)
-            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { session = current }
+            withAnimation(Motion.change(reduceMotion)) { session = current }
         } catch {
             // Stale or unavailable: the screen already reflects the latest state.
         }

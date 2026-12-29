@@ -1,4 +1,14 @@
 import SwiftUI
+/// What a touch feels like, by moment (DESIGN.md §8.5). Changing page is always silent.
+extension SensoryFeedback {
+    static var press: SensoryFeedback { .impact(weight: .light) }
+    static var choose: SensoryFeedback { .selection }
+    /// A hold or a slide that means it.
+    static var commit: SensoryFeedback { .impact(weight: .medium) }
+    static var finish: SensoryFeedback { .success }
+    /// After a step that felt too hard.
+    static var finishSoftly: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.7) }
+}
 extension EnvironmentValues {
     @Entry var hapticsEnabled = true
 }

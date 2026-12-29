@@ -14,7 +14,7 @@ private struct PressFeedback: ViewModifier {
                     .scaleEffect(active && !reduceMotion ? Metrics.pressedScale : 1)
                     .opacity(active && reduceMotion ? Metrics.pressedOpacity : 1)
             }
-            .haptic(.impact(weight: .light), trigger: active) { _, down in down }
+            .haptic(.press, trigger: active) { _, down in down }
     }
 }
 

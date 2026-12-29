@@ -16,7 +16,7 @@ struct CampPosterView: View {
                     Image(uiImage: rendered)
                         .resizable().scaledToFit()
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                        .shadow(color: Palette.ink.opacity(0.12), radius: 16, y: 8)
+                        .elevation(.floating)
                         .frame(maxHeight: Metrics.posterPreviewHeight)
                         .accessibilityLabel("BoldShift progress poster, \(completedCount) of 60 steps completed")
                 } else {

@@ -27,5 +27,12 @@ class LintTests(unittest.TestCase):
             self.assertTrue(lint_source(bad, "BoldShift/App.swift"), bad)
         for good in ("VStack(spacing: 0) {", "HStack(spacing: Space.close) {", ".padding(.top, Space.peer)", ".padding(.vertical, big ? 0 : -Space.close)", "width - Inset.page * 2"):
             self.assertFalse(lint_source(good, "BoldShift/App.swift"), good)
+    def test_shared_patterns(self):
+        for bad in (".shadow(color: Palette.ink.opacity(0.1), radius: 4)", ".strokeBorder(Palette.hairline, lineWidth: 1.5)", "strokeBorder(a, lineWidth: on ? 2.5 : 1)",
+                    "PipView(size: 60, glow: false)", ".haptic(.selection, trigger: a)", "withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) {", 'Image(systemName: "xmark")'):
+            self.assertTrue(lint_source(bad, "BoldShift/App.swift"), bad)
+        for good in (".elevation(.raised)", ".strokeBorder(Palette.hairline, lineWidth: Stroke.hairline)", "StrokeStyle(lineWidth: 2 * s)", "PipView(size: 58 * s, glow: false)",
+                     "PipView(size: PipSize.small)", ".haptic(.choose, trigger: a)", "withAnimation(Motion.change(reduceMotion)) {"):
+            self.assertFalse(lint_source(good, "BoldShift/App.swift"), good)
 if __name__ == "__main__":
     unittest.main()

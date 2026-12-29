@@ -1445,3 +1445,84 @@ private func writeVersionOne(photos: [Data], in folder: URL) throws -> URL {
     try await restored.restoreBackup(backup)
     #expect(await restored.snapshot() == updated)
 }
+
+private func bundledCurriculum() throws -> Curriculum {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    return try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+}
+private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathProgress {
+    var progress = PathProgress()
+    for (index, step) in steps.enumerated() {
+        let item = try challenge(index + 1)
+        try progress.begin(item, variant: step.0, today: index + 1, entitled: false)
+        try progress.complete(item, today: index + 1, entitled: false)
+        if let rating = step.1 { try progress.rate(challengeID: item.id, rating: rating) }
+    }
+    return progress
+}
+@Test func versionSuggestionSaysWhy() throws {
+    func check(_ steps: [(Variant, DifficultyRating?)], after gap: Int = 1, time preference: StartingPreference = .standard,
+               _ variant: Variant, _ reason: VersionSuggestion.Reason) throws {
+        let progress = try practised(steps)
+        #expect(progress.suggestion(today: steps.count + gap, preference: preference) == VersionSuggestion(variant: variant, reason: reason))
+        #expect(progress.recommendation(today: steps.count + gap, preference: preference) == variant)
+    }
+    try check([], .standard, .usual)
+    try check([], time: .gentle, .gentle, .dailyTime)
+    try check([(.standard, .right)], .standard, .usual)
+    // A break comes before everything else.
+    try check([(.standard, .easy), (.standard, .easy)], after: 2, .gentle, .returning)
+    try check([(.standard, .hard)], .gentle, .feltHard)
+    try check([(.gentle, .easy), (.gentle, .easy)], .standard, .feltEasy)
+    try check([(.gentle, .right)], .gentle, .stayingGentle)
+    try check([(.gentle, .right), (.gentle, .right)], .standard, .gentleGoingWell)
+    try check([(.gentle, .right), (.gentle, nil)], .gentle, .stayingGentle)
+    // Two minutes a day was a choice, so "just right" doesn't argue with it.
+    try check([(.gentle, .right), (.gentle, .right)], time: .gentle, .gentle, .dailyTime)
+}
+@Test func otherExerciseSwapsBackAndIsSettledByStarting() throws {
+    let curriculum = try bundledCurriculum()
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard, exerciseSeed: 7)
+    let first = try #require(curriculum.resolved(profile: profile, path: .social, day: 1))
+    let other = try #require(curriculum.otherExercise(profile: profile, path: .social))
+    #expect(first.id != other.id && first.day == other.day)
+    let speaking = curriculum.resolvedOrder(profile: profile, path: .speaking)
+    let later = curriculum.resolvedOrder(profile: profile, path: .social).dropFirst()
+    try profile.swapNextExercise(path: .social, curriculum: curriculum)
+    #expect(curriculum.resolved(profile: profile, path: .social, day: 1) == other)
+    // Only this step changes, and the choice survives saving.
+    #expect(curriculum.resolvedOrder(profile: profile, path: .speaking) == speaking)
+    #expect(curriculum.resolvedOrder(profile: profile, path: .social).dropFirst() == later)
+    let reopened = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile))
+    #expect(reopened == profile)
+    try profile.swapNextExercise(path: .social, curriculum: curriculum)
+    #expect(curriculum.resolved(profile: profile, path: .social, day: 1) == first)
+    #expect(profile.swappedDay(for: .social) == nil)
+    try profile.swapNextExercise(path: .social, curriculum: curriculum)
+    try profile.mutate(.social) { try $0.begin(other, variant: .standard, today: 1, entitled: false) }
+    #expect(curriculum.otherExercise(profile: profile, path: .social) == nil)
+    #expect(throws: JourneyError.unavailable) { try profile.swapNextExercise(path: .social, curriculum: curriculum) }
+    try profile.mutate(.social) { $0.deferAttempt() }
+    #expect(throws: JourneyError.unavailable) { try profile.swapNextExercise(path: .social, curriculum: curriculum) }
+    try profile.mutate(.social) {
+        try $0.begin(other, variant: .standard, today: 1, entitled: false)
+        try $0.complete(other, today: 1, entitled: false)
+    }
+    // The finished step keeps its exercise; the next one starts from its usual offer.
+    #expect(curriculum.resolved(profile: profile, path: .social, day: 1) == other)
+    #expect(curriculum.resolved(profile: profile, path: .social, day: 2) == later.first)
+}
+@Test func rehearsalGoesWithTodaysStep() throws {
+    let curriculum = try bundledCurriculum()
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .assertiveness, preference: .standard, preferredSituation: .call)
+    let turn = try #require(curriculum.challenge(path: .assertiveness, day: 36))
+    let matched = try RehearsalLibrary.recommendation(for: profile, today: 1, step: turn)
+    #expect(matched.script.situation == .group && matched.step == turn)
+    // No step ahead today: the situation they chose.
+    let chosen = try RehearsalLibrary.recommendation(for: profile, today: 1)
+    #expect(chosen.script.situation == .call && chosen.reason == .preferredSituation && chosen.step == nil)
+    // A short part when gentle, still on the step's subject.
+    profile.preference = .gentle
+    let short = try RehearsalLibrary.recommendation(for: profile, today: 1, step: turn)
+    #expect(short.script.steps.count == 1 && short.script.situation == .group && short.reason == .gentlerPractice)
+}

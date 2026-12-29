@@ -151,7 +151,7 @@ Padding, from an edge to its content (`Inset`): `page` 20, `card` 20, `button` 1
 |---|---|---|
 | `sheet` | 34 (top corners) | Bottom sheets |
 | `card` | 24 | Today bar, banners, content cards |
-| `plan` | 18 | Plan options, list tiles |
+| `chipCard` | 16 | Every option you choose between, tips, rows inside a sheet |
 | `button` | 15 | Primary and secondary buttons |
 | `bubble` | 16 | Pip's speech bubble |
 | `chip` | 10–12 | Scene labels, small tags |
@@ -180,6 +180,24 @@ Guardrails:
 - Speech bubbles sit beside Pip, never above the header and never over a chip. Maximum about 40 characters.
 - Every tap target is at least 44 × 44 pt, including toggle segments and chips that open a day.
 - At accessibility text sizes (AX1 and up) the today bar can grow to two rows, scene chips hide, and the day list stays available to VoiceOver (see section 12).
+
+### 5.4 Shared patterns
+
+One of each, all in `DesignSystem/`. The design lint rejects one-off values.
+
+| Pattern | Tokens | Rule |
+|---|---|---|
+| Depth | `.elevation(.rest / .raised / .floating)`, `.cardSurface()` | Cards rest. Round buttons, scene labels and prints are raised. Things over other content float. |
+| Pip | `PipSize.mini 40, small 56, medium 96, large 144, hero 208` | Beside a tip, beside a card title, leading a prompt, leading a page, the finish. Only the world scene and the poster scale their own. |
+| Outlines | `Stroke.hairline 1, outline 1.5, selected 2` | A quiet edge, a choice not chosen, the chosen one. |
+| Choices | `.choiceSurface(_:path:)`, `.chipSurface(_:path:)` | Chosen: path tint, 2 pt line, tick. A chip in a row: solid path colour. |
+| Close | `CloseButton` | 44 pt, white, raised. The dark one is only for a control on top of a photo. |
+
+**How a page opens** follows what it is for:
+
+- **To decide:** a sheet from below (step page, camp guide, add a note, plans).
+- **To do:** full screen without tabs (a step in progress, every rehearsal, the summit).
+- **To read:** a push with Back (journal, poster, situation library).
 
 ---
 
@@ -256,6 +274,8 @@ Same philosophy as Money App: every animation has a job, nothing waits on decora
 | `hop` | 0.45 s, bounce 0.15 | Pip hopping between stops |
 | `celebrate` | 0.50 s, bounce 0.15 | Completion card, +XP badge, camp reached |
 
+Screens name the moment, not the spring: `Motion.choose(reduceMotion)` picks an option, `Motion.change(reduceMotion)` moves to the next page or state, `Motion.finish(reduceMotion)` marks something done. With Reduce Motion all three are the same 0.2 s fade. Movement that follows a finger or a measured height stops instead of fading.
+
 - Never ease-in. Never iOS's default 0.5 s `withAnimation {}`. Never a raw `.spring(...)` in a view; use the tokens.
 - Animate transform and opacity only. Never animate the size of the whole scene or relayout lists.
 
@@ -289,13 +309,15 @@ At most one subtle ambient loop on screen at once. Idle hops and sparks are off 
 
 Haptics go through one modifier that respects the user's setting.
 
-| Moment | Haptic |
-|---|---|
-| Any button press | Light impact |
-| Toggle switch | Selection |
-| Day complete | Success |
-| Camp reached | Success, then a medium impact on landing |
-| Streak lost | None. We don't punish. |
+| Moment | Token | Haptic |
+|---|---|---|
+| Any button press | `.press` | Light impact |
+| Picking an option | `.choose` | Selection |
+| Holding or sliding to confirm | `.commit` | Medium impact |
+| Something finished | `.finish` | Success |
+| Finished, and it felt too hard | `.finishSoftly` | Soft impact |
+| Changing page | none | Silent |
+| A break | none | None. We don't punish. |
 
 ---
 
@@ -316,13 +338,11 @@ Each component exists once in code and is reused everywhere. No one-off copies.
 | **Scene chip** | White at 94%, radius 10, padding 4 × 8, `label` 11/700–800, shadow `0 2 8 rgba(20,22,28,0.06)` |
 | **Speech bubble** | `card`, radius 16, padding 9 × 11, `caption` 13/700, tail pointing at Pip |
 | **Banner** | `card`, radius 20, padding 12 × 14, 40 pt icon disc in the meaning colour's tint, title `bodyStrong` + one line of `caption` |
-| **Plan option** | Radius 18, padding 14 × 16. Selected: tint fill + 2.5 pt inset path-colour ring + filled check. Unselected: white + 1.5 pt `hairline` ring + empty circle. |
-| **Sheet** | System sheet with detents; top radius 34 on iOS 18–25 fallback; grabber; close button 36 pt `cardMuted` circle |
+| **Plan option** | A choice (§5.4) with a filled check when selected and an empty circle when not. |
+| **Sheet** | System sheet with detents; top radius 34 on iOS 18–25 fallback; grabber; `CloseButton` |
 | **Tab bar** | Floating pill, inset 18, height 64, four tabs: Climb, Practice, Growth, You. System glass on iOS 26+. |
 
-Shadows: only two elevations exist.
-- **Float** (`0 12 32 rgba(20,22,28,0.14)`) for the today bar, sheets and the tab bar.
-- **Rest** (`0 4 12 rgba(20,22,28,0.08)`) for chips, bubbles and banners.
+Shadows: the three elevations in §5.4, nothing else.
 
 ---
 
@@ -333,6 +353,24 @@ Shadows: only two elevations exist.
 - Every challenge has a gentle version: the same skill, smaller (about 30 seconds, lower stakes). It is offered on the today bar, never hidden in a menu.
 - Doing the gentle version keeps the streak and earns half the XP. The stop has the same completed check, and the journal notes the variant. Offer a safe alternative or defer without penalty.
 - Never frame it as failure. Copy: "Gentle version · 30 s", never "Easy mode" or "Skip".
+
+### 10.1a How Pip suggests
+
+Suggestions come only from what the user said or did, always say why in one line, and never lock a choice. First match wins (`PathProgress.suggestion`):
+
+| Signal | Suggested version |
+|---|---|
+| Back after a break | Gentle |
+| Last rated step felt too hard | Gentle |
+| Last two rated steps felt too easy | Standard |
+| Daily time is 2 minutes | Gentle |
+| Last two steps were gentle and felt just right or too easy | Standard |
+| Last step was gentle | Gentle |
+| None of these | Standard, with no message |
+
+- Every step has two exercises. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
+- The rehearsal offered on the step page and in Practice shares the step's subject (`RehearsalLibrary.situation(for:)`). Once today's step is done, Practice goes back to the situation chosen in onboarding.
+- Steps rated too hard can be tried again in private from Practice. This never changes progress.
 
 ### 10.2 Completing a day
 

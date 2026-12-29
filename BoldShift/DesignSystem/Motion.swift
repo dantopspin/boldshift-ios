@@ -12,6 +12,13 @@ enum Motion {
     static let walk = Animation.spring(duration: 0.8, bounce: 0)
     /// Reduce Motion replacement for camera moves: opacity only, 0.2 s (DESIGN.md §8.4).
     static let crossFade = Animation.spring(duration: 0.20, bounce: 0)
+    // The shared moments. With Reduce Motion each is the same short fade.
+    /// Picking an option.
+    static func choose(_ reduceMotion: Bool) -> Animation { reduceMotion ? crossFade : snappy }
+    /// Moving to the next page or state.
+    static func change(_ reduceMotion: Bool) -> Animation { reduceMotion ? crossFade : smooth }
+    /// Something was finished.
+    static func finish(_ reduceMotion: Bool) -> Animation { reduceMotion ? crossFade : celebrate }
     /// A transient notice stays longer at accessibility sizes; a live drag
     /// pauses the timer in the toast view.
     static let toastDuration: Double = 2.4

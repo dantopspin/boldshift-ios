@@ -97,12 +97,8 @@ struct ClimbView: View {
         }
     }
     private var rehearsalSituation: PracticeSituation {
-        if let preferred = profile.preferredSituation { return preferred }
-        switch path {
-        case .social: return .conversation
-        case .speaking: return .presentation
-        case .assertiveness: return .boundary
-        }
+        if let step = model.next(for: profile) { return RehearsalLibrary.situation(for: step) }
+        return profile.preferredSituation ?? RehearsalLibrary.defaultSituation(for: path)
     }
     @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
     /// +1 when a completed step reaches a camp (every 7th step): fireworks, once.
@@ -155,7 +151,7 @@ struct ClimbView: View {
     }
 
     private var baseScreen: some View {
-        let feedback = styledScreen.haptic(.success, trigger: completionFeedback, condition: shouldCelebrate)
+        let feedback = styledScreen.haptic(.finish, trigger: completionFeedback, condition: shouldCelebrate)
         return feedback.onChange(of: completionFeedback, initial: false, completionChanged)
     }
 
@@ -239,8 +235,7 @@ struct ClimbView: View {
         if let today = model.day(for: profile), let challenge = model.next(for: profile) {
             // The sheet fits its content (DynamicHeightSheet pattern): no dead space
             // under the buttons; it only scrolls when the content is taller than the screen.
-            ScrollView {
-                ChallengeCard(model: model, challenge: challenge, progress: progress,
+            ChallengeCard(model: model, challenge: challenge, progress: progress,
                               preference: profile.preference, today: today,
                               practisedLine: practisedLine,
                               onClose: { sheet = nil },
@@ -252,16 +247,17 @@ struct ClimbView: View {
                                   coverAfterSheet = .step(.finish(challenge))
                                   sheet = nil
                               },
+                              rehearsalTitle: (try? RehearsalLibrary.script(for: rehearsalSituation))?.title,
+                              onSwap: model.curriculum?.otherExercise(profile: profile, path: path) == nil ? nil : {
+                                  // The line rehearsed for the first exercise belongs to that one.
+                                  practisedLine = nil
+                                  Task { await model.swapNextExercise(path: path) }
+                              },
                               onRehearse: {
                                   coverAfterSheet = .rehearsal
                                   sheet = nil
-                              })
-                    .padding(.horizontal, Inset.page)
-                    .padding(.top, Space.section)
-                    .padding(.bottom, Space.close)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stepSheetHeight = $0 }
-            }
-            .scrollBounceBehavior(.basedOnSize)
+                              },
+                              onHeight: { stepSheetHeight = $0 })
             .background(Palette.card)
             .floatingSheetStyle()
             .presentationDetents(dynamicTypeSize.isAccessibilitySize || stepSheetHeight <= 0
@@ -308,7 +304,7 @@ struct ClimbView: View {
                             subtitleAction: { sheet = .camp(min(progress.currentCamp, 8)) })
                 bottomPanel(today: today)
                 VStack(alignment: .leading, spacing: Space.beside) {
-                    PipView(size: Metrics.practicePip * CGFloat(progress.pipScale),
+                    PipView(size: PipSize.small * CGFloat(progress.pipScale),
                             mood: progress.reachedSummit ? .celebrating : .happy,
                             glow: false, idle: false)
                     Text("\(progress.completedCount) of 60 steps done")
@@ -319,7 +315,7 @@ struct ClimbView: View {
                 }
                 .padding(Inset.card)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                .cardSurface()
             }
             .padding(.horizontal, Inset.page)
             .padding(.vertical, Space.beside)
@@ -350,7 +346,7 @@ struct ClimbView: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             bottomPanel(today: today)
-                .animation(reduceMotion ? Motion.crossFade : Motion.celebrate, value: celebration)
+                .animation(Motion.finish(reduceMotion), value: celebration)
                 .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelTop = $0 }
                 .padding(.horizontal, Inset.page)
                 .padding(.bottom, Space.beside)
@@ -518,16 +514,20 @@ struct ClimbView: View {
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-        .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+        .cardSurface(.floating)
     }
 
     /// What the rating changes, in plain words. Mirrors `PathProgress.recommendation`.
     private func ratingReply(_ rating: DifficultyRating, after variant: Variant) -> LocalizedStringKey {
-        switch rating {
+        let next = progress.completions.last.map {
+            progress.recommendation(today: $0.dayOrdinal + 1, preference: profile.preference)
+        }
+        return switch rating {
         case .hard: "Thanks for telling us. Your next step will suggest the gentle version."
-        case .right: "Good. Your next step stays at this pace."
-        case .easy: variant == .gentle
+        case .right: variant == .gentle && next == .standard
+            ? "Gentle is going well. Next time the full step is here if you want it."
+            : "Good. Your next step stays at this pace."
+        case .easy: next == .gentle
             ? "Noted. If the next one feels easy too, we'll suggest the full version."
             : "Noted. You're ready for the full version."
         }
@@ -565,8 +565,7 @@ struct ClimbView: View {
             .lineLimit(nil)
             .padding(Inset.card)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-            .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+            .cardSurface(.floating)
     }
 
     /// "Step 2 · Camp 1 in 5", as on the mockup's bottom bar.
@@ -614,22 +613,20 @@ struct ClimbView: View {
                                 .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.8)
                                 .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
                                 .frame(maxWidth: .infinity, minHeight: 48)
-                                .background(on ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
-                                .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius)
-                                    .strokeBorder(on ? Palette.fill(for: path) : Palette.hairline, lineWidth: on ? 2.5 : 1.5))
+                                .choiceSurface(on, path: path)
                         }
                         .buttonStyle(PressableButtonStyle())
                         .accessibilityAddTraits(on ? .isSelected : [])
                     }
                 }
-                .haptic(.selection, trigger: last.rating)
+                .haptic(.choose, trigger: last.rating)
                 choices {
                     Button(last.reflection == nil ? "Add a note" : "Edit note") {
                         noteTarget = ReflectionTarget(path: path, completion: last)
                     }
                     .buttonStyle(SecondaryFillStyle())
                     Button("Done") {
-                        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) {
+                        withAnimation(Motion.change(reduceMotion)) {
                             closedCompletion = "\(path.rawValue)-\(last.dayOrdinal)"
                         }
                     }
@@ -648,8 +645,7 @@ struct ClimbView: View {
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-        .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+        .cardSurface(.floating)
         .animation(Motion.crossFade, value: progress.completions.last?.rating)
     }
 }
@@ -665,8 +661,7 @@ private struct BarCard<Content: View>: View {
         layout { content }
             .padding(.vertical, Inset.row).padding(.leading, Inset.button).padding(.trailing, Inset.row)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-            .shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+            .cardSurface(.floating)
     }
 }
 
@@ -706,8 +701,17 @@ private struct ChallengeCard: View {
     /// Hands the chosen version to the start flow instead of starting at once.
     var onStart: ((Variant) -> Void)?
     var onFinish: (() -> Void)?
+    /// The rehearsal on this step's subject, named on its row.
+    var rehearsalTitle: String?
+    /// "Show me the other exercise": every step has two, and starting one settles it.
+    var onSwap: (() -> Void)?
     /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
     var onRehearse: (() -> Void)?
+    /// Content plus the pinned buttons, for the sheet's height.
+    var onHeight: (CGFloat) -> Void = { _ in }
+    @State private var contentHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(ToastCenter.self) private var toasts
     @State private var chosen: Variant?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -715,9 +719,22 @@ private struct ChallengeCard: View {
     private var available: [Variant] {
         [Variant.gentle, .standard, .alternative].filter { challenge.supports($0) }
     }
+    private var suggestion: VersionSuggestion { progress.suggestion(today: today, preference: preference) }
     private var recommended: Variant {
-        let value = progress.recommendation(today: today, preference: preference)
-        return challenge.supports(value) ? value : .standard
+        challenge.supports(suggestion.variant) ? suggestion.variant : .standard
+    }
+    /// Why Pip suggests this version, in plain words; nothing when there's nothing to explain.
+    private var suggestionReason: LocalizedStringKey? {
+        guard recommended == suggestion.variant else { return nil }
+        return switch suggestion.reason {
+        case .returning: "Welcome back. Start gentle; there's nothing to catch up on."
+        case .feltHard: "The last step felt too hard, so Pip suggests the gentle version. You can pick any."
+        case .feltEasy: "The last two felt easy, so Pip suggests the full step."
+        case .dailyTime: "You chose 2 minutes a day, so this is the short version."
+        case .gentleGoingWell: "Gentle is going well. The full step is here if you want it."
+        case .stayingGentle: "Your last step was gentle, so Pip keeps this one gentle too."
+        case .usual: nil
+        }
     }
     private var selection: Variant { chosen.flatMap { available.contains($0) ? $0 : nil } ?? recommended }
     private var active: Attempt? {
@@ -725,109 +742,182 @@ private struct ChallengeCard: View {
         return attempt
     }
 
+    /// Starting stays in view however long the step is; at accessibility sizes it scrolls with the rest.
+    private var pinsStart: Bool { active == nil && !dynamicTypeSize.isAccessibilitySize }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            Text(active.map { "Step \(challenge.day) of 60 · \($0.variant.title) version" } ?? "Step \(challenge.day) of 60")
-                .typography(.caption)
-                .textCase(.uppercase)
-                .foregroundStyle(Palette.inkSecondary)
-            Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
+        ScrollView {
+            page
+                .padding(.horizontal, Inset.page)
+                .padding(.top, Space.section)
+                .padding(.bottom, pinsStart ? Space.peer : Space.close)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if pinsStart {
+                start
+                    .padding(.horizontal, Inset.page)
+                    .padding(.top, Space.beside)
+                    .background(Palette.card)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+            }
+        }
+        .onChange(of: contentHeight + (pinsStart ? footerHeight : 0), initial: true) { _, height in onHeight(height) }
+    }
+
+    private var page: some View {
+        Group {
             if let active {
-                Text(challenge.text(for: active.variant) ?? challenge.description).typography(.body)
-                Text("Only practise in a safe, appropriate setting. Stop whenever you need to.")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
-                    onFinish?()
-                }
-                StepCueControl(model: model, challenge: challenge)
-                Button("Stop and choose again") {
-                    Task { await model.deferAttempt(path: challenge.path) }
-                }
-                .typography(.button)
-                .foregroundStyle(Palette.inkSecondary)
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            } else {
-                Text(challenge.description).typography(.body).foregroundStyle(Palette.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !challenge.proTip.isEmpty {
-                    // Mockup 2: Pip's tip in a gold card.
-                    HStack(alignment: .top, spacing: Space.beside) {
-                        PipView(size: 34, glow: false, idle: false)
-                        (Text("Pip's tip: ").foregroundStyle(Palette.goldText) + Text(challenge.proTip))
-                            .typography(.caption)
-                            .foregroundStyle(Palette.onGold)
-                            .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    heading
+                    Text(challenge.text(for: active.variant) ?? challenge.description).typography(.body)
+                    Text("Only practise in a safe, appropriate setting. Stop whenever you need to.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
+                        onFinish?()
                     }
-                    .padding(.horizontal, Inset.row).padding(.vertical, Inset.row)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                }
-                if let practisedLine {
-                    // Pocket-ready: the line you rehearsed, right where you'll need it.
-                    VStack(alignment: .leading, spacing: Space.tight) {
-                        Text("The line you practised").typography(.caption).textCase(.uppercase).tracking(0.5)
-                            .foregroundStyle(Palette.goldText)
-                        Text("\u{201C}\(practisedLine)\u{201D}").typography(.cardTitle).foregroundStyle(Palette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
+                    StepCueControl(model: model, challenge: challenge)
+                    Button("Stop and choose again") {
+                        Task { await model.deferAttempt(path: challenge.path) }
                     }
-                    .padding(Inset.row)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                    .accessibilityElement(children: .combine)
-                }
-                if available.count > 1 {
-                    Eyebrow("Choose your version")
-                    VStack(spacing: Space.beside) {
-                        ForEach(available, id: \.self) { variant in
-                            VersionOption(variant: variant, path: challenge.path,
-                                          detail: variant == .standard ? nil : challenge.text(for: variant),
-                                          selected: variant == selection,
-                                          suggested: variant == recommended) {
-                                withAnimation(reduceMotion ? nil : Motion.snappy) { chosen = variant }
-                            }
-                        }
-                    }
-                }
-                if let onRehearse, active == nil {
-                    Button(action: onRehearse) {
-                        HStack(spacing: Space.beside) {
-                            IconTile(kind: .practice, path: challenge.path)
-                            VStack(alignment: .leading, spacing: Space.tight) {
-                                Text("Rehearse it with Pip first").typography(.label).foregroundStyle(Palette.ink)
-                                Text("3 short parts. Nothing is recorded.").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                            }
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
-                                .accessibilityHidden(true)
-                        }
-                        .padding(Inset.row)
-                        .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressableButtonStyle())
-                }
-                Text("Only practise in a safe, appropriate setting. You can stop at any time.")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                PrimaryButton(title: String(localized: "Start step"), path: challenge.path) {
-                    let variant = selection
-                    if let onStart {
-                        onStart(variant)
-                    } else {
-                        Task { await model.begin(challenge, variant: variant) }
-                        onClose()
-                    }
-                }
-                Button("Not today") {
-                    onClose()
-                    // End on a kind word, not a closed door.
-                    toasts.show(String(localized: "That's okay. Pip will be here when you're ready."))
-                }
                     .typography(.button)
                     .foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                }
+            } else {
+                // What the step is, how to do it, a rehearsal, and starting: four subjects.
+                VStack(alignment: .leading, spacing: Space.section) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        heading
+                        details
+                    }
+                    if available.count > 1 { versions }
+                    if let onRehearse { rehearsalRow(onRehearse) }
+                    if !pinsStart { start }
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var heading: some View {
+        Text(active.map { "Step \(challenge.day) of 60 · \($0.variant.title) version" } ?? "Step \(challenge.day) of 60")
+            .typography(.caption)
+            .textCase(.uppercase)
+            .foregroundStyle(Palette.inkSecondary)
+        Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
+    }
+
+    @ViewBuilder private var details: some View {
+        Text(challenge.description).typography(.body).foregroundStyle(Palette.inkSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+        if !challenge.proTip.isEmpty {
+            // Mockup 2: Pip's tip in a gold card.
+            HStack(alignment: .top, spacing: Space.beside) {
+                PipView(size: PipSize.mini, glow: false, idle: false)
+                (Text("Pip's tip: ").foregroundStyle(Palette.goldText) + Text(challenge.proTip))
+                    .typography(.caption)
+                    .foregroundStyle(Palette.onGold)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, Inset.row).padding(.vertical, Inset.row)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+        }
+        if let practisedLine {
+            // Pocket-ready: the line you rehearsed, right where you'll need it.
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text("The line you practised").typography(.caption).textCase(.uppercase).tracking(0.5)
+                    .foregroundStyle(Palette.goldText)
+                Text("\u{201C}\(practisedLine)\u{201D}").typography(.cardTitle).foregroundStyle(Palette.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(Inset.row)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+            .accessibilityElement(children: .combine)
+        }
+        if let onSwap {
+            Button {
+                chosen = nil
+                onSwap()
+            } label: {
+                Label("Show me the other exercise", systemImage: "arrow.left.arrow.right")
+                    .typography(.label)
+                    .foregroundStyle(Palette.action(for: challenge.path))
+                    .frame(minHeight: Metrics.minTapTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableButtonStyle())
+        }
+    }
+
+    private var versions: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Eyebrow("Choose your version")
+                if let suggestionReason {
+                    Text(suggestionReason).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            ForEach(available, id: \.self) { variant in
+                VersionOption(variant: variant, path: challenge.path,
+                              detail: variant == .standard ? nil : challenge.text(for: variant),
+                              selected: variant == selection,
+                              suggested: variant == recommended) {
+                    withAnimation(Motion.choose(reduceMotion)) { chosen = variant }
+                }
+            }
+        }
+    }
+
+    private func rehearsalRow(_ onRehearse: @escaping () -> Void) -> some View {
+        Button(action: onRehearse) {
+            HStack(spacing: Space.beside) {
+                IconTile(kind: .practice, path: challenge.path)
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    Text("Rehearse this with Pip first").typography(.label).foregroundStyle(Palette.ink)
+                    Group {
+                        if let rehearsalTitle { Text("\(rehearsalTitle) · 3 parts") }
+                        else { Text("3 short parts. Nothing is recorded.") }
+                    }
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                    .accessibilityHidden(true)
+            }
+            .padding(Inset.row)
+            .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+
+    private var start: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            Text("Only practise in a safe, appropriate setting. You can stop at any time.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            PrimaryButton(title: String(localized: "Start step"), path: challenge.path) {
+                let variant = selection
+                if let onStart {
+                    onStart(variant)
+                } else {
+                    Task { await model.begin(challenge, variant: variant) }
+                    onClose()
+                }
+            }
+            Button("Not today") {
+                onClose()
+                // End on a kind word, not a closed door.
+                toasts.show(String(localized: "That's okay. Pip will be here when you're ready."))
+            }
+            .typography(.button)
+            .foregroundStyle(Palette.inkSecondary)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        }
     }
 }
 
@@ -854,7 +944,7 @@ private struct VersionOption: View {
         Button(action: action) {
             HStack(spacing: Space.beside) {
                 ZStack {
-                    Circle().strokeBorder(selected ? .clear : Palette.disabledMark, lineWidth: 2)
+                    Circle().strokeBorder(selected ? .clear : Palette.disabledMark, lineWidth: Stroke.selected)
                     if selected {
                         Circle().fill(Palette.fill(for: path))
                         Image(systemName: "checkmark").font(.caption.weight(.black)).foregroundStyle(Palette.onAction)
@@ -878,9 +968,7 @@ private struct VersionOption: View {
             }
             .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
             .foregroundStyle(Palette.ink)
-            .background(selected ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-            .overlay(RoundedRectangle(cornerRadius: Metrics.chipCardRadius).strokeBorder(selected ? Palette.fill(for: path) : Palette.hairline,
-                                                                    lineWidth: selected ? 2.5 : 1.5))
+            .choiceSurface(selected, path: path)
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -1050,11 +1138,11 @@ struct TrailScene: View {
                         Text(progress.completedCount == 1 ? "1 spark" : "\(progress.completedCount) sparks")
                             .typography(.caption).foregroundStyle(Palette.goldText)
                             .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(progress.completedCount)))
-                            .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: progress.completedCount)
+                            .animation(Motion.change(reduceMotion), value: progress.completedCount)
                     }
                     .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
                     .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                    .shadow(color: Palette.ink.opacity(0.08), radius: 6, y: 4)
+                    .elevation(.raised)
                     .dynamicTypeSize(.large)
                     // Just above whichever bottom card is showing, never under it.
                     .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - 44))
@@ -1073,7 +1161,7 @@ struct TrailScene: View {
                     .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
                     .frame(maxWidth: 134 * s, alignment: .leading)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                    .shadow(color: Palette.ink.opacity(0.08), radius: 6, y: 4)
+                    .elevation(.raised)
                     .dynamicTypeSize(.large)
                     .offset(x: 18 * s, y: oy + 474 * s)
                 }
@@ -1116,7 +1204,7 @@ struct TrailScene: View {
                                 Rectangle().fill(Palette.card).frame(width: 12, height: 12)
                                     .rotationEffect(.degrees(45)).offset(x: -5, y: 22)
                             }
-                            .shadow(color: Palette.ink.opacity(0.10), radius: 9, y: 6)
+                            .elevation(.raised)
                             .dynamicTypeSize(.large)
                             .offset(x: 280 * s, y: oy + 486 * s)
                             .accessibilityHidden(true)
@@ -1570,8 +1658,8 @@ private struct CampGuide: View {
                     }
                     .padding(.horizontal, Inset.card)
                     .padding(.vertical, Space.tight)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                    .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: 1))
+                    .cardSurface()
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
                 }
                 VStack(alignment: .leading, spacing: Space.beside) {
                     Eyebrow("What helps")
@@ -1623,7 +1711,7 @@ private struct CampGuide: View {
                     Circle().fill(Palette.fill(for: path))
                     Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
                 } else {
-                    Circle().strokeBorder(current ? Palette.gold : Palette.hairline, lineWidth: current ? 2.5 : 1.5)
+                    Circle().strokeBorder(current ? Palette.gold : Palette.hairline, lineWidth: current ? Stroke.selected : Stroke.outline)
                     Text("\(number)").typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
             }
@@ -1660,11 +1748,11 @@ private struct FirstSparkView: View {
             Text("Every step you take makes Pip a little brighter. This one's the first.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
             ZStack {
-                Circle().stroke(Palette.pipLight, lineWidth: 5)
+                Circle().stroke(Palette.pipLight, lineWidth: 5) // design-lint: ignore -- the burning ring is artwork, not an outline
                 Circle().trim(from: 0, to: lit || holding ? 1 : 0)
                     .stroke(Palette.gold, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .rotationEffect(.degrees(-90))
-                PipView(size: 170, mood: lit ? .celebrating : .happy)
+                PipView(size: PipSize.large, mood: lit ? .celebrating : .happy)
                     .scaleEffect(lit && !reduceMotion ? 1.08 : 1)
                 SparkBurst(trigger: lit ? 1 : 0, size: 230)
             }
@@ -1680,7 +1768,7 @@ private struct FirstSparkView: View {
             .accessibilityLabel(lit ? "Pip, lit" : "Pip")
             .accessibilityHint(lit ? "" : "Touch and hold to light your first spark")
             .accessibilityAction(named: "Light the spark") { light() }
-            .haptic(.success, trigger: lit) { _, new in new }
+            .haptic(.finish, trigger: lit) { _, new in new }
             Text(lit ? "That counts. See you on the trail." : "Hold Pip to light it · or just tap Continue")
                 .typography(.caption).foregroundStyle(Palette.goldText)
             Spacer(minLength: 0)
@@ -1708,7 +1796,7 @@ private struct FirstSparkView: View {
 
     private func light() {
         guard !lit else { return }
-        withAnimation(reduceMotion ? Motion.crossFade : Motion.celebrate) { lit = true; holding = false }
+        withAnimation(Motion.finish(reduceMotion)) { lit = true; holding = false }
     }
 
     private func stat(_ value: LocalizedStringKey, _ label: LocalizedStringKey) -> some View {
@@ -1747,7 +1835,7 @@ private struct SummitView: View {
             GeometryReader { geometry in
                 let w = geometry.size.width, h = geometry.size.height
                 let peak = CGPoint(x: w / 2, y: h * 0.42)
-                let pip = min(150, h * 0.42)
+                let pip = min(PipSize.large, h * 0.42)
                 ZStack {
                     Canvas { context, _ in
                         var far = SwiftUI.Path()
@@ -1802,7 +1890,7 @@ private struct SummitView: View {
         .padding(.bottom, Space.close)
         .foregroundStyle(Palette.ink)
         .background(LinearGradient(colors: [Palette.sunrise, Palette.goldTint, Palette.ground], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
-        .haptic(.success, trigger: burst) { _, new in new > 0 }
+        .haptic(.finish, trigger: burst) { _, new in new > 0 }
         .task {
             guard !reduceMotion else { return }
             do { try await Task.sleep(for: .seconds(0.4)) } catch { return }

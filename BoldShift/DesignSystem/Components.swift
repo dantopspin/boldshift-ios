@@ -5,6 +5,69 @@ import SwiftUI
 // DynamicIslandToast (toast), TWTextEffect (typewriter),
 // CDialog (hold to confirm), BFireworks (camp fireworks) and HView + ShowcaseView (coach marks).
 
+// MARK: - Shared patterns (DESIGN.md §5.4)
+
+/// How far a surface sits above the page.
+enum Elevation {
+    /// Cards on the page.
+    case rest
+    /// Round buttons, labels in the scene, prints.
+    case raised
+    /// Things over other content: the step bar, a feedback sheet, the poster.
+    case floating
+}
+
+extension View {
+    @ViewBuilder func elevation(_ level: Elevation) -> some View {
+        switch level {
+        case .rest: shadow(color: Palette.ink.opacity(0.05), radius: 12, y: 8)
+        case .raised: shadow(color: Palette.ink.opacity(0.10), radius: 6, y: 4)
+        case .floating: shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+        }
+    }
+
+    /// The white card surface.
+    func cardSurface(_ level: Elevation = .rest) -> some View {
+        background {
+            RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(Palette.card).elevation(level)
+        }
+    }
+
+    /// Fill and outline of one option among several: path tint and a 2 pt line when chosen.
+    func choiceSurface(_ selected: Bool, path: Path, radius: CGFloat = Metrics.chipCardRadius) -> some View {
+        background(selected ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius)
+                .strokeBorder(selected ? Palette.fill(for: path) : Palette.hairline, lineWidth: selected ? Stroke.selected : Stroke.outline))
+    }
+
+    /// The same for a chip in a row: solid path colour when chosen.
+    func chipSurface(_ selected: Bool, path: Path) -> some View {
+        foregroundStyle(selected ? Palette.onAction : Palette.ink)
+            .background(selected ? Palette.action(for: path) : Palette.card, in: Capsule())
+            .overlay(Capsule().strokeBorder(selected ? Color.clear : Palette.hairline, lineWidth: Stroke.outline))
+    }
+}
+
+/// The one way out of a full-screen page or a sheet: 44 pt, white, raised.
+/// `overPhoto` is the dark version, only for a control on top of a picture.
+struct CloseButton: View {
+    var label: LocalizedStringKey = "Close"
+    var overPhoto = false
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "xmark").font(.footnote.weight(.heavy))
+                .foregroundStyle(overPhoto ? Palette.onAction : Palette.inkSecondary)
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
+                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                .background { Circle().fill(overPhoto ? Palette.ink.opacity(0.6) : Palette.card).elevation(.raised) }
+                .contentShape(Circle())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityLabel(label)
+    }
+}
+
 // MARK: - Tray: a native sheet that fits its content
 
 extension View {
@@ -188,7 +251,7 @@ private struct ToastView: View {
             .padding(.top, expanded ? proxy.safeAreaInsets.top + 4 : 11)  // design-lint: ignore -- the toast grows out of the Dynamic Island, a fixed hardware position
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .ignoresSafeArea()
-            .animation(reduceMotion ? Motion.crossFade : Motion.smooth, value: center.current)
+            .animation(Motion.change(reduceMotion), value: center.current)
         }
     }
 }
@@ -274,8 +337,8 @@ struct HoldToConfirmButton: View {
             } onPressingChanged: { pressing in
                 withAnimation(pressing ? Motion.hold : Motion.release) { holding = pressing }
             }
-            .haptic(.impact(weight: .medium), trigger: holding) { _, new in new }
-            .haptic(.success, trigger: done) { _, new in new }
+            .haptic(.commit, trigger: holding) { _, new in new }
+            .haptic(.finish, trigger: done) { _, new in new }
             .accessibilityElement()
             .accessibilityLabel(title)
             .accessibilityAddTraits(.isButton)
@@ -400,14 +463,14 @@ private struct CoachMarkOverlay: View {
             }
             .padding(Inset.card)
             .frame(width: min(size.width - Inset.page * 2, 340), alignment: .leading)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            .cardSurface()
             .offset(x: Inset.page, y: below ? hole.maxY + Space.beside : max(Inset.page, hole.minY - 200))
             .accessibilityElement(children: .contain)
             .accessibilityAddTraits(.isModal)
         }
         .opacity(shown ? 1 : 0)
         .onAppear {
-            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { shown = true }
+            withAnimation(Motion.change(reduceMotion)) { shown = true }
             AccessibilityNotification.Announcement(mark.title).post()
         }
         .id(mark.id)
@@ -422,7 +485,7 @@ extension View {
         traySheet(isPresented: isPresented) {
             VStack(alignment: .leading, spacing: Space.beside) {
                 HStack(spacing: Space.beside) {
-                    PipView(size: 52, glow: false, idle: false)
+                    PipView(size: PipSize.small, glow: false, idle: false)
                     Text("Need more support?").typography(.title)
                 }
                 Text("BoldShift is practice for everyday conversations, not therapy or crisis support.")

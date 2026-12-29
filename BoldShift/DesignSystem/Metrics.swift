@@ -11,12 +11,10 @@ enum Metrics {
     static let labelRadius: CGFloat = 8
     static let bubbleRadius: CGFloat = 18
     static let bubbleTailRadius: CGFloat = 6
-    static let optionCardRadius: CGFloat = 18
     static let buttonLip: CGFloat = 4
     static let trayRadius: CGFloat = 36
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
-    static let practicePip: CGFloat = 64
     static let trailAspect: CGFloat = 1.22
     static let posterWidth: CGFloat = 360
     static let posterHeight: CGFloat = 640
@@ -60,4 +58,28 @@ enum Inset {
     static let button: CGFloat = 16
     static let chip: CGFloat = 12
     static let row: CGFloat = 12
+}
+
+/// Pip's five sizes, by the job it has on the page. The world scene and the poster scale their own.
+enum PipSize {
+    /// Beside a tip or a notice.
+    static let mini: CGFloat = 40
+    /// Beside a card's title.
+    static let small: CGFloat = 56
+    /// Leading a prompt or a tray.
+    static let medium: CGFloat = 96
+    /// Leading a page.
+    static let large: CGFloat = 144
+    /// The moment itself: something was finished.
+    static let hero: CGFloat = 208
+}
+
+/// Outline widths.
+enum Stroke {
+    /// A quiet edge around content you don't choose.
+    static let hairline: CGFloat = 1
+    /// A choice that isn't chosen, and tinted cards.
+    static let outline: CGFloat = 1.5
+    /// The chosen one, and the empty ring before a tick.
+    static let selected: CGFloat = 2
 }

@@ -7,11 +7,12 @@ struct PracticeView: View {
     /// Opens Climb from the rehearsal done screen.
     var onClimb: () -> Void = {}
     /// Today's step, if it is ready, for the hand-off after a rehearsal.
-    private var today: (number: Int, title: String)? {
+    private var today: (number: Int, title: String)? { todayStep.map { ($0.day, $0.title) } }
+    private var todayStep: Challenge? {
         guard case .ready(let profile) = model.launch, let day = model.day(for: profile),
               profile.progress(for: profile.selectedPath).availability(today: day, entitled: model.purchases.hasPro) == .ready,
               let challenge = model.next(for: profile) else { return nil }
-        return (challenge.day, challenge.title)
+        return challenge
     }
     private var selectedPath: Path {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
@@ -19,20 +20,32 @@ struct PracticeView: View {
     }
     private var recommendation: PracticeRecommendation? {
         guard case .ready(let profile) = model.launch else { return nil }
-        return try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile))
+        return try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile), step: todayStep)
     }
     /// The situation chosen in onboarding, or the one that fits the current path.
     private var suggestion: PracticeSituation {
         if let recommendation { return recommendation.script.situation }
-        if let preferred { return preferred }
-        switch selectedPath {
-        case .social: return .conversation
-        case .speaking: return .presentation
-        case .assertiveness: return .boundary
-        }
+        return preferred ?? RehearsalLibrary.defaultSituation(for: selectedPath)
     }
+    /// The rest, starting with the one chosen in onboarding.
     private var others: [PracticeSituation] {
-        PracticeSituation.allCases.filter { $0 != suggestion }
+        let rest = PracticeSituation.allCases.filter { $0 != suggestion }
+        return rest.filter { $0 == chosen } + rest.filter { $0 != chosen }
+    }
+    private var chosen: PracticeSituation? {
+        guard case .ready(let profile) = model.launch else { return preferred }
+        return profile.preferredSituation ?? preferred
+    }
+    /// Steps rated too hard on this path, to try again in private.
+    private var revisits: [(suggestion: RevisitSuggestion, step: Int, script: RehearsalScript)] {
+        guard case .ready(let profile) = model.launch, let curriculum = model.curriculum else { return [] }
+        let progress = profile.progress(for: selectedPath)
+        return progress.suggestedRevisits.compactMap { item in
+            guard let index = progress.completions.firstIndex(where: { $0.challengeID == item.challengeID }),
+                  let script = try? RehearsalLibrary.revisit(challengeID: item.challengeID, path: selectedPath,
+                                                             profile: profile, curriculum: curriculum) else { return nil }
+            return (item, index + 1, script)
+        }
     }
     private var summitProfile: Profile? {
         guard case .ready(let profile) = model.launch, profile.progress(for: profile.selectedPath).reachedSummit else { return nil }
@@ -49,8 +62,9 @@ struct PracticeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.peer) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
-                    prepareCard
                     suggestedCard(suggestion, recommendation: recommendation)
+                    prepareCard
+                    if !revisits.isEmpty { tryAgain.padding(.top, Space.beside) }
                     if let profile = summitProfile, let curriculum = model.curriculum {
                         NavigationLink {
                             ExtraPracticeView(profile: profile, curriculum: curriculum)
@@ -59,14 +73,16 @@ struct PracticeView: View {
                         }
                         .buttonStyle(PressableButtonStyle())
                         .padding(Inset.card)
-                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                        .cardSurface()
                     }
                     VStack(alignment: .leading, spacing: Space.beside) {
                         Eyebrow("Situations")
                         LazyVGrid(columns: columns, spacing: Space.beside) {
                             ForEach(others, id: \.self) { situation in
-                                tile(situation.title, detail: String(localized: "3 short parts"), icon: situation.icon) {
+                                RehearsalLink(style: PressableButtonStyle()) {
                                     RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
+                                } label: {
+                                    tileLabel(situation.title, detail: situation == chosen ? String(localized: "You chose this") : String(localized: "3 short parts"), icon: situation.icon)
                                 }
                             }
                             tile(String(localized: "Your own situation"), detail: String(localized: "Write it yourself"), icon: .write) {
@@ -77,6 +93,7 @@ struct PracticeView: View {
                     .padding(.top, Space.beside)
                 }
                 .padding(.horizontal, Inset.page)
+                .padding(.top, Space.close)
                 .padding(.bottom, Space.section)
             }
             .foregroundStyle(Palette.ink)
@@ -96,17 +113,48 @@ struct PracticeView: View {
             NavigationLink("Choose a situation") {
                 PrepareLibraryView(path: selectedPath, preferred: suggestion)
             }
-            .buttonStyle(PrimaryFillStyle(path: selectedPath))
+            .buttonStyle(SecondaryFillStyle())
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .cardSurface()
+    }
+
+    private var tryAgain: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            Eyebrow("Try again, privately")
+            ForEach(revisits, id: \.suggestion.id) { item in
+                RehearsalLink(style: PressableButtonStyle()) {
+                    RehearsalView(situation: item.script.situation, path: selectedPath, script: item.script)
+                } label: {
+                    HStack(spacing: Space.beside) {
+                        Text("\(item.step)").typography(.label).foregroundStyle(Palette.goldText)
+                            .frame(width: Metrics.iconTile, height: Metrics.iconTile)
+                            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                            .accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Space.tight) {
+                            Text(item.script.title).typography(.label).foregroundStyle(Palette.ink)
+                                .multilineTextAlignment(.leading)
+                            Text("You said step \(item.step) felt too hard").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                                .multilineTextAlignment(.leading)
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                            .accessibilityHidden(true)
+                    }
+                    .padding(Inset.card)
+                    .cardSurface()
+                }
+            }
+            Text("No pressure. Trying again never changes your progress.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+        }
     }
 
     private func suggestedCard(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
         VStack(alignment: .leading, spacing: Space.beside) {
             let heading = VStack(alignment: .leading, spacing: Space.tight) {
-                Text("Suggested for you")
+                Text(recommendation?.step == nil ? "Suggested for you" : "For today's step")
                     .typography(.caption).textCase(.uppercase).tracking(0.5)
                     .foregroundStyle(Palette.goldText)
                 Text(recommendation?.script.title ?? situation.title).typography(.title).fixedSize(horizontal: false, vertical: true)
@@ -114,22 +162,23 @@ struct PracticeView: View {
 
             // Pip beside the title, or above it at accessibility sizes.
             if dynamicTypeSize.isAccessibilitySize {
-                PipView(size: 60, glow: false)
+                PipView(size: PipSize.small, glow: false)
                 heading
             } else {
                 HStack(spacing: Space.beside) {
-                    PipView(size: 60, glow: false)
+                    PipView(size: PipSize.small, glow: false)
                     heading
                 }
             }
             Text(recommendationDetail(recommendation))
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            NavigationLink("Start rehearsal") {
+            RehearsalLink(style: PrimaryFillStyle(path: selectedPath)) {
                 RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script,
                               today: today, onGoToStep: onClimb)
+            } label: {
+                Text("Start rehearsal")
             }
-            .buttonStyle(PrimaryFillStyle(path: selectedPath))
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -137,13 +186,18 @@ struct PracticeView: View {
     }
 
     private func recommendationDetail(_ recommendation: PracticeRecommendation?) -> String {
+        if let recommendation, let step = recommendation.step {
+            return recommendation.script.steps.count == 1
+                ? String(localized: "Goes with step \(step.day), \(step.title). One short part, at your own pace.")
+                : String(localized: "Goes with step \(step.day), \(step.title).")
+        }
         switch recommendation?.reason {
         case .returning:
             return String(localized: "Welcome back. Try one private part, with no need to catch up.")
         case .gentlerPractice:
             return String(localized: "A shorter private practice is available. Take it at your own pace.")
         case .preferredSituation:
-            return String(localized: "Based on the situation you chose. Practise privately with Pip.")
+            return String(localized: "You chose this situation. Practise privately with Pip.")
         case .pathDefault, nil:
             return String(localized: "A rehearsal for your current path. Nothing is recorded or saved.")
         }
@@ -151,23 +205,38 @@ struct PracticeView: View {
 
     private func tile<Destination: View>(_ title: String, detail: String, icon: BrandIcon.Kind,
                                          @ViewBuilder destination: () -> Destination) -> some View {
-        NavigationLink(destination: destination) {
-            VStack(alignment: .leading, spacing: Space.beside) {
-                IconTile(kind: icon, path: selectedPath)
-                Spacer(minLength: 0)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(title).typography(.label).multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
+        NavigationLink(destination: destination) { tileLabel(title, detail: detail, icon: icon) }
+            .buttonStyle(PressableButtonStyle())
+    }
+
+    private func tileLabel(_ title: String, detail: String, icon: BrandIcon.Kind) -> some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            IconTile(kind: icon, path: selectedPath)
+            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text(title).typography(.label).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
-            .padding(Inset.button)
-            .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
-            .foregroundStyle(Palette.ink)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-            .shadow(color: Palette.ink.opacity(0.05), radius: 12, y: 8)
         }
-        .buttonStyle(PressableButtonStyle())
+        .padding(Inset.button)
+        .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
+        .foregroundStyle(Palette.ink)
+        .cardSurface()
+    }
+}
+
+/// Opens a rehearsal the one way it opens anywhere: full screen, without tabs (DESIGN.md §5.4).
+private struct RehearsalLink<Style: ButtonStyle, Label: View>: View {
+    let style: Style
+    @ViewBuilder let rehearsal: () -> RehearsalView
+    @ViewBuilder let label: () -> Label
+    @State private var open = false
+    var body: some View {
+        // The style stays on the button, so it never reaches the buttons inside the rehearsal.
+        Button { open = true } label: { label() }
+            .buttonStyle(style)
+            .fullScreenCover(isPresented: $open) { NavigationStack { rehearsal() } }
     }
 }
 
@@ -245,6 +314,7 @@ struct GrowthView: View {
                     journal.padding(.top, Space.beside)
                 }
                 .padding(.horizontal, Inset.page)
+                .padding(.top, Space.close)
                 .padding(.bottom, Space.section)
             }
             .foregroundStyle(Palette.ink)
@@ -320,7 +390,7 @@ struct GrowthView: View {
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .cardSurface()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("growth.stats")
     }
@@ -388,7 +458,7 @@ struct GrowthView: View {
                 }
             }
             .padding(.horizontal, Inset.button)
-            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            .cardSurface()
         }
     }
 
@@ -546,7 +616,7 @@ private struct MonthCalendar: View {
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .cardSurface()
         .onChange(of: profile.selectedPath) { _, _ in offset = 0 }
         .onChange(of: earliest) { _, _ in offset = monthOffset }
     }
@@ -631,7 +701,7 @@ private struct MonthCalendar: View {
                     .overlay {
                         if record.isToday {
                             RoundedRectangle(cornerRadius: Metrics.optionRadius)
-                                .strokeBorder(Palette.fill(for: profile.selectedPath), lineWidth: 2)
+                                .strokeBorder(Palette.fill(for: profile.selectedPath), lineWidth: Stroke.selected)
                         }
                     }
             }
@@ -684,7 +754,7 @@ private struct JournalCard: View {
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.journal, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.journalLine, lineWidth: 1.5))
+        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.journalLine, lineWidth: Stroke.outline))
         .foregroundStyle(Palette.ink)
     }
 }
@@ -740,11 +810,6 @@ struct JournalView: View {
         .sorted { ($0.entries.first?.completion.dayOrdinal ?? 0) > ($1.entries.first?.completion.dayOrdinal ?? 0) }
     }
 
-    private var revisits: [RevisitSuggestion] {
-        guard let profile else { return [] }
-        return Path.allCases.flatMap { profile.progress(for: $0).suggestedRevisits }
-    }
-
     var body: some View {
         let visible = groups
         ScrollView {
@@ -756,10 +821,8 @@ struct JournalView: View {
                         ForEach(Filter.allCases, id: \.self) { item in
                             Button { filter = item } label: {
                                 Text(label(item)).typography(.label)
-                                    .padding(.horizontal, Inset.chip).frame(minHeight: 40)
-                                    .foregroundStyle(filter == item ? Palette.onAction : Palette.ink)
-                                    .background(filter == item ? Palette.action(for: profile?.selectedPath ?? .social) : Palette.card, in: Capsule())
-                                    .overlay(Capsule().strokeBorder(filter == item ? Color.clear : Palette.hairline, lineWidth: 1))
+                                    .padding(.horizontal, Inset.chip).frame(minHeight: Metrics.minTapTarget)
+                                    .chipSurface(filter == item, path: profile?.selectedPath ?? .social)
                             }
                             .buttonStyle(PressableButtonStyle())
                             .accessibilityAddTraits(filter == item ? .isSelected : [])
@@ -785,15 +848,6 @@ struct JournalView: View {
                                 .buttonStyle(PressableButtonStyle())
                             }
                         }
-                    }
-                    .padding(.top, Space.beside)
-                }
-                if !revisits.isEmpty, filter == .all || filter == .hard {
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        Eyebrow("Worth another try · Optional")
-                        ForEach(revisits) { revisit in revisitRow(revisit) }
-                        Text("No pressure. Revisiting never changes your progress.")
-                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     }
                     .padding(.top, Space.beside)
                 }
@@ -860,35 +914,6 @@ struct JournalView: View {
         case .hard: "Too hard"
         case .right: "Just right"
         case .easy: "Too easy"
-        }
-    }
-
-    @ViewBuilder private func revisitRow(_ revisit: RevisitSuggestion) -> some View {
-        if let profile, let curriculum = model.curriculum,
-           let script = try? RehearsalLibrary.revisit(challengeID: revisit.challengeID, path: revisit.path,
-                                                      profile: profile, curriculum: curriculum) {
-            let target = ReflectionTarget(path: revisit.path,
-                                          completion: profile.progress(for: revisit.path).completions.first { $0.challengeID == revisit.challengeID }!)
-            let date = Date(timeIntervalSince1970: Double(revisit.dayOrdinal) * 86_400)
-            NavigationLink {
-                RehearsalView(situation: script.situation, path: revisit.path, script: script)
-            } label: {
-                HStack(spacing: Space.beside) {
-                    Text("\(step(target))").typography(.label).foregroundStyle(Palette.goldText)
-                        .frame(width: Metrics.iconTile, height: Metrics.iconTile)
-                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                    VStack(alignment: .leading, spacing: Space.tight) {
-                        Text(script.title).typography(.label).foregroundStyle(Palette.ink)
-                        Text("Rated too hard · \(date.formatted(Date.FormatStyle(timeZone: .gmt).month(.abbreviated).day()))")
-                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    }
-                    Spacer(minLength: 0)
-                    Text("Try gently").typography(.label).foregroundStyle(Palette.action(for: revisit.path))
-                }
-                .padding(.horizontal, Inset.card).padding(.vertical, Inset.row)
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-            }
-            .buttonStyle(PressableButtonStyle())
         }
     }
 }
@@ -1154,7 +1179,7 @@ struct PolaroidPhoto: View {
         .padding([.top, .horizontal], Space.close)
         .padding(.bottom, Space.beside)
         .background(Palette.card)
-        .shadow(color: Palette.ink.opacity(0.14), radius: 8, y: 4)
+        .elevation(.raised)
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(caption.isEmpty ? Text("Your photo from this step") : Text("Your photo · \(caption)"))
@@ -1180,10 +1205,12 @@ private struct ExtraPracticeView: View {
             Section("Private practice") {
                 ForEach(exercises, id: \.id) { exercise in
                     if let script = try? RehearsalLibrary.extraPractice(challengeID: exercise.id, path: path, profile: profile, curriculum: curriculum) {
-                        NavigationLink {
+                        RehearsalLink(style: PressableButtonStyle()) {
                             RehearsalView(situation: script.situation, path: path, script: script)
                         } label: {
-                            Text(exercise.title).typography(.label)
+                            Text(exercise.title).typography(.label).foregroundStyle(Palette.ink)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .contentShape(Rectangle())
                         }
                         .frame(minHeight: Metrics.minTapTarget)
                     }
@@ -1231,7 +1258,7 @@ private struct PrepareLibraryView: View {
                                     .padding(Inset.card)
                                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
                                     .foregroundStyle(Palette.ink)
-                                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+                                    .cardSurface()
                                 }
                                 .buttonStyle(PressableButtonStyle())
                             }
@@ -1263,7 +1290,7 @@ private struct PrepareScenarioView: View {
                 ScreenTitle(LocalizedStringKey(scenario.title), subtitle: String(localized: "Take a moment to find the words that work for you."))
                 VStack(alignment: .leading, spacing: Space.beside) {
                     HStack(spacing: Space.beside) {
-                        PipView(size: 52, glow: false, idle: false)
+                        PipView(size: PipSize.small, glow: false, idle: false)
                         Text("Before you begin").typography(.cardTitle)
                     }
                     Text(scenario.cue).typography(.body)
@@ -1273,20 +1300,18 @@ private struct PrepareScenarioView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                 if let quick = try? scenario.quickScript() {
-                    NavigationLink("Quick practice · 1 part") {
+                    RehearsalLink(style: PrimaryFillStyle(path: path)) {
                         RehearsalView(situation: scenario.situation, path: path, script: quick,
                                       backTitle: "Back to preparation")
-                    }
-                    .buttonStyle(PrimaryFillStyle(path: path))
+                    } label: { Text("Quick practice · 1 part") }
                 } else {
                     Text("Quick practice is unavailable. You can still try the full rehearsal.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
-                NavigationLink("Full rehearsal · 3 parts") {
+                RehearsalLink(style: SecondaryFillStyle()) {
                     RehearsalView(situation: scenario.situation, path: path, script: scenario.script,
                                   backTitle: "Back to preparation")
-                }
-                .buttonStyle(SecondaryFillStyle())
+                } label: { Text("Full rehearsal · 3 parts") }
                 Text("No recording, scores or saved answers. You can stop whenever you want.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
             }

@@ -235,7 +235,7 @@ struct DictationButton: View {
                     }
                 }
             }
-            .haptic(.impact(weight: .light), trigger: pressed) { _, new in new }
+            .haptic(.press, trigger: pressed) { _, new in new }
         }
     }
 }

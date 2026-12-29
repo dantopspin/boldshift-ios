@@ -327,6 +327,12 @@ final class AppModel {
         await apply { $0.preference = preference }
     }
 
+    /// "Show me the other exercise" on the step page; the choice is kept until the step is started.
+    func swapNextExercise(path: Path) async {
+        guard let curriculum else { return }
+        await apply { try $0.swapNextExercise(path: path, curriculum: curriculum) }
+    }
+
     private func journeyAction(_ challenge: Challenge,
                                _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async -> Bool {
         // Acquire the operation boundary BEFORE awaiting StoreKit. A second

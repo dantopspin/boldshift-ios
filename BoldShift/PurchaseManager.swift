@@ -216,15 +216,9 @@ struct ProView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.peer) {
                 HStack(alignment: .top) {
-                    PipView(size: 76, mood: purchases.hasPro ? .celebrating : .happy)
+                    PipView(size: PipSize.medium, mood: purchases.hasPro ? .celebrating : .happy)
                     Spacer()
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
-                            .frame(width: 38, height: 38)
-                            .background(Palette.cardMuted, in: Circle())
-                    }
-                    .accessibilityLabel("Not now")
-                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                    CloseButton(label: "Not now") { dismiss() }
                 }
                 VStack(alignment: .leading, spacing: Space.close) {
                     Text(completed == 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
@@ -305,7 +299,7 @@ struct ProView: View {
                                 Circle().fill(Palette.fill(for: path))
                                 Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
                             } else {
-                                Circle().strokeBorder(Palette.disabledMark, lineWidth: 2)
+                                Circle().strokeBorder(Palette.disabledMark, lineWidth: Stroke.selected)
                             }
                         }
                         .frame(width: 22, height: 22)
@@ -320,9 +314,7 @@ struct ProView: View {
                     }
                     .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
                     .foregroundStyle(Palette.ink)
-                    .background(on ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
-                    .overlay(RoundedRectangle(cornerRadius: Metrics.optionCardRadius)
-                        .strokeBorder(on ? Palette.fill(for: path) : Palette.hairline, lineWidth: on ? 2.5 : 1.5))
+                    .choiceSurface(on, path: path)
                 }
                 .buttonStyle(PressableButtonStyle())
                 .accessibilityAddTraits(on ? .isSelected : [])

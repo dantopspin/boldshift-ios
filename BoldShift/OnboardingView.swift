@@ -116,7 +116,7 @@ struct OnboardingView: View {
             GeometryReader { geometry in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.beside) {
-                        PipView(size: 150, idle: !showingSupport && !importingBackup && setupBackup == nil && !inspectingBackup && model.message == nil)
+                        PipView(size: PipSize.large, idle: !showingSupport && !importingBackup && setupBackup == nil && !inspectingBackup && model.message == nil)
                             .accessibilityElement(children: .ignore)
                             .accessibilityHidden(false)
                             .accessibilityLabel("Pip, a small flame")
@@ -482,7 +482,7 @@ struct OnboardingView: View {
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+        .cardSurface()
     }
 
     /// The versions side by side, not in a menu: a menu always opens in the system font.
@@ -504,9 +504,7 @@ struct OnboardingView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Inset.chip)
                 .frame(minHeight: Metrics.minTapTarget)
-                .foregroundStyle(on ? Palette.onAction : Palette.ink)
-                .background(on ? Palette.action(for: path) : Palette.card, in: Capsule())
-                .overlay(Capsule().strokeBorder(on ? Color.clear : Palette.hairline, lineWidth: 1.5))
+                .chipSurface(on, path: path)
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -560,7 +558,7 @@ struct OnboardingView: View {
 
     private func move(to next: SetupStep) {
         guard next != step else { return }
-        withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { step = next }
+        withAnimation(Motion.change(reduceMotion)) { step = next }
     }
 
     private func enterReveal() {
@@ -619,7 +617,7 @@ struct PipBubble: View {
     init(text: String, mood: PipView.Mood = .happy) { self.text = text; self.mood = mood }
     var body: some View {
         HStack(alignment: .bottom, spacing: Space.beside) {
-            PipView(size: 56, mood: mood, glow: false, idle: false)
+            PipView(size: PipSize.small, mood: mood, glow: false, idle: false)
             TypewriterText(text: text)
                 .typography(.button)
                 .fixedSize(horizontal: false, vertical: true)
@@ -643,7 +641,7 @@ struct SelectionMark: View {
                 Circle().fill(Palette.fill(for: path))
                 Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
             } else {
-                Circle().strokeBorder(Palette.disabledMark, lineWidth: 2)
+                Circle().strokeBorder(Palette.disabledMark, lineWidth: Stroke.selected)
             }
         }
         .frame(width: 22, height: 22)
@@ -662,11 +660,8 @@ struct SelectableCard<Content: View>: View {
                 .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
                 .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
                 .foregroundStyle(Palette.ink)
-                .background(selected ? Palette.tint(for: path) : Palette.card,
-                            in: RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
-                .overlay(RoundedRectangle(cornerRadius: Metrics.optionCardRadius)
-                    .strokeBorder(selected ? Palette.fill(for: path) : Palette.hairline, lineWidth: selected ? 2.5 : 1.5))
-                .contentShape(RoundedRectangle(cornerRadius: Metrics.optionCardRadius))
+                .choiceSurface(selected, path: path)
+                .contentShape(RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -771,7 +766,7 @@ private struct RevealMountain: View {
                     for t in turns.dropFirst().dropLast() {
                         let stop = SwiftUI.Path(ellipseIn: CGRect(x: (t.0 - 9) * s, y: (t.1 - 4) * s, width: 18 * s, height: 8 * s))
                         context.fill(stop, with: .color(Palette.card))
-                        context.stroke(stop, with: .color(Palette.hairline), lineWidth: 1)
+                        context.stroke(stop, with: .color(Palette.hairline), lineWidth: Stroke.hairline)
                     }
                     var pole = SwiftUI.Path(); pole.move(to: p(177, 56)); pole.addLine(to: p(177, 36))
                     context.stroke(pole, with: .color(Palette.goldText), lineWidth: 2 * s)

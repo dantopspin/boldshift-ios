@@ -33,14 +33,7 @@ private struct FlowShell<Content: View, Footer: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: Space.beside) {
                 if showsClose {
-                    Button(action: onClose) {
-                        Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.inkSecondary)
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
-                            .frame(width: 38, height: 38)
-                            .background(Palette.card, in: Circle())
-                            .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
-                    }
-                    .accessibilityLabel("Close")
+                    CloseButton(action: onClose)
                 }
                 SegmentBar(done: page, current: page, path: path, total: totalPages, label: label)
             }
@@ -109,7 +102,7 @@ struct StartStepFlow: View {
         }
         .interactiveDismissDisabled(saving)
         .onDisappear { startTask?.cancel() }
-        .haptic(.impact(weight: .medium), trigger: committed)
+        .haptic(.commit, trigger: committed)
         .sound(.commit, trigger: committed)
     }
 
@@ -131,7 +124,7 @@ struct StartStepFlow: View {
 
     private var commit: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: 120, mood: .curious)
+            PipView(size: PipSize.large, mood: .curious)
                 .frame(maxWidth: .infinity)
             Text("Step \(challenge.day) · \(variant.title) version").typography(.caption)
                 .foregroundStyle(Palette.goldText)
@@ -149,7 +142,7 @@ struct StartStepFlow: View {
 
     private var offYouGo: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: 140, mood: .celebrating)
+            PipView(size: PipSize.large, mood: .celebrating)
                 .frame(maxWidth: .infinity)
             Text("Off you go.").typography(.display).accessibilityAddTraits(.isHeader)
             Text("Put your phone away and give it a try. When you're back, tap I did it, and Pip will be waiting.")
@@ -347,7 +340,7 @@ struct FinishStepFlow: View {
                     .allowsHitTesting(false)
             }
         }
-        .haptic(.success, trigger: burst) { _, new in new > 0 && celebration != .steady }
+        .haptic(.finish, trigger: burst) { _, new in new > 0 && celebration != .steady }
         .sound(.spark, trigger: burst) { _, new in
             guard new > 0 else { return false }
             if case .camp = celebration { return false }
@@ -357,7 +350,7 @@ struct FinishStepFlow: View {
             guard new > 0, case .camp = celebration else { return false }
             return true
         }
-        .haptic(.impact(flexibility: .soft, intensity: 0.7), trigger: burst) { _, new in new > 0 && celebration == .steady }
+        .haptic(.finishSoftly, trigger: burst) { _, new in new > 0 && celebration == .steady }
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
             photoTask?.cancel()
@@ -443,7 +436,7 @@ struct FinishStepFlow: View {
             do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
             guard !Task.isCancelled else { return }
             burst += 1
-            withAnimation(reduceMotion ? Motion.crossFade : Motion.smooth) { sparks = before + 1 }
+            withAnimation(Motion.change(reduceMotion)) { sparks = before + 1 }
             if celebration == .steady && !reduceMotion {
                 withAnimation(Motion.glide) { glow = true }
             }
@@ -498,7 +491,7 @@ struct FinishStepFlow: View {
 
     private var howItWent: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: 92, mood: .listening)
+            PipView(size: PipSize.medium, mood: .listening)
             Text("Step \(challenge.day) · \(challenge.title)").typography(.caption).textCase(.uppercase)
                 .tracking(0.5).foregroundStyle(Palette.goldText)
             Text("How did it go?").typography(.display).accessibilityAddTraits(.isHeader)
@@ -515,7 +508,7 @@ struct FinishStepFlow: View {
 
     private func ratingOption(_ value: DifficultyRating, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
         Button {
-            withAnimation(reduceMotion ? nil : Motion.snappy) { rating = rating == value ? nil : value }
+            withAnimation(Motion.choose(reduceMotion)) { rating = rating == value ? nil : value }
         } label: {
             HStack(spacing: Space.beside) {
                 VStack(alignment: .leading, spacing: Space.tight) {
@@ -529,14 +522,12 @@ struct FinishStepFlow: View {
             }
             .padding(Inset.row)
             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            .background(rating == value ? Palette.tint(for: path) : Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
-            .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius)
-                .strokeBorder(rating == value ? Palette.fill(for: path) : Palette.hairline, lineWidth: rating == value ? 2 : 1))
+            .choiceSurface(rating == value, path: path)
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(rating == value ? .isSelected : [])
-        .haptic(.selection, trigger: rating)
+        .haptic(.choose, trigger: rating)
         .sound(.choose, trigger: rating) { _, new in new == value }
     }
 
@@ -558,16 +549,10 @@ struct FinishStepFlow: View {
                         .frame(maxWidth: .infinity).frame(height: 220)
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.cardRadius))
                         .accessibilityLabel("Your photo")
-                    Button {
+                    CloseButton(label: "Remove photo", overPhoto: true) {
                         self.photo = nil
                         cancelPhotoLoad()
-                    } label: {
-                        Image(systemName: "xmark").font(.footnote.weight(.heavy)).foregroundStyle(Palette.onAction)
-                            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                            .frame(width: 34, height: 34).background(Palette.ink.opacity(0.6), in: Circle())
-                            .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
                     }
-                    .accessibilityLabel("Remove photo")
                 }
             } else {
                 HStack(spacing: Space.beside) {
@@ -599,14 +584,14 @@ struct FinishStepFlow: View {
                     }
                     .padding(Inset.row)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
-                    .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius).strokeBorder(Palette.hairline, lineWidth: 1))
+                    .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
             }
         }
     }
 
     private var success: some View {
         VStack(spacing: Space.beside) {
-            PipView(size: 190, mood: celebration == .steady ? .encouraging : .celebrating)
+            PipView(size: PipSize.hero, mood: celebration == .steady ? .encouraging : .celebrating)
                 .background {
                     // Too hard: no confetti, a slow warm glow instead.
                     Circle().fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.55), Palette.pipGlow.opacity(0)],
@@ -648,8 +633,8 @@ struct FinishStepFlow: View {
                 }
                 .padding(Inset.row)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: 1))
+                .cardSurface()
+                .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.hairline))
                 .accessibilityElement(children: .combine)
                 .padding(.top, Space.close)
             }

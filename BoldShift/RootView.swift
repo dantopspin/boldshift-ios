@@ -58,7 +58,7 @@ struct RootView: View {
             case .loading:
                 // On brand while the climb opens: Pip on the ground colour, never a white screen.
                 VStack(spacing: Space.beside) {
-                    PipView(size: 110)
+                    PipView(size: PipSize.large)
                     Text("Opening BoldShift").typography(.label).foregroundStyle(Palette.inkSecondary)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -216,7 +216,7 @@ private struct YouView: View {
                     // The list row clips at its edge; the heavy "Y" leans past it.
                     ScreenTitle("You").padding(.leading, Space.tight)
                     HStack(spacing: Space.beside) {
-                        PipView(size: 60, glow: false)
+                        PipView(size: PipSize.small, glow: false)
                         VStack(alignment: .leading, spacing: Space.tight) {
                             Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
                             Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -246,7 +246,7 @@ private struct YouView: View {
                         }
                         .padding(Inset.card)
                         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: 1.5))
+                        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: Stroke.outline))
                     }
                 }
                 .listRowInsets(EdgeInsets())
@@ -485,7 +485,7 @@ private struct RecoveryView: View {
         // the backup as the second, and erase as a quiet link behind a hold.
         ScrollView {
             VStack(alignment: .leading, spacing: Space.peer) {
-                PipView(size: 104, mood: .listening, glow: false)
+                PipView(size: PipSize.medium, mood: .listening, glow: false)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.close) {
                     Text("Your progress is safe").typography(.caption).textCase(.uppercase).tracking(0.5)

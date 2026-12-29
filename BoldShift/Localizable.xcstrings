@@ -4,6 +4,60 @@
     "" : {
 
     },
+    "%@ · 3 parts" : {
+
+    },
+    "For today's step" : {
+
+    },
+    "Gentle is going well. Next time the full step is here if you want it." : {
+
+    },
+    "Gentle is going well. The full step is here if you want it." : {
+
+    },
+    "Goes with step %lld, %@." : {
+
+    },
+    "Goes with step %lld, %@. One short part, at your own pace." : {
+
+    },
+    "No pressure. Trying again never changes your progress." : {
+
+    },
+    "Rehearse this with Pip first" : {
+
+    },
+    "Show me the other exercise" : {
+
+    },
+    "The last step felt too hard, so Pip suggests the gentle version. You can pick any." : {
+
+    },
+    "The last two felt easy, so Pip suggests the full step." : {
+
+    },
+    "Try again, privately" : {
+
+    },
+    "Welcome back. Start gentle; there's nothing to catch up on." : {
+
+    },
+    "You chose 2 minutes a day, so this is the short version." : {
+
+    },
+    "You chose this" : {
+
+    },
+    "You chose this situation. Practise privately with Pip." : {
+
+    },
+    "You said step %lld felt too hard" : {
+
+    },
+    "Your last step was gentle, so Pip keeps this one gentle too." : {
+
+    },
     "‹ Slide to cancel" : {
 
     },
@@ -716,9 +770,6 @@
     "No personal exercises yet." : {
 
     },
-    "No pressure. Revisiting never changes your progress." : {
-
-    },
     "No recovery copies are stored." : {
 
     },
@@ -925,9 +976,6 @@
 
     },
     "Question 1 of 3" : {
-
-    },
-    "Rated too hard · %@" : {
 
     },
     "Reached" : {
@@ -1379,9 +1427,6 @@
     "Try another" : {
 
     },
-    "Try gently" : {
-
-    },
     "Turn off reminder" : {
 
     },
@@ -1425,9 +1470,6 @@
 
     },
     "Which situation would you like to prepare for first?" : {
-
-    },
-    "Worth another try · Optional" : {
 
     },
     "Write it yourself" : {
