@@ -12,7 +12,7 @@ struct AskPage<Answers: View>: View {
     let path: Path
     /// Nil once there's nothing to go back to.
     var onBack: (() -> Void)?
-    var mood: PipView.Mood? = .listening
+    var mood: PipView.Mood? = .encouraging
     var pipSize = PipSize.large
     let question: () -> AnyView
     @ViewBuilder let answers: Answers
@@ -447,21 +447,26 @@ private struct EventPlanView: View {
         ZStack(alignment: .top) {
             TrailScene(progress: PathProgress(path: plan.path), path: plan.path, floor: panelTop)
                 .ignoresSafeArea()
+                // Drawn stops, chips and Pip are one picture; the title and the line below say it all.
+                .accessibilityElement(children: .ignore)
                 .accessibilityHidden(true)
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.close) {
-                        Button(action: onBack) {
-                            Image(systemName: "chevron.left")
-                                .font(.body.weight(.bold))
-                                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                                .contentShape(Rectangle())
+                        // Beside the arrow, so two lines end above the summit's flag.
+                        HStack(alignment: .firstTextBaseline, spacing: 0) {
+                            Button(action: onBack) {
+                                Image(systemName: "chevron.left")
+                                    .font(.body.weight(.bold))
+                                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.leading, -Space.beside)
+                            .accessibilityLabel("Back")
+                            Text(heading).typography(.display).accessibilityAddTraits(.isHeader)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
-                        .buttonStyle(.plain)
-                        .padding(.leading, -Space.beside)
-                        .accessibilityLabel("Back")
-                        Text(heading).typography(.display).accessibilityAddTraits(.isHeader)
-                            .fixedSize(horizontal: false, vertical: true)
                         if let when {
                             Label(when, systemImage: "flag.fill").typography(.label)
                                 .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)

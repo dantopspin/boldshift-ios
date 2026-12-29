@@ -143,3 +143,16 @@ The presentation climb, `docs/content/presentation-climb.md` (wording approved b
 | 84 | Every step has an easier and a quiet version | Only for the hard ones | Nobody gets stuck on a day |
 | 85 | Some steps go wrong on purpose: lose your place, make a mistake | Only practise it going well | That is what people fear |
 | 86 | Short climbs keep the opening line, one worry step and the full run-through | Drop the last steps | Those three matter most |
+
+The first-launch flow for a presentation (built, waiting for the owner to try it):
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 87 | "Start later" sits under "Take the first step" | Only the one button | Someone on a train can't speak now; the climb is kept |
+| 88 | Their own line is typed in a small sheet, up to 140 characters, and used in later steps | A list of ready lines; ask everyone | Only those who want it type, and only once |
+| 89 | Interview, hard conversation and new people skip the path and situation questions, then get the everyday climb | Hide them until their steps are written | Two questions fewer today, honest about what exists |
+| 90 | No Back on the win page | Back to change the answer | The step is already saved |
+| 91 | The present reminder question comes on the Climb, about a second after arriving | No reminder until boards 87 and 89 are built | Keeps the way back for day two |
+| 92 | Today can be picked too, and large text shows the days as a list | From tomorrow only; a tiny grid | Events happen today, and seven columns don't fit large text |
+| 93 | With ten to twelve days left, up to 12 steps | Always nine | The extra days are there to use |
+| 94 | Skipping the worry gives the nine shared steps | Pick a worry for them | We don't guess what they feel |

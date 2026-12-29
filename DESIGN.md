@@ -589,3 +589,9 @@ Choosing a path in You lights its row, then goes to that path's trail. The page 
 ## 24. One thing per screen
 
 A screen in a flow asks one question or asks for one action, never both. At most four answers, plus a quiet way out. Tapping an answer moves on, with Back always there. No typing unless the person chooses it. Everything already known is filled in or left out.
+
+### First launch with an event
+
+"What's coming up?" decides the way in (`ComingUp`). A situation with its own climb in `content.json` (`eventClimbs`, today only a presentation) goes to `EventSetupView`: when, what worries you, the plan, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on.
+
+The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Event steps carry the words to say (`SayCard`).
