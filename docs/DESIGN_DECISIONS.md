@@ -72,7 +72,7 @@ The owner approved all 27 on 2026-12-29.
 | 27 | Version 1.0.0 | Stay on 0.1.0 until TestFlight | It is the first public version |
 
 
-The first two days, boards 79–88 (drawn, waiting for approval):
+The first two days, boards 79–90 (drawn, waiting for approval):
 
 | # | Decision | Other options | Why |
 |---|---|---|---|
@@ -85,3 +85,15 @@ The first two days, boards 79–88 (drawn, waiting for approval):
 | 54 | One offer after the first win, with "Continue for free" | Before the first step; only after step 7 | They have felt the value, and it's easy to close |
 | 55 | Yearly with a 7-day trial, and Monthly; Lifetime left out here | Monthly and Lifetime as now | Needs the owner's decision |
 | 56 | The reminder never names the event | "Your presentation is in 8 days" | Others can read a Lock Screen |
+
+One thing per screen (the owner's rule, 2026-12-29: keep cognitive load and friction as low as possible). A screen asks one question or asks for one action, never both:
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 57 | Tapping an answer moves on; Back is always there | A Continue button on every question | One tap instead of two |
+| 58 | At most four answers, plus a quiet way out | Every option listed | Easier to scan |
+| 59 | The date is one tap on a two-week calendar | "Next week", then a date picker | One tap, and the countdown is exact |
+| 60 | The plan is a picture of the trail | A list of the days | Seen at a glance; the list is behind the Climb's subtitle |
+| 61 | "Who could it be?" is gone | Keep it as its own screen | Typing is the most work of all |
+| 62 | The offer shows one plan; the others are behind "All plans" | Two plans side by side | One decision: try it or not |
+| 63 | On day two only Pip's line and today's step float over the trail | Also the next step and the sparks | One thing to do |

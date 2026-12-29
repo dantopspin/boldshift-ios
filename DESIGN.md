@@ -585,3 +585,7 @@ Choosing a path in You lights its row, then goes to that path's trail. The page 
 - Reduce Motion and accessibility text sizes: the page only fades.
 - `TrailTravel` times the move, never the view: switching tabs can rebuild the view and cancel its work.
 - `-slowTravel 8` (debug) slows the move so tests can act during it.
+
+## 24. One thing per screen
+
+A screen in a flow asks one question or asks for one action, never both. At most four answers, plus a quiet way out. Tapping an answer moves on, with Back always there. No typing unless the person chooses it. Everything already known is filled in or left out.
