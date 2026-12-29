@@ -414,3 +414,16 @@ The flow review's claims, checked against the app:
 | Confetti_Effects | Same Canvas + TimelineView approach we already use. |
 | Subsonic (as a package) | Zero-dependency rule; the code version is ~100 lines. |
 | Altitude-based atmosphere | Already there: the landscape changes by camp. |
+
+## December 29 hardening research
+
+Checked public repository documentation instead of importing frameworks. No code or assets were copied; the production dependency count is unchanged.
+
+| Reference | Decision in BoldShift |
+| --- | --- |
+| [Nuke](https://github.com/kean/Nuke) (MIT) | Use its general separation of image loading, decoding and cache ownership as inspiration. Implement a local bounded ImageIO decoder actor, cancellable view tasks, resolution-specific NSCache keys and lazy journal groups. No networking, prefetching framework, CDN or package. |
+| [Swift Navigation](https://github.com/pointfreeco/swift-navigation) (MIT) | Its state-based navigation guidance reinforces the existing enum-driven sheets. Queue Climb requests while an editor or paywall is open; bind finish to the saved attempt. No new navigation architecture. |
+| [Swift Clocks](https://github.com/pointfreeco/swift-clocks) (MIT) | Keep existing native Date/Calendar injection in pure domain tests; add deterministic home/local timezone and reminder-bank tests. No clock dependency or general scheduler. |
+| [SnapshotTesting](https://github.com/pointfreeco/swift-snapshot-testing) | Retain XCUITest accessibility audits and screenshots for now. A test-only image comparison package would require a baseline approval flow and simulator verification. |
+
+Do not pursue gamification frameworks, health scores, remote analytics, alternative StoreKit SDKs or new widget state stores. They would duplicate current features or compromise the local-first architecture.
