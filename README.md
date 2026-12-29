@@ -22,8 +22,8 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 | Area | What's there |
 | --- | --- |
 | Onboarding | Welcome; choose a path; Pip's reply; situation and time questions (each skippable); reveal of your climb |
-| Climb | The trail scene, whose landscape changes by camp; today's task on one page with a small scene (slide to start, then one question); after it, one question, a spark lit by holding, and the result: easier, the same or harder than guessed, with an optional rating, photo and note, and confetti at camps only; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
-| Practice | Suggested rehearsal and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
+| Climb | The trail scene, whose landscape changes by camp; today's task on one page with a small scene (slide to start, then one question); after it, one question, a spark lit by holding, and the result: easier, the same or harder than guessed, with an optional rating, photo and note, and confetti at camps only; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; tomorrow's step to choose; one of their own on a sign by the trail; welcome back; summit |
+| Practice | Suggested rehearsal, their own challenges (one waiting at a time is free) and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
 | Growth | Stats, camps, calendar, "Where you were brave" photo prints, and journal |
 | You | Pro, reminders, haptics and sounds, privacy lock, backup and restore, support, erase data |
 

@@ -95,7 +95,7 @@ extension View {
     }
 }
 
-private struct TrayContainer<Content: View>: View {
+struct TrayContainer<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @State private var height: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

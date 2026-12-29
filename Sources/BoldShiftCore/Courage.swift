@@ -101,11 +101,11 @@ public enum Encouragement: Equatable, Sendable {
 }
 
 extension Profile {
-    /// Days in a row, up to today or yesterday, with a step on any path or a brave moment.
+    /// Days in a row, up to today or yesterday, with a step on any path, a challenge of their own or a brave moment.
     /// Zero after a gap. It is only ever shown as a quiet extra, never as something to lose.
     public func daysInARow(today: Int) -> Int {
         guard (-3_000_000...3_000_000).contains(today) else { return 0 }
-        var days = Set(braveMoments.map(\.day))
+        var days = Set(braveMoments.map(\.day) + personalPractices.filter(\.litSpark).compactMap(\.completedDay))
         for path in Path.allCases { days.formUnion(progress(for: path).completions.map(\.dayOrdinal)) }
         var day = days.contains(today) ? today : today - 1
         var count = 0
@@ -113,9 +113,10 @@ extension Profile {
         return count
     }
 
-    /// One for each step and each brave moment on the path.
+    /// One for each step, each challenge of their own and each brave moment on the path.
     public func sparks(for path: Path) -> Int {
         progress(for: path).completedCount + braveMoments.count { $0.path == path }
+            + personalPractices.count { $0.path == path && $0.litSpark }
     }
 
     public func campFlag(path: Path, camp: Int) -> CampFlag? {

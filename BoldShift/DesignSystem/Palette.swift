@@ -107,6 +107,10 @@ enum Palette {
     static let propBlue = color(0x7FB8F5, night: 0x5E93CC)
     static let propWood = color(0xE8C08F, night: 0xB9925F)
     static let propWoodLight = color(0xF2D3AC, night: 0xCDAA7D)
+    /// Words painted on `propWoodLight`, day and night.
+    static let signInk = color(0x2B2113)
     static let propTrunk = color(0x8A6A45, night: 0x70573A)
+    /// Stands, legs and rings: a line with nothing filled behind it, lighter at night so it still shows.
+    static let propLine = color(0x39435F, night: 0x8FA0BD)
     static let propLeaf = color(0x8FC09A, night: 0x5C9070)
 }

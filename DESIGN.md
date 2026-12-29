@@ -703,7 +703,7 @@ One question or one action a page. Every step, every day.
 | The spark | "Light today's spark" and one line about what they did | Holding for 0.9 s |
 | The result | Sparks, a headline, the spark sliding from guess to result, one optional rating | "Back to my climb" |
 
-- **Scenes** (`TaskSceneView`): five kinds of step, each with one thing beside Pip. Noticing and talking: a bench under a tree. Asking: a market stall. Speaking: a microphone. Saying no: a pile of boxes. The kind is `scene` in `content.json`, and `content_lint.py` checks it. The land is the climb's own: hills, forest, then snow. Always decoration, hidden from VoiceOver.
+- **Scenes** (`TaskSceneView`): five kinds of step, each with one thing beside Pip. Noticing and talking: a bench under a tree. Asking: a market stall. Speaking: a microphone. Saying no: a pile of boxes. The kind is `scene` in `content.json`, and `content_lint.py` checks it. The land is the climb's own: hills, forest, then snow. A step's second exercise (`Curriculum.isSecond`) has a place of its own: flowers, a café table, a help point, a lectern, a door. Calls and messages, for their own challenges, show a phone. Always decoration, hidden from VoiceOver.
 - **Titles are plain actions** in 30 characters or fewer: a verb first, what to do, no jargon. "Ask where something is", not "Ask a Practical Question".
 - **One gold card at most:** the words to say, or the line they practised, or one true thing from their own answers (`PathProgress.encouragement`). With nothing true to say there is no card.
 - "What I'm climbing for" from You joins the small line above the title, if they wrote one.
@@ -713,3 +713,25 @@ One question or one action a page. Every step, every day.
 - **Not every result is a party.** Harder than guessed, or very nervous: nothing flies, Pip is relieved and the glow is warm. Confetti is for camps only.
 - "Add a photo or note" opens from the result and has its own Save. Leaving with something unsaved asks first.
 - Reduce Motion: pages fade, Pip doesn't run or grow, the spark appears at the result, and nothing flies.
+
+## 31. Their own challenges (boards 170-174)
+
+Something they keep putting off, done the way a step is done.
+
+- **Adding one:** "What do you keep putting off?" has four kinds and "Something else". The kind gives the verb and the scene; they type only the end of the sentence, up to 40 characters.
+- **Doing one:** the task page, slide, guess, spark and result of section 30, from the same views (`TaskPage`, `NervesQuestion`, `FinishStepFlow`). There are no versions, no rating and no photo. A call, a question and a no can be rehearsed first.
+- **The headline is what they did:** "You called the landlord". For "Something else" it's "You did it".
+- **One spark, on the climb they're on when it's done.** It counts for days in a row. It never moves the 60 steps, their dates or their awards.
+- **Waiting:** a small wooden sign beside the trail (`OwnSign`), with no date, count or reminder. The one under way shows first, otherwise the oldest. It stands on the right under Pip's bubble, and on the left once the day's step is done. At accessibility sizes it's a card under today's step.
+- **One waiting at a time is free, any number with Pro** (`Profile.canAddChallenge`). What's already there can always be opened, done or removed, also after Pro ends.
+- Added from Practice, where it's the card right under Pip's suggestion, from tomorrow's card, and from "Add another one" on the result.
+- Exercises typed into older versions open here as "Something else". The ones already ticked off keep no spark.
+- Debug seed: `own`.
+
+## 32. Tomorrow's step (boards 175-177)
+
+- After today's step the card asks "Which one tomorrow?" and shows the step's two exercises as two places, without Pip. One tap settles it (`pickNextExercise`). If they leave it, the step stays the one it would have been, and nothing asks again.
+- Then the card shows that step and **one true reason** from their own answers (`Curriculum.reason`): first about the same kind of step, otherwise the line the task page would show. With nothing true to say there's no reason.
+- The next day Pip says "You picked this one." until the step starts.
+- A presentation's steps are planned, so there's no choice; the card goes straight to the step.
+- Below it, two quiet links: a brave moment, and one of their own when none is waiting.

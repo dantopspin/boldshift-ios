@@ -19,7 +19,7 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, moment, reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
+        case step, steps, pro, moment, own(PersonalPractice), reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
@@ -27,6 +27,7 @@ struct ClimbView: View {
             case .steps: "steps"
             case .pro: "pro"
             case .moment: "moment"
+            case .own(let item): "own-\(item.id)"
             case .flag(let number): "flag-\(number)"
             case .reminder: "reminder"
             case .widget: "widget"
@@ -65,10 +66,11 @@ struct ClimbView: View {
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
     private enum ClimbCover: Identifiable {
-        case step(StepFlow), rehearsal, summit, flag(Int), openingLine(String)
+        case step(StepFlow), own(OwnFlow), rehearsal, summit, flag(Int), openingLine(String)
         var id: String {
             switch self {
             case .step(let flow): flow.id
+            case .own(let flow): flow.id
             case .rehearsal: "rehearsal"
             case .openingLine: "openingLine"
             case .summit: "summit"
@@ -102,7 +104,7 @@ struct ClimbView: View {
                               onStarted: { justStarted = true })
             }
         case .finish(let challenge):
-            FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
+            FinishStepFlow(model: model, subject: .step(challenge), path: path, completedBefore: progress.completedCount,
                            variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
                            sparksBefore: profile.sparks(for: path), earlierNote: earliestNote, campNames: campNames,
                            isFirst: !firstSparkShown && totalSteps == 0,
@@ -295,6 +297,12 @@ struct ClimbView: View {
         presentPendingMoment()
     }
 
+    /// The one of their own that shows on the trail: the one under way, or the oldest waiting.
+    private var ownChallenge: PersonalPractice? { profile.openChallenges.first }
+    private func openOwn(_ item: PersonalPractice) {
+        if item.isUnderWay { sheet = .own(item) } else { cover = .own(.open(item.id)) }
+    }
+
     /// The step's page, or what to do when it's already under way.
     private func openStep() {
         let today = model.day(for: profile)
@@ -325,6 +333,7 @@ struct ClimbView: View {
     @ViewBuilder private func coverContent(_ current: ClimbCover) -> some View {
         switch current {
         case .step(let flow): stepFlowView(flow)
+        case .own(let flow): OwnChallengeFlow(model: model, flow: flow)
         case .rehearsal: rehearsalCover
         case .openingLine(let line):
             OpeningLineView(line: line, path: profile.event?.path ?? path) { eventLineSaid = profile.event?.eventDay ?? 0 }
@@ -359,6 +368,11 @@ struct ClimbView: View {
             }
         case .note(let target): ReflectionEditor(model: model, target: target)
         case .moment: BraveMomentSheet(model: model, path: path)
+        case .own(let item):
+            TrayContainer {
+                OwnChallengeTray(model: model, item: item, path: path,
+                                 onFinish: { coverAfterSheet = .own(.finish(item.id)); sheet = nil }, onClose: { sheet = nil })
+            }
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         case .steps:
             NavigationStack {
@@ -475,6 +489,16 @@ struct ClimbView: View {
             VStack(alignment: .leading, spacing: Space.peer) {
                 screenTitle(today: today)
                 bottomPanel(today: today)
+                if let own = ownChallenge {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        Text("Your own challenge").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        Text(own.fullTitle).typography(.cardTitle).fixedSize(horizontal: false, vertical: true)
+                        Button(own.isUnderWay ? "I did it" : "Open it") { openOwn(own) }.buttonStyle(SecondaryFillStyle())
+                    }
+                    .padding(Inset.card)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cardSurface()
+                }
                 VStack(alignment: .leading, spacing: Space.beside) {
                     PipView(size: PipSize.small * CGFloat(progress.pipScale),
                             mood: progress.reachedSummit ? .celebrating : .happy,
@@ -513,12 +537,22 @@ struct ClimbView: View {
                           floor: panelTop,
                           eventDay: today.flatMap { openingLine(today: $0) } != nil,
                           campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false,
-                          sendOff: sendOff)
+                          sendOff: sendOff,
+                          picked: profile.pickedNext(for: path))
             screenTitle(today: today)
                 .padding(.horizontal, Inset.page)
                 .padding(.top, Space.close)
             if !reduceMotion && isActive && cover == nil && sheet == nil {
                 CampFireworks(path: path, trigger: campCelebration).ignoresSafeArea()
+            }
+        }
+        // On the open side of the trail: Pip and its bubble stand on the right until the step is done,
+        // so the sign fits below the bubble; after it, Pip rests on the left and the sparks move right.
+        .overlay(alignment: signLeads(today: today) ? .bottomLeading : .bottomTrailing) {
+            if let own = ownChallenge, !celebrationShowing(today: today), travel?.isMoving != true {
+                OwnSign(item: own) { openOwn(own) }
+                    .padding(.horizontal, Space.close)
+                    .transition(.opacity)
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -536,6 +570,8 @@ struct ClimbView: View {
         .onAppear { tipsAllowedFor = tipsKey }
 
     }
+
+    private func signLeads(today: Int?) -> Bool { today != nil && progress.completions.last?.dayOrdinal == today }
 
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
         if let today, let line = openingLine(today: today) {
@@ -714,31 +750,55 @@ struct ClimbView: View {
         }
     }
 
-    /// Board 58: after Done, the next step waits for tomorrow; keep a brave moment or practise meanwhile.
-    private var tomorrowCard: some View {
-        let next = progress.completedCount < 60 ? stepTitles[safe: progress.completedCount] : nil
-        return VStack(alignment: .leading, spacing: Space.beside) {
-            HStack(spacing: Space.beside) {
-                IconTile(kind: .clock, path: path)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Eyebrow("Next step opens tomorrow")
-                    Text(next ?? String(localized: "Your next step")).typography(.cardTitle)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
+    /// Boards 175 and 176: after today's step, tomorrow's. First a choice of its two exercises,
+    /// then the one it will be with one true reason to come back for it.
+    @ViewBuilder private var tomorrowCard: some View {
+        let choices = model.curriculum?.nextChoices(profile: profile, path: path) ?? []
+        Group {
+            if choices.count > 1, !profile.pickedNext(for: path) {
+                TomorrowChoice(choices: choices, step: progress.completedCount + 1, path: path) { choice in
+                    if await model.pickNextExercise(choice) {
+                        AccessibilityNotification.Announcement(String(localized: "Tomorrow: \(choice.title)")).post()
+                    }
+                }
+                .transition(.opacity)
+            } else {
+                tomorrowNext.transition(.opacity)
+            }
+        }
+        .animation(Motion.finish(reduceMotion), value: profile.pickedNext(for: path))
+    }
+
+    private var tomorrowNext: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            if let next = model.next(for: profile) {
+                HStack(spacing: Space.beside) {
+                    if !dynamicTypeSize.isAccessibilitySize {
+                        TaskSceneView(scene: next.scene ?? .speak, second: model.curriculum?.isSecond(next) ?? false, step: next.day, showsPip: false)
+                            .frame(width: 104, height: 88)
+                            .clipShape(RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                    }
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text("Tomorrow").typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                        Text(next.title).typography(.title)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("tomorrow.next")
+                if let reason = model.curriculum?.reason(for: next, profile: profile) {
+                    TrueLine(text: reason.line).accessibilityIdentifier("tomorrow.reason")
                 }
             }
-            BraveMomentRow(title: String(localized: "Did something brave today?"),
-                           detail: String(localized: "Keep it here. It lights a spark too."))
-                .padding(Inset.row)
-                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-            let actions = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: Space.beside))
-                : AnyLayout(HStackLayout(spacing: Space.beside))
-            actions {
-                Button("Practise now", action: onPractice)
-                    .buttonStyle(SecondaryFillStyle())
-                Button("Add a moment") { sheet = .moment }
-                    .buttonStyle(PrimaryFillStyle(path: path))
+            let links = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Space.peer))
+            links {
+                TaskLink(title: "Did something brave?", path: path) { sheet = .moment }
+                if ownChallenge == nil {
+                    TaskLink(title: "Add your own", path: path) { cover = .own(.add) }
+                }
             }
+            .frame(maxWidth: .infinity)
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -890,6 +950,84 @@ struct ClimbView: View {
     }
 }
 
+extension TomorrowReason {
+    var line: LocalizedStringKey {
+        switch self {
+        case .easierKind(let scene):
+            switch scene {
+            case .notice: "Your last quiet one felt easier than you guessed."
+            case .ask: "Your last question felt easier than you guessed."
+            case .talk: "Your last chat felt easier than you guessed."
+            case .speak: "Last time you spoke, it felt easier than you guessed."
+            case .decline: "Your last no felt easier than you guessed."
+            case .call, .message: "Your last one felt easier than you guessed."
+            }
+        case .general(let encouragement): encouragement.line
+        }
+    }
+}
+
+/// "Which one tomorrow?": the step's two exercises, side by side. One tap settles it; leaving it is fine too.
+private struct TomorrowChoice: View {
+    let choices: [Challenge]
+    let step: Int
+    let path: Path
+    let onPick: (Challenge) async -> Void
+    @State private var tapped: Int?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text("Which one tomorrow?").typography(.title).accessibilityAddTraits(.isHeader)
+                Text("Pick one. If you don't, Pip will.").typography(.body).foregroundStyle(Palette.inkSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: Space.beside)) : AnyLayout(HStackLayout(alignment: .top, spacing: Space.beside))
+            layout { ForEach(choices, id: \.id) { option($0) } }
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface(.floating)
+        .haptic(.choose, trigger: tapped) { _, new in new != nil }
+        .sound(.choose, trigger: tapped) { _, new in new != nil }
+        .task(id: tapped) {
+            guard let tapped, let choice = choices.first(where: { $0.id == tapped }) else { return }
+            // Long enough to see which one was taken, as on every other question.
+            do { try await Task.sleep(for: .seconds(Motion.answerPause)) } catch { return }
+            await onPick(choice)
+            self.tapped = nil
+        }
+    }
+
+    private func option(_ choice: Challenge) -> some View {
+        Button {
+            guard tapped == nil else { return }
+            withAnimation(Motion.choose(reduceMotion)) { tapped = choice.id }
+        } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                if !dynamicTypeSize.isAccessibilitySize {
+                    TaskSceneView(scene: choice.scene ?? .speak, second: choice.id != choices.first?.id, step: step, showsPip: false).frame(height: 104)
+                }
+                Text(choice.title).typography(.label).foregroundStyle(Palette.ink)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Inset.row)
+                Spacer(minLength: 0)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.optionRadius))
+            .choiceSurface(tapped == choice.id, path: path)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(tapped == choice.id ? .isSelected : [])
+        .accessibilityIdentifier("tomorrow.choice")
+    }
+}
+
 /// The floating bar above the tab bar (DESIGN.md 9, Today bar).
 private struct BarCard<Content: View>: View {
     @ViewBuilder var content: Content
@@ -1000,6 +1138,8 @@ private struct JourneyCamera: View {
     var campLimit = false
     /// +1 when a step has just been started.
     var sendOff = 0
+    /// They chose this step themselves yesterday.
+    var picked = false
     @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -1047,6 +1187,7 @@ private struct JourneyCamera: View {
         if underWay { return String(localized: "Here we go!") }
         if let arrivalLine, today != progress.completions.last?.dayOrdinal, !progress.reachedSummit { return arrivalLine }
         switch progress.pipState(today: today) {
+        case .ready where picked && !startedToday: return String(localized: "You picked this one.")
         case .firstStep: return "Every climb starts somewhere."
         case .ready: return "Ready when you are."
         case .returning where startedToday: return "Ready when you are."

@@ -352,14 +352,24 @@ The first spark and the widgets (boards 122 to 125):
 | 253 | Built: answering the same as the guess says "Just as you guessed. You knew, and you did it." | Treat it as easier; say only "Step done" | It's true, and it still gives credit |
 | 254 | Built: the title on the climb card may take two lines | Cut it with dots; smaller text | The title is now the instruction |
 | 255 | Built: titles start with a verb and stay within 30 characters | Longer, more personal sentences; keep the old names | They fit the climb card, the widget and the Lock Screen |
-| 256 | Drawn (170): the way in is one question, "What do you keep putting off?", with four kinds and "Something else" | An empty text field; a long list of ideas | Tapping is easier than facing an empty page, and the kind picks the scene and the verb |
-| 257 | Drawn (171): only the end of the sentence is typed, "Call the landlord" | Write the whole thing; pick who from Contacts | A few letters, and the title always reads as an action. Contacts would need a permission |
-| 258 | Drawn (172): it opens exactly like a daily task, with its own scene | A simpler page with a tick | Their own challenge deserves the same moment |
-| 259 | Drawn (173): the headline is what they did, "You called the landlord" | "Challenge done" | It's their own win, in plain words |
-| 260 | Drawn (173): it earns one spark but doesn't move the climb | Count it as the day's step; a bigger reward | The 60 steps stay intact, and a harder one isn't worth "more" |
-| 261 | Drawn (174): one waiting challenge is a small wooden sign by the trail, with no date and no count | A list; a badge; a reminder | It's there when they're ready, and never nags |
-| 262 | Drawn (175): tomorrow's step is a choice between its two exercises | Pip decides; show the title only | Something they chose themselves is a reason to come back |
-| 263 | Drawn (175): if they don't choose, Pip does | Ask again in the morning | No extra question when they come to do the step |
-| 264 | Drawn (175-176): the choices show the place without Pip | Pip acting in both pictures | One Pip per screen |
-| 265 | Drawn (176): one true reason under tomorrow's step; without one the card is shorter | A general line of encouragement | The same rule as on the task page |
-| 266 | Drawn (176): "Practise now" leaves the card, and the brave moment becomes one link | Keep both buttons and the gold row | One thing to look at. Practice has its own tab |
+| 256 | Built (170): the way in is one question, "What do you keep putting off?", with four kinds and "Something else" | An empty text field; a long list of ideas | Tapping is easier than facing an empty page, and the kind picks the scene and the verb |
+| 257 | Built (171): only the end of the sentence is typed, "Call the landlord" | Write the whole thing; pick who from Contacts | A few letters, and the title always reads as an action. Contacts would need a permission |
+| 258 | Built (172): it opens exactly like a daily task, with its own scene | A simpler page with a tick | Their own challenge deserves the same moment |
+| 259 | Built (173): the headline is what they did, "You called the landlord" | "Challenge done" | It's their own win, in plain words |
+| 260 | Built (173): it earns one spark but doesn't move the climb | Count it as the day's step; a bigger reward | The 60 steps stay intact, and a harder one isn't worth "more" |
+| 261 | Built (174): one waiting challenge is a small wooden sign by the trail, with no date and no count | A list; a badge; a reminder | It's there when they're ready, and never nags |
+| 262 | Built (175): tomorrow's step is a choice between its two exercises | Pip decides; show the title only | Something they chose themselves is a reason to come back |
+| 263 | Built (175): if they don't choose, Pip does | Ask again in the morning | No extra question when they come to do the step |
+| 264 | Built (175-176): the choices show the place without Pip | Pip acting in both pictures | One Pip per screen |
+| 265 | Built (176): one true reason under tomorrow's step; without one the card is shorter | A general line of encouragement | The same rule as on the task page |
+| 266 | Built (176): "Practise now" leaves the card, and the brave moment becomes one link | Keep both buttons and the gold row | One thing to look at. Practice has its own tab |
+| 267 | Built: the sign stands on the right of the trail, under Pip's bubble | On the left, as drawn | On the left it would cover the "Next" and sparks chips |
+| 268 | Built: "Let it go" takes the place of "Do it later" on the challenge's page | Keep "Do it later" next to "Not now" | Both did the same thing, and there was no way to drop one |
+| 269 | Built: no rating, photo or note after their own challenge | The same extras as a step | The rating only helps Pip choose the next step's version |
+| 270 | Built: its spark goes to the climb they're on when they finish | The climb they were on when they wrote it | The spark is where they're looking |
+| 271 | Built: "Practise it first" shows only for a call, a question and a no | Always | There's no rehearsal that fits a message or "Something else" yet |
+| 272 | Built: "Add your own" sits beside "Did something brave?" on tomorrow's card, only while none is waiting | Only in Practice | Easy to find on the day someone feels ready |
+| 273 | Built: one under way stays that way overnight | Put it back at midnight, like the day's step | A call can take a few tries, and nothing else depends on it |
+| 274 | Built: a step's second exercise has its own place: a help point, a café table, a flower pot, a lectern or a door | One picture per kind of step, as drawn | In 132 of the 180 steps both choices are the same kind, so the two pictures would have been identical |
+| 275 | Built: in Practice their own challenge is one wide row under Pip's suggestion, and names the one that's waiting | A tile first in the grid; above Pip's suggestion | Seen without scrolling, while Pip's suggestion stays the easy first tap |
+| 276 | Built: the fifth situation takes the whole last row | Leave half the row empty | Moving the challenge out left an odd number |

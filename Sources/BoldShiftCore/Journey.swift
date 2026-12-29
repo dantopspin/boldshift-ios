@@ -18,7 +18,8 @@ public enum JourneyError: Error, Equatable, Sendable {
 }
 
 /// What kind of thing a step asks for. Each kind has one scene on the step's page.
-public enum TaskScene: String, CaseIterable, Codable, Sendable { case notice, ask, talk, speak, decline }
+/// Calls and messages are only for challenges of their own; no step of the climb asks for one.
+public enum TaskScene: String, CaseIterable, Codable, Sendable { case notice, ask, talk, speak, decline, call, message }
 
 public struct Challenge: Codable, Equatable, Sendable {
     public let id: Int
@@ -623,15 +624,6 @@ public struct VersionSuggestion: Equatable, Sendable {
     public let reason: Reason
 }
 
-/// Optional exercises do not alter journey completion, XP, or streaks.
-public struct PersonalPractice: Codable, Equatable, Identifiable, Sendable {
-    public let id: UUID
-    public let path: Path
-    public let title: String
-    public let createdDay: Int
-    public var completedDay: Int?
-}
-
 /// Self-reported ease of a specific skill; not a clinical measure or a score.
 public enum SkillEase: String, Codable, CaseIterable, Sendable {
     case difficult, manageable, comfortable
@@ -683,9 +675,11 @@ public struct Profile: Codable, Equatable, Sendable {
     public private(set) var paths: [Path: PathProgress]
     /// The one step per path where the user asked for the other exercise. Absent in older files.
     private var swappedDays: [String: Int]?
+    /// The one step per path they chose themselves the day before. Absent in older files.
+    var pickedDays: [String: Int]?
     /// The climb towards a real event. Absent in older files and on the everyday climb.
     public internal(set) var event: EventPlan?
-    private var personalPracticeRecords: [PersonalPractice]?
+    var personalPracticeRecords: [PersonalPractice]?
     private var skillCheckInRecords: [SkillCheckIn]?
     private var braveMomentRecords: [BraveMoment]?
     private var campFlagRecords: [CampFlag]?
@@ -724,32 +718,6 @@ public struct Profile: Codable, Equatable, Sendable {
     public mutating func removeFlag(path: Path, camp: Int) throws {
         guard campFlag(path: path, camp: camp) != nil else { throw JourneyError.unavailable }
         campFlagRecords = campFlags.filter { $0.path != path || $0.camp != camp }
-    }
-
-    public mutating func addPersonalPractice(path: Path, title: String, today: Int, id: UUID = UUID()) throws {
-        let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !clean.isEmpty, clean.utf8.count <= 512, (-3_000_000...3_000_000).contains(today),
-              !personalPractices.contains(where: { $0.id == id }) else { throw JourneyError.invalidPractice }
-        guard personalPractices.count < 100 else { throw JourneyError.practiceLimit }
-        personalPracticeRecords = personalPractices + [
-            PersonalPractice(id: id, path: path, title: clean, createdDay: today, completedDay: nil)
-        ]
-    }
-    @discardableResult
-    public mutating func completePersonalPractice(id: UUID, today: Int) throws -> Bool {
-        var records = personalPractices
-        guard let index = records.firstIndex(where: { $0.id == id }) else { throw JourneyError.unavailable }
-        guard records[index].completedDay == nil else { return false }
-        guard today >= records[index].createdDay, (-3_000_000...3_000_000).contains(today) else {
-            throw JourneyError.invalidDate
-        }
-        records[index].completedDay = today
-        personalPracticeRecords = records
-        return true
-    }
-    public mutating func removePersonalPractice(id: UUID) throws {
-        guard personalPractices.contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
-        personalPracticeRecords = personalPractices.filter { $0.id != id }
     }
 
     public mutating func recordSkillCheckIn(path: Path, ease: SkillEase, today: Int, id: UUID = UUID()) throws {
@@ -851,14 +819,11 @@ public struct Profile: Codable, Equatable, Sendable {
     func validate() throws {
         _ = try DayPolicy(timezoneID: timezoneID)
         guard Set(paths.keys) == Set(Path.allCases), Set(photoIDs).count == photoIDs.count,
-              personalPractices.count <= 100, Set(personalPractices.map(\.id)).count == personalPractices.count,
-              personalPractices.allSatisfy({ item in
-                  !item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
-                  item.title.utf8.count <= 512 && (-3_000_000...3_000_000).contains(item.createdDay) &&
-                  (item.completedDay.map { $0 >= item.createdDay && (-3_000_000...3_000_000).contains($0) } ?? true)
-              }), skillCheckIns.count <= 600, Set(skillCheckIns.map(\.id)).count == skillCheckIns.count,
+              personalPractices.count <= PersonalPractice.maximumCount, Set(personalPractices.map(\.id)).count == personalPractices.count,
+              personalPractices.allSatisfy(\.isValid), skillCheckIns.count <= 600, Set(skillCheckIns.map(\.id)).count == skillCheckIns.count,
               skillCheckIns.allSatisfy({ (-3_000_000...3_000_000).contains($0.day) }),
               (swappedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) }),
+              (pickedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) }),
               event?.isValid ?? true, person.isValid
         else { throw JourneyError.invalidState }
         guard braveMoments.count <= BraveMoment.maximumCount, braveMoments.allSatisfy(\.isValid),

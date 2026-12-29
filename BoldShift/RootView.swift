@@ -834,7 +834,7 @@ private struct EraseDataControl: View {
             .traySheet(isPresented: $confirming) {
                 VStack(alignment: .leading, spacing: Space.beside) {
                     Text("Erase all BoldShift data on this device?").typography(.title)
-                    Text("This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files, older iPhone backups and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+                    Text("This permanently removes saved progress, reflections, photos, brave moments, your own challenges, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files, older iPhone backups and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HoldToConfirmButton(title: "Hold to erase") {

@@ -621,8 +621,11 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.staticTexts["Step 4, done."])
         capture(app, name: "Climb-AX5-result")
         app.buttons["Back to my climb"].tap()
-        reveal(app.buttons["Practise now"], in: app)
+        reveal(app.buttons["tomorrow.choice"].firstMatch, in: app)
         XCTAssertFalse(app.buttons["I did it"].exists)
+        capture(app, name: "Climb-AX5-choice")
+        app.buttons["tomorrow.choice"].firstMatch.tap()
+        reveal(app.buttons["Add your own"], in: app)
         capture(app, name: "Climb-AX5-completed")
         let allSteps = app.buttons["All steps"]
         reveal(allSteps, in: app)
@@ -969,10 +972,140 @@ final class AccessibilityAuditTests: XCTestCase {
         return app
     }
 
+    private func pickTomorrow(_ app: XCUIApplication) {
+        let choice = app.buttons["tomorrow.choice"].firstMatch
+        wait(for: choice)
+        RunLoop.current.run(until: .now + 1)
+        choice.tap()
+        wait(for: app.buttons["Did something brave?"])
+    }
+
+    /// Boards 175–176: tomorrow's step is theirs to choose, and says why it suits them.
+    func testTomorrowIsChosenAndKept() throws {
+        continueAfterFailure = false
+        let app = try completeStepFlow(auditScreens: false)
+        app.buttons["Back to my climb"].tap()
+        wait(for: app.staticTexts["Which one tomorrow?"])
+        let choices = app.buttons.matching(identifier: "tomorrow.choice")
+        XCTAssertEqual(choices.count, 2)
+        RunLoop.current.run(until: .now + 1)
+        try audit(app)
+        let picked = choices.element(boundBy: 1).label
+        choices.element(boundBy: 1).tap()
+        wait(for: app.buttons["Did something brave?"])
+        RunLoop.current.run(until: .now + 1)
+        XCTAssertTrue(growthElement("tomorrow.next", in: app).label.contains(picked), picked)
+        XCTAssertTrue(app.staticTexts["tomorrow.reason"].label.hasSuffix("felt easier than you guessed."))
+        try audit(app)
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        wait(for: app.buttons["Did something brave?"])
+        XCTAssertTrue(growthElement("tomorrow.next", in: app).label.contains(picked), picked)
+    }
+
+    /// Boards 170–174, from Practice to the spark.
+    func testOwnChallenge() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "practice"] + Self.tipsSeen)
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your own challenge'")).firstMatch
+        reveal(tile, in: app)
+        tile.tap()
+        wait(for: app.staticTexts["What do you keep putting off?"])
+        RunLoop.current.run(until: .now + 1)
+        try audit(app)
+        app.buttons["A phone call"].tap()
+        let words = app.textFields["own.words"]
+        wait(for: words)
+        XCTAssertFalse(app.buttons["That's the one"].isEnabled)
+        words.tap()
+        words.typeText("the landlord")
+        capture(app, name: "Own-words")
+        app.buttons["That's the one"].tap()
+        wait(for: app.staticTexts["own.title"])
+        XCTAssertEqual(app.staticTexts["own.title"].label, "Call the landlord")
+        RunLoop.current.run(until: .now + 1)
+        try audit(app)
+        app.buttons["Not now"].tap()
+        // One at a time is free: a second one leads to the plans.
+        wait(for: tile)
+        tile.tap()
+        wait(for: app.buttons["Add a challenge"])
+        RunLoop.current.run(until: .now + 1)
+        try audit(app)
+        app.buttons["Add a challenge"].tap()
+        wait(for: app.buttons["Restore"])
+        app.buttons["Not now"].firstMatch.tap()
+        // The sign by the trail.
+        app.tabBars.buttons["Climb"].tap()
+        let sign = app.buttons["own.sign"]
+        wait(for: sign)
+        RunLoop.current.run(until: .now + 1)
+        try audit(app)
+        sign.tap()
+        let slider = app.buttons["Slide to start"]
+        wait(for: slider)
+        RunLoop.current.run(until: .now + 1)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        wait(for: app.staticTexts["How nervous are you?"])
+        app.buttons["Very"].tap()
+        wait(for: sign)
+        // The day's own step hasn't started.
+        wait(for: app.buttons["Start"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Own-under-way")
+        sign.tap()
+        wait(for: app.buttons["I did it"])
+        RunLoop.current.run(until: .now + 1)
+        // `testOwnChallengeLargeText` audits the same tray covering the whole screen.
+        try audit(app, overList: true)
+        app.buttons["I did it"].tap()
+        wait(for: app.staticTexts["How nervous were you, really?"])
+        app.buttons["A little"].tap()
+        lightSpark(app)
+        wait(for: app.staticTexts["You called the landlord"])
+        XCTAssertTrue(app.staticTexts["Easier than you guessed."].exists)
+        XCTAssertTrue(app.staticTexts["4 sparks"].exists)
+        RunLoop.current.run(until: .now + 2)
+        try audit(app)
+        app.buttons["Add another one"].tap()
+        wait(for: app.staticTexts["What do you keep putting off?"])
+        app.buttons["Close"].tap()
+        wait(for: app.buttons["Start"])
+        XCTAssertFalse(sign.exists)
+    }
+
+    func testOwnChallengeLargeText() throws {
+        continueAfterFailure = false
+        let app = launch("own", extraArguments: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let open = app.buttons["Open it"]
+        reveal(open, in: app)
+        capture(app, name: "Own-AX5-climb")
+        open.tap()
+        wait(for: app.staticTexts["own.title"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Own-AX5-task")
+        // The climb behind has a Start of its own.
+        try XCTUnwrap(app.buttons.matching(identifier: "Start").allElementsBoundByIndex.last { $0.isHittable }).tap()
+        let skip = app.buttons["Skip"]
+        reveal(skip, in: app)
+        skip.tap()
+        let did = app.buttons["I did it"]
+        reveal(did, in: app)
+        did.tap()
+        wait(for: app.buttons["Save it for later"])
+        capture(app, name: "Own-AX5-tray")
+        RunLoop.current.run(until: .now + 1)
+        try audit(app, types: [.elementDetection, .sufficientElementDescription])
+        app.buttons["Save it for later"].tap()
+        reveal(open, in: app)
+    }
+
     /// The other scenes, and the one gold card: words to say, or something true from their own answers.
     func testTaskScenes() throws {
         continueAfterFailure = false
-        for seed in ["boundary", "welcomeBack", "event", "snow"] {
+        for seed in ["boundary", "welcomeBack", "event"] {
             let app = XCUIApplication()
             app.launchArguments = ["-seed", seed, "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-climb.seenTips", "gentle"]
             app.launch()
@@ -1026,9 +1159,9 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = false
         let app = try completeStepFlow(auditScreens: false)
         app.buttons["Back to my climb"].tap()
-        let add = app.buttons["Add a moment"]
+        pickTomorrow(app)
+        let add = app.buttons["Did something brave?"]
         wait(for: add)
-        try audit(app)
         add.tap()
         wait(for: app.buttons["Keep it"])
         XCTAssertFalse(app.buttons["Keep it"].isEnabled, "Nothing chosen yet")
@@ -1166,7 +1299,7 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = false
         let app = try completeStepFlow(auditScreens: false)
         app.buttons["Back to my climb"].tap()
-        wait(for: app.buttons["Practise now"])
+        wait(for: app.staticTexts["Which one tomorrow?"])
         app.terminate()
         app.launchArguments += ["-preserveSeed"]
         app.launch()
@@ -1181,7 +1314,7 @@ final class AccessibilityAuditTests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         app.tabBars.buttons["Climb"].tap()
-        wait(for: app.buttons["Practise now"])
+        wait(for: app.staticTexts["Which one tomorrow?"])
         XCTAssertFalse(app.buttons["Start"].exists)
         XCTAssertFalse(app.buttons["I did it"].exists)
     }

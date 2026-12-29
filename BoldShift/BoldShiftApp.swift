@@ -660,20 +660,35 @@ final class AppModel {
     func daysInARow(for profile: Profile, date: Date = .now) -> Int {
         day(for: profile, date: date).map { profile.daysInARow(today: $0) } ?? 0
     }
-    func addPersonalPractice(path: Path, title: String) async -> Bool {
+    /// Pro is checked again here, against verified purchases, when there's already one waiting.
+    func addOwnChallenge(kind: PersonalPractice.Kind, words: String, path: Path) async -> UUID? {
+        guard case .ready(let profile) = launch else { return nil }
+        let entitled = profile.openChallenges.isEmpty ? false : await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
+        let id = UUID()
+        let added = await apply { profile in
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.addOwnChallenge(kind: kind, words: words, path: path, today: day, entitled: entitled, id: id)
+        }
+        return added ? id : nil
+    }
+    func startOwnChallenge(id: UUID) async -> Bool {
         await apply { profile in
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
-            try profile.addPersonalPractice(path: path, title: title, today: day)
+            try profile.startOwnChallenge(id: id, today: day)
         }
     }
-    func completePersonalPractice(id: UUID) async {
+    func guessOwnChallenge(id: UUID, _ guess: Nerves) async { await apply { try $0.guessOwnChallenge(id: id, guess) } }
+    func putBackOwnChallenge(id: UUID) async { await apply { try $0.putBackOwnChallenge(id: id) } }
+    func finishOwnChallenge(id: UUID, felt: Nerves?) async -> Bool {
         await apply { profile in
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
-            try profile.completePersonalPractice(id: id, today: day)
+            try profile.finishOwnChallenge(id: id, felt: felt, path: profile.selectedPath, today: day)
         }
     }
-    func removePersonalPractice(id: UUID) async {
-        await apply { try $0.removePersonalPractice(id: id) }
+    @discardableResult func removeOwnChallenge(id: UUID) async -> Bool { await apply { try $0.removeOwnChallenge(id: id) } }
+    func pickNextExercise(_ challenge: Challenge) async -> Bool {
+        guard let curriculum else { return false }
+        return await apply { try $0.pickNextExercise(path: challenge.path, id: challenge.id, curriculum: curriculum) }
     }
     func recordSkillCheckIn(path: Path, ease: SkillEase) async -> Bool {
         await apply { profile in
@@ -1022,9 +1037,10 @@ enum DebugSeed: String, CaseIterable {
     case summit
     /// Six earned steps, one older than a month and five in the current week.
     case growthRecap
-    /// Ten steps on Assertiveness, the last two easier than guessed, and a goal on You (board 161).
-    /// Without Pro it shows the locked card.
+    /// Five steps on Assertiveness, the last two easier than guessed, and a goal on You (board 161).
     case boundary
+    /// An ordinary day with one of their own waiting beside the trail (board 174).
+    case own
     /// An unreadable file: the "couldn't open your climb" recovery screen.
     case recovery
 
@@ -1047,7 +1063,7 @@ enum DebugSeed: String, CaseIterable {
             return
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
-        case .fresh, .recovery, .ready, .event, .eventDay, .eventAfter: (3, 1)
+        case .fresh, .recovery, .ready, .own, .event, .eventDay, .eventAfter: (3, 1)
         case .firstStep: (0, 1)
         case .campLimit, .speakingLimit: (7, 1)
         case .campEve: (6, 1)
@@ -1056,7 +1072,7 @@ enum DebugSeed: String, CaseIterable {
         case .snow: (45, 1)
         case .summit: (60, 1)
         case .growthRecap: (6, 0)
-        case .boundary: (10, 1)
+        case .boundary: (5, 1)
         }
         let timezone = TimeZone.current.identifier
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
@@ -1089,7 +1105,7 @@ enum DebugSeed: String, CaseIterable {
                     : .standard
                 // The recap seed also answers the before and after questions: two better, one harder, one the same.
                 let guesses: [(Nerves, Nerves)?] = [nil, (.quite, .little), nil, (.little, .quite), (.very, .calm), (.little, .little)]
-                let answers = seed == .growthRecap ? guesses[day - 1] : seed == .boundary && day > 8 ? (.quite, .little) : nil
+                let answers = seed == .growthRecap ? guesses[day - 1] : seed == .boundary && day > 3 ? (.quite, .little) : nil
                 try progress.begin(challenge, variant: variant, today: on, entitled: true, expected: answers?.0)
                 _ = try progress.complete(challenge, today: on, entitled: true)
                 if let answers { try progress.recordNerves(challengeID: challenge.id, felt: answers.1) }
@@ -1103,6 +1119,9 @@ enum DebugSeed: String, CaseIterable {
                     try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)
                 }
             }
+        }
+        if seed == .own {
+            try profile.addOwnChallenge(kind: .call, words: "the landlord", path: path, today: today - 1, entitled: false)
         }
         _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
     }

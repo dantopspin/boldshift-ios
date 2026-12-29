@@ -644,26 +644,6 @@ private func date(_ s: String) throws -> Date {
     #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 2)
 }
 
-@Test func personalPracticeDoesNotAffectJourneyAndIsIdempotent() throws {
-    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
-    let id = UUID()
-    let before = p.paths
-    try p.addPersonalPractice(path: .social, title: " Ask a question ", today: 5, id: id)
-    #expect(p.personalPractices.first?.title == "Ask a question")
-    #expect(throws: JourneyError.invalidPractice) { try p.addPersonalPractice(path: .social, title: "duplicate", today: 5, id: id) }
-    #expect(throws: JourneyError.invalidDate) { try p.completePersonalPractice(id: id, today: 4) }
-    let first = try p.completePersonalPractice(id: id, today: 5)
-    let duplicate = try p.completePersonalPractice(id: id, today: 6)
-    #expect(first)
-    #expect(!duplicate)
-    #expect(p.personalPractices.first?.completedDay == 5)
-    #expect(p.paths == before)
-    try p.validate()
-    let restored = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p))
-    #expect(restored == p)
-    try p.removePersonalPractice(id: id)
-    #expect(p.personalPractices.isEmpty)
-}
 @Test func skillCheckInsAreOptionalPathSpecificAndWeekly() throws {
     var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
     let before = p.paths

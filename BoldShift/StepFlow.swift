@@ -16,7 +16,7 @@ enum StepFlow: Identifiable {
 }
 
 /// "How nervous…", before and after: Pip, the question, four answers, and a quiet way past it.
-private struct NervesQuestion: View {
+struct NervesQuestion: View {
     let title: LocalizedStringKey
     let detail: LocalizedStringKey
     let mood: PipView.Mood
@@ -71,6 +71,109 @@ private struct NervesQuestion: View {
 
 // MARK: - Starting a step
 
+/// The page before a step or a challenge of their own: its scene, a few words, and the slide.
+struct TaskPage<Words: View>: View {
+    let scene: TaskScene
+    var second = false
+    let step: Int
+    let path: Path
+    let saving: Bool
+    /// The plain button that takes the slide's place at accessibility sizes.
+    let start: LocalizedStringKey
+    let onStart: () -> Void
+    let onClose: () -> Void
+    @ViewBuilder let words: Words
+    /// 0…1, how far the thumb is along the trail.
+    @State private var slide: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(ToastCenter.self) private var toasts
+
+    var body: some View {
+        GeometryReader { geometry in
+            let height = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
+            VStack(spacing: 0) {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        TaskSceneView(scene: scene, second: second, step: step, going: slide > 0)
+                            .frame(height: dynamicTypeSize.isAccessibilitySize ? height * 0.28 : min(height * 0.44, geometry.size.width * 0.96))
+                            .animation(Motion.change(reduceMotion), value: slide > 0)
+                        words
+                            .padding(.horizontal, Inset.page)
+                            .opacity(1 - 0.65 * Double(min(1, slide * 3)))
+                    }
+                    .padding(.bottom, Space.peer)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .ignoresSafeArea(edges: .top)
+                VStack(spacing: Space.close) {
+                    if dynamicTypeSize.isAccessibilitySize {
+                        Button(start, action: onStart).buttonStyle(PrimaryFillStyle(path: path))
+                    } else {
+                        SlideToCommit(title: "Slide to start", path: path, progress: $slide, onCommit: onStart)
+                    }
+                    QuietButton(title: "Not now") {
+                        onClose()
+                        // End on a kind word, not a closed door.
+                        toasts.show(String(localized: "That's okay. Pip will be here when you're ready."))
+                    }
+                    .opacity(slide > 0 ? 0 : 1)
+                }
+                .disabled(saving)
+                .padding(.horizontal, Inset.page)
+                .padding(.bottom, Space.tight)
+            }
+        }
+        .overlay(alignment: .topLeading) {
+            CloseButton(action: onClose)
+                .padding(.horizontal, Inset.page)
+                .padding(.top, Space.close)
+                .disabled(saving)
+        }
+    }
+}
+
+/// A text link on the task's page.
+struct TaskLink: View {
+    let title: LocalizedStringKey
+    let path: Path
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Text(title).typography(.label).underline()
+                .foregroundStyle(Palette.accent(for: path))
+                .frame(minHeight: Metrics.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+}
+
+/// The one gold card on the task's page: a spark and one true line.
+struct TrueLine: View {
+    let text: LocalizedStringKey
+    var body: some View {
+        HStack(spacing: Space.beside) {
+            SparkleShape().fill(Palette.gold).frame(width: 18, height: 18).accessibilityHidden(true)
+            Text(text).typography(.label).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Inset.button)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+    }
+}
+
+extension Encouragement {
+    var line: LocalizedStringKey {
+        switch self {
+        case .lastTwoEasier: "Your last two felt easier than you guessed."
+        case .easier(let count): "\(count) steps felt easier than you guessed."
+        case .lastEasier: "Your last one felt easier than you guessed."
+        case .hardAndDone: "Your last one was hard, and you did it anyway."
+        }
+    }
+}
+
 struct StartStepFlow: View {
     let model: AppModel
     let challenge: Challenge
@@ -91,7 +194,6 @@ struct StartStepFlow: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(ToastCenter.self) private var toasts
     private enum Page { case task, guess }
     private enum StartSheet: String, Identifiable { case how, easier; var id: String { rawValue } }
     @State private var page = Page.task
@@ -101,8 +203,6 @@ struct StartStepFlow: View {
     @State private var committed = 0
     @State private var saving = false
     @State private var startTask: Task<Void, Never>?
-    /// 0…1, how far the thumb is along the trail.
-    @State private var slide: CGFloat = 0
 
     private var path: Path { challenge.path }
     private var available: [Variant] { [Variant.gentle, .standard, .alternative].filter { challenge.supports($0) } }
@@ -160,46 +260,8 @@ struct StartStepFlow: View {
     // MARK: The task
 
     private var task: some View {
-        GeometryReader { geometry in
-            let height = geometry.size.height + geometry.safeAreaInsets.top + geometry.safeAreaInsets.bottom
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        TaskSceneView(scene: challenge.scene ?? .speak, step: challenge.day, going: slide > 0)
-                            .frame(height: dynamicTypeSize.isAccessibilitySize ? height * 0.28 : min(height * 0.44, geometry.size.width * 0.96))
-                            .animation(Motion.change(reduceMotion), value: slide > 0)
-                        words
-                            .padding(.horizontal, Inset.page)
-                            .opacity(1 - 0.65 * Double(min(1, slide * 3)))
-                    }
-                    .padding(.bottom, Space.peer)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .ignoresSafeArea(edges: .top)
-                VStack(spacing: Space.close) {
-                    if dynamicTypeSize.isAccessibilitySize {
-                        Button("Start step", action: commitStart).buttonStyle(PrimaryFillStyle(path: path))
-                    } else {
-                        SlideToCommit(title: "Slide to start", path: path, progress: $slide, onCommit: commitStart)
-                    }
-                    QuietButton(title: "Not now") {
-                        dismiss()
-                        // End on a kind word, not a closed door.
-                        toasts.show(String(localized: "That's okay. Pip will be here when you're ready."))
-                    }
-                    .opacity(slide > 0 ? 0 : 1)
-                }
-                .disabled(saving)
-                .padding(.horizontal, Inset.page)
-                .padding(.bottom, Space.tight)
-            }
-        }
-        .overlay(alignment: .topLeading) {
-            CloseButton { dismiss() }
-                .padding(.horizontal, Inset.page)
-                .padding(.top, Space.close)
-                .disabled(saving)
-        }
+        TaskPage(scene: challenge.scene ?? .speak, second: model.curriculum?.isSecond(challenge) ?? false, step: challenge.day, path: path, saving: saving, start: "Start step",
+                 onStart: commitStart, onClose: { dismiss() }) { words }
     }
 
     private var words: some View {
@@ -227,15 +289,8 @@ struct StartStepFlow: View {
                 SayCard(text: say)
             } else if let practisedLine {
                 SayCard(title: "The line you practised", text: practisedLine)
-            } else if let line = encouragement {
-                HStack(spacing: Space.beside) {
-                    SparkleShape().fill(Palette.gold).frame(width: 18, height: 18).accessibilityHidden(true)
-                    Text(line).typography(.label).foregroundStyle(Palette.ink).fixedSize(horizontal: false, vertical: true)
-                }
-                .padding(Inset.button)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                .accessibilityIdentifier("start.encouragement")
+            } else if let line = progress.encouragement?.line {
+                TrueLine(text: line).accessibilityIdentifier("start.encouragement")
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -246,25 +301,8 @@ struct StartStepFlow: View {
         return person.goalNeedsFor ? Text("Step \(challenge.day) · For \(goal)") : Text("Step \(challenge.day) · \(goal)")
     }
 
-    private var encouragement: LocalizedStringKey? {
-        switch progress.encouragement {
-        case .lastTwoEasier: "Your last two felt easier than you guessed."
-        case .easier(let count): "\(count) steps felt easier than you guessed."
-        case .lastEasier: "Your last one felt easier than you guessed."
-        case .hardAndDone: "Your last one was hard, and you did it anyway."
-        case nil: nil
-        }
-    }
-
     private func link(_ title: LocalizedStringKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Text(title).typography(.label).underline()
-                .foregroundStyle(Palette.accent(for: path))
-                .frame(minHeight: Metrics.minTapTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(PressableButtonStyle())
-        .disabled(saving)
+        TaskLink(title: title, path: path, action: action).disabled(saving)
     }
 
     // MARK: How to do it
@@ -458,7 +496,7 @@ struct StepCueControl: View {
 /// Slide to commit (adapted from aaronLab/Unlocker): starting a real-world step is a deliberate
 /// gesture, not a stray tap. The groove is a piece of the trail, and its stones light under the
 /// thumb. VoiceOver and Switch Control get a plain activate action.
-private struct SlideToCommit: View {
+struct SlideToCommit: View {
     let title: LocalizedStringKey
     let path: Path
     @Binding var progress: CGFloat
@@ -544,9 +582,23 @@ private struct SlideToCommit: View {
 
 // MARK: - Finishing a step
 
+/// What was done: a step of the climb, or something they chose themselves.
+enum FinishSubject {
+    case step(Challenge)
+    case own(PersonalPractice)
+    var scene: TaskScene {
+        switch self {
+        case .step(let challenge): challenge.scene ?? .speak
+        case .own(let item): item.scene
+        }
+    }
+    /// Nil for their own: it isn't one of the sixty.
+    var day: Int? { if case .step(let challenge) = self { challenge.day } else { nil } }
+}
+
 struct FinishStepFlow: View {
     let model: AppModel
-    let challenge: Challenge
+    let subject: FinishSubject
     let path: Path
     /// Steps done before this one.
     let completedBefore: Int
@@ -563,6 +615,8 @@ struct FinishStepFlow: View {
     /// The very first step on any path: its words are about the first spark (boards 122 and 123).
     var isFirst = false
     var onFinished: () -> Void = {}
+    /// "Add another one", after a challenge of their own.
+    var onAnother: (() -> Void)?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -599,7 +653,7 @@ struct FinishStepFlow: View {
             case .felt:
                 NervesQuestion(title: guessed == nil ? "How nervous were you?" : "How nervous were you, really?",
                                detail: "Tap one, and that's it.", mood: .relieved, guess: guessed, path: path,
-                               problem: saveFailed ? "This step couldn't be saved. Your progress is safe; try again." : nil,
+                               problem: saveFailed ? "That couldn't be saved. Your progress is safe; try again." : nil,
                                onClose: { dismiss() }, onSkip: { finish(nil) }) { finish($0) }
                     .disabled(saving)
                     .transition(.opacity)
@@ -630,7 +684,9 @@ struct FinishStepFlow: View {
         }
         .haptic(.finishSoftly, trigger: burst) { _, new in new > 0 && celebration == .steady }
         .sheet(isPresented: $addingMemory) {
-            MemoryEditor(model: model, path: path, challengeID: challenge.id) { memorySaved = true }
+            if case .step(let challenge) = subject {
+                MemoryEditor(model: model, path: path, challengeID: challenge.id) { memorySaved = true }
+            }
         }
         .onAppear {
             guard opened == nil else { return }
@@ -653,14 +709,14 @@ struct FinishStepFlow: View {
 
     private var celebration: Celebration {
         let count = (opened?.count ?? completedBefore) + 1
-        if count % 7 == 0 && count <= 56 { return .camp(count / 7) }
+        if subject.day != nil, count % 7 == 0 && count <= 56 { return .camp(count / 7) }
         if felt == .very || outcome == .harder { return .steady }
         return opened?.variant == .gentle ? .gentle : .bright
     }
 
     private var outcome: NerveCheck.Outcome? {
         guard let guessed, let felt else { return nil }
-        return NerveCheck(step: challenge.day, guess: guessed, felt: felt).outcome
+        return NerveCheck(step: subject.day ?? 0, guess: guessed, felt: felt).outcome
     }
 
     /// The step is saved here, with the answer, before the spark is lit: closing the app loses nothing.
@@ -670,7 +726,11 @@ struct FinishStepFlow: View {
         saveFailed = false
         felt = answer
         Task {
-            guard await model.complete(challenge, felt: answer) else {
+            let saved = switch subject {
+            case .step(let challenge): await model.complete(challenge, felt: answer)
+            case .own(let item): await model.finishOwnChallenge(id: item.id, felt: answer)
+            }
+            guard saved else {
                 saving = false
                 saveFailed = true
                 return
@@ -701,7 +761,8 @@ struct FinishStepFlow: View {
             ScrollView {
                 VStack(spacing: Space.beside) {
                     if page == .hold {
-                        Text("Step \(challenge.day), done").typography(.caption).textCase(.uppercase).tracking(0.5)
+                        Text(subject.day.map { "Step \($0), done" } ?? "Your own challenge, done")
+                            .typography(.caption).textCase(.uppercase).tracking(0.5)
                             .foregroundStyle(Palette.goldText)
                         Text(first ? "Light your first spark" : "Light today's spark").typography(.display)
                             .multilineTextAlignment(.center)
@@ -777,8 +838,10 @@ struct FinishStepFlow: View {
         case .alternative: "You practised it. That's how it starts."
         case .gentle: "A smaller step still counts in full."
         case .standard, nil:
-            switch challenge.scene ?? .speak {
-            case .notice: "You took a moment for this. That counts."
+            switch subject.scene {
+            case .notice: subject.day == nil ? "You did what you kept putting off." : "You took a moment for this. That counts."
+            case .call: "You made the call. That took courage."
+            case .message: "You sent it. That took courage."
             case .ask: "You asked. That took courage."
             case .talk: "You said it. That took courage."
             case .speak: "You used your voice. That took courage."
@@ -843,7 +906,7 @@ struct FinishStepFlow: View {
             .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: Space.peer) {
                 if let guessed, let felt { NervesSlide(guess: guessed, felt: felt, path: path) }
-                stepRating
+                if subject.day != nil { stepRating }
                 if case .camp = celebration, let earlierNote { echo(earlierNote) }
             }
             .padding(.top, Space.close)
@@ -852,21 +915,31 @@ struct FinishStepFlow: View {
     }
 
     private var headline: Text {
+        if case .own(let item) = subject { return Text(item.doneTitle) }
+        let day = subject.day ?? 0
         if case .camp(let number) = celebration {
             let name = campNames[safe: number - 1] ?? ""
-            return name.isEmpty ? Text("Step \(challenge.day), done.") : Text(name)
+            return name.isEmpty ? Text("Step \(day), done.") : Text(name)
         }
         if first { return Text("Your first spark is lit") }
         return switch outcome {
         case .better: Text("Easier than you guessed")
         case .harder: Text("You did it anyway")
         case .asGuessed: Text("Just as you guessed")
-        case nil: Text("Step \(challenge.day), done.")
+        case nil: Text("Step \(day), done.")
         }
     }
 
     private var detail: LocalizedStringKey {
-        if challenge.day == 60 { return "You reached the end of this climb. Every step counts." }
+        if subject.day == nil {
+            return switch outcome {
+            case .better: "Easier than you guessed."
+            case .harder: "Harder than you guessed, and you did it anyway."
+            case .asGuessed: "Just as you guessed. You knew, and you did it."
+            case nil: "You picked it, and you did it."
+            }
+        }
+        if subject.day == 60 { return "You reached the end of this climb. Every step counts." }
         if case .camp = celebration { return "Seven steps of courage, and Pip is brighter for every one." }
         switch outcome {
         case .better:
@@ -881,7 +954,7 @@ struct FinishStepFlow: View {
         }
     }
 
-    /// Optional, saved on the tap. "Too hard" makes Pip suggest the gentle version next time.
+    /// Optional, saved on the tap. Only for the climb's steps: "Too hard" makes Pip suggest the gentle version next time.
     private var stepRating: some View {
         VStack(spacing: Space.close) {
             Text("And the step itself?").typography(.label).foregroundStyle(Palette.inkSecondary)
@@ -900,7 +973,7 @@ struct FinishStepFlow: View {
     private func ratingOption(_ value: DifficultyRating, _ title: LocalizedStringKey) -> some View {
         Button {
             withAnimation(Motion.choose(reduceMotion)) { rating = value }
-            guard ratingTask == nil else { return }
+            guard ratingTask == nil, case .step(let challenge) = subject else { return }
             // A quick change of mind waits its turn, so the last tap is what's kept.
             ratingTask = Task {
                 while let wanted = rating, wanted != savedRating {
@@ -934,7 +1007,16 @@ struct FinishStepFlow: View {
     }
 
     @ViewBuilder private var memoryLink: some View {
-        if memorySaved {
+        if subject.day == nil {
+            if let onAnother {
+                Button(action: onAnother) {
+                    Text("Add another one").typography(.label).foregroundStyle(Palette.accent(for: path))
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableButtonStyle())
+            }
+        } else if memorySaved {
             Label("Saved with this step", systemImage: "checkmark")
                 .typography(.label).foregroundStyle(Palette.inkSecondary)
                 .frame(minHeight: Metrics.minTapTarget)
