@@ -263,3 +263,7 @@ The first spark and the widgets (boards 122 to 125):
 | 164 | Drawn (127): at Camp 1 the paywall leads with their own guess against how it went, only when it's true | The same page for everyone; quotes from other people | Their own result is the honest reason to go on |
 | 165 | Drawn (128): when prices don't load, one button to try again and "Nothing was charged" | "Reload plans" above a small note, as now | It should not look broken |
 | 166 | Drawn (129): the step page has one big button; Lock Screen and Change step become two quiet ones | Three stacked buttons and a caption, as now; hide them in a menu | One thing to do |
+| 167 | Drawn (126-128): only the hill fades into the page; the trail, stones and Pip stay crisp | Fade the whole picture; a hard line | Asked for a soft edge; a faded trail looked unfinished |
+| 168 | Drawn (130-132): You opens with a sentence about the person, their own words and Pip on their trail | Ask for a name and greet them; a photo; a row of numbers | Personal without asking for anything new |
+| 169 | Drawn (130-132): an event comes first, then a flag, then the latest note; with none of these the card is left out | Always the newest; let people pin one | The thing on their mind leads, and nothing is made up |
+| 170 | Drawn (130-132): the Pro card turns white and quiet, so their own words are the only gold card | Keep Pro gold, as now | The page is about them before it's about Pro |
