@@ -264,7 +264,8 @@ The first spark and the widgets (boards 122 to 125):
 | 165 | Drawn (128): when prices don't load, one button to try again and "Nothing was charged" | "Reload plans" above a small note, as now | It should not look broken |
 | 166 | Drawn (129): the step page has one big button; Lock Screen and Change step become two quiet ones | Three stacked buttons and a caption, as now; hide them in a menu | One thing to do |
 | 167 | Drawn (126-128): only the hill fades into the page; the trail, stones and Pip stay crisp | Fade the whole picture; a hard line | Asked for a soft edge; a faded trail looked unfinished |
-| 168 | Drawn (130-132): You opens with a sentence about the person, their own words and Pip on their trail | Ask for a name and greet them; a photo; a row of numbers | Personal without asking for anything new |
-| 169 | Drawn (130-132): an event comes first, then a flag, then the latest note; with none of these the card is left out | Always the newest; let people pin one | The thing on their mind leads, and nothing is made up |
-| 170 | Drawn (130-132): the Pro card turns white and quiet, so their own words are the only gold card | Keep Pro gold, as now | The page is about them before it's about Pro |
+| 168 | Drawn (130-132): name, photo and "What I'm climbing for" are added on You, never asked at setup | Ask during setup; ask after the first step | No extra question before the first win |
+| 169 | Drawn (130): until there's a photo, Pip's face stands in, with one button to add a name and photo | The first letter of the name; an empty grey circle | Friendly from the start, and one clear thing to do |
+| 170 | Drawn (130-131): the Pro card turns white and quiet, below the profile | Keep Pro gold, as now | The page is about them before it's about Pro |
 | 171 | Drawn (133): scrolled content fades out over 32 points just below the status area, measured from each iPhone's own safe area | A straight cut, as now; Apple's own soft edge, which needs iOS 26; blur | The same look on every iPhone from iOS 18 up |
+| 172 | Drawn (131): the profile shows sparks, camps and days in a row, and nothing else | Age, city or email; more numbers | Growth already has the rest |
