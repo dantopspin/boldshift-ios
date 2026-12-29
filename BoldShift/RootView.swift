@@ -96,7 +96,7 @@ struct PrimaryButton: View {
                 .padding(Inset.row)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
                 .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
-                .background(enabled ? Palette.action(for: path) : Palette.cardMuted,
+                .background(enabled ? Palette.action(for: path) : Palette.control,
                             in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
                 .background(alignment: .bottom) {
                     // The 4 pt lip under every primary button (mockups: "buttons look like buttons").

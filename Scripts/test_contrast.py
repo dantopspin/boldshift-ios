@@ -43,7 +43,7 @@ class ContrastTests(unittest.TestCase):
         self.assertLess(opacity, 1)
         self.assertGreater(opacity, 0)
         for path, fill in paths("action").items():
-            for surface in ("card", "ground", "cardMuted"):
+            for surface in ("card", "ground", "cardMuted", "control"):
                 background = color(surface)
                 self.assertGreaterEqual(
                     contrast(blend(color("onAction"), background, opacity),
@@ -53,6 +53,16 @@ class ContrastTests(unittest.TestCase):
             self.assertGreaterEqual(contrast(paths("action")[path], tint), 4.5, path)
             self.assertGreaterEqual(contrast(color("inkSecondary"), tint), 4.5, path)
         self.assertGreaterEqual(contrast(color("inkSecondary"), color("card")), 4.5)
+    def test_controls_stand_out(self):
+        # A button must be visible as a shape on the page and on a card, not only by its words.
+        fills = {"control": color("control"), **paths("track")}
+        for name, fill in fills.items():
+            for surface in ("ground", "card"):
+                self.assertGreaterEqual(contrast(fill, color(surface)), 1.15, (name, surface))
+        for path, fill in paths("track").items():
+            self.assertGreaterEqual(contrast(paths("actionDeep")[path], fill), 4.5, path)
+        for text in ("ink", "inkSecondary"):
+            self.assertGreaterEqual(contrast(color(text), color("control")), 4.5, text)
     def test_semantic_colors(self):
         self.assertGreaterEqual(contrast(color("onGold"), color("gold")), 4.5)
         self.assertGreaterEqual(contrast(color("goldText"), color("goldTint")), 4.5)

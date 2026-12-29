@@ -134,6 +134,12 @@ final class AccessibilityAuditTests: XCTestCase {
         let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", standard), object: instruction)
         XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
         let chosenInstruction = instruction.label
+        let quite = app.buttons["nerves.2"]
+        reveal(quite, in: app)
+        quite.tap()
+        XCTAssertTrue(quite.isSelected)
+        capture(app, name: "Onboarding-first-step")
+        try audit(app)
         app.buttons["Start step 1"].tap()
         wait(for: app.buttons["I did it"])
         app.buttons["Change or stop"].tap()

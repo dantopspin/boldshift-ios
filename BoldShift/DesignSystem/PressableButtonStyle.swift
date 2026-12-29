@@ -27,7 +27,6 @@ struct PressableButtonStyle: ButtonStyle {
 
 /// The mockups' grey secondary button, full width in its row.
 struct SecondaryFillStyle: ButtonStyle {
-    var fill: Color = Palette.cardMuted
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -36,7 +35,7 @@ struct SecondaryFillStyle: ButtonStyle {
             .foregroundStyle(enabled ? Palette.ink : Palette.inkSecondary)
             .padding(.horizontal, Inset.chip)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(fill, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            .background(Palette.control, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             .modifier(PressFeedback(pressed: configuration.isPressed))
     }
 }
@@ -52,7 +51,7 @@ struct PrimaryFillStyle: ButtonStyle {
             .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
             .padding(.horizontal, Inset.chip)
             .frame(maxWidth: .infinity, minHeight: 48)
-            .background(enabled ? Palette.action(for: path) : Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+            .background(enabled ? Palette.action(for: path) : Palette.control, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             .background(alignment: .bottom) {
                 RoundedRectangle(cornerRadius: Metrics.buttonRadius)
                     .fill(enabled ? Palette.actionDeep(for: path) : Palette.hairline).offset(y: Metrics.buttonLip)

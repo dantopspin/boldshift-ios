@@ -774,7 +774,7 @@ private struct BarButton: View {
                 .padding(.horizontal, Inset.button)
                 .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? Space.close : 0)
                 .frame(maxWidth: dynamicTypeSize.isAccessibilitySize ? .infinity : nil, minHeight: 48)
-                .background(enabled ? Palette.action(for: path) : Palette.cardMuted, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
+                .background(enabled ? Palette.action(for: path) : Palette.control, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
                 .background(alignment: .bottom) {
                     RoundedRectangle(cornerRadius: Metrics.buttonRadius)
                         .fill(enabled ? Palette.actionDeep(for: path) : Palette.hairline).offset(y: Metrics.buttonLip)
@@ -1258,8 +1258,9 @@ struct TrailScene: View {
                     }
                     .buttonStyle(PressableButtonStyle())
                     .dynamicTypeSize(.large)
-                    // Just above whichever bottom card is showing, never under it.
-                    .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - (daysInARow >= 2 ? 60 : 44)) - Space.close)
+                    // Just above whichever bottom card is showing, never under it. Once today's step is
+                    // done Pip rests on the left of the trail, so the chip moves to the open right side.
+                    .offset(x: (ahead ? 222 : 18) * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - (daysInARow >= 2 ? 60 : 44)) - Space.close)
                 }
                 if !frontDone, !largeText, front < 60, stepTitles.indices.contains(front), !(showsPip && campSlot == .near) {
                     let nextTitle = stepTitles[front]
@@ -1770,7 +1771,7 @@ private struct CampGuide: View {
                                 .typography(.label)
                                 .padding(.horizontal, Inset.chip).frame(minHeight: Metrics.minTapTarget)
                                 .foregroundStyle(camp == number ? Palette.onAction : Palette.ink)
-                                .background(camp == number ? Palette.action(for: path) : Palette.cardMuted, in: Capsule())
+                                .background(camp == number ? Palette.action(for: path) : Palette.control, in: Capsule())
                             }
                             .buttonStyle(PressableButtonStyle())
                             .accessibilityAddTraits(camp == number ? .isSelected : [])

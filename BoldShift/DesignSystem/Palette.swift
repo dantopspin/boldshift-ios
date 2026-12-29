@@ -11,6 +11,9 @@ enum Palette {
     static let ground = color(0xEEF4FC)
     static let card = color(0xFFFFFF)
     static let cardMuted = color(0xEEF2F8)
+    /// Fill of a secondary or disabled button. Dark enough to stand out on `ground` and on `card`
+    /// (`Scripts/test_contrast.py`); `cardMuted` is only for quiet areas that aren't controls.
+    static let control = color(0xDAE2EE)
     static let hairline = color(0xDCE3EE)
     static let disabledMark = color(0xA9B6C8)
     static let onAction = color(0xFFFFFF)

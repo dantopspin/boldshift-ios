@@ -42,7 +42,9 @@ Reference mockups: [BoldShift rebrand directions canvas](https://claude.ai/artif
 | `inkSecondary` | `#4E5A6B` | Secondary text, captions, inactive tabs | 7:1 on white, 6.3:1 on `ground`. The lightest colour allowed for text. |
 | `ground` | `#EEF4FC` | Screen background behind the scene | Never pure white |
 | `card` | `#FFFFFF` | Cards, bars, chips, sheets, bubbles | |
-| `cardMuted` | `#EEF2F8` | Secondary buttons, close buttons | |
+| `cardMuted` | `#EEF2F8` | Quiet areas that aren't controls | |
+| `control` | `#DAE2EE` | Secondary and disabled buttons, camp chips | At least 1.15 against `ground` and `card` |
+| `track(for:)` | `#CFE3FB` / `#FCDDC4` / `#E4D3F8` | Slider groove and calendar arrows, by path | Text on it is `actionDeep` |
 | `hairline` | `#DCE3EE` | Borders, unselected outlines | Never for text |
 | `disabledMark` | `#A9B6C8` | Dotted future trail, inactive marks | Never for text (2:1) |
 
@@ -332,7 +334,7 @@ Each component exists once in code and is reused everywhere. No one-off copies.
 | **Today bar** | `card`, radius 24, padding 12. Contents: progress ring (52); eyebrow + `cardTitle` + the "Gentle version · 30 s" text button (path Action colour, 12/800, underlined, 44 pt hit area); primary button. On Map the middle column shows overall progress and the button reads "Go to Day N". |
 | **Progress ring** | 52 pt, path-colour arc on `#E6ECF4`, numeral + "of N" in the centre |
 | **Primary button** | Path Action colour, white `button` text, radius 15, height 48–54, 4 pt solid bottom shadow in a darker shade (the "step"). One per screen. |
-| **Secondary button** | `cardMuted` fill, `ink` text, same shape, no step shadow |
+| **Secondary button** | `control` fill, `ink` text, same shape, no step shadow |
 | **Scene chip** | White at 94%, radius 10, padding 4 × 8, `label` 11/700–800, shadow `0 2 8 rgba(20,22,28,0.06)` |
 | **Speech bubble** | `card`, radius 16, padding 9 × 11, `caption` 13/700, tail pointing at Pip |
 | **Banner** | `card`, radius 20, padding 12 × 14, 40 pt icon disc in the meaning colour's tint, title `bodyStrong` + one line of `caption` |
@@ -572,6 +574,6 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 - **First launch asks it too.** "How nervous are you?" is on the page that starts step 1, so the first finished step can already show a comparison.
 - **One loud link.** In a list, only the newest entry asks for something in the path colour.
 - **A choice looks like a choice.** Rows that change something in place show a tick, never an arrow. Arrows mean another page.
-- **Secondary buttons on `ground` use `card` as their fill**, or they look disabled.
+- **Every button shows its shape.** Secondary buttons use one fill, `control`, on the page and on cards. `test_controls_stand_out` fails if a control's fill fades into either.
 - Growth opens on this week; the month is one tap away. Journal filters appear from five entries.
 - You ends with About: privacy policy, terms and version. The policy text lives in `PrivacyPolicyView` and `docs/PRIVACY_POLICY.md`; change both together.

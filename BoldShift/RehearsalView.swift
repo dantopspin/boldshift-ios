@@ -188,7 +188,7 @@ struct RehearsalView: View {
             }
             HStack(spacing: Space.beside) {
                 Button("Try another") { act(expected: session.token) { try $0.exploreAnotherResponse(expected: session.token) } }
-                    .buttonStyle(SecondaryFillStyle(fill: Palette.card))
+                    .buttonStyle(SecondaryFillStyle())
                 Button("Continue") {
                     guard self.session?.token == session.token else { return }
                     if openingLine == nil { openingLine = session.selectedChoice?.text }
@@ -246,7 +246,7 @@ struct RehearsalView: View {
                     }
                     .buttonStyle(PrimaryFillStyle(path: path))
                     Button(backTitle) { dismiss() }
-                        .buttonStyle(SecondaryFillStyle(fill: Palette.card))
+                        .buttonStyle(SecondaryFillStyle())
                 } else {
                     Button(backTitle) { dismiss() }
                         .buttonStyle(PrimaryFillStyle(path: path))

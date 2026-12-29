@@ -692,7 +692,7 @@ private struct MonthCalendar: View {
             Image(systemName: symbol).font(.footnote.weight(.heavy))
                 .foregroundStyle(enabled ? Palette.action(for: profile.selectedPath) : Palette.disabledMark)
                 .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                .background(Palette.tint(for: profile.selectedPath).opacity(enabled ? 1 : 0.5), in: Circle().inset(by: 4))
+                .background(Palette.track(for: profile.selectedPath).opacity(enabled ? 1 : 0.5), in: Circle().inset(by: 4))
         }
         .disabled(!enabled)
         .accessibilityLabel(label)

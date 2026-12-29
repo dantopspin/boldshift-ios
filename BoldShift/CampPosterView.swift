@@ -64,7 +64,7 @@ struct CampPosterView: View {
             ShareLink(item: "I've completed \(completedCount) of 60 practice steps in BoldShift.") {
                 Label("Share as text", systemImage: "text.bubble")
             }
-            .buttonStyle(SecondaryFillStyle(fill: Palette.card))
+            .buttonStyle(SecondaryFillStyle())
         }
     }
 

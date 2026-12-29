@@ -25,6 +25,14 @@ extension Palette {
         case .assertiveness: color(0x9B49E8)
         }
     }
+    /// The groove of a control in the path colour, such as the slider. Text on it is `actionDeep`.
+    static func track(for path: Path) -> Color {
+        switch path {
+        case .social: color(0xCFE3FB)
+        case .speaking: color(0xFCDDC4)
+        case .assertiveness: color(0xE4D3F8)
+        }
+    }
     static func tint(for path: Path) -> Color {
         switch path {
         case .social: color(0xEAF4FF)

@@ -212,10 +212,10 @@ private struct SlideToCommit: View {
             let travel = max(0, geometry.size.width - knob - Metrics.slideTrackInset * 2)
             let offset = done ? travel : min(max(0, translation ?? 0), travel)
             ZStack(alignment: .leading) {
-                Capsule().fill(Palette.tint(for: path))
+                Capsule().fill(Palette.track(for: path))
                 Capsule().fill(Palette.fill(for: path).opacity(0.25))
                     .frame(width: knob + Metrics.slideTrackInset * 2 + offset)
-                Text(title).typography(.button).foregroundStyle(Palette.action(for: path))
+                Text(title).typography(.button).foregroundStyle(Palette.actionDeep(for: path))
                     .frame(maxWidth: .infinity)
                     .opacity(1 - Double(offset / max(travel, 1)) * 0.8)
                 Circle().fill(Palette.action(for: path))
@@ -584,10 +584,10 @@ struct FinishStepFlow: View {
                     PhotosPicker(selection: $pickedItem, matching: .images) {
                         Label("Choose photo", systemImage: "photo.on.rectangle")
                     }
-                    .buttonStyle(SecondaryFillStyle(fill: Palette.card))
+                    .buttonStyle(SecondaryFillStyle())
                     if UIImagePickerController.isSourceTypeAvailable(.camera) {
                         Button { showingCamera = true } label: { Label("Take photo", systemImage: "camera") }
-                            .buttonStyle(SecondaryFillStyle(fill: Palette.card))
+                            .buttonStyle(SecondaryFillStyle())
                     }
                 }
             }
