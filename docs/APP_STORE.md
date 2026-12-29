@@ -22,7 +22,7 @@ REHEARSE FIRST
 Practise what to say with Pip, a small spark who grows with every step you take. Nothing is recorded or scored.
 
 KEEP YOUR BRAVE MOMENTS
-Spoke up in a meeting? Said no? Keep it. Add a note or a photo to any step and look back later.
+Spoke up in a meeting? Said no? Keep it. Add a note or a photo when you finish a step, and look back later.
 
 NO PRESSURE
 No deadlines, no leaderboards and nothing to lose when you miss a day.
