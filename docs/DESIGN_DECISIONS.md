@@ -320,7 +320,7 @@ The first spark and the widgets (boards 122 to 125):
 | 221 | Built: a second presentation offers only steps not done before | Repeat the same steps | A finished step can't light a second spark |
 | 222 | Built: "Use another line" also on the day itself | Only during setup | A second talk has a different first sentence |
 | 223 | Built: the plans page opened from the plan shows the Public speaking climb | The path they came from | It should show what they were about to start |
-| 224 | Drawn (155): "Until 12 January" sits on the Lifetime card and "Then $79.99" under its price | A crossed-out $79.99; a "-38%" badge; a countdown clock | Both prices are true and the date is real, without pushing |
+| 224 | Drawn (155): "9 days left" sits on the Lifetime card (was a printed date; counted from their own download) and "Then $79.99" under its price | A crossed-out $79.99; a "-38%" badge; a countdown clock | Both prices are true and the date is real, without pushing |
 | 225 | Drawn (155): Lifetime keeps one card, and only its price changes | A third card for the offer | Two choices stay two choices |
 | 226 | Drawn (155): "Switch paths any time" replaces "Next camp" in the first list | A fourth line | It is now part of Pro, and the list stays at three |
 | 227 | Drawn (156): the offer is one gold line inside the Camp 1 card, once | A page of its own; a notification | They are already deciding there; nothing extra to close |
@@ -329,3 +329,14 @@ The first spark and the widgets (boards 122 to 125):
 | 230 | Drawn (160): the big button is "Keep climbing", and "See plans" is the quiet one | "See plans" as the big button | The free way is four steps away; pushing the plans there would feel like a trap |
 | 231 | Drawn (160): the steps left are shown as seven small bars | A sentence only | You see how close it is |
 | 232 | Proposed: a path someone has already started stays open to them | Lock it until the current path reaches Camp 1 | Nobody is shut out of their own progress, also after Pro ends or a presentation |
+| 233 | Drawn (161): the task opens with a small scene, Pip acting it out beside one prop | A photo; an icon; Pip alone | It shows the task before a word is read, in the same hills as the climb |
+| 234 | Drawn (169): four kinds of scene, shared by all the exercises | One scene per exercise | Enough variety from day to day, and it can be drawn well |
+| 235 | Drawn (161): one gold line about them, only when it's true; without enough steps it isn't there | A daily quote; their name in the title | Real beats flattering |
+| 236 | Drawn (161): the details wait behind "How to do it" | The whole paragraph on the page | One sentence is enough for most |
+| 237 | Drawn (162): the slider becomes the trail, with stones lighting under the thumb | Confetti on start; a plain slider | A small reward for starting, without celebrating too early |
+| 238 | Drawn (163): the guess comes after the slide, and one tap moves on | Before the slide; four small buttons on the task page | They have already said yes, so it's one easy tap |
+| 239 | Drawn (164): the "Off you go" page is gone; Pip runs on the climb instead | Keep the page | One tap less |
+| 240 | Drawn (166): holding to light the spark happens every day | Only on the first step; automatic | It's the moment to look forward to, and they make it happen |
+| 241 | Drawn (167): guess and result sit on one line, with the spark moving between them | Two lines of text; a chart | The good news is visible at a glance |
+| 242 | Drawn (168): harder than guessed has no sparks flying, and says "You did it anyway" | The same celebration; no special page | Honest and warm; cheering would feel wrong |
+| 243 | Drawn (167): photo and note are a link under the button, and the step rating one optional row | A page each, as now | Nothing stands between them and the good moment |
