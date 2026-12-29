@@ -1323,9 +1323,9 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Add photo"])
         RunLoop.current.run(until: .now + 1)
         app.buttons["Add photo"].tap()
-        wait(for: app.buttons["Choose photo"])
+        wait(for: app.buttons["Choose photo"].firstMatch)
         capture(app, name: "Photo-ask")
-        app.buttons["Choose photo"].tap()
+        app.buttons["Choose photo"].firstMatch.tap()
         let first = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 15))
         RunLoop.current.run(until: .now + 1)
@@ -1340,8 +1340,8 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Edit profile"].tap()
         wait(for: app.buttons["Change photo"])
         app.buttons["Change photo"].tap()
-        wait(for: app.buttons["Remove photo"])
-        app.buttons["Remove photo"].tap()
+        wait(for: app.buttons["Remove photo"].firstMatch)
+        app.buttons["Remove photo"].firstMatch.tap()
         wait(for: app.buttons["Add photo"])
         app.buttons["Save"].tap()
         wait(for: app.buttons["Add your name and photo"])
@@ -1366,6 +1366,11 @@ final class AccessibilityAuditTests: XCTestCase {
         app.tabBars.buttons["You"].tap()
         wait(for: app.buttons["See plans"])
         try audit(app)
+        // Board 133: scrolled content fades out under the clock.
+        let list = app.collectionViews.firstMatch
+        list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
+            .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)))
+        capture(app, name: "You-scrolled")
         let policy = app.buttons["Privacy policy"]
         reveal(policy, in: app)
         capture(app, name: "You-about")
@@ -1426,7 +1431,12 @@ final class StoreKitFlowTests: XCTestCase {
         wait(locked)
         locked.tap()
         let plan = app.buttons["pro.plan." + Self.lifetime]
-        reveal(plan, in: app)
+        wait(plan)
+        XCTAssertTrue(plan.isHittable, "Prices are in view without scrolling")
+        let offer = XCTAttachment(screenshot: app.screenshot())
+        offer.name = "Plans-prices"
+        offer.lifetime = .keepAlways
+        add(offer)
 
         let restore = app.buttons["Restore"]
         reveal(restore, in: app)

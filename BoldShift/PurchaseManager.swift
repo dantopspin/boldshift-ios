@@ -231,7 +231,10 @@ struct ProView: View {
     private var completed: Int { profile.progress(for: path).completedCount }
     private var progress: PathProgress { profile.progress(for: path) }
     private var facts: PlansFacts { PlansFacts(progress: progress) }
-    private var ordered: [Product] { purchases.products }
+    /// Lifetime first, and chosen until they pick: one payment, nothing to cancel.
+    private var ordered: [Product] {
+        purchases.products.filter { $0.type == .nonConsumable } + purchases.products.filter { $0.type != .nonConsumable }
+    }
     private var chosen: Product? { ordered.first { $0.id == chosenID } ?? ordered.first }
     private func campName(_ number: Int) -> String { model.curriculum?.campName(path: path, number: number) ?? String(localized: "Camp \(number)") }
 

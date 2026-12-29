@@ -539,8 +539,8 @@ The widget uses native system typography and adaptive system backgrounds; Pip is
 
 ## 17. Purchase states
 - Show checking access while the initial entitlement scan is unresolved, rather than a false locked state or premature upsell. Lapsed subscribers retain their earned steps and personal journal; the first-camp message only applies at exactly seven steps.
-- Keep monthly then lifetime ordering from the supported catalog, allow partial catalog reload, show StoreKit's actual localized prices, and omit unsupported value comparisons. The one comparison allowed is "Pays for itself in N months", worked out from both live prices in the same currency (`LifetimeValue`) and left out otherwise. Prevent plan switching during a pending operation. Restore, Manage and Terms stay reachable with 44 pt minimum height and stack at accessibility text sizes.
-- Plans page (board 49): the heading names the next camp, a short trail shows the next two camps and the rest (`TrailAhead`), then the plans, what is always free, and the links. The Privacy link appears once `ProLinks.privacy` is set.
+- Show Lifetime, then Monthly (section 26), allow partial catalog reload, show StoreKit's actual localized prices, and omit unsupported value comparisons. Prevent plan switching during a pending operation. Restore, Manage and Terms stay reachable with 44 pt minimum height and stack at accessibility text sizes.
+- Plans page: section 26.
 - Buying turns the page into a thank-you that leads to the next step (board 50). Opening plans while Pro is active shows the status page with Restore and Manage.
 - Pro comes up only where someone reaches for it (board 53): the camp guide from camp 2, the card after the free steps, and You. It never opens by itself. The full card shows on the day it first appears, then becomes one line. Don't promise that a step "opens tomorrow" when it needs Pro.
 
@@ -602,9 +602,11 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 - Growth opens on this week; the month is one tap away. Journal filters appear from five entries.
 - You ends with About: privacy policy, terms and version. The policy text lives in `PrivacyPolicyView` and `docs/PRIVACY_POLICY.md`; change both together.
 
-## 23. Switching paths (boards 76–78)
+## 23. Switching paths (boards 76–78, 134–135)
 
-Choosing a path in You lights its row, then goes to that path's trail. The page slides off to the right and Pip hops from the courage card to today's platform (`TrailTravel`, `Motion.hop`). On landing he says "A new climb. Let's start small." or "Welcome back. Last time: …". A tap skips the move. VoiceOver hears which path is on.
+Tapping another path asks first (`PathSwitchTray`): the step they'd be on, what stays saved, "Switch path" in the new path's colour and "Stay here". Nothing changes until they agree, and the trip starts once the sheet has closed.
+
+After "Switch path" the row lights up, then the app goes to that path's trail. The page slides off to the right and Pip hops from the profile picture to today's platform (`TrailTravel`, `Motion.hop`). On landing he says "A new climb. Let's start small." or "Welcome back. Last time: …". A tap skips the move. VoiceOver hears which path is on.
 
 - Reduce Motion and accessibility text sizes: the page only fades.
 - `TrailTravel` times the move, never the view: switching tabs can rebuild the view and cancel its work.
@@ -627,3 +629,22 @@ The climb is built in the core (`EventClimb.plan`): one step a day for the days 
 - One line every 0.8 s (`Motion.makingLine`), about four seconds in all. A tap skips it. It moves on by itself and is shown once: changing an answer goes straight to the new climb.
 - With VoiceOver or accessibility text sizes nothing is timed: all the facts are there at once, with a "See your climb" button.
 - Reduce Motion: Pip fades from stone to stone.
+
+## 25. You, as a profile (boards 130–132)
+
+- `ProfileCard`: picture, name, since when, "What I'm climbing for", then sparks, camps (or steps to Camp 1) and days in a row. Days show from two on; a missed day is never pointed out.
+- Nothing is asked during setup. Until something is added there is Pip's face, "Hello there" and one button.
+- `ProfileEditor`: picture, name (40 characters), goal (60). All optional, saved together. Stored as `Person` in the progress file; the picture is cropped to a square and kept beside step photos, so backup, restore and erase cover it. A replaced picture is deleted.
+- Name and picture never appear on widgets, the Lock Screen, posters or notifications.
+- You has one sheet, held as an enum. Pickers join the page on the first tap: attached from the start they stop a fitted sheet from growing.
+
+## 26. Plans page (boards 126–128)
+
+- `PlansTrail` shows their own place on the climb: path colour walked, gold ahead. It gives up height before the prices leave the screen.
+- One heading, up to three ticks, two plans side by side (stacked from extra-extra-large text), one pinned button with the renewal terms under it. Lifetime comes first and is chosen until they pick.
+- "4 of 7 went better than you guessed" shows only when better is the most common answer and there are at least two (`PlansFacts`). Never a made-up number.
+- No prices: say so, "Nothing was charged", and one "Try again".
+
+## 27. The top edge (board 133)
+
+`clippedBelowStatusBar()` fades scrolled content over `Metrics.topFade` below the safe area, on every iPhone. At rest nothing fades.

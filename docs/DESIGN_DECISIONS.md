@@ -258,17 +258,25 @@ The first spark and the widgets (boards 122 to 125):
 | 159 | The widget counts sparks, brave moments included | Steps only | The same number as everywhere else |
 | 160 | VoiceOver reads the Growth chart's scale and key, each as one line | Keep them hidden, since every row already says its guess and result | Words on the screen should be there for everyone |
 | 161 | A dimmed list behind a short page stays hidden from VoiceOver; the test allows it, and a second test checks the page alone | Let VoiceOver read the list too; always open the page full screen | You can't use the list while the page is open |
-| 162 | Drawn (126): the paywall opens with the person's own trail, blue walked and gold ahead | Pip on white with a list of camps, as now; a feature table | It shows what Pro opens without explaining it |
-| 163 | Drawn (126): the two plans side by side, with the button always in view | Stacked rows, with the button after them, as now | Price and button on one screen, no scrolling |
-| 164 | Drawn (127): at Camp 1 the paywall leads with their own guess against how it went, only when it's true | The same page for everyone; quotes from other people | Their own result is the honest reason to go on |
-| 165 | Drawn (128): when prices don't load, one button to try again and "Nothing was charged" | "Reload plans" above a small note, as now | It should not look broken |
-| 166 | Drawn (129): the step page has one big button; Lock Screen and Change step become two quiet ones | Three stacked buttons and a caption, as now; hide them in a menu | One thing to do |
-| 167 | Drawn (126-128): only the hill fades into the page; the trail, stones and Pip stay crisp | Fade the whole picture; a hard line | Asked for a soft edge; a faded trail looked unfinished |
-| 168 | Drawn (130-132): name, photo and "What I'm climbing for" are added on You, never asked at setup | Ask during setup; ask after the first step | No extra question before the first win |
-| 169 | Drawn (130): until there's a photo, Pip's face stands in, with one button to add a name and photo | The first letter of the name; an empty grey circle | Friendly from the start, and one clear thing to do |
-| 170 | Drawn (130-131): the Pro card turns white and quiet, below the profile | Keep Pro gold, as now | The page is about them before it's about Pro |
-| 171 | Drawn (133): scrolled content fades out over 32 points just below the status area, measured from each iPhone's own safe area | A straight cut, as now; Apple's own soft edge, which needs iOS 26; blur | The same look on every iPhone from iOS 18 up |
-| 172 | Drawn (131): the profile shows sparks, camps and days in a row, and nothing else | Age, city or email; more numbers | Growth already has the rest |
-| 173 | Drawn (134-135): choosing another path asks first, on a small page with the next step and what stays saved | Tick, then a button in the list; switch at once with Undo; hold the row | Stops stray taps and answers "will I lose my steps?" |
-| 174 | Drawn (134-135): the page takes the new path's colour | Stay in the current path's colour; neutral | It hints at where you're going |
-| 175 | Drawn (134-135): no "Don't ask again" | Offer it after the first time | People switch rarely, and it's one more thing to read |
+| 162 | Built (126): the paywall opens with the person's own trail, blue walked and gold ahead | Pip on white with a list of camps, as now; a feature table | It shows what Pro opens without explaining it |
+| 163 | Built (126): the two plans side by side, with the button always in view | Stacked rows, with the button after them, as now | Price and button on one screen, no scrolling |
+| 164 | Built (127): at Camp 1 the paywall leads with their own guess against how it went, only when it's true | The same page for everyone; quotes from other people | Their own result is the honest reason to go on |
+| 165 | Built (128): when prices don't load, one button to try again and "Nothing was charged" | "Reload plans" above a small note, as now | It should not look broken |
+| 166 | Built (129): the step page has one big button; Lock Screen and Change step become two quiet ones | Three stacked buttons and a caption, as now; hide them in a menu | One thing to do |
+| 167 | Built (126-128): only the hill fades into the page; the trail, stones and Pip stay crisp | Fade the whole picture; a hard line | Asked for a soft edge; a faded trail looked unfinished |
+| 168 | Built (130-132): name, photo and "What I'm climbing for" are added on You, never asked at setup | Ask during setup; ask after the first step | No extra question before the first win |
+| 169 | Built (130): until there's a photo, Pip's face stands in, with one button to add a name and photo | The first letter of the name; an empty grey circle | Friendly from the start, and one clear thing to do |
+| 170 | Built (130-131): the Pro card turns white and quiet, below the profile | Keep Pro gold, as now | The page is about them before it's about Pro |
+| 171 | Built (133): scrolled content fades out over 32 points just below the status area, measured from each iPhone's own safe area | A straight cut, as now; Apple's own soft edge, which needs iOS 26; blur | The same look on every iPhone from iOS 18 up |
+| 172 | Built (131): the profile shows sparks, camps and days in a row, and nothing else | Age, city or email; more numbers | Growth already has the rest |
+| 173 | Built (134-135): choosing another path asks first, on a small page with the next step and what stays saved | Tick, then a button in the list; switch at once with Undo; hold the row | Stops stray taps and answers "will I lose my steps?" |
+| 174 | Built (134-135): the page takes the new path's colour | Stay in the current path's colour; neutral | It hints at where you're going |
+| 175 | Built (134-135): no "Don't ask again" | Offer it after the first time | People switch rarely, and it's one more thing to read |
+| 176 | "Pays for itself in 6 months" is gone from the plans page; Lifetime says "Pay once, keep it" | Keep it as a second line under the price | It wrapped in half-width cards, and two short facts read faster |
+| 177 | The trail picture shrinks on smaller iPhones so both prices stay in view | Same picture everywhere, prices below the fold | The price is why they opened the page |
+| 178 | "4 of 7 went better" shows only when that's most of the answers | Show any good result; show it always | One good answer proves nothing |
+| 179 | Before Camp 1 the profile counts "4 steps to Camp 1" instead of "0 camps" | Show 0; hide the number | A zero is a flat start |
+| 180 | Days in a row shows from two days on, and is simply absent otherwise | Always show it, even at 0 or 1 | Quiet, never a loss |
+| 181 | "Lock Screen" explains itself in a short notice when turned on, not in a caption | Keep the caption under the button | Less to read before doing the step |
+| 182 | Pictures are cropped to the middle square | Let people move and zoom | One tap; can be added if faces get cut off |
+| 183 | Lifetime comes first and is chosen when the page opens (as drawn); it was Monthly | Monthly first; nothing chosen | One payment and nothing to cancel is the calmer offer |
