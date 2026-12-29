@@ -55,6 +55,14 @@ public struct Curriculum: Decodable, Sendable {
     private let alternateChallenges: [String: [Challenge]]
     private let pathWeekNames: [String: [String: String]]?
     let eventClimbs: [String: EventClimb]?
+    private let candidatesByDay: [Path: [Int: [Challenge]]]
+    private let exercisesByID: [Path: [Int: Challenge]]
+    struct IndexedEvent: Sendable {
+        let path: Path
+        let situation: String
+        let step: EventClimb.Step
+    }
+    let eventsByID: [Int: IndexedEvent]
     public func campName(path: Path, number: Int) -> String? {
         pathWeekNames?[path.rawValue]?[String(number)]
     }
@@ -69,9 +77,30 @@ public struct Curriculum: Decodable, Sendable {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decoded = try container.decode([String: [Challenge]].self, forKey: .challenges)
         challenges = decoded.mapValues { $0.sorted { $0.day < $1.day } }
-        alternateChallenges = (try container.decodeIfPresent([String: [Challenge]].self, forKey: .alternateChallenges) ?? [:]).mapValues { $0.sorted { $0.day < $1.day } }
+        let decodedAlternates = (try container.decodeIfPresent([String: [Challenge]].self, forKey: .alternateChallenges) ?? [:]).mapValues { $0.sorted { $0.day < $1.day } }
+        alternateChallenges = decodedAlternates
         pathWeekNames = try container.decodeIfPresent([String: [String: String]].self, forKey: .pathWeekNames)
-        eventClimbs = try container.decodeIfPresent([String: EventClimb].self, forKey: .eventClimbs)
+        let decodedEvents = try container.decodeIfPresent([String: EventClimb].self, forKey: .eventClimbs)
+        eventClimbs = decodedEvents
+        var slots: [Path: [Int: [Challenge]]] = [:]
+        var ids: [Path: [Int: Challenge]] = [:]
+        for path in Path.allCases {
+            for challenge in (decoded[path.rawValue] ?? []) + (decodedAlternates[path.rawValue] ?? []) {
+                slots[path, default: [:]][challenge.day, default: []].append(challenge)
+                if ids[path, default: [:]][challenge.id] == nil {
+                    ids[path, default: [:]][challenge.id] = challenge
+                }
+            }
+        }
+        candidatesByDay = slots
+        exercisesByID = ids
+        var events: [Int: IndexedEvent] = [:]
+        for (situation, climb) in decodedEvents ?? [:] {
+            for step in climb.all {
+                events[step.id] = IndexedEvent(path: climb.path, situation: situation, step: step)
+            }
+        }
+        eventsByID = events
     }
     public func ordered(_ path: Path) -> [Challenge] {
         challenges[path.rawValue] ?? []
@@ -83,15 +112,13 @@ public struct Curriculum: Decodable, Sendable {
     }
     /// Two independently authored exercises for each journey slot; older catalogs can have one.
     public func candidates(path: Path, day: Int) -> [Challenge] {
-        guard let canonical = challenge(path: path, day: day) else { return [] }
-        let alternatives = alternateChallenges[path.rawValue] ?? []
-        return [canonical] + alternatives.filter { $0.day == day }
+        guard (1...60).contains(day), challenge(path: path, day: day) != nil else { return [] }
+        return candidatesByDay[path]?[day] ?? []
     }
 
     /// Its text by id. Ask `PathProgress.step(of:)` for the place it took in someone's climb.
     public func exercise(path: Path, id: Int) -> Challenge? {
-        (ordered(path) + (alternateChallenges[path.rawValue] ?? [])).first { $0.id == id }
-            ?? eventChallenge(id: id, path: path, day: 1, line: nil)
+        exercisesByID[path]?[id] ?? eventChallenge(id: id, path: path, day: 1, line: nil)
     }
 
     /// The same, in its place in this person's climb and with their own opening line.

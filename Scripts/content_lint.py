@@ -65,12 +65,25 @@ def main() -> int:
         findings.append(f"Expected 360 unique exercises; found {len(ids)}.")
     # Steps for a real event are specific or they're nothing: words to say, two other
     # versions, and none of the hedges that make an instruction vague.
-    for situation, climb in data.get("eventClimbs", {}).items():
+    event_paths = {"presentation": "speaking", "interview": "speaking", "conversation": "introvert",
+                   "boundary": "assertiveness", "group": "speaking"}
+    event_banks = data.get("eventClimbs", {})
+    if set(event_banks) != set(event_paths):
+        findings.append("Expected all five authored event climbs.")
+    event_seen = {field: {} for field in ("title", "description", "gentle", "alternative")}
+    for situation, climb in event_banks.items():
+        if climb["path"] != event_paths.get(situation):
+            findings.append(f"{situation} climb: path does not match the event.")
         steps = climb["steps"]
         worries = climb["worries"]
         if len(steps) != 9 or set(worries) != {"forgetting", "shaking", "judged", "questions"} or any(len(group) != 3 for group in worries.values()):
             findings.append(f"{situation} climb: expected nine core steps and four three-step worry groups.")
-        for item in steps + [step for group in worries.values() for step in group]:
+        all_steps = steps + [step for group in worries.values() for step in group]
+        # The original presentation deliberately repeats its opening in two rehearsals.
+        expected_openings = {2001, 2007, 2013} if situation == "presentation" else {steps[0]["id"]} if steps else set()
+        if {item["id"] for item in all_steps if item.get("opensWithLine")} != expected_openings:
+            findings.append(f"{situation} climb: opening-line reuse does not match the authored rehearsal plan.")
+        for item in all_steps:
             where = f"{situation} climb · {item['id']}"
             if item["id"] in ids:
                 findings.append(f"{where}: duplicate exercise ID.")
@@ -79,11 +92,19 @@ def main() -> int:
                 text = item.get(field) or ""
                 if not text.strip():
                     findings.append(f"{where}: no {field}.")
+                if field in event_seen:
+                    normalized = " ".join(text.casefold().split())
+                    if normalized in event_seen[field]:
+                        findings.append(f"{where}: duplicates {field} from {event_seen[field][normalized]}.")
+                    else:
+                        event_seen[field][normalized] = where
                 for name, pattern, why in RULES + [("vague", r"\b(low-stakes|harmless|appropriate|if comfortable|willing|receptive)\b", "Say exactly what to do.")]:
                     for match in re.finditer(pattern, text, re.IGNORECASE):
                         findings.append(f"{where} · {field}: {name} \"{match.group(0)}\" — {why}")
             if len(item["title"]) > TITLE_MAX:
                 findings.append(f"{where} · title: {len(item['title'])} characters — over {TITLE_MAX}.")
+    if len(ids) != 465:
+        findings.append(f"Expected 465 unique exercises including events; found {len(ids)}.")
     for path, names in data["pathWeekNames"].items():
         for camp in range(1, 9):
             if not (names.get(str(camp)) or "").strip():

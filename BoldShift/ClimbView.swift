@@ -166,8 +166,9 @@ struct ClimbView: View {
         return line
     }
     @ViewBuilder private func screenTitle(today: Int?) -> some View {
-        if let phase = eventPhase(today) {
-            ScreenTitle(phase.heading.title, subtitle: phase.heading.line, subtitleAction: {
+        if let phase = eventPhase(today), let event = profile.event {
+            let heading = phase.heading(for: event.situation)
+            ScreenTitle(heading.title, subtitle: heading.line, subtitleAction: {
                 if case .after = phase { sheet = .event(.after) } else { sheet = .event(.days) }
             })
             // At the two largest sizes "presentation" is wider than the page and would break in the middle.
@@ -299,7 +300,7 @@ struct ClimbView: View {
         case .step(let flow): stepFlowView(flow)
         case .rehearsal: rehearsalCover
         case .openingLine(let line):
-            OpeningLineView(line: line, path: profile.event?.path ?? path) { eventLineSaid = profile.event?.eventDay ?? 0 }
+            OpeningLineView(line: line, path: profile.event?.path ?? path, situation: profile.event?.situation ?? .presentation) { eventLineSaid = profile.event?.eventDay ?? 0 }
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }
@@ -659,7 +660,7 @@ struct ClimbView: View {
         let firstCamp = progress.completedCount == 7
         let place = "\(path.rawValue)-\(progress.completedCount)-"
         let next = progress.completedCount + 1
-        let title = stepTitles[safe: progress.completedCount] ?? ""
+        let title = model.curriculum?.resolved(profile: profile, path: path, day: next)?.title ?? ""
         let camp = campNames[safe: progress.completedCount / 7] ?? ""
         if limitCardSeen.hasPrefix(place) && limitCardSeen != "\(place)\(today)" {
             BarCard {
@@ -700,7 +701,7 @@ struct ClimbView: View {
 
     /// Board 58: after Done, the next step waits for tomorrow; keep a brave moment or practise meanwhile.
     private var tomorrowCard: some View {
-        let next = progress.completedCount < 60 ? stepTitles[safe: progress.completedCount] : nil
+        let next = progress.completedCount < 60 ? model.curriculum?.resolved(profile: profile, path: path, day: progress.completedCount + 1)?.title : nil
         return VStack(alignment: .leading, spacing: Space.beside) {
             HStack(spacing: Space.beside) {
                 IconTile(kind: .clock, path: path)

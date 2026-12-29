@@ -1,25 +1,31 @@
 import SwiftUI
 
-/// Adding a presentation after setup, from You (DESIGN.md 29, boards 150–154): when, what
+/// Adding an event after setup, from You (DESIGN.md 29, boards 150–154): when, what
 /// worries you, then the plan. Nothing is saved or switched before the last button.
 struct AddEventView: View {
     let model: AppModel
     let profile: Profile
-    /// The event is saved. True when they chose to climb now; false to only count the days.
-    let onAdded: (_ climb: Bool) -> Void
-    private enum Page { case when, worry, plan }
-    @State private var page = Page.when
+    /// The event is saved. A path when they chose to climb now; nil for countdown only.
+    let onAdded: (_ climb: Path?) -> Void
+    private enum Page { case situation, when, worry, plan }
+    @State private var page = Page.situation
+    @State private var choice: ComingUp?
     @State private var eventDay: Int?
     @State private var worry: EventWorry?
     @State private var showingPro = false
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private let situation = PracticeSituation.presentation
-    private let path = Path.speaking
+    private var situation: PracticeSituation { choice?.situation ?? .presentation }
+    private var path: Path { choice?.path ?? profile.selectedPath }
+    private var available: [ComingUp] {
+        ComingUp.allCases.filter {
+            model.curriculum?.addedEvent(for: profile, situation: $0.situation, worry: nil, eventDay: nil, today: today) != nil
+        }
+    }
     private var today: Int { model.day(for: profile) ?? 0 }
     /// The plans page draws the climb these steps are on, not the one they came from. Never saved.
-    private var speaking: Profile {
+    private var previewProfile: Profile {
         var copy = profile
         copy.selectedPath = path
         return copy
@@ -27,7 +33,8 @@ struct AddEventView: View {
     /// Past midnight on these pages, a day that has gone by counts as "not sure".
     private var day: Int? { eventDay.flatMap { $0 >= today ? $0 : nil } }
     private var plan: EventPlan? {
-        model.curriculum?.addedEvent(for: profile, situation: situation, worry: worry, eventDay: day, today: today)
+        guard choice != nil else { return nil }
+        return model.curriculum?.addedEvent(for: profile, situation: situation, worry: worry, eventDay: day, today: today)
     }
 
     var body: some View {
@@ -35,15 +42,31 @@ struct AddEventView: View {
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
             .disabled(model.busy)
-            .sheet(isPresented: $showingPro) { ProView(model: model, profile: speaking, backTitle: "Back to my plan") }
+            .sheet(isPresented: $showingPro) { ProView(model: model, profile: previewProfile, backTitle: "Back to my plan") }
     }
 
     private func move(to next: Page) { withAnimation(Motion.change(reduceMotion)) { page = next } }
 
     @ViewBuilder private var screen: some View {
         switch page {
+        case .situation:
+            AskPage(done: 0, total: 3, path: profile.selectedPath, onBack: { dismiss() }, mood: .hiding, pipSize: PipSize.medium) {
+                AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
+            } answers: {
+                AnswerList(options: available.map { ($0, $0.title) }, selected: choice, path: profile.selectedPath) {
+                    choice = $0
+                    eventDay = nil
+                    worry = nil
+                    move(to: .when)
+                }
+                if available.count < ComingUp.allCases.count {
+                    Text("Some climbs are unavailable because their path is complete or earlier event steps are saved. Private rehearsals remain available in Practice.")
+                        .typography(.label).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
+                }
+                QuietButton(title: "Not now") { dismiss() }
+            }
         case .when:
-            AskPage(done: 1, total: 2, path: path, onBack: { dismiss() }) {
+            AskPage(done: 1, total: 3, path: path, onBack: { move(to: .situation) }) {
                 AnyView(Text("When is it?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
                 EventCalendar(today: today, timezoneID: profile.timezoneID, selected: eventDay, path: path) {
@@ -53,10 +76,10 @@ struct AddEventView: View {
                 QuietButton(title: "Later, or not sure") { eventDay = nil; move(to: .worry) }
             }
         case .worry:
-            AskPage(done: 2, total: 2, path: path, onBack: { move(to: .when) }, mood: .nervous) {
+            AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }, mood: .nervous) {
                 AnyView(Text("What worries you most?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
-                AnswerList(options: EventWorry.allCases.map { ($0, $0.title) }, selected: worry, path: path) {
+                AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path) {
                     worry = $0
                     move(to: .plan)
                 }
@@ -67,19 +90,26 @@ struct AddEventView: View {
                 AddedPlanPage(profile: profile, plan: plan, days: day.map { $0 - today }, access: access(plan),
                               onBack: { move(to: .worry) }, onPlans: { showingPro = true },
                               onAdd: { save(climb: $0) }, onCancel: { dismiss() })
+            } else {
+                AskPage(done: 2, total: 3, path: path, onBack: { move(to: .worry) }) {
+                    AnyView(Text("This plan is unavailable").typography(.display).accessibilityAddTraits(.isHeader))
+                } answers: {
+                    PrimaryButton(title: String(localized: "Choose another date"), path: path) { move(to: .when) }
+                    QuietButton(title: "Not now") { dismiss() }
+                }
             }
         }
     }
 
     private func access(_ plan: EventPlan) -> AddedPlanPage.Access {
-        let done = profile.progress(for: path).completedCount
+        let done = max(profile.progress(for: path).completedCount, plan.firstStep - 1)
         guard profile.stepsLeft(in: plan) > 0, model.purchases.checked, !model.purchases.hasPro else { return .open }
         return done >= 7 ? .locked : .free(7 - done)
     }
 
     private func save(climb: Bool) {
-        let day = day, worry = worry
-        Task { if await model.addEvent(situation: situation, worry: worry, on: day) { onAdded(climb) } }
+        let day = day, worry = worry, path = path, situation = situation
+        Task { if await model.addEvent(situation: situation, worry: worry, on: day) { onAdded(climb ? path : nil) } }
     }
 }
 
@@ -142,10 +172,14 @@ private struct AddedPlanPage: View {
     }
 
     private var heading: LocalizedStringKey {
-        switch count {
-        case 0: "Your presentation"
-        case 1: "One step before your presentation"
-        default: "\(count) small steps to your presentation"
+        if count == 0 { return EventPhase.unscheduled.heading(for: plan.situation).title }
+        return switch plan.situation {
+        case .presentation: count == 1 ? "One step before your presentation" : "\(count) small steps to your presentation"
+        case .interview: count == 1 ? "One step before your interview" : "\(count) small steps to your interview"
+        case .conversation: count == 1 ? "One step before meeting people" : "\(count) small steps to meeting people"
+        case .group: count == 1 ? "One step before your meeting" : "\(count) small steps to your meeting"
+        case .boundary: count == 1 ? "One step before your conversation" : "\(count) small steps to your conversation"
+        case .call: count == 1 ? "One step before your call" : "\(count) small steps to your call"
         }
     }
     private var when: String {
@@ -166,8 +200,8 @@ private struct AddedPlanPage: View {
                         detail: String(localized: "Your opening line on the day is free"))
             } else if count > 0 {
                 FactRow(symbol: "play.fill", path: path, title: String(localized: "On \(path.title)"),
-                        detail: profile.progress(for: path).completedCount == 0 ? String(localized: "You start at step 1")
-                            : String(localized: "You carry on at step \(profile.progress(for: path).completedCount + 1)"))
+                        detail: plan.firstStep == 1 ? String(localized: "You start at step 1")
+                            : String(localized: "You carry on at step \(max(plan.firstStep, profile.progress(for: path).completedCount + 1))"))
             } else {
                 FactRow(symbol: "flag.fill", path: path, title: String(localized: "On the day, your opening line"),
                         detail: String(localized: "Once, out loud, before you go in"))
@@ -220,27 +254,28 @@ struct EventRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var detail: String {
-        guard let phase else { return String(localized: "Count down to a presentation") }
-        guard case .counting = phase, let day = profile.event?.eventDay else { return phase == .today ? String(localized: "It's today") : phase.heading.line }
+        guard let phase, let event = profile.event else { return String(localized: "Plan a climb for an upcoming event") }
+        guard case .counting = phase, let day = profile.event?.eventDay else { return phase == .today ? String(localized: "It's today") : phase.heading(for: event.situation).line }
         var format = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.wide)
         format.timeZone = TimeZone(identifier: profile.timezoneID) ?? .current
         let name = (try? DayPolicy(timezoneID: profile.timezoneID).date(for: day))?.formatted(format) ?? ""
-        return "\(name) · \(phase.heading.line)"
+        return "\(name) · \(phase.heading(for: event.situation).line)"
     }
 
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
+        let path = profile.event?.path ?? profile.selectedPath
         Button(action: action) {
             layout {
                 Image(systemName: "flag.fill").font(.subheadline.weight(.heavy))
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-                    .foregroundStyle(Palette.accent(for: .speaking))
+                    .foregroundStyle(Palette.accent(for: path))
                     .frame(width: Metrics.iconTile, height: Metrics.iconTile)
-                    .background(Palette.tint(for: .speaking), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+                    .background(Palette.tint(for: path), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(phase == nil ? "Something coming up?" : "Your presentation").typography(.cardTitle)
+                    Text(phase == nil ? "Something coming up?" : EventPhase.unscheduled.heading(for: profile.event?.situation ?? .presentation).title).typography(.cardTitle)
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
                 .multilineTextAlignment(.leading)

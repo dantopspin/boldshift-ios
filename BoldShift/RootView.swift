@@ -229,7 +229,7 @@ private struct YouView: View {
     @State private var showingEvent = false
     @State private var eventSheetHeight: CGFloat = 0
     /// They chose to climb: the trip starts once the page is uncovered.
-    @State private var climbsAfterAdding = false
+    @State private var climbsAfterAdding: Path?
     @State private var picture = PagePicture.Source()
     /// The picture on the profile card, in window space: where Pip hops from to a new trail.
     @State private var pipFrame: CGRect = .zero
@@ -459,9 +459,9 @@ private struct YouView: View {
             .holdClimbRoute(model)
         }
         .fullScreenCover(isPresented: $addingEvent, onDismiss: {
-            guard climbsAfterAdding else { return }
-            climbsAfterAdding = false
-            if path == .speaking { onTravel() } else { go(to: .speaking) }
+            guard let destination = climbsAfterAdding else { return }
+            climbsAfterAdding = nil
+            if path == destination { onTravel() } else { go(to: destination) }
         }) {
             AddEventView(model: model, profile: profile) { climb in
                 climbsAfterAdding = climb

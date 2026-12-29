@@ -4997,6 +4997,1074 @@
           }
         ]
       }
+    },
+    "interview": {
+      "path": "speaking",
+      "steps": [
+        {
+          "id": 2101,
+          "title": "Introduce yourself",
+          "minutes": 2,
+          "description": "Say a one-sentence introduction about your work or interests, alone.",
+          "say": "I'm interested in this role because it combines learning and helping people.",
+          "opensWithLine": true,
+          "gentle": "Say just your name and one interest.",
+          "alternative": "Write an introduction as two bullet points.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2102,
+          "title": "Name a strength",
+          "minutes": 2,
+          "description": "Choose one strength and connect it to a specific example aloud.",
+          "say": "I kept the group organised when we had a tight deadline.",
+          "opensWithLine": false,
+          "gentle": "Name the strength privately.",
+          "alternative": "Write one example from a project or daily life.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2103,
+          "title": "Why this role?",
+          "minutes": 2,
+          "description": "Pick one real feature of a role and explain why it interests you.",
+          "say": "I'd like to build on my experience with this kind of work.",
+          "opensWithLine": false,
+          "gentle": "Read the role description and underline one phrase.",
+          "alternative": "Draft a question about something you want to learn.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2104,
+          "title": "Tell a short work story",
+          "minutes": 2,
+          "description": "Use three sentences: the situation, what you did, and what changed.",
+          "say": "We had a deadline. I made a plan. We finished together.",
+          "opensWithLine": false,
+          "gentle": "Put three keywords on a note.",
+          "alternative": "Draw a three-box timeline of your story.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2105,
+          "title": "Close with a question",
+          "minutes": 2,
+          "description": "Say one genuine question you'd like to ask the interviewer.",
+          "say": "What would a good first month in this role look like?",
+          "opensWithLine": false,
+          "gentle": "Write your question and read it silently.",
+          "alternative": "Prepare a question about the team or support available.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2106,
+          "title": "Rehearse with a partner",
+          "minutes": 5,
+          "description": "Ask a trusted person to ask you one interview question and listen to your answer.",
+          "say": "Could you ask me why I'm interested in the role?",
+          "opensWithLine": false,
+          "gentle": "Answer the question aloud alone.",
+          "alternative": "Exchange one mock question and answer by text.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2107,
+          "title": "Prepare your setting",
+          "minutes": 5,
+          "description": "Choose what you'll need: directions or meeting link, one note, and water. Rehearse joining.",
+          "say": "Hello, thanks for making time to meet.",
+          "opensWithLine": false,
+          "gentle": "Check just the time and location.",
+          "alternative": "Write a short checklist for the morning.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2108,
+          "title": "Try a mock interview",
+          "minutes": 8,
+          "description": "Rehearse an introduction, one example, one question, and a closing aloud. Take pauses as needed.",
+          "say": "Thank you for explaining the role. I appreciate your time.",
+          "opensWithLine": false,
+          "gentle": "Say the four parts from a note.",
+          "alternative": "Rehearse the interview in writing, one prompt at a time.",
+          "difficulty": "hard",
+          "baseXP": 100
+        },
+        {
+          "id": 2109,
+          "title": "Invite a second perspective",
+          "minutes": 8,
+          "description": "Ask a trusted person to run a short mock interview and request one specific suggestion.",
+          "say": "Was my example clear, or would another detail help?",
+          "opensWithLine": false,
+          "gentle": "Ask for feedback on only your opening line.",
+          "alternative": "Compare your outline with the role description.",
+          "difficulty": "hard",
+          "baseXP": 100
+        }
+      ],
+      "worries": {
+        "forgetting": [
+          {
+            "id": 2110,
+            "title": "Find your way back",
+            "minutes": 2,
+            "description": "Pretend you lost your train of thought. Pause and return to your example.",
+            "say": "Let me come back to the main point.",
+            "opensWithLine": false,
+            "gentle": "Read that phrase silently.",
+            "alternative": "Put a recovery phrase at the top of your notes.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2111,
+            "title": "Make three cue cards",
+            "minutes": 5,
+            "description": "Write three cues for your story, then answer without reading a full script.",
+            "say": "The situation, my action, the result.",
+            "opensWithLine": false,
+            "gentle": "Read the cues once without answering.",
+            "alternative": "Use three symbols instead of words.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2112,
+            "title": "Restart an answer",
+            "minutes": 8,
+            "description": "Begin a mock answer, stop, and say it again more simply.",
+            "say": "Let me put that another way.",
+            "opensWithLine": false,
+            "gentle": "Rephrase one sentence in writing.",
+            "alternative": "Ask a trusted person to repeat a mock question.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "shaking": [
+          {
+            "id": 2113,
+            "title": "Give yourself a pause",
+            "minutes": 2,
+            "description": "Say an interview answer with a short pause before the first sentence.",
+            "say": "That's a useful question. Let me think.",
+            "opensWithLine": false,
+            "gentle": "Say just the pause phrase.",
+            "alternative": "Mark a place to pause in your written answer.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2114,
+            "title": "Speak at your own pace",
+            "minutes": 5,
+            "description": "Read your introduction at an unhurried, natural pace, allowing rests.",
+            "say": "I'll start with a little about my experience.",
+            "opensWithLine": false,
+            "gentle": "Read only the first half.",
+            "alternative": "Practise signing or typing the introduction.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2115,
+            "title": "Use a steady phrase",
+            "minutes": 8,
+            "description": "Choose a brief phrase to request a moment during an interview.",
+            "say": "Could I take a moment to think about that?",
+            "opensWithLine": false,
+            "gentle": "Read it quietly.",
+            "alternative": "Write it on a discreet cue card.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "judged": [
+          {
+            "id": 2116,
+            "title": "Share an imperfect answer",
+            "minutes": 2,
+            "description": "Tell a trusted person a brief work story without polishing every word first.",
+            "say": "This is an example that comes to mind.",
+            "opensWithLine": false,
+            "gentle": "Tell the story to yourself.",
+            "alternative": "Send a brief draft to someone who has agreed to read it.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2117,
+            "title": "Request useful feedback",
+            "minutes": 5,
+            "description": "Ask a trusted person one concrete question about your example rather than your delivery.",
+            "say": "Which part of my story was easiest to follow?",
+            "opensWithLine": false,
+            "gentle": "Write what you want feedback on.",
+            "alternative": "Review your story for one specific detail.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2118,
+            "title": "Own a learning moment",
+            "minutes": 8,
+            "description": "Rehearse describing something you learned without criticising yourself.",
+            "say": "I learned to ask earlier when I needed clarification.",
+            "opensWithLine": false,
+            "gentle": "Write down one lesson.",
+            "alternative": "Choose a neutral project mistake and note what changed.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "questions": [
+          {
+            "id": 2119,
+            "title": "Answer an unknown",
+            "minutes": 2,
+            "description": "Rehearse admitting that you don't know an answer and offering a next step.",
+            "say": "I haven't worked with that yet, but I can explain how I'd learn it.",
+            "opensWithLine": false,
+            "gentle": "Say just the first clause.",
+            "alternative": "Write a response about a skill you're still learning.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2120,
+            "title": "Clarify a question",
+            "minutes": 5,
+            "description": "Choose a complex mock question and ask what the interviewer wants to focus on.",
+            "say": "Would you like an example from work or from study?",
+            "opensWithLine": false,
+            "gentle": "Read the clarifying phrase once.",
+            "alternative": "Break the mock question into two written parts.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2121,
+            "title": "Handle a follow-up",
+            "minutes": 8,
+            "description": "Rehearse one answer and one follow-up asking for more detail with a trusted person.",
+            "say": "One detail that might help is what I did next.",
+            "opensWithLine": false,
+            "gentle": "Say a single follow-up sentence to yourself.",
+            "alternative": "Write a mock question and a short second answer.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ]
+      }
+    },
+    "conversation": {
+      "path": "introvert",
+      "steps": [
+        {
+          "id": 2201,
+          "title": "Open a conversation",
+          "minutes": 2,
+          "description": "Say a simple greeting and introduction, alone, as if arriving at an event.",
+          "say": "Hi, I'm new here. How did you hear about this event?",
+          "opensWithLine": true,
+          "gentle": "Say just hello and your name.",
+          "alternative": "Write two greetings that sound like you.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2202,
+          "title": "Choose an easy opener",
+          "minutes": 2,
+          "description": "Think of a real shared setting and say one question about it.",
+          "say": "Have you been to this event before?",
+          "opensWithLine": false,
+          "gentle": "Say the question to yourself.",
+          "alternative": "Write a question about the venue or topic.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2203,
+          "title": "Offer one detail",
+          "minutes": 2,
+          "description": "Answer a pretend question about yourself with one small detail you choose to share.",
+          "say": "I've been interested in this topic for a while.",
+          "opensWithLine": false,
+          "gentle": "Say only the detail.",
+          "alternative": "Write a brief answer to a question about a hobby.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2204,
+          "title": "Follow their thread",
+          "minutes": 2,
+          "description": "Imagine someone mentions an interest. Ask a follow-up about what they said.",
+          "say": "What got you interested in that?",
+          "opensWithLine": false,
+          "gentle": "Repeat the question privately.",
+          "alternative": "Read a short conversation and mark a place to ask a question.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2205,
+          "title": "Leave naturally",
+          "minutes": 2,
+          "description": "Rehearse ending a chat politely without inventing an excuse.",
+          "say": "It was nice talking with you. I'm going to look around.",
+          "opensWithLine": false,
+          "gentle": "Practise just the first sentence.",
+          "alternative": "Write a friendly closing message.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2206,
+          "title": "Chat with a familiar person",
+          "minutes": 5,
+          "description": "Ask someone you trust for a two-minute conversation and try one follow-up question.",
+          "say": "What have you been enjoying lately?",
+          "opensWithLine": false,
+          "gentle": "Ask the question in a text message.",
+          "alternative": "Practise both sides of an imagined chat.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2207,
+          "title": "Choose a place to pause",
+          "minutes": 5,
+          "description": "Picture the event and identify a quiet spot, an arrival time, and a way to leave.",
+          "say": "I'll take a short break and come back if I want.",
+          "opensWithLine": false,
+          "gentle": "Identify one place to sit.",
+          "alternative": "Plan a short visit with a familiar companion.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2208,
+          "title": "Rehearse a whole chat",
+          "minutes": 8,
+          "description": "Play both sides of a two-minute chat: greeting, one question, one reply and an ending.",
+          "say": "Hi, how are you finding the event so far?",
+          "opensWithLine": false,
+          "gentle": "Read the four parts from notes.",
+          "alternative": "Write the exchange as four short messages.",
+          "difficulty": "hard",
+          "baseXP": 100
+        },
+        {
+          "id": 2209,
+          "title": "Practise introductions",
+          "minutes": 8,
+          "description": "Ask a trusted person to role-play introducing you to another guest, then greet them.",
+          "say": "Nice to meet you. What brings you here?",
+          "opensWithLine": false,
+          "gentle": "Say one greeting alone.",
+          "alternative": "Write a message introducing yourself to a group.",
+          "difficulty": "hard",
+          "baseXP": 100
+        }
+      ],
+      "worries": {
+        "forgetting": [
+          {
+            "id": 2210,
+            "title": "Find a spare opener",
+            "minutes": 2,
+            "description": "Choose two topics connected to the event so you have a second option if your mind goes blank.",
+            "say": "What did you think of the last session?",
+            "opensWithLine": false,
+            "gentle": "Write down just one topic.",
+            "alternative": "Keep a note with a question about the setting.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2211,
+            "title": "Recover from silence",
+            "minutes": 5,
+            "description": "Leave a short silence in a pretend chat, then ask a simple question or end it.",
+            "say": "I'm going to get some water. Nice talking with you.",
+            "opensWithLine": false,
+            "gentle": "Say the closing line quietly.",
+            "alternative": "Write a way to change the subject.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2212,
+            "title": "Switch topic gently",
+            "minutes": 8,
+            "description": "Rehearse changing topics after a conversation naturally slows.",
+            "say": "By the way, have you tried the workshop downstairs?",
+            "opensWithLine": false,
+            "gentle": "Think of a second topic privately.",
+            "alternative": "Link two topics with a written transition.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "shaking": [
+          {
+            "id": 2213,
+            "title": "Slow the first greeting",
+            "minutes": 2,
+            "description": "Rehearse your greeting at a relaxed pace, allowing yourself a moment between sentences.",
+            "say": "Hi, I'm glad I could make it.",
+            "opensWithLine": false,
+            "gentle": "Say only hello.",
+            "alternative": "Mouth the greeting or sign it.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2214,
+            "title": "Take a break",
+            "minutes": 5,
+            "description": "Rehearse asking for a moment away from a busy setting.",
+            "say": "I'm going to take a short break.",
+            "opensWithLine": false,
+            "gentle": "Read the phrase silently.",
+            "alternative": "Plan the route to a quieter spot.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2215,
+            "title": "Speak with a companion",
+            "minutes": 8,
+            "description": "Ask a trusted person to practise a short introduction together, using whatever pace suits you.",
+            "say": "Would you mind introducing me when we arrive?",
+            "opensWithLine": false,
+            "gentle": "Send the request by text.",
+            "alternative": "Practise an introduction in reverse roles.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "judged": [
+          {
+            "id": 2216,
+            "title": "Share an ordinary interest",
+            "minutes": 2,
+            "description": "Tell a familiar person one everyday thing you enjoy, without making it impressive.",
+            "say": "I like finding new places to walk.",
+            "opensWithLine": false,
+            "gentle": "Tell yourself privately.",
+            "alternative": "Write one interest you would happily mention.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2217,
+            "title": "Notice the exchange",
+            "minutes": 5,
+            "description": "After a mock chat, identify one thing you learned about the other person.",
+            "say": "You mentioned you enjoy photography.",
+            "opensWithLine": false,
+            "gentle": "Think of a topic from a recent chat.",
+            "alternative": "Write one neutral observation and one question.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2218,
+            "title": "Let a small slip pass",
+            "minutes": 8,
+            "description": "In a private rehearsal, restart a slightly tangled sentence and continue the chat.",
+            "say": "Sorry, let me say that more simply.",
+            "opensWithLine": false,
+            "gentle": "Rephrase one line silently.",
+            "alternative": "Write a different way of saying the same thing.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "questions": [
+          {
+            "id": 2219,
+            "title": "Keep a topic private",
+            "minutes": 2,
+            "description": "Rehearse declining a personal question you would rather not answer.",
+            "say": "I'd rather keep that private, but thanks for asking.",
+            "opensWithLine": false,
+            "gentle": "Say the first clause privately.",
+            "alternative": "Write a neutral way to change the topic.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2220,
+            "title": "Respond to an invitation",
+            "minutes": 5,
+            "description": "Practise accepting, declining, or asking for details about a pretend invitation.",
+            "say": "Thanks! What time are you thinking?",
+            "opensWithLine": false,
+            "gentle": "Write a short reply.",
+            "alternative": "Rehearse a courteous decline.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2221,
+            "title": "Ask for clarification",
+            "minutes": 8,
+            "description": "Pretend you missed a detail in a conversation and ask the person to repeat it.",
+            "say": "Sorry, what was the name of that place again?",
+            "opensWithLine": false,
+            "gentle": "Read the question quietly.",
+            "alternative": "Write a short message asking for the detail.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ]
+      }
+    },
+    "boundary": {
+      "path": "assertiveness",
+      "steps": [
+        {
+          "id": 2301,
+          "title": "Say your opening request",
+          "minutes": 2,
+          "description": "Say one sentence that states what you want to discuss, alone. Choose an ordinary issue.",
+          "say": "I'd like to talk about how we share this task.",
+          "opensWithLine": true,
+          "gentle": "Read the sentence silently.",
+          "alternative": "Write a neutral opening without sending it.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2302,
+          "title": "Name the issue clearly",
+          "minutes": 2,
+          "description": "Describe one observable issue without assigning anyone a motive.",
+          "say": "The schedule changed after we agreed on it.",
+          "opensWithLine": false,
+          "gentle": "Write just the observable fact.",
+          "alternative": "Separate facts and guesses into two columns.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2303,
+          "title": "Say what matters",
+          "minutes": 2,
+          "description": "Choose one need or priority and state it without blaming the other person.",
+          "say": "I need more notice so I can plan my week.",
+          "opensWithLine": false,
+          "gentle": "Say just the need to yourself.",
+          "alternative": "Write a short note about what you want to protect.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2304,
+          "title": "Make a specific request",
+          "minutes": 2,
+          "description": "Turn a concern into one concrete request someone can accept or decline.",
+          "say": "Could we agree on the schedule by Thursday?",
+          "opensWithLine": false,
+          "gentle": "Read the request once.",
+          "alternative": "Write two possible requests and pick one.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2305,
+          "title": "Choose a stopping point",
+          "minutes": 2,
+          "description": "Rehearse pausing a conversation when you need time to think or feel unsafe.",
+          "say": "I'd like to stop here and revisit this later.",
+          "opensWithLine": false,
+          "gentle": "Write the phrase and a safe way to leave.",
+          "alternative": "Ask a trusted person about support options.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2306,
+          "title": "Explore two options",
+          "minutes": 5,
+          "description": "For an ordinary negotiation, list two mutually acceptable options and say one aloud.",
+          "say": "Would either moving the deadline or sharing the task work?",
+          "opensWithLine": false,
+          "gentle": "Think of one option privately.",
+          "alternative": "Draw a table of needs and possible compromises.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2307,
+          "title": "Prepare a safe setting",
+          "minutes": 5,
+          "description": "For a non-urgent discussion, choose a time and place where you can pause or leave. Skip any unsafe conversation.",
+          "say": "Could we talk when we both have time?",
+          "opensWithLine": false,
+          "gentle": "Write down who could support you.",
+          "alternative": "Consider a written request instead of meeting.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2308,
+          "title": "Rehearse the discussion",
+          "minutes": 8,
+          "description": "Privately rehearse the issue, your request, one response, and a calm exit. No real confrontation required.",
+          "say": "I'd like to find an option that works for both of us.",
+          "opensWithLine": false,
+          "gentle": "Read your request and a stopping phrase from notes.",
+          "alternative": "Write both sides of an imagined discussion.",
+          "difficulty": "hard",
+          "baseXP": 100
+        },
+        {
+          "id": 2309,
+          "title": "Ask for a second view",
+          "minutes": 8,
+          "description": "For an ordinary issue, ask a trusted person to role-play a response and give feedback on your request.",
+          "say": "Was my request specific enough to understand?",
+          "opensWithLine": false,
+          "gentle": "Read your request to yourself.",
+          "alternative": "Ask someone to review an unsent draft.",
+          "difficulty": "hard",
+          "baseXP": 100
+        }
+      ],
+      "worries": {
+        "forgetting": [
+          {
+            "id": 2310,
+            "title": "Return to the point",
+            "minutes": 2,
+            "description": "Pretend a discussion moves off topic. Say a phrase that returns to your request.",
+            "say": "Can we come back to the schedule for a moment?",
+            "opensWithLine": false,
+            "gentle": "Read the phrase privately.",
+            "alternative": "Write your one main point at the top of a note.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2311,
+            "title": "Keep a short outline",
+            "minutes": 5,
+            "description": "Make three cues: the fact, your need, and your request. Rehearse using them.",
+            "say": "Here's what happened, and here's what I'd like to change.",
+            "opensWithLine": false,
+            "gentle": "Write just the three cues.",
+            "alternative": "Read an outline and shorten it.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2312,
+            "title": "Ask for a moment",
+            "minutes": 8,
+            "description": "Rehearse asking for a pause rather than answering instantly.",
+            "say": "I'd like a moment to think before I answer.",
+            "opensWithLine": false,
+            "gentle": "Say it quietly.",
+            "alternative": "Write a message requesting more time.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "shaking": [
+          {
+            "id": 2313,
+            "title": "Use a shorter sentence",
+            "minutes": 2,
+            "description": "Choose one request and say it in a single unhurried sentence.",
+            "say": "Could we split the tasks differently?",
+            "opensWithLine": false,
+            "gentle": "Read the short request once.",
+            "alternative": "Replace a long draft with a one-line request.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2314,
+            "title": "Set a calm pace",
+            "minutes": 5,
+            "description": "Rehearse your opening while sitting or standing where you feel at ease, leaving room for a pause.",
+            "say": "I have something I'd like to discuss.",
+            "opensWithLine": false,
+            "gentle": "Read just the first words.",
+            "alternative": "Practise writing the opening instead.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2315,
+            "title": "Practise a safe pause",
+            "minutes": 8,
+            "description": "Choose a phrase to end a rehearsal whenever you want. Imagine stepping away.",
+            "say": "I'm taking a break from this conversation.",
+            "opensWithLine": false,
+            "gentle": "Read it silently.",
+            "alternative": "List a safe place or a trusted support person.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "judged": [
+          {
+            "id": 2316,
+            "title": "State a preference",
+            "minutes": 2,
+            "description": "Choose an everyday preference and say it without apologising for having it.",
+            "say": "I'd prefer to meet earlier in the day.",
+            "opensWithLine": false,
+            "gentle": "Write your preference privately.",
+            "alternative": "Choose between two options and note why.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2317,
+            "title": "Ask for focused feedback",
+            "minutes": 5,
+            "description": "Ask a trusted person to listen to an ordinary request and respond only to its clarity.",
+            "say": "Was it clear what I was asking for?",
+            "opensWithLine": false,
+            "gentle": "Read your request as if you were the listener.",
+            "alternative": "Mark the specific action in your draft.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2318,
+            "title": "Separate a no from your worth",
+            "minutes": 8,
+            "description": "Rehearse hearing a neutral refusal to an ordinary request, then name another option.",
+            "say": "Okay, I'll think about another arrangement.",
+            "opensWithLine": false,
+            "gentle": "Write the reply privately.",
+            "alternative": "List one other possible arrangement.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "questions": [
+          {
+            "id": 2319,
+            "title": "Hear their concern",
+            "minutes": 2,
+            "description": "Imagine a neutral objection to your everyday request and reflect it before offering an option.",
+            "say": "It sounds like the timing is difficult for you.",
+            "opensWithLine": false,
+            "gentle": "Read the reflecting phrase alone.",
+            "alternative": "Write the two sides of the issue separately.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2320,
+            "title": "Keep your choice open",
+            "minutes": 5,
+            "description": "Practise declining an offer without committing to a decision immediately.",
+            "say": "Thanks for the offer. I'll think it over and get back to you.",
+            "opensWithLine": false,
+            "gentle": "Say only that you need time.",
+            "alternative": "Draft a short reply requesting time.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2321,
+            "title": "Check the agreement",
+            "minutes": 8,
+            "description": "Rehearse confirming a specific next step after a mutually agreed discussion.",
+            "say": "So we'll both check the schedule on Thursday, right?",
+            "opensWithLine": false,
+            "gentle": "Write the agreed action in an imagined scenario.",
+            "alternative": "Prepare a brief follow-up message without sending it.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ]
+      }
+    },
+    "group": {
+      "path": "speaking",
+      "steps": [
+        {
+          "id": 2401,
+          "title": "Make your first contribution",
+          "minutes": 2,
+          "description": "Say one sentence you could use to contribute in a meeting, alone.",
+          "say": "I'd like to add one thought about the plan.",
+          "opensWithLine": true,
+          "gentle": "Say just the first few words.",
+          "alternative": "Write a one-line contribution.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2402,
+          "title": "Pick a point to share",
+          "minutes": 2,
+          "description": "Choose one relevant point for an upcoming meeting and say it in a sentence.",
+          "say": "One thing that might help is starting with the smallest task.",
+          "opensWithLine": false,
+          "gentle": "Write just your main point.",
+          "alternative": "Draw a simple diagram of your idea.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2403,
+          "title": "Ask a useful question",
+          "minutes": 2,
+          "description": "Review an agenda or imagine a discussion and choose a question that clarifies the topic.",
+          "say": "What is the main decision we need to make today?",
+          "opensWithLine": false,
+          "gentle": "Read the question silently.",
+          "alternative": "Write your question to share in a chat if useful.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2404,
+          "title": "Build on another idea",
+          "minutes": 2,
+          "description": "Imagine someone proposes an idea you partly agree with. Connect your contribution to theirs.",
+          "say": "That makes sense. Another option might be to try it on a smaller scale.",
+          "opensWithLine": false,
+          "gentle": "Read the first sentence privately.",
+          "alternative": "Write a note that links two ideas.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2405,
+          "title": "Summarise an action",
+          "minutes": 2,
+          "description": "Say a one-sentence summary of an imagined decision and who will do what.",
+          "say": "So the next step is to check the dates together.",
+          "opensWithLine": false,
+          "gentle": "Write one action point.",
+          "alternative": "Practise asking someone to confirm an action.",
+          "difficulty": "easy",
+          "baseXP": 50
+        },
+        {
+          "id": 2406,
+          "title": "Rehearse with one person",
+          "minutes": 5,
+          "description": "Ask a trusted person to role-play a short meeting and try one contribution.",
+          "say": "Could I share a quick suggestion before we move on?",
+          "opensWithLine": false,
+          "gentle": "Say the suggestion alone.",
+          "alternative": "Exchange a mock agenda and suggestion by text.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2407,
+          "title": "Prepare your notes",
+          "minutes": 5,
+          "description": "Choose one point, one question and any materials you need. Practise finding your notes.",
+          "say": "I've noted one question about the timeline.",
+          "opensWithLine": false,
+          "gentle": "Write a single cue.",
+          "alternative": "Prepare a screenshot or paper note you can reference.",
+          "difficulty": "medium",
+          "baseXP": 70
+        },
+        {
+          "id": 2408,
+          "title": "Run a mock meeting",
+          "minutes": 8,
+          "description": "Rehearse joining, asking a question, contributing one idea, and confirming a next action.",
+          "say": "Before we finish, can we confirm the next step?",
+          "opensWithLine": false,
+          "gentle": "Read each part from your notes.",
+          "alternative": "Write four short chat messages for a virtual meeting.",
+          "difficulty": "hard",
+          "baseXP": 100
+        },
+        {
+          "id": 2409,
+          "title": "Practise taking turns",
+          "minutes": 8,
+          "description": "Ask a trusted person to role-play a discussion with two turns each, leaving space to listen.",
+          "say": "I'd like to add to what you just said.",
+          "opensWithLine": false,
+          "gentle": "Imagine both turns privately.",
+          "alternative": "Practise an exchange in writing.",
+          "difficulty": "hard",
+          "baseXP": 100
+        }
+      ],
+      "worries": {
+        "forgetting": [
+          {
+            "id": 2410,
+            "title": "Find your main point",
+            "minutes": 2,
+            "description": "Imagine losing your train of thought mid-contribution. Return to the one point on your note.",
+            "say": "The main thing I wanted to mention is the timing.",
+            "opensWithLine": false,
+            "gentle": "Read a recovery phrase silently.",
+            "alternative": "Write your main point in six words.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2411,
+            "title": "Keep three meeting cues",
+            "minutes": 5,
+            "description": "Write the topic, question, and action on one small note and rehearse referring to it.",
+            "say": "My question is about how we decide the next action.",
+            "opensWithLine": false,
+            "gentle": "Read only one cue.",
+            "alternative": "Use icons or a small diagram for the three cues.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2412,
+            "title": "Rephrase an idea",
+            "minutes": 8,
+            "description": "Start an imagined meeting contribution and then say the point more simply.",
+            "say": "What I'm suggesting is a smaller first step.",
+            "opensWithLine": false,
+            "gentle": "Rewrite a sentence privately.",
+            "alternative": "Practise clarifying a point by text.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "shaking": [
+          {
+            "id": 2413,
+            "title": "Enter at your own pace",
+            "minutes": 2,
+            "description": "Rehearse a short phrase to enter a discussion when there is a pause.",
+            "say": "Can I add something to that?",
+            "opensWithLine": false,
+            "gentle": "Say the phrase quietly.",
+            "alternative": "Write a virtual meeting chat opener.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2414,
+            "title": "Let a pause happen",
+            "minutes": 5,
+            "description": "Say a two-sentence meeting contribution and leave a natural pause in between.",
+            "say": "I have an idea. We could test it first.",
+            "opensWithLine": false,
+            "gentle": "Read just one sentence.",
+            "alternative": "Put a line break between two written points.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2415,
+            "title": "Use a different channel",
+            "minutes": 8,
+            "description": "Choose a way to contribute if speaking feels difficult: a chat message, written note, or follow-up.",
+            "say": "I have one suggestion to share in writing.",
+            "opensWithLine": false,
+            "gentle": "Draft the message privately.",
+            "alternative": "Rehearse asking for a turn later in the meeting.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "judged": [
+          {
+            "id": 2416,
+            "title": "Share an unfinished idea",
+            "minutes": 2,
+            "description": "Tell a trusted person a small idea that you have not fully developed and invite their input.",
+            "say": "This is an early thought, but we could explore it.",
+            "opensWithLine": false,
+            "gentle": "Say it to yourself.",
+            "alternative": "Write one thought and a question.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2417,
+            "title": "Ask if it was clear",
+            "minutes": 5,
+            "description": "Practise one contribution with a trusted person and ask whether its main point was clear.",
+            "say": "What did you understand as my main suggestion?",
+            "opensWithLine": false,
+            "gentle": "Read it from a listener's perspective.",
+            "alternative": "Underline the main point in your draft.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2418,
+            "title": "Disagree with an idea",
+            "minutes": 8,
+            "description": "Rehearse a respectful alternative to an ordinary suggestion, without criticising the person.",
+            "say": "I see it differently. Could we consider another option?",
+            "opensWithLine": false,
+            "gentle": "Read the second sentence privately.",
+            "alternative": "Write two contrasting options side by side.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ],
+        "questions": [
+          {
+            "id": 2419,
+            "title": "Park an unknown detail",
+            "minutes": 2,
+            "description": "Rehearse acknowledging that a detail needs checking rather than improvising an answer.",
+            "say": "I don't have that figure right now. I can check it afterwards.",
+            "opensWithLine": false,
+            "gentle": "Say the first sentence only.",
+            "alternative": "Write a follow-up note to check the detail.",
+            "difficulty": "easy",
+            "baseXP": 50
+          },
+          {
+            "id": 2420,
+            "title": "Clarify a decision",
+            "minutes": 5,
+            "description": "Imagine a meeting decision that is unclear and ask a short clarifying question.",
+            "say": "Are we deciding today, or gathering options first?",
+            "opensWithLine": false,
+            "gentle": "Read the question once.",
+            "alternative": "Write two possible interpretations of the decision.",
+            "difficulty": "medium",
+            "baseXP": 70
+          },
+          {
+            "id": 2421,
+            "title": "Answer a follow-up",
+            "minutes": 8,
+            "description": "Ask a trusted person for one mock follow-up question about your meeting idea. Respond with one detail.",
+            "say": "The reason I suggested that is the time it could save.",
+            "opensWithLine": false,
+            "gentle": "Rehearse a single detail alone.",
+            "alternative": "Write a mock follow-up and a short answer.",
+            "difficulty": "hard",
+            "baseXP": 100
+          }
+        ]
+      }
     }
   }
 }

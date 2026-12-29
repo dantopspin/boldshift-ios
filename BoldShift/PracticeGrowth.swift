@@ -23,12 +23,12 @@ struct PracticeView: View {
         return try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile), step: todayStep)
     }
     /// The situation chosen in onboarding, or the one that fits the current path.
-    private var suggestion: PracticeSituation {
+    private func suggestion(for recommendation: PracticeRecommendation?) -> PracticeSituation {
         if let recommendation { return recommendation.script.situation }
         return RehearsalLibrary.compatibleSituation(preferred, for: selectedPath) ?? RehearsalLibrary.defaultSituation(for: selectedPath)
     }
     /// The rest, starting with the one chosen in onboarding.
-    private var others: [PracticeSituation] {
+    private func others(excluding suggestion: PracticeSituation) -> [PracticeSituation] {
         let rest = PracticeSituation.allCases.filter { $0 != suggestion }
         return rest.filter { $0 == chosen } + rest.filter { $0 != chosen }
     }
@@ -65,12 +65,14 @@ struct PracticeView: View {
     }
 
     var body: some View {
+        let recommended = recommendation
+        let suggested = suggestion(for: recommended)
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.peer) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
-                    suggestedCard(suggestion, recommendation: recommendation)
-                    prepareCard
+                    suggestedCard(suggested, recommendation: recommended)
+                    prepareCard(preferred: suggested)
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         if case .ready(let profile) = model.launch, let curriculum = model.curriculum,
                            let day = model.day(for: profile, date: context.date) {
@@ -99,7 +101,7 @@ struct PracticeView: View {
                     VStack(alignment: .leading, spacing: Space.beside) {
                         Eyebrow("Situations")
                         LazyVGrid(columns: columns, spacing: Space.beside) {
-                            ForEach(others, id: \.self) { situation in
+                            ForEach(others(excluding: suggested), id: \.self) { situation in
                                 RehearsalLink(style: PressableButtonStyle()) {
                                     RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
                                 } label: {
@@ -131,7 +133,7 @@ struct PracticeView: View {
         .onChange(of: selectedPath) { _, _ in allRevisitsExpanded = false }
     }
 
-    private var prepareCard: some View {
+    private func prepareCard(preferred: PracticeSituation) -> some View {
         VStack(alignment: .leading, spacing: Space.close) {
             Eyebrow("Something coming up?")
             Text("Prepare now").typography(.title)
@@ -139,7 +141,7 @@ struct PracticeView: View {
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             NavigationLink("Choose a situation") {
-                PrepareLibraryView(path: selectedPath, preferred: suggestion)
+                PrepareLibraryView(path: selectedPath, preferred: preferred)
             }
             .buttonStyle(SecondaryFillStyle())
         }

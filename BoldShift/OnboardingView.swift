@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What's coming up decides the way in. A presentation gets its own climb (`EventSetupView`).
+/// What's coming up decides the way in. A planned event gets its own climb (`EventSetupView`).
 /// Otherwise: optional setup questions, a private one-response rehearsal before the
 /// time preference, and the climb reveal. The rehearsal never awards progress.
 private enum SetupStep: Int, Comparable {
@@ -65,8 +65,11 @@ struct OnboardingView: View {
             case .welcome: welcome.transition(.opacity).allowsHitTesting(step == .welcome)
             case .comingUp: comingUpQuestion.transition(.opacity).allowsHitTesting(step == .comingUp)
             case .event:
-                EventSetupView(model: model, situation: .presentation, path: .speaking, exerciseSeed: exerciseSeed) { move(to: .comingUp) }
-                    .transition(.opacity).allowsHitTesting(step == .event)
+                if let comingUp {
+                    EventSetupView(model: model, situation: comingUp.situation, path: comingUp.path, exerciseSeed: exerciseSeed) { move(to: .comingUp) }
+                        .id(comingUp)
+                        .transition(.opacity).allowsHitTesting(step == .event)
+                }
             case .making:
                 MakingClimbView(path: path, lines: MakingLine.lines(path: path, situation: situation, preference: preference, firstStep: firstStep)) {
                     guard step == .making else { return }
@@ -210,7 +213,7 @@ struct OnboardingView: View {
     // MARK: What's coming up (board 79)
 
     private var comingUpQuestion: some View {
-        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .hiding, pipSize: PipSize.hero) {
+        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .hiding, pipSize: PipSize.medium) {
             AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
         } answers: {
             AnswerList(options: ComingUp.allCases.map { ($0, $0.title) }, selected: comingUp, path: path) { answer in

@@ -47,7 +47,7 @@ private func started(_ plan: EventPlan, _ c: Curriculum) throws -> Profile {
 @Test func aPastEventOrAnUnwrittenSituationHasNoClimb() throws {
     let c = try catalog(), day = try today()
     #expect(c.eventPlan(situation: .presentation, worry: nil, eventDay: day - 1, today: day) == nil)
-    #expect(c.eventPlan(situation: .interview, worry: nil, eventDay: nil, today: day) == nil)
+    #expect(c.eventPlan(situation: .call, worry: nil, eventDay: nil, today: day) == nil)
     #expect(c.hasClimb(for: .presentation) && !c.hasClimb(for: .call))
 }
 
@@ -291,7 +291,7 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     var profile = try Profile(timezoneID: "Asia/Shanghai", selectedPath: .social, preference: .standard, exerciseSeed: 7)
     for step in 1...4 { try finishNext(&profile, on: day - 5 + step, c) }
     let before = profile
-    #expect(throws: JourneyError.self) { try profile.addEvent(situation: .interview, worry: nil, eventDay: day + 3, today: day, curriculum: c) }
+    #expect(throws: JourneyError.self) { try profile.addEvent(situation: .call, worry: nil, eventDay: day + 3, today: day, curriculum: c) }
     #expect(throws: JourneyError.self) { try profile.addEvent(situation: .presentation, worry: nil, eventDay: day - 1, today: day, curriculum: c) }
     #expect(profile == before)
     try profile.addEvent(situation: .presentation, worry: .judged, eventDay: day + 9, today: day, curriculum: c)
@@ -449,4 +449,154 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     var now = day + 4
     while profile.eventStepsLeft > 0 { try finishNext(&profile, on: now, c); now += 1 }
     #expect(c.addedEvent(for: profile, situation: .presentation, worry: nil, eventDay: Int.max, today: Int.min) == nil)
+}
+
+// MARK: - Additional situations and returning users
+
+@Test func newEventPacksAreDistinctCompleteAndFitTheDays() throws {
+    let c = try catalog(), day = try today()
+    let packs: [(PracticeSituation, Path, Int)] = [
+        (.presentation, .speaking, 2001), (.interview, .speaking, 2101),
+        (.conversation, .social, 2201), (.boundary, .assertiveness, 2301), (.group, .speaking, 2401)
+    ]
+    var allIDs = Set<Int>()
+    for (situation, path, firstID) in packs {
+        #expect(c.hasClimb(for: situation))
+        var packIDs = Set<Int>()
+        for worry in EventWorry.allCases {
+            var shorter = Set<Int>()
+            for length in 1...13 {
+                let plan = try #require(c.eventPlan(situation: situation, worry: worry, eventDay: day + length, today: day, line: "My own first line."))
+                #expect(plan.path == path && plan.challengeIDs.first == firstID)
+                #expect(plan.challengeIDs.count == min(length, 12))
+                #expect(shorter.isSubset(of: plan.challengeIDs))
+                if length > 1 { #expect(plan.challengeIDs.contains(firstID + 7)) }
+                let steps = try plan.challengeIDs.indices.map { index in
+                    try #require(c.eventStep(plan, at: index + 1))
+                }
+                #expect(steps.first?.say == "My own first line.")
+                for step in steps {
+                    #expect(step.supports(.gentle) && step.supports(.alternative))
+                    #expect(c.contains(step))
+                    #expect(c.exercise(path: path, id: step.id)?.id == step.id)
+                    for wrong in Path.allCases where wrong != path {
+                        #expect(c.exercise(path: wrong, id: step.id) == nil)
+                    }
+                }
+                shorter = Set(plan.challengeIDs)
+                packIDs.formUnion(shorter)
+            }
+        }
+        #expect(packIDs == Set(firstID...(firstID + 20)))
+        #expect(allIDs.isDisjoint(with: packIDs))
+        allIDs.formUnion(packIDs)
+        let plan = try #require(c.eventPlan(situation: situation, worry: .questions, eventDay: day + 6, today: day))
+        var profile = try started(plan, c)
+        try c.validateHistory(profile)
+        try profile.moveEvent(to: day + 9, today: day + 1, curriculum: c)
+        try c.validateHistory(profile)
+        try profile.closeEvent(.cancelled)
+        try c.validateHistory(profile)
+        #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile)) == profile)
+    }
+    #expect(allIDs.count == 105)
+}
+
+@Test func returningEventPreservesEarnedAndReservedSlotsAndProtectsOtherPackHistory() throws {
+    let c = try catalog(), day = try today()
+    var profile = try Profile(timezoneID: "Asia/Shanghai", selectedPath: .social, preference: .standard, exerciseSeed: 7)
+    try finishNext(&profile, on: day - 1, c)
+    let reserved = try #require(c.resolved(profile: profile, path: .speaking, day: 2))
+    try profile.mutate(.speaking) {
+        try $0.begin(reserved, variant: .gentle, today: day, entitled: false)
+        $0.deferAttempt()
+    }
+    let prior = profile
+    let plan = try #require(c.addedEvent(for: profile, situation: .interview, worry: .forgetting, eventDay: day + 6, today: day))
+    #expect(plan.firstStep == 3 && plan.challengeIDs.count == 5)
+    try profile.addEvent(situation: .interview, worry: .forgetting, eventDay: day + 6, today: day, curriculum: c)
+    #expect(profile.selectedPath == .social && profile.event == plan)
+    #expect(profile.progress(for: .speaking) == prior.progress(for: .speaking))
+    #expect(profile.eventStepsLeft == 5)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 2) == reserved)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 3)?.id == 2101)
+    try profile.validateTransition(from: prior); try c.validateHistory(profile)
+    let withEvent = profile
+    #expect(throws: JourneyError.self) {
+        try profile.addEvent(situation: .group, worry: nil, eventDay: day + 7, today: day, curriculum: c)
+    }
+    #expect(profile == withEvent)
+    try profile.moveEvent(to: day + 8, today: day, curriculum: c)
+    try c.validateHistory(profile)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 2) == reserved)
+    // Closing before an event step is earned permits a different pack;
+    // once an event step exists, changing pack cannot orphan its history.
+    var unused = profile
+    try unused.closeEvent(.cancelled)
+    #expect(c.addedEvent(for: unused, situation: .group, worry: nil, eventDay: nil, today: day) != nil)
+    try finishNext(&profile, on: day, c)
+    try finishNext(&profile, on: day + 1, c)
+    try profile.closeEvent(.cancelled)
+    let saved = profile
+    #expect(c.addedEvent(for: profile, situation: .group, worry: nil, eventDay: nil, today: day + 2) == nil)
+    #expect(throws: JourneyError.self) {
+        try profile.addEvent(situation: .group, worry: nil, eventDay: nil, today: day + 2, curriculum: c)
+    }
+    #expect(profile == saved)
+    try c.validateHistory(profile)
+    #expect(c.addedEvent(for: profile, situation: .interview, worry: nil, eventDay: day + 9, today: day + 2) != nil)
+}
+
+@Test func eventCapacityKeepsOpeningAndFullRehearsalNearSummit() throws {
+    let c = try catalog(), day = try today()
+    let plan = try #require(c.eventPlan(situation: .group, worry: .shaking, eventDay: day + 12, today: day, firstStep: 59))
+    #expect(plan.challengeIDs == [2401, 2408])
+    #expect(plan.lastStep == 60)
+}
+
+@Test func curriculumIndexPreservesCandidateAndIdentifierIdentity() throws {
+    let c = try catalog()
+    var ids = Set<Int>()
+    for path in Path.allCases {
+        #expect(c.candidates(path: path, day: 0).isEmpty)
+        #expect(c.candidates(path: path, day: 61).isEmpty)
+        for day in 1...60 {
+            let options = c.candidates(path: path, day: day)
+            #expect(options.count == 2)
+            #expect(options.first == c.challenge(path: path, day: day))
+            for item in options {
+                #expect(item.day == day && item.path == path)
+                #expect(ids.insert(item.id).inserted)
+                #expect(c.exercise(path: path, id: item.id) == item)
+                #expect(c.contains(item))
+                for wrong in Path.allCases where wrong != path {
+                    #expect(c.exercise(path: wrong, id: item.id) == nil)
+                }
+            }
+        }
+    }
+    #expect(ids.count == 360)
+}
+
+@Test func catalogLookupTrend() throws {
+    let clock = ContinuousClock()
+    let start = clock.now
+    let c = try catalog()
+    let load = start.duration(to: clock.now)
+    let paths = Path.allCases
+    let lookups = paths.flatMap { path in (1...60).flatMap { day in c.candidates(path: path, day: day) } }
+    let events = (try #require(c.eventPlan(situation: .interview, worry: .questions, eventDay: nil, today: today()))).challengeIDs
+    let begin = clock.now
+    var checksum = 0
+    for _ in 0..<200 {
+        for item in lookups {
+            checksum += c.exercise(path: item.path, id: item.id)?.id ?? 0
+            checksum += c.candidates(path: item.path, day: item.day).count
+        }
+        for id in events { checksum += c.exercise(path: .speaking, id: id)?.id ?? 0 }
+    }
+    let elapsed = begin.duration(to: clock.now)
+    let expected = 200 * (lookups.reduce(0) { $0 + $1.id + 2 } + events.reduce(0, +))
+    #expect(checksum == expected)
+    print("BOLDSHIFT PERF catalog decode+validation: \(load); \(200 * (lookups.count * 2 + events.count)) indexed lookups: \(elapsed)")
 }
