@@ -269,3 +269,6 @@ The first spark and the widgets (boards 122 to 125):
 | 170 | Drawn (130-131): the Pro card turns white and quiet, below the profile | Keep Pro gold, as now | The page is about them before it's about Pro |
 | 171 | Drawn (133): scrolled content fades out over 32 points just below the status area, measured from each iPhone's own safe area | A straight cut, as now; Apple's own soft edge, which needs iOS 26; blur | The same look on every iPhone from iOS 18 up |
 | 172 | Drawn (131): the profile shows sparks, camps and days in a row, and nothing else | Age, city or email; more numbers | Growth already has the rest |
+| 173 | Drawn (134-135): choosing another path asks first, on a small page with the next step and what stays saved | Tick, then a button in the list; switch at once with Undo; hold the row | Stops stray taps and answers "will I lose my steps?" |
+| 174 | Drawn (134-135): the page takes the new path's colour | Stay in the current path's colour; neutral | It hints at where you're going |
+| 175 | Drawn (134-135): no "Don't ask again" | Offer it after the first time | People switch rarely, and it's one more thing to read |
