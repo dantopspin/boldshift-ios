@@ -744,6 +744,7 @@ struct ChoiceRow: View {
     let title: String
     let selected: Bool
     let path: Path
+    var note: String?
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
@@ -751,6 +752,7 @@ struct ChoiceRow: View {
                 SelectionMark(selected: selected, path: path)
                 Text(title).typography(.button)
                 Spacer(minLength: 0)
+                if let note { Text(note).typography(.label).foregroundStyle(Palette.goldText) }
             }
         }
     }

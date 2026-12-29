@@ -21,6 +21,7 @@ RULES = [
      "British spelling: the verb is \"practise\" (the noun stays \"practice\")."),
     ("timing tag", r"\(\d+(?:\s*[–-]\s*\d+)?\s*(s|m|h|sec|min)\)", "Leftover timing note: say the time in the sentence or leave it out."),
 ]
+SCENES = {"notice", "ask", "talk", "speak", "decline"}  # TaskScene in the core
 TITLE_MAX = 30  # the Climb card shows the title on one line
 
 
@@ -37,6 +38,8 @@ def main() -> int:
                         findings.append(f"{where} · {field}: {name} \"{match.group(0)}\" — {why}")
             if len(item["title"]) > TITLE_MAX:
                 findings.append(f"{where} · title: {len(item['title'])} characters (\"{item['title']}\") — over {TITLE_MAX}, may shrink on the Climb card.")
+            if item.get("scene") not in SCENES:
+                findings.append(f"{where}: scene {item.get('scene')!r} isn't one of {', '.join(sorted(SCENES))}.")
             for variant in ("gentle", "alternative"):
                 if not item.get(variant):
                     findings.append(f"{where}: no {variant} version.")

@@ -8,6 +8,8 @@ extension SensoryFeedback {
     /// A hold or a slide that means it.
     static var commit: SensoryFeedback { .impact(weight: .medium) }
     static var finish: SensoryFeedback { .success }
+    /// The taps under a hold, each a little firmer than the last. `step` counts from 1 to 5.
+    static func rising(_ step: Int) -> SensoryFeedback { .impact(flexibility: .soft, intensity: 0.25 + 0.12 * Double(min(step, 5))) }
     /// After a step that felt too hard.
     static var finishSoftly: SensoryFeedback { .impact(flexibility: .soft, intensity: 0.7) }
 }

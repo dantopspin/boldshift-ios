@@ -254,9 +254,9 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 |---|---|
 | Happy (also welcoming, encouraging; tilted for curious and listening) | Everyday, today's stop, returning after a break, practice |
 | Nervous | Before something hard: the plan, "What worries you most?", "How nervous are you?" |
-| Determined | "Off you go" |
+| Determined | While a step is under way; under the thumb on the slider |
 | Celebrating | Something was finished, reaching a camp, hopping to another trail |
-| Relieved | It was harder than expected. Never cheer a hard moment |
+| Relieved | Asking how it felt, and after a step harder than guessed. Never cheer a hard moment |
 | Resting | Until tomorrow's step |
 | Hiding (behind the curtain) | "What's coming up?" only |
 | Speaking (at the microphone) | Saying the line only |
@@ -533,7 +533,7 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 Follow BUILD_PLAN.md for approved release decisions. A climb is 60 completed stops at the user's pace, not a deadline. No destructive path switching or forced catch-up. Practice provides short scripted rehearsal, situational preparation and custom exercises. Growth contains journal, badges, camp posters and voluntary self-assessments, never inferred psychological scores. You holds independent saved paths, privacy, accessibility, export and reset. Rehearsal and speech, widgets and friend sync remain subject to the release gates. Prefer native tab bars and sheets. Keep personal data accessible after expiry.
 
 ## System surfaces (December revival)
-The widget uses native system typography and adaptive system backgrounds; Pip is the app's own drawing, shared through `PipArt` and `Palette`. It is a generic, privacy-safe shortcut, never a second progress writer. Live Activities use the native system configuration, show only the public curriculum title after explicit opt-in, and route into the app. They never expose journal notes, rehearsed lines, ratings or path data on the Lock Screen. No new permission is requested automatically. The start ritual starts at the slide after the challenge sheet, with the selected instruction and Pip tip visible above it. The optional Lock Screen cue can be enabled or removed both after start and from the active challenge sheet. Skip discards an unconfirmed difficulty rating; a loading memory photo can be cancelled without blocking completion. All existing typography, palettes and motion tokens remain the source of truth.
+The widget uses native system typography and adaptive system backgrounds; Pip is the app's own drawing, shared through `PipArt` and `Palette`. It is a generic, privacy-safe shortcut, never a second progress writer. Live Activities use the native system configuration, show only the public curriculum title after explicit opt-in, and route into the app. They never expose journal notes, rehearsed lines, ratings or path data on the Lock Screen. No new permission is requested automatically. Today's task is section 30. The optional Lock Screen cue is set and removed from "What to do" while a step is under way. A loading memory photo can be cancelled, and never blocks finishing a step. All existing typography, palettes and motion tokens remain the source of truth.
 
 ## 16. Growth accuracy
 - The selected path's stats use total steps, completed camps and steps in the last seven saved-calendar days; the last figure is a rolling observation, never a streak target. The latest journal preview matches the selected path; All entries still opens the cross-path journal.
@@ -570,8 +570,8 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 ### 21.1 Before and after
 
 - One optional question before a step ("How nervous are you?": Calm, A little, Quite, Very) and the same one after, with the earlier answer marked "Your guess". Either can be skipped. `NervesScale`, `Nerves`.
-- The guess is saved with the attempt and can't change afterwards. A step is compared only when both answers exist.
-- Success page: "Better than you guessed", "Just as you guessed, and you did it" or "Harder than you guessed, and you did it". Harder is never a failure.
+- The guess is asked right after starting, saved with the attempt, and can't change afterwards (`recordGuess`). A step is compared only when both answers exist.
+- The result says "Easier than you guessed", "Just as you guessed" or "You did it anyway" (harder). Harder is never a failure.
 - Growth shows the last seven comparisons with a headline that says only what the numbers say. It is not a score, an average or a measure of anxiety, and it never uses clinical words.
 - "Very nervous" with no rating makes Pip suggest the gentle version next, like "Too hard".
 
@@ -596,7 +596,7 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 
 ## 22. Flow rules (December 29 review)
 
-- **Say it once.** The step sheet explains the step, its tip and its versions. The start page repeats only the chosen instruction, asks the one question and starts.
+- **Say it once.** The task's page has the title and nothing it doesn't need. The instruction, tip and rehearsal are behind "How to do it"; the versions behind "Make it easier".
 - **First launch asks it too.** "How nervous are you?" is on the page that starts step 1, so the first finished step can already show a comparison.
 - **One loud link.** In a list, only the newest entry asks for something in the path colour.
 - **A choice looks like a choice.** Rows that change something in place show a tick, never an arrow. Arrows mean another page.
@@ -689,3 +689,27 @@ Until a real event is over it names the Climb on its own path: "Your presentatio
 - A custom opening line is limited to 140 extended grapheme clusters and 600 UTF-8 bytes after trimming. Keep oversized text visible with a short instruction and disable Use this line until it fits; never cut a grapheme or enter an empty rehearsal.
 - A private or Lock Screen widget uses the generic shortcut state for words, Pip pose and backdrop together. Optional progress is never fetched for an accessory family.
 - Optional sound cues use the ambient session, respect the silent switch and the user's sound preference throughout onboarding and the app. They are silent during recording and when inactive; the first uncached cue can be silent rather than arriving late. No animation or interaction waits on audio preparation.
+
+## 30. Today's task (boards 161-169)
+
+One question or one action a page. Every step, every day.
+
+| Page | What's on it | What moves on |
+|---|---|---|
+| The task | A small scene, the title, two links, at most one gold card | Slide to start (a "Start step" button at accessibility sizes) |
+| The guess | "How nervous are you?" and four answers | One tap, or Skip |
+| The climb | Pip runs in: "Here we go!", and the card says "Doing it now" | "I did it" |
+| How it felt | The same four answers, with "Your guess" marked | One tap, or Skip |
+| The spark | "Light today's spark" and one line about what they did | Holding for 0.9 s |
+| The result | Sparks, a headline, the spark sliding from guess to result, one optional rating | "Back to my climb" |
+
+- **Scenes** (`TaskSceneView`): five kinds of step, each with one thing beside Pip. Noticing and talking: a bench under a tree. Asking: a market stall. Speaking: a microphone. Saying no: a pile of boxes. The kind is `scene` in `content.json`, and `content_lint.py` checks it. The land is the climb's own: hills, forest, then snow. Always decoration, hidden from VoiceOver.
+- **Titles are plain actions** in 30 characters or fewer: a verb first, what to do, no jargon. "Ask where something is", not "Ask a Practical Question".
+- **One gold card at most:** the words to say, or the line they practised, or one true thing from their own answers (`PathProgress.encouragement`). With nothing true to say there is no card.
+- "What I'm climbing for" from You joins the small line above the title, if they wrote one.
+- **The slider is a piece of the trail:** stones light under the thumb and the page steps back. It still commits only past 85%, on release.
+- **Starting is saved at the end of the slide, finishing at the answer.** Closing the app on any later page loses nothing. The guess, the rating and a memory are added to what's already saved.
+- **The spark** is lit by holding, with taps that get firmer. A second short touch lights it too, and so does VoiceOver's activate. On the first step ever the words are about the first spark.
+- **Not every result is a party.** Harder than guessed, or very nervous: nothing flies, Pip is relieved and the glow is warm. Confetti is for camps only.
+- "Add a photo or note" opens from the result and has its own Save. Leaving with something unsaved asks first.
+- Reduce Motion: pages fade, Pip doesn't run or grow, the spark appears at the result, and nothing flies.

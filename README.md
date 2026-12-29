@@ -22,7 +22,7 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 | Area | What's there |
 | --- | --- |
 | Onboarding | Welcome; choose a path; Pip's reply; situation and time questions (each skippable); reveal of your climb |
-| Climb | The trail scene, whose landscape changes by camp; today's step and its versions; a two-page start (slide to start, off you go) and finish (rating, an optional photo and note, then a success that matches how it felt: small gold sparks, a warm glow after "Too hard", or a camp moment with confetti that quotes your first note); first spark; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
+| Climb | The trail scene, whose landscape changes by camp; today's task on one page with a small scene (slide to start, then one question); after it, one question, a spark lit by holding, and the result: easier, the same or harder than guessed, with an optional rating, photo and note, and confetti at camps only; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
 | Practice | Suggested rehearsal and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
 | Growth | Stats, camps, calendar, "Where you were brave" photo prints, and journal |
 | You | Pro, reminders, haptics and sounds, privacy lock, backup and restore, support, erase data |
@@ -63,7 +63,7 @@ Every screen uses the tokens in `BoldShift/DesignSystem`. `Scripts/design_lint.p
 - Haptics go through `.haptic`.
 - Use Buttons, not tap gestures.
 - No network calls anywhere, app or core: BoldShift is local-only (StoreKit, through Apple, is the one exception).
-- Pip (`PipView`) has seven moods: happy, welcoming, curious, listening, encouraging, celebrating and resting.
+- Pip (`PipView`) has twelve moods, listed with their moments in DESIGN.md.
 
 The full rules are in `DESIGN.md`. Icons are covered in `ICONS.md`.
 

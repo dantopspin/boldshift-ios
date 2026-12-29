@@ -78,6 +78,26 @@ extension PathProgress {
             return NerveCheck(step: index + 1, guess: guess, felt: felt)
         }
     }
+
+    /// Steps that felt easier than guessed.
+    public var easierCount: Int { nerveChecks.count { $0.outcome == .better } }
+
+    /// One true thing to say before the next step, from their own answers. Nil when there is none.
+    public var encouragement: Encouragement? {
+        let checks = nerveChecks
+        guard let last = checks.last else { return nil }
+        if checks.count >= 2, checks.suffix(2).allSatisfy({ $0.outcome == .better }) { return .lastTwoEasier }
+        if easierCount >= 3 { return .easier(easierCount) }
+        return switch last.outcome {
+        case .better: .lastEasier
+        case .harder: .hardAndDone
+        case .asGuessed: nil
+        }
+    }
+}
+
+public enum Encouragement: Equatable, Sendable {
+    case lastTwoEasier, easier(Int), lastEasier, hardAndDone
 }
 
 extension Profile {

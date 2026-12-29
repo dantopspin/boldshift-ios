@@ -41,7 +41,6 @@ struct ClimbView: View {
             if shown { sheet = value } else if sheet?.id == value.id { sheet = nil }
         })
     }
-    private var showingStep: Bool { get { sheet?.id == "step" } nonmutating set { flag(.step).wrappedValue = newValue } }
     private var showingSteps: Bool { get { sheet?.id == "steps" } nonmutating set { flag(.steps).wrappedValue = newValue } }
     private var showingPro: Bool { get { sheet?.id == "pro" } nonmutating set { flag(.pro).wrappedValue = newValue } }
     private var noteTarget: ReflectionTarget? {
@@ -79,13 +78,29 @@ struct ClimbView: View {
     }
     @State private var cover: ClimbCover?
     @State private var coverAfterSheet: ClimbCover?
+    @State private var coverAfterCover: ClimbCover?
     @State private var stepAfterRehearsal = false
+    /// The step began on the page that is closing: Pip runs in once the trail is back.
+    @State private var justStarted = false
+    @State private var sendOff = 0
     /// The opening line chosen in that rehearsal, shown on the step until it's done. Memory only.
     @State private var practisedLine: String?
     @ViewBuilder private func stepFlowView(_ flow: StepFlow) -> some View {
         switch flow {
-        case .start(let challenge, let variant):
-            StartStepFlow(model: model, challenge: challenge, variant: variant, path: path, practisedLine: practisedLine)
+        case .start:
+            if let today = model.day(for: profile), let challenge = model.next(for: profile) {
+                StartStepFlow(model: model, challenge: challenge, progress: progress, preference: profile.preference,
+                              today: today, person: profile.person, practisedLine: practisedLine,
+                              rehearsalTitle: rehearsalRecommendation?.script.title,
+                              rehearsalParts: rehearsalRecommendation?.script.steps.count ?? 3,
+                              onSwap: model.curriculum?.otherExercise(profile: profile, path: path) == nil ? nil : {
+                                  // The line rehearsed for the first exercise belongs to that one.
+                                  practisedLine = nil
+                                  Task { await model.swapNextExercise(path: path) }
+                              },
+                              onRehearse: { coverAfterCover = .rehearsal },
+                              onStarted: { justStarted = true })
+            }
         case .finish(let challenge):
             FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
                            variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
@@ -228,7 +243,7 @@ struct ClimbView: View {
         if request.kind == .finish, let key = request.activityKey {
             guard key == model.currentAttemptKey, underWay else { return }
             cover = .step(.finish(next))
-        } else { showingStep = true }
+        } else { openStep() }
     }
 
     private var timelineScreen: some View {
@@ -280,10 +295,23 @@ struct ClimbView: View {
         presentPendingMoment()
     }
 
+    /// The step's page, or what to do when it's already under way.
+    private func openStep() {
+        let today = model.day(for: profile)
+        if let attempt = progress.attempt, attempt.dayOrdinal == today { sheet = .step } else { cover = .step(.start) }
+    }
+
     private func coverDismissed() {
+        if justStarted {
+            justStarted = false
+            sendOff += 1
+        }
         if stepAfterRehearsal {
             stepAfterRehearsal = false
-            showingStep = true
+            openStep()
+        } else if let next = coverAfterCover {
+            coverAfterCover = nil
+            cover = next
         } else {
             presentPendingMoment()
         }
@@ -390,33 +418,19 @@ struct ClimbView: View {
     }
 
     @ViewBuilder private var stepSheet: some View {
-        if let today = model.day(for: profile), let challenge = model.next(for: profile) {
+        if let challenge = model.next(for: profile), let attempt = progress.attempt {
             // The sheet fits its content (DynamicHeightSheet pattern): no dead space
             // under the buttons; it only scrolls when the content is taller than the screen.
-            ChallengeCard(model: model, challenge: challenge, progress: progress,
-                              preference: profile.preference, today: today,
-                              practisedLine: practisedLine,
-                              onClose: { sheet = nil },
-                              onStart: { variant in
-                                  coverAfterSheet = .step(.start(challenge, variant))
-                                  sheet = nil
-                              },
-                              onFinish: {
-                                  coverAfterSheet = .step(.finish(challenge))
-                                  sheet = nil
-                              },
-                              rehearsalTitle: rehearsalRecommendation?.script.title,
-                              rehearsalParts: rehearsalRecommendation?.script.steps.count ?? 3,
-                              onSwap: model.curriculum?.otherExercise(profile: profile, path: path) == nil ? nil : {
-                                  // The line rehearsed for the first exercise belongs to that one.
-                                  practisedLine = nil
-                                  Task { await model.swapNextExercise(path: path) }
-                              },
-                              onRehearse: {
-                                  coverAfterSheet = .rehearsal
-                                  sheet = nil
-                              },
-                              onHeight: { stepSheetHeight = $0 })
+            ActiveStepCard(model: model, challenge: challenge, variant: attempt.variant,
+                           onFinish: {
+                               coverAfterSheet = .step(.finish(challenge))
+                               sheet = nil
+                           },
+                           onChange: {
+                               coverAfterSheet = .step(.start)
+                               sheet = nil
+                           },
+                           onHeight: { stepSheetHeight = $0 })
             .background(Palette.card)
             .floatingSheetStyle()
             .presentationDetents(dynamicTypeSize.isAccessibilitySize || stepSheetHeight <= 0
@@ -498,7 +512,8 @@ struct ClimbView: View {
                               && progress.completions.last?.dayOrdinal == $0 } ?? false,
                           floor: panelTop,
                           eventDay: today.flatMap { openingLine(today: $0) } != nil,
-                          campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false)
+                          campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false,
+                          sendOff: sendOff)
             screenTitle(today: today)
                 .padding(.horizontal, Inset.page)
                 .padding(.top, Space.close)
@@ -603,7 +618,7 @@ struct ClimbView: View {
                                 : "Nothing was lost, and there's no catching up to do. Pick it up whenever it suits you.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
                     // The step's page first: it says what to do, with the gentle version chosen.
-                    Button(gentle ? "Start gently" : "Start") { showingStep = true }
+                    Button(gentle ? "Start gently" : "Start") { openStep() }
                         .buttonStyle(PrimaryFillStyle(path: path))
                         .padding(.top, Space.tight)
                 }
@@ -611,18 +626,19 @@ struct ClimbView: View {
                 let active = progress.attempt.flatMap { $0.challengeID == challenge.id && $0.dayOrdinal == today ? $0 : nil }
                 BarCard {
                     VStack(alignment: .leading, spacing: Space.tight) {
-                        Text(active == nil ? stepEyebrow(challenge.day) : String(localized: "Step \(challenge.day) · \(active!.variant.title) version"))
+                        Text(active == nil ? stepEyebrow(challenge.day) : String(localized: "Step \(challenge.day) · Doing it now"))
                             .typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                        // What to do, in a few words: worth a second line rather than a cut.
                         Text(challenge.title).typography(.cardTitle)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.85)
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                            .fixedSize(horizontal: false, vertical: true)
                         // Daily time 2 minutes (or a recent "too hard") makes gentle the suggestion.
                         let suggestsGentle = challenge.supports(.gentle)
                             && progress.recommendation(today: today, preference: profile.preference) == .gentle
                         Button(active != nil ? "What to do"
                                : suggestsGentle ? "Gentle version suggested"
                                : challenge.supports(.gentle) ? "Gentle version available" : "See details") {
-                            showingStep = true
+                            openStep()
                         }
                         .typography(.caption)
                         .foregroundStyle(Palette.accent(for: path))
@@ -638,7 +654,7 @@ struct ClimbView: View {
                     if active != nil {
                         BarButton(title: String(localized: "I did it"), path: path) { cover = .step(.finish(challenge)) }
                     } else {
-                        BarButton(title: String(localized: "Start"), path: path) { showingStep = true }
+                        BarButton(title: String(localized: "Start"), path: path) { openStep() }
                     }
                 }
             }
@@ -914,306 +930,53 @@ private struct BarButton: View {
     }
 }
 
-private struct ChallengeCard: View {
+/// The step under way: what to do, then one button; the two quiet ones wait below it (board 129).
+private struct ActiveStepCard: View {
     let model: AppModel
     let challenge: Challenge
-    let progress: PathProgress
-    let preference: StartingPreference
-    let today: Int
-    var practisedLine: String?
-    var onClose: () -> Void = {}
-    /// Hands the chosen version to the start flow instead of starting at once.
-    var onStart: ((Variant) -> Void)?
-    var onFinish: (() -> Void)?
-    /// The rehearsal on this step's subject, named on its row.
-    var rehearsalTitle: String?
-    /// One when Pip suggests the short rehearsal, three otherwise.
-    var rehearsalParts = 3
-    /// "Show me the other exercise": every step has two, and starting one settles it.
-    var onSwap: (() -> Void)?
-    /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
-    var onRehearse: (() -> Void)?
-    /// Content plus the pinned buttons, for the sheet's height.
-    var onHeight: (CGFloat) -> Void = { _ in }
-    @State private var contentHeight: CGFloat = 0
-    @State private var footerHeight: CGFloat = 0
+    let variant: Variant
+    let onFinish: () -> Void
+    /// The step is put back and its page opens again.
+    let onChange: () -> Void
+    let onHeight: (CGFloat) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(ToastCenter.self) private var toasts
-    @State private var chosen: Variant?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    private var available: [Variant] {
-        [Variant.gentle, .standard, .alternative].filter { challenge.supports($0) }
-    }
-    private var suggestion: VersionSuggestion { progress.suggestion(today: today, preference: preference) }
-    private var recommended: Variant {
-        challenge.supports(suggestion.variant) ? suggestion.variant : .standard
-    }
-    /// Why Pip suggests this version, in plain words; nothing when there's nothing to explain.
-    private var suggestionReason: LocalizedStringKey? {
-        guard recommended == suggestion.variant else { return nil }
-        return switch suggestion.reason {
-        case .returning: "Welcome back. Start gentle; there's nothing to catch up on."
-        case .feltHard: "The last step felt too hard, so Pip suggests the gentle version. You can pick any."
-        case .feltNervous: "You said the last step felt very nerve-racking. A gentle version is here if you want it."
-        case .recentHard: "You rated a recent step too hard. You can try the gentle version today."
-        case .feltEasy: "The last two felt easy, so Pip suggests the full step."
-        case .dailyTime: "You chose 2 minutes a day, so this is the short version."
-        case .gentleGoingWell: "Gentle is going well. The full step is here if you want it."
-        case .stayingGentle: "Your last step was gentle, so Pip keeps this one gentle too."
-        case .stayingPrivate: "You chose private practice last time. You can keep that version or choose another."
-        case .privateGoingWell: "Private practice is going well. A small real-life step is here if you want it."
-        case .usual: nil
-        }
-    }
-    private var selection: Variant { chosen.flatMap { available.contains($0) ? $0 : nil } ?? recommended }
-    private var active: Attempt? {
-        guard let attempt = progress.attempt, attempt.challengeID == challenge.id, attempt.dayOrdinal == today else { return nil }
-        return attempt
-    }
-
-    /// Starting stays in view however long the step is; at accessibility sizes it scrolls with the rest.
-    private var pinsStart: Bool { active == nil && !dynamicTypeSize.isAccessibilitySize }
 
     var body: some View {
         ScrollView {
-            page
-                .padding(.horizontal, Inset.page)
-                .padding(.top, Space.section)
-                .padding(.bottom, pinsStart ? Space.peer : Space.close)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
+            VStack(alignment: .leading, spacing: Space.section) {
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    Text("Step \(challenge.day) of 60 · \(variant.title) version")
+                        .typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
+                    Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
+                    Text(challenge.text(for: variant) ?? challenge.description).typography(.cardTitle)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let say = challenge.say { SayCard(text: say) }
+                    Text("Somewhere safe and suitable. Stop whenever you need to.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                VStack(spacing: Space.close) {
+                    PrimaryButton(title: String(localized: "I did it"), path: challenge.path, action: onFinish)
+                    let quiet = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                    quiet {
+                        StepCueControl(model: model, challenge: challenge)
+                        SideButton(title: "Change step", symbol: "arrow.triangle.2.circlepath") {
+                            Task {
+                                await model.deferAttempt(path: challenge.path)
+                                onChange()
+                            }
+                        }
+                        .disabled(model.busy)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.section)
+            .padding(.bottom, Space.close)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeight($0) }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            if pinsStart {
-                start
-                    .padding(.horizontal, Inset.page)
-                    .padding(.top, Space.beside)
-                    .background(Palette.card)
-                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
-            }
-        }
-        .onChange(of: contentHeight + (pinsStart ? footerHeight : 0), initial: true) { _, height in onHeight(height) }
-    }
-
-    private var page: some View {
-        Group {
-            if let active {
-                // What to do, then one button; the two quiet ones wait below it (board 129).
-                VStack(alignment: .leading, spacing: Space.section) {
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        heading
-                        Text(challenge.text(for: active.variant) ?? challenge.description).typography(.cardTitle)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if let say = challenge.say { SayCard(text: say) }
-                        Text("Somewhere safe and suitable. Stop whenever you need to.")
-                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    }
-                    VStack(spacing: Space.close) {
-                        PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
-                            onFinish?()
-                        }
-                        let quiet = dynamicTypeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
-                        quiet {
-                            StepCueControl(model: model, challenge: challenge, quiet: true)
-                            SideButton(title: "Change step", symbol: "arrow.triangle.2.circlepath") {
-                                Task { await model.deferAttempt(path: challenge.path) }
-                            }
-                            .disabled(model.busy)
-                        }
-                    }
-                }
-            } else {
-                // What the step is, how to do it, a rehearsal, and starting: four subjects.
-                VStack(alignment: .leading, spacing: Space.section) {
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        heading
-                        details
-                    }
-                    if available.count > 1 { versions }
-                    if let onRehearse { rehearsalRow(onRehearse) }
-                    if !pinsStart { start }
-                }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-    }
-
-    @ViewBuilder private var heading: some View {
-        Text(active.map { "Step \(challenge.day) of 60 · \($0.variant.title) version" } ?? "Step \(challenge.day) of 60")
-            .typography(.caption)
-            .textCase(.uppercase)
-            .foregroundStyle(Palette.inkSecondary)
-        Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
-    }
-
-    @ViewBuilder private var details: some View {
-        Text(challenge.description).typography(.body).foregroundStyle(Palette.inkSecondary)
-            .fixedSize(horizontal: false, vertical: true)
-        if let say = challenge.say { SayCard(text: say) }
-        if !challenge.proTip.isEmpty {
-            // Mockup 2: Pip's tip in a gold card.
-            HStack(alignment: .top, spacing: Space.beside) {
-                PipView(size: PipSize.mini, idle: false)
-                (Text("Pip's tip: ").foregroundStyle(Palette.goldText) + Text(challenge.proTip))
-                    .typography(.caption)
-                    .foregroundStyle(Palette.onGold)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.horizontal, Inset.row).padding(.vertical, Inset.row)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-        }
-        if challenge.say == nil, let practisedLine {
-            // Pocket-ready: the line you rehearsed, right where you'll need it.
-            VStack(alignment: .leading, spacing: Space.tight) {
-                Text("The line you practised").typography(.caption).textCase(.uppercase).tracking(0.5)
-                    .foregroundStyle(Palette.goldText)
-                Text("\u{201C}\(practisedLine)\u{201D}").typography(.cardTitle).foregroundStyle(Palette.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(Inset.row)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-            .accessibilityElement(children: .combine)
-        }
-        if let onSwap {
-            Button {
-                chosen = nil
-                onSwap()
-            } label: {
-                Label("Show me the other exercise", systemImage: "arrow.left.arrow.right")
-                    .typography(.label)
-                    .foregroundStyle(Palette.accent(for: challenge.path))
-                    .frame(minHeight: Metrics.minTapTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableButtonStyle())
-        }
-    }
-
-    private var versions: some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            VStack(alignment: .leading, spacing: Space.tight) {
-                Eyebrow("Choose your version")
-                if let suggestionReason {
-                    Text(suggestionReason).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            ForEach(available, id: \.self) { variant in
-                VersionOption(variant: variant, path: challenge.path,
-                              detail: variant == .standard ? nil : challenge.text(for: variant),
-                              selected: variant == selection,
-                              suggested: variant == recommended) {
-                    withAnimation(Motion.choose(reduceMotion)) { chosen = variant }
-                }
-            }
-        }
-    }
-
-    private func rehearsalRow(_ onRehearse: @escaping () -> Void) -> some View {
-        Button(action: onRehearse) {
-            HStack(spacing: Space.beside) {
-                IconTile(kind: .practice, path: challenge.path)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text("Rehearse this with Pip first").typography(.label).foregroundStyle(Palette.ink)
-                    Group {
-                        if let rehearsalTitle, rehearsalParts == 1 { Text("\(rehearsalTitle) · 1 short part") }
-                        else if let rehearsalTitle { Text("\(rehearsalTitle) · \(rehearsalParts) parts") }
-                        else { Text("3 short parts. Nothing is recorded.") }
-                    }
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
-                    .accessibilityHidden(true)
-            }
-            .padding(Inset.row)
-            .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressableButtonStyle())
-    }
-
-    private var start: some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            Text("Only practise in a safe, appropriate setting. You can stop at any time.")
-                .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            PrimaryButton(title: String(localized: "Start step"), path: challenge.path) {
-                let variant = selection
-                if let onStart {
-                    onStart(variant)
-                } else {
-                    Task { await model.begin(challenge, variant: variant) }
-                    onClose()
-                }
-            }
-            Button("Not today") {
-                onClose()
-                // End on a kind word, not a closed door.
-                toasts.show(String(localized: "That's okay. Pip will be here when you're ready."))
-            }
-            .typography(.button)
-            .foregroundStyle(Palette.inkSecondary)
-            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-        }
-    }
-}
-
-/// One selectable version: ring + tint + filled check when selected (DESIGN.md 9).
-private struct VersionOption: View {
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    let variant: Variant
-    let path: Path
-    /// The version's own instruction from the curriculum, when it has one.
-    var detail: String?
-    let selected: Bool
-    let suggested: Bool
-    let action: () -> Void
-
-    private var summary: String {
-        if let detail, !detail.isEmpty { return detail }
-        switch variant {
-        case .standard: return String(localized: "The full step, as described above")
-        case .gentle: return String(localized: "A smaller, softer version")
-        case .alternative: return String(localized: "Rehearse it on your own first")
-        }
-    }
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: Space.beside) {
-                ZStack {
-                    Circle().strokeBorder(selected ? .clear : Palette.disabledMark, lineWidth: Stroke.selected)
-                    if selected {
-                        Circle().fill(Palette.fill(for: path))
-                        Image(systemName: "checkmark").font(.caption.weight(.black)).foregroundStyle(Palette.onAction)
-                    }
-                }
-                .frame(width: 22, height: 22)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    HStack(spacing: Space.close) {
-                        Text(variant.title).typography(.button)
-                        if suggested {
-                            Text("Suggested").typography(.caption)
-                                .foregroundStyle(Palette.goldText)
-                                .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
-                                .background(Palette.goldTint, in: Capsule())
-                        }
-                    }
-                    Text(summary).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 3).fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
-            .foregroundStyle(Palette.ink)
-            .choiceSurface(selected, path: path)
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -1235,11 +998,13 @@ private struct JourneyCamera: View {
     var eventDay = false
     /// The free steps are done: the front platform is Camp 1 (mockup 34).
     var campLimit = false
+    /// +1 when a step has just been started.
+    var sendOff = 0
     @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pipMood: PipView.Mood {
-        if eventDay { return .determined }
+        if eventDay || underWay { return .determined }
         if campLimit || progress.reachedSummit { return .celebrating }
         guard let today else { return .happy }
         return progress.pipState(today: today) == .returning && !startedToday ? .welcoming : .happy
@@ -1249,7 +1014,7 @@ private struct JourneyCamera: View {
         ZStack {
             TrailScene(progress: progress, path: path, sparks: sparks, daysInARow: daysInARow, onStepsBehind: onStepsBehind, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
                        doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
-                       stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit)
+                       stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit, sendOff: sendOff)
                 .ignoresSafeArea()
         }
         .accessibilityElement(children: .ignore)
@@ -1264,6 +1029,8 @@ private struct JourneyCamera: View {
     /// A step begun today: the welcome is over once you've started.
     private var startedToday: Bool { today != nil && progress.attempt?.dayOrdinal == today }
 
+    private var underWay: Bool { startedToday && !campLimit && progress.completions.last?.dayOrdinal != today }
+
     /// Just came here from another trail: Pip says where you left off.
     private var arrivalLine: String? {
         guard travel?.greets == path, !startedToday, !campLimit else { return nil }
@@ -1277,6 +1044,7 @@ private struct JourneyCamera: View {
     private var pipMessage: String {
         guard let today else { return "One step at a time." }
         if eventDay { return String(localized: "You've practised this.") }
+        if underWay { return String(localized: "Here we go!") }
         if let arrivalLine, today != progress.completions.last?.dayOrdinal, !progress.reachedSummit { return arrivalLine }
         switch progress.pipState(today: today) {
         case .firstStep: return "Every climb starts somewhere."
@@ -1315,6 +1083,7 @@ struct TrailScene: View {
     var pipLine: String?
     var pipMood: PipView.Mood = .happy
     var campLimit = false
+    var sendOff = 0
     @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// At accessibility sizes the header and card take the room the trail's chips and bubble
@@ -1474,6 +1243,24 @@ struct TrailScene: View {
                                 SpringKeyframe(1, duration: 0.20)
                             }
                         }
+                        // A step has begun: three quick strides onto the platform.
+                        .keyframeAnimator(initialValue: Run(), trigger: reduceMotion ? 0 : sendOff) { pip, run in
+                            pip.offset(x: run.x * s, y: run.lift * s)
+                        } keyframes: { _ in
+                            KeyframeTrack(\.x) {
+                                MoveKeyframe(-64)
+                                CubicKeyframe(0, duration: 0.84)
+                            }
+                            KeyframeTrack(\.lift) {
+                                SpringKeyframe(-12, duration: 0.14)
+                                SpringKeyframe(0, duration: 0.14)
+                                SpringKeyframe(-12, duration: 0.14)
+                                SpringKeyframe(0, duration: 0.14)
+                                SpringKeyframe(-12, duration: 0.14)
+                                SpringKeyframe(0, duration: 0.14)
+                            }
+                        }
+                        .background { SparkBurst(trigger: reduceMotion ? 0 : sendOff, size: 100 * s, delay: 0.6, reach: 1.4) }
                         // On the way from another trail, Pip is drawn by `TrailTravelView` and lands here.
                         .opacity(flying ? 0 : 1)
                         .background { SparkBurst(trigger: reduceMotion ? 0 : celebration, size: 120 * s, reach: 1.7) }
@@ -1863,6 +1650,11 @@ private struct AllStepsList: View {
 }
 
 /// Pip's hop when a step is done: a squash, a jump, a settle.
+private struct Run {
+    var x: CGFloat = 0
+    var lift: CGFloat = 0
+}
+
 private struct Hop {
     var lift: CGFloat = 0
     var stretch: CGFloat = 1

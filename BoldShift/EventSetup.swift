@@ -66,13 +66,16 @@ struct AskPage<Answers: View>: View {
 struct AnswerList<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
     var selected: Value?
+    /// An earlier answer, named beside its row: "Your guess".
+    var marked: Value?
     let path: Path
     let onChoose: (Value) -> Void
     @State private var tapped: Value?
 
     var body: some View {
         ForEach(options, id: \.value) { option in
-            ChoiceRow(title: option.title, selected: (tapped ?? selected) == option.value, path: path) {
+            ChoiceRow(title: option.title, selected: (tapped ?? selected) == option.value, path: path,
+                      note: marked == option.value ? String(localized: "Your guess") : nil) {
                 guard tapped == nil else { return }
                 tapped = option.value
             }
@@ -102,10 +105,11 @@ struct QuietButton: View {
 
 /// The words for a step, wherever the step is shown.
 struct SayCard: View {
+    var title: LocalizedStringKey = "Say"
     let text: String
     var body: some View {
         VStack(alignment: .leading, spacing: Space.tight) {
-            Text("Say").typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+            Text(title).typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
             Text("\u{201C}\(text)\u{201D}").typography(.cardTitle).foregroundStyle(Palette.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }

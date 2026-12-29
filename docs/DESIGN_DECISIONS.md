@@ -329,14 +329,37 @@ The first spark and the widgets (boards 122 to 125):
 | 230 | Drawn (160): the big button is "Keep climbing", and "See plans" is the quiet one | "See plans" as the big button | The free way is four steps away; pushing the plans there would feel like a trap |
 | 231 | Drawn (160): the steps left are shown as seven small bars | A sentence only | You see how close it is |
 | 232 | Proposed: a path someone has already started stays open to them | Lock it until the current path reaches Camp 1 | Nobody is shut out of their own progress, also after Pro ends or a presentation |
-| 233 | Drawn (161): the task opens with a small scene, Pip acting it out beside one prop | A photo; an icon; Pip alone | It shows the task before a word is read, in the same hills as the climb |
-| 234 | Drawn (169): four kinds of scene, shared by all the exercises | One scene per exercise | Enough variety from day to day, and it can be drawn well |
-| 235 | Drawn (161): one gold line about them, only when it's true; without enough steps it isn't there | A daily quote; their name in the title | Real beats flattering |
-| 236 | Drawn (161): the details wait behind "How to do it" | The whole paragraph on the page | One sentence is enough for most |
-| 237 | Drawn (162): the slider becomes the trail, with stones lighting under the thumb | Confetti on start; a plain slider | A small reward for starting, without celebrating too early |
-| 238 | Drawn (163): the guess comes after the slide, and one tap moves on | Before the slide; four small buttons on the task page | They have already said yes, so it's one easy tap |
-| 239 | Drawn (164): the "Off you go" page is gone; Pip runs on the climb instead | Keep the page | One tap less |
-| 240 | Drawn (166): holding to light the spark happens every day | Only on the first step; automatic | It's the moment to look forward to, and they make it happen |
-| 241 | Drawn (167): guess and result sit on one line, with the spark moving between them | Two lines of text; a chart | The good news is visible at a glance |
-| 242 | Drawn (168): harder than guessed has no sparks flying, and says "You did it anyway" | The same celebration; no special page | Honest and warm; cheering would feel wrong |
-| 243 | Drawn (167): photo and note are a link under the button, and the step rating one optional row | A page each, as now | Nothing stands between them and the good moment |
+| 233 | Built (161): the task opens with a small scene, Pip acting it out beside one prop | A photo; an icon; Pip alone | It shows the task before a word is read, in the same hills as the climb |
+| 234 | Built (169): four kinds of scene, shared by all the exercises | One scene per exercise | Enough variety from day to day, and it can be drawn well |
+| 235 | Built (161): one gold line about them, only when it's true; without enough steps it isn't there | A daily quote; their name in the title | Real beats flattering |
+| 236 | Built (161): the details wait behind "How to do it" | The whole paragraph on the page | One sentence is enough for most |
+| 237 | Built (162): the slider becomes the trail, with stones lighting under the thumb | Confetti on start; a plain slider | A small reward for starting, without celebrating too early |
+| 238 | Built (163): the guess comes after the slide, and one tap moves on | Before the slide; four small buttons on the task page | They have already said yes, so it's one easy tap |
+| 239 | Built (164): the "Off you go" page is gone; Pip runs on the climb instead | Keep the page | One tap less |
+| 240 | Built (166): holding to light the spark happens every day | Only on the first step; automatic | It's the moment to look forward to, and they make it happen |
+| 241 | Built (167): guess and result sit on one line, with the spark moving between them | Two lines of text; a chart | The good news is visible at a glance |
+| 242 | Built (168): harder than guessed has no sparks flying, and says "You did it anyway" | The same celebration; no special page | Honest and warm; cheering would feel wrong |
+| 243 | Built (167): photo and note are a link under the button, and the step rating one optional row | A page each, as now | Nothing stands between them and the good moment |
+| 244 | Built: a fifth kind of step, talking, which shares the bench and says "I think…" | Send those steps to the market stall or the microphone | Sharing an opinion isn't asking or giving a talk |
+| 245 | Built: each exercise names its own scene in the content file | One scene per category, as drawn | Categories mix kinds: "Pick a seat" and "Ask where something is" are in the same one |
+| 246 | Built: the step is saved when you answer how it felt, before the spark is lit | Save after the hold; save on "Back to my climb" | Closing the app at the best moment can't lose the step |
+| 247 | Built: the words to say, or the line you practised, take the place of the gold line about you | Show both | One gold card keeps the page to one thought |
+| 248 | Built: once a version is chosen, its link says "Gentle version" or "Private version" | Always "Make it easier" | You can see what you're about to start |
+| 249 | Built: rehearsal, Pip's tip and "Show me the other exercise" live under "How to do it" | Links on the page; remove them | Nothing is lost, and the page stays calm |
+| 250 | Built: Pip looks determined, with "Here we go!", for as long as the step is under way | Only for a moment after starting | The climb shows at a glance that you're in the middle of something |
+| 251 | Built: the line on the spark page depends on the kind of step, and on the gentle or private version | One line for everything | "You asked" is only said to someone who asked |
+| 252 | Built: the days in a row sit inside the sparks chip | Their own line, as before | It leaves room for the result on smaller iPhones |
+| 253 | Built: answering the same as the guess says "Just as you guessed. You knew, and you did it." | Treat it as easier; say only "Step done" | It's true, and it still gives credit |
+| 254 | Built: the title on the climb card may take two lines | Cut it with dots; smaller text | The title is now the instruction |
+| 255 | Built: titles start with a verb and stay within 30 characters | Longer, more personal sentences; keep the old names | They fit the climb card, the widget and the Lock Screen |
+| 256 | Drawn (170): the way in is one question, "What do you keep putting off?", with four kinds and "Something else" | An empty text field; a long list of ideas | Tapping is easier than facing an empty page, and the kind picks the scene and the verb |
+| 257 | Drawn (171): only the end of the sentence is typed, "Call the landlord" | Write the whole thing; pick who from Contacts | A few letters, and the title always reads as an action. Contacts would need a permission |
+| 258 | Drawn (172): it opens exactly like a daily task, with its own scene | A simpler page with a tick | Their own challenge deserves the same moment |
+| 259 | Drawn (173): the headline is what they did, "You called the landlord" | "Challenge done" | It's their own win, in plain words |
+| 260 | Drawn (173): it earns one spark but doesn't move the climb | Count it as the day's step; a bigger reward | The 60 steps stay intact, and a harder one isn't worth "more" |
+| 261 | Drawn (174): one waiting challenge is a small wooden sign by the trail, with no date and no count | A list; a badge; a reminder | It's there when they're ready, and never nags |
+| 262 | Drawn (175): tomorrow's step is a choice between its two exercises | Pip decides; show the title only | Something they chose themselves is a reason to come back |
+| 263 | Drawn (175): if they don't choose, Pip does | Ask again in the morning | No extra question when they come to do the step |
+| 264 | Drawn (175-176): the choices show the place without Pip | Pip acting in both pictures | One Pip per screen |
+| 265 | Drawn (176): one true reason under tomorrow's step; without one the card is shorter | A general line of encouragement | The same rule as on the task page |
+| 266 | Drawn (176): "Practise now" leaves the card, and the brave moment becomes one link | Keep both buttons and the gold row | One thing to look at. Practice has its own tab |

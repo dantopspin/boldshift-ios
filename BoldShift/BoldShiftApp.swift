@@ -760,6 +760,30 @@ final class AppModel {
         }
     }
 
+    /// The answer to "How nervous are you?", given once the step has begun.
+    func recordGuess(_ challenge: Challenge, _ guess: Nerves) async {
+        await apply { profile in
+            try profile.mutate(challenge.path) { try $0.recordGuess(challengeID: challenge.id, guess) }
+        }
+    }
+
+    /// A photo, a note or both, added to a step that is already saved.
+    func addMemory(path: Path, id: Int, note: String, photo: Data?) async -> Bool {
+        guard !busy, let store else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.transactionWithPhoto(photo) { profile, photoID in
+                try profile.mutate(path) { progress in
+                    if !note.isEmpty { try progress.reflect(challengeID: id, note: note) }
+                    if let photoID { try progress.attachPhoto(challengeID: id, photoID: photoID) }
+                }
+            }
+            publishProfile(await store.snapshot())
+            return true
+        } catch { return false }
+    }
+
     /// Publish completion, rating, reflection and photo reference together or not at all.
     @discardableResult
     func complete(_ challenge: Challenge, rating: DifficultyRating? = nil, felt: Nerves? = nil,
@@ -998,6 +1022,9 @@ enum DebugSeed: String, CaseIterable {
     case summit
     /// Six earned steps, one older than a month and five in the current week.
     case growthRecap
+    /// Ten steps on Assertiveness, the last two easier than guessed, and a goal on You (board 161).
+    /// Without Pro it shows the locked card.
+    case boundary
     /// An unreadable file: the "couldn't open your climb" recovery screen.
     case recovery
 
@@ -1029,6 +1056,7 @@ enum DebugSeed: String, CaseIterable {
         case .snow: (45, 1)
         case .summit: (60, 1)
         case .growthRecap: (6, 0)
+        case .boundary: (10, 1)
         }
         let timezone = TimeZone.current.identifier
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
@@ -1048,8 +1076,9 @@ enum DebugSeed: String, CaseIterable {
             _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
             return
         }
-        var profile = try Profile(timezoneID: timezone, selectedPath: .social, preference: .standard)
-        let path: Path = seed == .speakingLimit ? .speaking : .social
+        let path: Path = seed == .speakingLimit ? .speaking : seed == .boundary ? .assertiveness : .social
+        var profile = try Profile(timezoneID: timezone, selectedPath: seed == .boundary ? path : .social, preference: .standard)
+        if seed == .boundary { try profile.setPerson(Person(goal: "Speaking up in meetings")) }
         try profile.mutate(path) { progress in
             for day in stride(from: 1, through: steps, by: 1) {
                 guard let challenge = curriculum.challenge(path: path, day: day) else { throw JourneyError.invalidState }
@@ -1060,7 +1089,7 @@ enum DebugSeed: String, CaseIterable {
                     : .standard
                 // The recap seed also answers the before and after questions: two better, one harder, one the same.
                 let guesses: [(Nerves, Nerves)?] = [nil, (.quite, .little), nil, (.little, .quite), (.very, .calm), (.little, .little)]
-                let answers = seed == .growthRecap ? guesses[day - 1] : nil
+                let answers = seed == .growthRecap ? guesses[day - 1] : seed == .boundary && day > 8 ? (.quite, .little) : nil
                 try progress.begin(challenge, variant: variant, today: on, entitled: true, expected: answers?.0)
                 _ = try progress.complete(challenge, today: on, entitled: true)
                 if let answers { try progress.recordNerves(challengeID: challenge.id, felt: answers.1) }

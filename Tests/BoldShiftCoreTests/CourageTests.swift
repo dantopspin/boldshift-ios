@@ -168,3 +168,48 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     #expect(try facts([.calm, .calm, .quite, .very]).wentBetter == nil)
     #expect(try facts([]).wentBetter == nil)
 }
+
+@Test func guessAfterStartingIsGivenOnce() throws {
+    var value = try profile()
+    #expect(throws: (any Error).self) { try value.mutate(.social) { try $0.recordGuess(challengeID: 101, .quite) } }
+    try value.mutate(.social) {
+        try $0.begin(step(1), variant: .standard, today: 100, entitled: false)
+        try $0.recordGuess(challengeID: 101, .quite)
+    }
+    #expect(value.progress(for: .social).attempt?.expected == .quite)
+    #expect(throws: (any Error).self) { try value.mutate(.social) { try $0.recordGuess(challengeID: 101, .calm) } }
+    #expect(throws: (any Error).self) { try value.mutate(.social) { try $0.recordGuess(challengeID: 102, .calm) } }
+    try value.mutate(.social) {
+        try $0.complete(step(1), today: 100, entitled: false)
+        try $0.recordNerves(challengeID: 101, felt: .calm)
+    }
+    #expect(value.progress(for: .social).easierCount == 1)
+}
+
+@Test func encouragementSaysOnlyWhatTheirAnswersSay() throws {
+    func line(_ felt: [Nerves?]) throws -> Encouragement? {
+        var value = try profile()
+        try value.mutate(.social) { progress in
+            for (index, answer) in felt.enumerated() {
+                try progress.begin(step(index + 1), variant: .standard, today: 100 + index, entitled: true, expected: .quite)
+                try progress.complete(step(index + 1), today: 100 + index, entitled: true)
+                if let answer { try progress.recordNerves(challengeID: 101 + index, felt: answer) }
+            }
+        }
+        return value.progress(for: .social).encouragement
+    }
+    #expect(try line([]) == nil)
+    #expect(try line([nil]) == nil)
+    #expect(try line([.quite]) == nil)
+    #expect(try line([.calm]) == .lastEasier)
+    #expect(try line([.calm, .little]) == .lastTwoEasier)
+    #expect(try line([.very]) == .hardAndDone)
+    #expect(try line([.calm, .calm, .little, .very]) == .easier(3))
+}
+
+@Test func goalReadsNaturallyAfterFor() {
+    #expect(Person(goal: "Speaking up in meetings").goalNeedsFor)
+    #expect(!Person(goal: "To say what I think").goalNeedsFor)
+    #expect(!Person(goal: "I\u{2019}m tired of hiding").goalNeedsFor)
+    #expect(!Person().goalNeedsFor)
+}

@@ -17,6 +17,9 @@ public enum JourneyError: Error, Equatable, Sendable {
     case locked, missingVariant, reflectionTooLong, invalidPractice, practiceLimit, checkInTooSoon
 }
 
+/// What kind of thing a step asks for. Each kind has one scene on the step's page.
+public enum TaskScene: String, CaseIterable, Codable, Sendable { case notice, ask, talk, speak, decline }
+
 public struct Challenge: Codable, Equatable, Sendable {
     public let id: Int
     public let day: Int
@@ -32,6 +35,8 @@ public struct Challenge: Codable, Equatable, Sendable {
     /// Words to use, on the steps written for a real event.
     public var say: String? = nil
     public var minutes: Int? = nil
+    /// Which small picture opens the step. Steps for an event have none of their own: they're spoken.
+    public var scene: TaskScene? = nil
 
     public func text(for variant: Variant) -> String? {
         switch variant {
@@ -525,6 +530,11 @@ public struct PathProgress: Codable, Equatable, Sendable {
         attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today, xp: earned,
                           expected: expected, activityID: activityID)
     }
+    /// The guess, asked right after starting. It's given once and can't change afterwards.
+    public mutating func recordGuess(challengeID: Int, _ guess: Nerves) throws {
+        guard let current = attempt, current.challengeID == challengeID, current.expected == nil else { throw JourneyError.unavailable }
+        attempt?.expected = guess
+    }
     public mutating func deferAttempt() {
         if assignedChallengeID == nil { assignedChallengeID = attempt?.challengeID }
         attempt = nil
@@ -640,6 +650,13 @@ public struct Person: Codable, Equatable, Sendable {
     /// "What I'm climbing for", in their own words.
     public internal(set) var goal: String?
     public internal(set) var photoID: UUID?
+
+    /// "For speaking up in meetings", or their words alone when "for" wouldn't fit in front of them.
+    public var goalNeedsFor: Bool {
+        guard let goal else { return false }
+        let start = goal.lowercased().replacingOccurrences(of: "\u{2019}", with: "'")
+        return !["i ", "i'", "to ", "for ", "because ", "so "].contains { start.hasPrefix($0) }
+    }
 
     public init(name: String = "", goal: String = "", photoID: UUID? = nil) {
         func clean(_ text: String) -> String? {

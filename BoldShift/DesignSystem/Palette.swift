@@ -102,4 +102,11 @@ enum Palette {
     static let track = color(0xE6ECF4, night: 0x2C405A)
     static let journal = color(0xFFFBF2, night: 0x2B2A25)
     static let journalLine = color(0xF3E3C3, night: 0x4A4230)
+    // Things in a step's small scene. Drawn with Pip's own outline, and a little dimmer at night.
+    static let propCream = color(0xFFF8EC, night: 0xDDD3BF)
+    static let propBlue = color(0x7FB8F5, night: 0x5E93CC)
+    static let propWood = color(0xE8C08F, night: 0xB9925F)
+    static let propWoodLight = color(0xF2D3AC, night: 0xCDAA7D)
+    static let propTrunk = color(0x8A6A45, night: 0x70573A)
+    static let propLeaf = color(0x8FC09A, night: 0x5C9070)
 }

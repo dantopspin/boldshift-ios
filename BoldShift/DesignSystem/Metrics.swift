@@ -35,7 +35,9 @@ enum Metrics {
     static let toastDismissDistance: CGFloat = 24
     static let toastFlickDistance: CGFloat = 56
     static let toastDragStart: CGFloat = 12
-    static let slideTrackInset: CGFloat = 4
+    static let slideTrackInset: CGFloat = 6
+    /// The button held to light a spark: taller, it's the page's one job.
+    static let holdHeight: CGFloat = 60
     static let recordMark: CGFloat = 12
 }
 
