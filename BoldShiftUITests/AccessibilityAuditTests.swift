@@ -237,7 +237,7 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["People judging me"])
         app.buttons["People judging me"].tap()
         wait(for: app.staticTexts["9 small steps to your presentation"])
-        XCTAssertTrue(app.staticTexts["The first 7 are free."].exists)
+        XCTAssertTrue(app.staticTexts["The first 7 are free. This is your free second path."].exists)
         try audit(app)
         // Nothing is saved before the last button.
         app.buttons["Not now"].tap()
@@ -1591,7 +1591,7 @@ final class AccessibilityAuditTests: XCTestCase {
         RunLoop.current.run(until: .now + 1)
         XCTAssertTrue(app.buttons["Slide to start"].isHittable, "Starting is in view without scrolling")
         capture(app, name: "step")
-        let titles = ["Spend two minutes near people", "Pick a place to say hello"]
+        let titles = ["Spend two minutes near people", "Thank one person"]
         let first = titles.first { app.staticTexts[$0].exists }
         let other = titles.first { $0 != first }!
         XCTAssertNotNil(first)
@@ -1844,7 +1844,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.tabBars.buttons["You"].tap()
         choose("Social confidence")
         wait(for: app.staticTexts["Social confidence"])
-        waitForPip("Last time: A Simple Greeting")
+        waitForPip("Last time: Say hello to someone")
     }
 
     /// The move slowed down eight times, to act while Pip is in the air.
@@ -1914,6 +1914,74 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.buttons["Switch path"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.tabBars.buttons["You"].isSelected)
         XCTAssertNotEqual(row.value as? String, "Current path")
+    }
+
+    private func tapPath(_ title: String, in app: XCUIApplication) {
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+        reveal(row, in: app)
+        row.tap()
+    }
+
+    /// Said before it happens: the second path is free, the third isn't.
+    func testSecondPathIsFreeAndSaysSo() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        tapPath("Public speaking", in: app)
+        wait(for: app.buttons["Switch path"])
+        XCTAssertTrue(app.staticTexts["This is your free second path. The third comes with Pro."].exists)
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Path-second")
+        try audit(app)
+    }
+
+    func testThirdPathComesWithPro() throws {
+        let app = launch("twoPaths", extraArguments: ["-tab", "you"])
+        tapPath("Assertiveness", in: app)
+        wait(for: app.staticTexts["Assertiveness comes with Pro"])
+        XCTAssertFalse(app.buttons["Switch path"].exists)
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Path-third")
+        try audit(app, overList: true)
+        app.buttons["Stay here"].tap()
+        XCTAssertTrue(app.buttons["Stay here"].waitForNonExistence(timeout: 3))
+        capture(app, name: "Path-rows")
+        // The two free ones stay open, with nothing more to say.
+        tapPath("Public speaking", in: app)
+        wait(for: app.buttons["Switch path"])
+        XCTAssertFalse(app.descendants(matching: .any)["switch.note"].exists)
+        app.buttons["Stay here"].tap()
+        XCTAssertTrue(app.buttons["Stay here"].waitForNonExistence(timeout: 3))
+        tapPath("Assertiveness", in: app)
+        wait(for: app.staticTexts["Assertiveness comes with Pro"])
+        app.buttons["See plans"].firstMatch.tap()
+        wait(for: app.staticTexts["Open all three paths"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Path-plans")
+    }
+
+    func testPathsAfterProEnds() throws {
+        let app = launch("threePaths", extraArguments: ["-tab", "you"])
+        tapPath("Public speaking", in: app)
+        wait(for: app.buttons["Switch path"])
+        XCTAssertTrue(app.staticTexts["Without Pro, two paths stay open: this one and Social confidence."].exists)
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Path-keep")
+        agreeToSwitch(app)
+        wait(for: app.staticTexts["Public speaking"])
+        app.tabBars.buttons["You"].tap()
+        tapPath("Assertiveness", in: app)
+        wait(for: app.staticTexts["Assertiveness comes with Pro"])
+    }
+
+    func testThirdPathLargeText() throws {
+        let app = launch("twoPaths", extraArguments: ["-tab", "you", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        tapPath("Assertiveness", in: app)
+        wait(for: app.staticTexts["Assertiveness comes with Pro"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Path-third-AX5")
+        let stay = app.buttons["Stay here"]
+        reveal(stay, in: app)
+        XCTAssertTrue(stay.isHittable)
+        capture(app, name: "Path-third-AX5-end")
     }
 
     /// Name and goal are added on You, never asked for, and "Not now" keeps nothing.
@@ -2086,6 +2154,94 @@ final class StoreKitFlowTests: XCTestCase {
         app.buttons["Start climbing"].tap()
         wait(app.buttons["9 days to go"])
         wait(app.staticTexts["Say your opening line"])
+    }
+
+    private func keep(_ app: XCUIApplication, _ name: String) {
+        RunLoop.current.run(until: .now + 1)
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
+    private func launchOffer(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-seed", "campLimit", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
+        app.launch()
+        return app
+    }
+
+    private func openAndClosePlans(_ app: XCUIApplication, from button: String) {
+        wait(app.buttons[button].firstMatch)
+        app.buttons[button].firstMatch.tap()
+        wait(app.buttons["pro.plan." + Self.lifetime])
+        app.buttons["Not now"].firstMatch.tap()
+    }
+
+    /// Boards 185 and 186: closing the plans brings the welcome price once that day, then the free things.
+    func testWelcomeOfferOnceADayThenAQuietWeek() throws {
+        let session = try session()
+        let app = launchOffer()
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        openAndClosePlans(app, from: "Keep climbing")
+        wait(app.staticTexts["A welcome price for you"])
+        XCTAssertTrue(app.descendants(matching: .any)["welcome.price"].firstMatch.label.contains("$49.99"))
+        XCTAssertTrue(app.descendants(matching: .any)["welcome.price"].firstMatch.label.contains("$79.99"))
+        keep(app, "Welcome-offer")
+        try app.performAccessibilityAudit(for: [.contrast, .dynamicType, .sufficientElementDescription, .textClipped, .hitRegion]) { issue in
+            // The trail behind the sheet is dimmed on purpose.
+            issue.element.map { !$0.isHittable } ?? true
+        }
+        app.buttons["No thanks"].tap()
+        wait(app.staticTexts["What's free today"])
+        keep(app, "Quiet-week")
+        openAndClosePlans(app, from: "Camp 2 with Pro")
+        wait(app.staticTexts["What's free today"])
+        XCTAssertFalse(app.staticTexts["A welcome price for you"].waitForExistence(timeout: 3), "Once a day")
+    }
+
+    /// Board 187, and the purchase itself.
+    func testLastWelcomeOfferCanBeBought() throws {
+        let session = try session()
+        let app = launchOffer(["-pro.welcomeShown", "2", "-pro.welcomeDay", "1"])
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        openAndClosePlans(app, from: "Keep climbing")
+        wait(app.staticTexts["One last time, the welcome price"])
+        keep(app, "Welcome-last")
+        app.buttons["Get Lifetime for $49.99"].tap()
+        wait(app.staticTexts["The whole trail is open."])
+        keep(app, "Welcome-bought")
+        XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Self.lifetime + ".welcome"])
+        app.buttons["Go to step 8"].tap()
+        wait(app.buttons["Slide to start"])
+    }
+
+    func testWelcomeOfferIsGoneAfterThreeTimes() throws {
+        let session = try session()
+        let app = launchOffer(["-pro.welcomeShown", "3", "-pro.welcomeDay", "1"])
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        openAndClosePlans(app, from: "Keep climbing")
+        wait(app.staticTexts["What's free today"])
+        XCTAssertFalse(app.buttons["No thanks"].waitForExistence(timeout: 3))
+    }
+
+    func testWelcomeOfferLargeText() throws {
+        let session = try session()
+        let app = launchOffer(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        let open = app.buttons["Keep climbing"]
+        reveal(open, in: app)
+        open.tap()
+        for _ in 0..<8 where !app.buttons["pro.plan." + Self.lifetime].exists { app.swipeUp() }
+        wait(app.buttons["pro.plan." + Self.lifetime])
+        for _ in 0..<8 where !app.buttons["Not now"].firstMatch.isHittable { app.swipeDown() }
+        app.buttons["Not now"].firstMatch.tap()
+        wait(app.staticTexts["A welcome price for you"])
+        keep(app, "Welcome-AX5")
+        let no = app.buttons["No thanks"]
+        for _ in 0..<8 where !no.isHittable { app.swipeUp() }
+        keep(app, "Welcome-AX5-end")
+        XCTAssertTrue(no.isHittable)
     }
 
     func testLifetimePurchaseRefundAndFreeJournal() throws {

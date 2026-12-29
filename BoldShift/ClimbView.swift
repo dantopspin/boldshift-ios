@@ -19,13 +19,14 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, moment, own(PersonalPractice), reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
+        case step, steps, pro, welcome(last: Bool), moment, own(PersonalPractice), reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
             case .step: "step"
             case .steps: "steps"
             case .pro: "pro"
+            case .welcome: "welcome"
             case .moment: "moment"
             case .own(let item): "own-\(item.id)"
             case .flag(let number): "flag-\(number)"
@@ -63,6 +64,14 @@ struct ClimbView: View {
     @State private var summitPending = false
     /// "See what's next" was tapped on the look back at Camp 1.
     @State private var plansPending = false
+    /// The plans page is, or was just, on screen.
+    @State private var plansOpen = false
+    /// The day the plans were last closed: for a week from it, Camp 1 shows what's free first (board 185).
+    @AppStorage(AppModel.plansClosedKey) private var plansClosedDay = 0
+    private func plansQuiet(_ today: Int?) -> Bool {
+        guard let today, plansClosedDay > 0 else { return false }
+        return (plansClosedDay..<plansClosedDay + 7).contains(today)
+    }
     /// A camp was just reached and there are words of theirs to put on its flag.
     @State private var flagPending: Int?
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
@@ -124,7 +133,10 @@ struct ClimbView: View {
 
     /// Two exercises wait for a choice on the card for tomorrow.
     private var choosingTomorrow: Bool {
-        guard let today = model.day(for: profile), progress.completions.last?.dayOrdinal == today else { return false }
+        // Asked as a page closes, when this view's own copy can still be from before the step was saved.
+        guard case .ready(let profile) = model.launch else { return false }
+        let path = profile.selectedPath
+        guard let today = model.day(for: profile), profile.progress(for: path).completions.last?.dayOrdinal == today else { return false }
         return (model.curriculum?.nextChoices(profile: profile, path: path).count ?? 0) > 1 && !profile.pickedNext(for: path)
     }
 
@@ -351,6 +363,10 @@ struct ClimbView: View {
     }
 
     private func sheetDismissed() {
+        if plansOpen, sheet == nil {
+            plansOpen = false
+            if let last = model.plansClosed() { sheet = .welcome(last: last); return }
+        }
         if let next = coverAfterSheet { coverAfterSheet = nil; cover = next }
         else { presentPendingMoment() }
     }
@@ -369,7 +385,8 @@ struct ClimbView: View {
 
     @ViewBuilder private func sheetContent(_ current: ClimbSheet) -> some View {
         switch current {
-        case .pro: ProView(model: model, profile: profile)
+        case .pro: ProView(model: model, profile: profile).onAppear { plansOpen = true }
+        case .welcome(let last): WelcomeOfferSheet(model: model, profile: profile, isLast: last)
         case .camp(let number):
             CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles,
                       onPlans: model.purchases.checked && !model.purchases.hasPro ? { sheet = .pro } : nil,
@@ -568,6 +585,7 @@ struct ClimbView: View {
                           floor: panelTop,
                           eventDay: today.flatMap { openingLine(today: $0) } != nil,
                           campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false,
+                          plansQuiet: needsPro && plansQuiet(today),
                           sendOff: sendOff,
                           picked: profile.pickedNext(for: path))
             screenTitle(today: today)
@@ -750,7 +768,24 @@ struct ClimbView: View {
         let next = progress.completedCount + 1
         let title = model.curriculum?.resolved(profile: profile, path: path, day: next)?.title ?? ""
         let camp = campNames[safe: progress.completedCount / 7] ?? ""
-        if limitCardSeen.hasPrefix(place) && limitCardSeen != "\(place)\(today)" {
+        if plansQuiet(today) {
+            momentCard {
+                Text("What's free today").typography(.title)
+                Text(ownChallenge == nil ? "Practise with Pip, or do one of your own." : "Practise with Pip, as often as you like.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+                if ownChallenge == nil {
+                    momentButtons {
+                        Button("Add your own") { cover = .own(.add) }.buttonStyle(SecondaryFillStyle())
+                    } primary: {
+                        Button("Practise", action: onPractice).buttonStyle(PrimaryFillStyle(path: path))
+                    }
+                } else {
+                    Button("Practise", action: onPractice).buttonStyle(PrimaryFillStyle(path: path)).padding(.top, Space.tight)
+                }
+                TaskLink(title: progress.completedCount / 7 < 8 ? "Camp \(progress.completedCount / 7 + 1) with Pro" : "The summit with Pro", path: path) { showingPro = true }
+                    .frame(maxWidth: .infinity)
+            }
+        } else if limitCardSeen.hasPrefix(place) && limitCardSeen != "\(place)\(today)" {
             BarCard {
                 VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Step \(next) · With Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
@@ -1175,6 +1210,8 @@ private struct JourneyCamera: View {
     var eventDay = false
     /// The free steps are done: the front platform is Camp 1 (mockup 34).
     var campLimit = false
+    /// The plans were closed this week.
+    var plansQuiet = false
     /// +1 when a step has just been started.
     var sendOff = 0
     /// They chose this step themselves yesterday.
@@ -1224,6 +1261,7 @@ private struct JourneyCamera: View {
         guard let today else { return "One step at a time." }
         if eventDay { return String(localized: "You've practised this.") }
         if underWay { return String(localized: "Here we go!") }
+        if plansQuiet { return String(localized: "I'm here either way.") }
         if let arrivalLine, today != progress.completions.last?.dayOrdinal, !progress.reachedSummit { return arrivalLine }
         switch progress.pipState(today: today) {
         case .ready where picked && !startedToday: return String(localized: "You picked this one.")
@@ -2136,7 +2174,12 @@ private struct SummitView: View {
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
     private var days: Int { Set(progress.completions.map(\.dayOrdinal)).count }
-    private var nextPath: Path? { Path.allCases.first { $0 != path && profile.progress(for: $0).completedCount < 60 } }
+    private var nextPath: Path? { 
+        Path.allCases.first {
+            $0 != path && profile.progress(for: $0).completedCount < 60
+                && profile.access(to: $0, entitled: model.purchases.hasPro) != .locked
+        }
+    }
 
     var body: some View {
         VStack(spacing: Space.beside) {

@@ -42,7 +42,9 @@ struct AddEventView: View {
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
             .disabled(model.busy)
-            .sheet(isPresented: $showingPro) { ProView(model: model, profile: previewProfile, backTitle: "Back to my plan") }
+            .plansSheet(isPresented: $showingPro, model: model, profile: previewProfile,
+                        reason: .event(situation, days: day.map { $0 - today }, steps: plan.map(profile.stepsLeft(in:)) ?? 0),
+                        backTitle: "Back to my plan")
     }
 
     private func move(to next: Page) { withAnimation(Motion.change(reduceMotion)) { page = next } }
@@ -104,6 +106,11 @@ struct AddEventView: View {
     private func access(_ plan: EventPlan) -> AddedPlanPage.Access {
         let done = max(profile.progress(for: path).completedCount, plan.firstStep - 1)
         guard profile.stepsLeft(in: plan) > 0, model.purchases.checked, !model.purchases.hasPro else { return .open }
+        switch profile.access(to: path, entitled: false) {
+        case .locked: return .lockedPath
+        case .second where done < 7: return .secondPath(7 - done)
+        default: break
+        }
         return done >= 7 ? .locked : .free(7 - done)
     }
 
@@ -115,7 +122,8 @@ struct AddEventView: View {
 
 /// The plan, what it costs and what stays, before anything changes (boards 152 and 153).
 private struct AddedPlanPage: View {
-    enum Access: Equatable { case open, free(Int), locked }
+    enum Access: Equatable { case open, free(Int), secondPath(Int), locked, lockedPath }
+    private var isLocked: Bool { access == .locked || access == .lockedPath }
     let profile: Profile
     let plan: EventPlan
     let days: Int?
@@ -194,7 +202,7 @@ private struct AddedPlanPage: View {
 
     private var facts: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            if access == .locked {
+            if isLocked {
                 FactRow(symbol: "lock.fill", color: Palette.goldText, tile: Palette.goldTint,
                         title: String(localized: "These steps come with Pro"),
                         detail: String(localized: "Your opening line on the day is free"))
@@ -223,7 +231,7 @@ private struct AddedPlanPage: View {
         VStack(spacing: Space.beside) {
             if let price { Text(price).typography(.label).multilineTextAlignment(.center) }
             VStack(spacing: Space.close) {
-                if access == .locked {
+                if isLocked {
                     PrimaryButton(title: String(localized: "See plans"), path: path, action: onPlans)
                     QuietButton(title: "Just count down the days") { onAdd(false) }
                 } else {
@@ -238,6 +246,8 @@ private struct AddedPlanPage: View {
     private var price: LocalizedStringKey? {
         switch access {
         case .open: nil
+        case .lockedPath: "Your two free paths are taken. \(path.title) comes with Pro."
+        case .secondPath(let left): count <= left ? (count == 1 ? "It's free. This is your free second path." : "They're free. This is your free second path.") : "The first \(left) are free. This is your free second path."
         case .locked: "You've used the 7 free steps on \(path.title)."
         case .free(let left) where count <= left: count == 1 ? "It's free." : "They're all free."
         case .free(1): "The first one is free."

@@ -108,7 +108,7 @@ Every size is tied to a text style with `relativeTo:` so it scales with Dynamic 
 | `cardTitle` | Bricolage | 19–20 / 800 | −0.3 | 1.1 | Challenge name in the today bar and cards |
 | `numeral` | Bricolage | 16–22 / 800 | 0 | 1 | Ring numbers, prices, +XP badges |
 | `body` | Nunito Sans | 15 / 600 | 0 | 1.4 | Paragraphs, descriptions |
-| `bodyStrong` | Nunito Sans | 15–16 / 800 | 0 | 1.3 | Row titles, plan names, stat pills |
+| `bodyStrong` (`.label` in code) | Nunito Sans | 16 / 800 | 0 | 1.3 | Settings rows, row titles, plan names, stat pills |
 | `button` | Nunito Sans | 15–17 / 800 | 0 | 1 | All buttons |
 | `eyebrow` | Nunito Sans | 12 / 800, UPPERCASE | +0.4 to +0.6 | 1.2 | The line above a title: "TODAY · 2 MIN · +50 XP" |
 | `caption` | Nunito Sans | 12–13 / 700 | 0 | 1.35 | Speech bubbles, legal lines, helper text |
@@ -386,7 +386,7 @@ Suggestions come only from what the user said or did, always say why in one line
 
 - Daily time has two answers, 2 minutes and 5 minutes or more, because only those change what Pip suggests.
 - "Start gently" after a break opens the step's page with the gentle version chosen; it never starts a step unseen. While a step is under way, "What to do" opens the same page, where it can also be stopped.
-- Every step has two exercises. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
+- Every step has two exercises. In the first 14 steps of each path they're always different kinds (`scene`), such as one with people and one by message, or one out loud and one just noticing. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
 - The rehearsal offered on the step page and in Practice shares the step's subject (`RehearsalLibrary.situation(for:)`). Once today's step is done, Practice goes back to the situation chosen in onboarding.
 - Steps rated too hard can be tried again in private from Practice. This never changes progress.
 
@@ -612,6 +612,10 @@ Tapping another path asks first (`PathSwitchTray`): the step they'd be on, what 
 
 After "Switch path" the row lights up, then the app goes to that path's trail. The page slides off to the right and Pip hops from the profile picture to today's platform (`TrailTravel`, `Motion.hop`). On landing he says "A new climb. Let's start small." or "Welcome back. Last time: …". A tap skips the move. VoiceOver hears which path is on.
 
+- **Two paths are free, the third comes with Pro** (`Profile.access(to:entitled:)`). A path counts from its first finished step, so correcting a choice before that costs nothing. Moving between the two is always free.
+- The tray says it before it happens: "This is your free second path. The third comes with Pro." A locked path shows a small lock on You, and its tray says what stays free, with "See plans" and "Stay here".
+- When Pro ends with all three begun, nothing is lost. The path they're on stays, and the next one they switch to is the second they keep, said first.
+- An event whose steps are on a locked path can still be counted down for free.
 - Reduce Motion and accessibility text sizes: the page only fades.
 - `TrailTravel` times the move, never the view: switching tabs can rebuild the view and cancel its work.
 - `-slowTravel 8` (debug) slows the move so tests can act during it.
@@ -646,8 +650,11 @@ The climb is built in the core (`EventClimb.plan`): one step a day for the days 
 
 - `PlansTrail` shows their own place on the climb: path colour walked, gold ahead. It gives up height before the prices leave the screen.
 - One heading, up to three ticks, two plans side by side (stacked from extra-extra-large text), one pinned button with the renewal terms under it. Lifetime comes first and is chosen until they pick.
-- "4 of 7 went better than you guessed" shows only when better is the most common answer and there are at least two (`PlansFacts`). Never a made-up number.
+- "4 of 7 felt easier than you guessed" shows only when better is the most common answer and there are at least two (`PlansFacts`). Never a made-up number.
 - No prices: say so, "Nothing was charged", and one "Try again".
+- **Opened from something (boards 182-184).** Only the first words change (`PlansReason`): their own result at Camp 1, the challenge that's still waiting, or the event and its days. The plans, prices and button never do. What stays free is always said.
+- **The welcome price (boards 186, 187).** Closing the plans without buying brings one small sheet with Lifetime at the welcome price. Three times at most, never twice in a day, never on a day a step felt very hard or harder than guessed, never on the day of their event, never while a purchase waits for approval (`WelcomeOffer`). The third says it's the last, and it is. No countdown. Both prices come from the App Store, and it only shows when the welcome price is really lower. "No thanks" is always in reach.
+- **A quiet week (board 185).** For seven days after closing the plans, the card at the end of the free steps shows what's free first, with one link to the plans, and Pip says "I'm here either way."
 
 ## 27. The top edge (board 133)
 

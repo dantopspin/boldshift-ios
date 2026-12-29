@@ -13,7 +13,7 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 - **No streak punishment:** there are no deadlines and no missed-day counts. A quiet "3 days in a row" appears from the second day and is simply absent after a gap. Pip stands for accumulated courage, not for a streak. After a break, Pip welcomes you back and suggests the gentle version.
 - **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. There are no scores and nothing is recorded.
 - **Growth:** sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
-- **Pricing:** the first 7 steps of each path are free (to Camp 1). BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
+- **Pricing:** the first 7 steps of each path are free (to Camp 1), on two paths of your choice. The third path comes with Pro. BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
 - **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`, with an identical second copy (`progress-copy.json`) that opens if the first is damaged or missing. Both, and the photos, are part of the owner's iPhone backups. Backup and restore use a versioned JSON file including attached memory photos. Older backups remain readable. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
 - **Not therapy:** the app teaches skills, and links to support resources ("Need more support?").
 
@@ -121,7 +121,7 @@ Seeds write to `Application Support/BoldShift-debug/` and never touch real progr
 
 ### Testing purchases
 
-Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $6.99 (auto-renewable) and Lifetime $39.99 (non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
+Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $14.99 (auto-renewable), Lifetime $79.99 and the welcome price for Lifetime, $49.99 (both non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
 
 ## Status
 

@@ -707,6 +707,10 @@ private func date(_ s: String) throws -> Date {
     #expect(!ProGrant(product: .lifetime, expiration: nil, upgraded: true).allowsAccess(at: now))
     #expect(!ProGrant(product: .lifetime, expiration: now).allowsAccess(at: now))
     #expect(ProGrant(product: .lifetime, expiration: nil).allowsAccess(at: now))
+    #expect(ProGrant(product: .welcome, expiration: nil).allowsAccess(at: now))
+    #expect(!ProGrant(product: .welcome, expiration: nil, revoked: true).allowsAccess(at: now))
+    #expect(!ProGrant(product: .welcome, expiration: now).allowsAccess(at: now))
+    #expect(ProProduct.plans == [.monthly, .lifetime], "The welcome price is never on the plans page")
     #expect(ProProduct(rawValue: "unknown") == nil)
 }
 @Test func transactionAcknowledgementRequiresVerifiedProductDelivery() {
@@ -723,6 +727,9 @@ private func date(_ s: String) throws -> Date {
     #expect(!lifetime.canFinish(after: [activeMonthly], at: now))
     #expect(activeMonthly.canFinish(after: [activeMonthly], at: now))
     #expect(lifetime.canFinish(after: [lifetime], at: now))
+    let welcome = ProGrant(product: .welcome, expiration: nil)
+    #expect(welcome.canFinish(after: [welcome], at: now))
+    #expect(!welcome.canFinish(after: [lifetime], at: now))
     #expect(!expired.canFinish(after: [expired], at: now))
     #expect(expired.canFinish(after: [grace], at: now))
     #expect(!expired.canFinish(after: [grace], at: now.addingTimeInterval(60)))

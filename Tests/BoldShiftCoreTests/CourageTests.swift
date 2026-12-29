@@ -229,3 +229,81 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     let calmer = try #require(value.progress(for: .social).lookBack?.calmer)
     #expect(calmer.first == .little && calmer.latest == .calm)
 }
+
+@Test func welcomeOfferShowsThreeTimesOnDifferentDaysAndNeverAfterAHardOne() throws {
+    let calm = try profile(steps: 2)   // days 100 and 101
+    #expect(WelcomeOffer(shown: 0, lastDay: nil).canShow(to: calm, today: 101))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 101).canShow(to: calm, today: 101))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 103).canShow(to: calm, today: 102), "The clock went back")
+    #expect(WelcomeOffer(shown: 1, lastDay: 101).canShow(to: calm, today: 102))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 101).isLast)
+    #expect(WelcomeOffer(shown: 2, lastDay: 102).isLast)
+    #expect(!WelcomeOffer(shown: 3, lastDay: 102).canShow(to: calm, today: 200))
+    var hard = try profile(steps: 1)
+    try hard.mutate(.social) { try $0.recordNerves(challengeID: 101, felt: .very) }
+    #expect(!WelcomeOffer(shown: 0, lastDay: nil).canShow(to: hard, today: 100))
+    #expect(WelcomeOffer(shown: 0, lastDay: nil).canShow(to: hard, today: 101))
+    var harder = try profile()
+    try harder.mutate(.social) {
+        try $0.begin(step(1), variant: .standard, today: 100, entitled: false, expected: .calm)
+        try $0.complete(step(1), today: 100, entitled: false)
+        try $0.recordNerves(challengeID: 101, felt: .little)
+    }
+    #expect(!WelcomeOffer(shown: 0, lastDay: nil).canShow(to: harder, today: 100))
+}
+
+/// Three begun paths can only come from Pro, so the fixture is built with it.
+private func begun(_ paths: [BoldShiftCore.Path], selected: BoldShiftCore.Path) throws -> Profile {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var value = try Profile(timezoneID: "UTC", selectedPath: selected, preference: .standard)
+    for path in paths {
+        let first = try #require(curriculum.challenge(path: path, day: 1))
+        try value.mutate(path) {
+            try $0.begin(first, variant: .standard, today: 100, entitled: true)
+            try $0.complete(first, today: 100, entitled: true)
+        }
+    }
+    return value
+}
+
+@Test func twoPathsAreFreeAndTheThirdComesWithPro() throws {
+    // Nothing finished: correcting the choice is free, as often as they like.
+    var value = try begun([], selected: .social)
+    for path in [BoldShiftCore.Path.speaking, .assertiveness, .social] {
+        #expect(value.access(to: path, entitled: false) == .open)
+        try value.switchPath(to: path, entitled: false)
+    }
+    // One begun: the next is their second. Looking at it uses nothing up.
+    value = try begun([.social], selected: .social)
+    #expect(value.access(to: .speaking, entitled: false) == .second)
+    try value.switchPath(to: .speaking, entitled: false)
+    #expect(value.access(to: .assertiveness, entitled: false) == .second)
+    #expect(value.access(to: .social, entitled: false) == .open)
+    // Two begun: back and forth is free, the third is refused and changes nothing.
+    value = try begun([.social, .speaking], selected: .speaking)
+    #expect(value.freePaths.map(Set.init) == [.social, .speaking])
+    try value.switchPath(to: .social, entitled: false)
+    let before = value
+    #expect(value.access(to: .assertiveness, entitled: false) == .locked)
+    #expect(throws: JourneyError.locked) { try value.switchPath(to: .assertiveness, entitled: false) }
+    #expect(value == before)
+    try value.switchPath(to: .assertiveness, entitled: true)
+    #expect(value.selectedPath == .assertiveness)
+}
+
+@Test func afterProEndsTheyChooseTheTwoPathsToKeep() throws {
+    var value = try begun([.social, .speaking, .assertiveness], selected: .social)
+    #expect(value.freePaths == nil)
+    #expect(value.access(to: .social, entitled: false) == .open)
+    #expect(value.access(to: .speaking, entitled: false) == .keep)
+    try value.switchPath(to: .speaking, entitled: false)
+    #expect(value.access(to: .social, entitled: false) == .open)
+    #expect(value.access(to: .assertiveness, entitled: false) == .locked)
+    #expect(value.progress(for: .assertiveness).completedCount == 1, "Nothing is lost")
+    let saved = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(value))
+    #expect(saved == value)
+    // Pro again: everything opens, and a later end asks afresh.
+    try value.switchPath(to: .assertiveness, entitled: true)
+    #expect(value.access(to: .social, entitled: false) == .keep)
+}

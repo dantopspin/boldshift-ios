@@ -6,7 +6,12 @@ import StoreKit
 final class PurchaseManager {
     enum Operation: Equatable { case idle, loading, purchasing, restoring }
     private(set) var operation: Operation = .idle
+    /// What the plans page sells.
     private(set) var products: [Product] = []
+    /// The welcome price, only when it's really lower than Lifetime.
+    private(set) var welcome: Product?
+    /// A purchase is waiting for someone else's approval.
+    private(set) var awaitingApproval = false
     private(set) var grants: [ProGrant] = []
     private(set) var checked = false
     private(set) var message: String?
@@ -27,7 +32,7 @@ final class PurchaseManager {
     private static func grant(_ transaction: StoreKit.Transaction, graceUntil: Date? = nil) -> ProGrant? {
         guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
         switch (product, transaction.productType) {
-        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable): break
+        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable), (.welcome, .nonConsumable): break
         default: return nil
         }
         return ProGrant(product: product, expiration: transaction.expirationDate,
@@ -129,9 +134,10 @@ final class PurchaseManager {
         defer { operation = .idle }
         message = nil
         products = []
+        welcome = nil
         do {
             let found = try await Product.products(for: ProProduct.allCases.map(\.rawValue))
-            products = ProProduct.allCases.compactMap { kind in
+            products = ProProduct.plans.compactMap { kind in
                 found.first { product in
                     guard product.id == kind.rawValue else { return false }
                     return kind == .monthly
@@ -139,8 +145,11 @@ final class PurchaseManager {
                         : product.type == .nonConsumable
                 }
             }
+            if let lifetime = products.first(where: { $0.id == ProProduct.lifetime.rawValue }) {
+                welcome = found.first { $0.id == ProProduct.welcome.rawValue && $0.type == .nonConsumable && $0.price < lifetime.price }
+            }
             // With no plans at all, the page says so itself.
-            if !products.isEmpty, products.count < ProProduct.allCases.count {
+            if !products.isEmpty, products.count < ProProduct.plans.count {
                 message = String(localized: "Some plans are unavailable right now. You can reload them.")
             }
         } catch {
@@ -150,7 +159,7 @@ final class PurchaseManager {
 
     func buy(_ product: Product) async {
         guard !forcesFreeTier, operation == .idle,
-              let selected = products.first(where: { $0.id == product.id }) else { return }
+              let selected = (products + [welcome].compactMap { $0 }).first(where: { $0.id == product.id }) else { return }
         operation = .purchasing
         defer { operation = .idle }
         message = nil
@@ -166,9 +175,11 @@ final class PurchaseManager {
                     message = String(localized: "The purchase could not be verified. No access has been granted.")
                     return
                 }
+                awaitingApproval = false
                 await reconcileVerified(transaction)
                 if !hasPro { message = String(localized: "Access is not active yet. You can try restoring purchases.") }
             case .pending:
+                awaitingApproval = true
                 message = String(localized: "The purchase is awaiting approval. Access will update when it is confirmed.")
             case .userCancelled: break
             @unknown default:
@@ -212,6 +223,10 @@ struct ProView: View {
     let profile: Profile
     /// Opened from a page that isn't saved yet: the thank-you leads back to it, not on to a step.
     var backTitle: LocalizedStringKey? = nil
+    /// What they just tapped: the first words are about that (boards 182–184).
+    var reason = PlansReason.climb
+    /// Bought at the welcome price: straight to the thank-you.
+    var bought = false
     @Environment(\.dismiss) private var dismiss
     @State private var managing = false
     @State private var showingPrivacy = false
@@ -229,6 +244,7 @@ struct ProView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var purchases: PurchaseManager { model.purchases }
+    private var thanking: Bool { (unlocked || bought) && purchases.hasPro }
     private var path: Path { profile.selectedPath }
     private var completed: Int { profile.progress(for: path).completedCount }
     private var progress: PathProgress { profile.progress(for: path) }
@@ -242,10 +258,10 @@ struct ProView: View {
 
     var body: some View {
         Group {
-            if unlocked && purchases.hasPro { thanks } else { plansPage }
+            if thanking { thanks } else { plansPage }
         }
         .foregroundStyle(Palette.ink)
-        .background((unlocked ? Palette.ground : Palette.card).ignoresSafeArea())
+        .background((thanking ? Palette.ground : Palette.card).ignoresSafeArea())
         .floatingSheetStyle()
         .manageSubscriptionsSheet(isPresented: $managing)
         .sheet(isPresented: $showingPrivacy) {
@@ -286,7 +302,7 @@ struct ProView: View {
                     }
                 VStack(alignment: .leading, spacing: Inset.button) {
                     VStack(alignment: .leading, spacing: Space.tight) {
-                        Text(completed == 7 && !purchases.hasPro ? "Camp 1 reached" : "BoldShift Pro")
+                        eyebrow
                             .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                         Text(heading).typography(.display)
                             // Two lines, a little smaller on a narrow phone; at accessibility sizes it wraps freely.
@@ -338,8 +354,32 @@ struct ProView: View {
         return min(PlansTrail.tallest, max(PlansTrail.shortest, room))
     }
 
+    private var eyebrow: Text {
+        if purchases.hasPro { return Text("BoldShift Pro") }
+        switch reason {
+        case .own: return Text("BoldShift Pro · Your own challenges")
+        case .path(let path): return Text("BoldShift Pro · \(path.title)")
+        case .event(let situation, let days, _):
+            let name = EventPhase.counting(days: days ?? 0).heading(for: situation).title
+            return days.map { Text("\(Text(name)) · \(EventPhase.daysToGo($0))") } ?? Text("BoldShift Pro · \(Text(name))")
+        case .climb: return completed == 7 ? Text("Camp 1 reached") : Text("BoldShift Pro")
+        }
+    }
+
     private var heading: String {
         if purchases.hasPro { return String(localized: "You're on BoldShift Pro.") }
+        switch reason {
+        case .own: return String(localized: "Keep every one you're putting off")
+        case .path: return String(localized: "Open all three paths")
+        case .event(let situation, _, _):
+            return switch situation {
+            case .presentation: String(localized: "A small step a day until your presentation")
+            case .interview: String(localized: "A small step a day until your interview")
+            case .group: String(localized: "A small step a day until your meeting")
+            case .conversation, .boundary, .call: String(localized: "A small step a day until you're ready")
+            }
+        case .climb: break
+        }
         if completed == 60 { return String(localized: "You reached the summit.\nReady for another trail?") }
         if completed == 7 { return String(localized: "You did 7 brave steps.\nReady for the next 7?") }
         if completed > 7 { return String(localized: "You did \(completed) brave steps.\nReady for more?") }
@@ -347,19 +387,48 @@ struct ProView: View {
     }
 
     /// Their own results first when there are good ones, then what Pro opens.
-    private var reasons: some View {
+    @ViewBuilder private var reasons: some View {
+        switch reason {
+        case .climb: climbReasons
+        case .own(let waiting):
+            VStack(alignment: .leading, spacing: Space.beside) {
+                if let waiting { fact("Still waiting, still free", Text(waiting)) }
+                self.reason("As many of your own as you like")
+                self.reason("53 more steps on every path")
+            }
+        case .path:
+            VStack(alignment: .leading, spacing: Space.beside) {
+                if let free = profile.freePaths, free.count == 2 {
+                    fact("Stays free", Text("\(free[0].title) and \(free[1].title)"))
+                }
+                self.reason("All 60 steps on every path")
+                self.reason("Switch paths any time")
+            }
+        case .event(_, _, let steps):
+            VStack(alignment: .leading, spacing: Space.beside) {
+                fact("Ready for you", Text(steps == 1 ? "1 step before the day" : "\(steps) steps before the day"))
+                self.reason("Counting down the days stays free")
+            }
+        }
+    }
+
+    private func fact(_ eyebrow: LocalizedStringKey, _ line: Text) -> some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Text(eyebrow).typography(.caption).textCase(.uppercase).tracking(0.5)
+                .foregroundStyle(Palette.goldText)
+            line.typography(.cardTitle)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Inset.button)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+        .accessibilityElement(children: .combine)
+    }
+
+    private var climbReasons: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
             if completed >= 7, let better = facts.wentBetter {
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text("What you found out").typography(.caption).textCase(.uppercase).tracking(0.5)
-                        .foregroundStyle(Palette.goldText)
-                    Text("\(better) of \(facts.guesses) went better than you guessed").typography(.cardTitle)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(Inset.button)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                .accessibilityElement(children: .combine)
+                fact("What you found out", Text("\(better) of \(facts.guesses) felt easier than you guessed"))
             } else {
                 reason(completed < 7 ? "53 more steps on every path"
                        : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
@@ -521,7 +590,7 @@ struct ProView: View {
                 ? AnyLayout(VStackLayout(spacing: Space.beside)) : AnyLayout(HStackLayout(spacing: Space.beside))
             layout { ForEach(ordered) { plan($0) } }
                 .fixedSize(horizontal: false, vertical: true)
-            if ordered.count < ProProduct.allCases.count {
+            if ordered.count < ProProduct.plans.count {
                 Button("Reload plans") { Task { await purchases.loadProducts() } }
                     .buttonStyle(SecondaryFillStyle())
                     .disabled(purchases.operation != .idle)
@@ -563,6 +632,155 @@ struct ProView: View {
     @ViewBuilder private func price(_ product: Product, monthly: Bool) -> some View {
         Text(product.displayPrice).typography(.title).lineLimit(1).minimumScaleFactor(0.7)
         if monthly { Text("a month").typography(.caption).foregroundStyle(Palette.inkSecondary) }
+    }
+}
+
+/// Why the plans page opened. The plans, prices and button never change; only the first words do.
+enum PlansReason: Equatable {
+    case climb
+    /// A second challenge of their own: the title of the one that's waiting.
+    case own(String?)
+    case event(PracticeSituation, days: Int?, steps: Int)
+    /// A third path.
+    case path(Path)
+}
+
+/// Boards 186 and 187: the welcome price, once the plans have been closed.
+struct WelcomeOfferSheet: View {
+    let model: AppModel
+    let profile: Profile
+    var backTitle: LocalizedStringKey? = nil
+    /// Decided when it opened: the count has moved on by the time it's read.
+    let isLast: Bool
+    @State private var height: CGFloat = 0
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var purchases: PurchaseManager { model.purchases }
+    private var path: Path { profile.selectedPath }
+
+    var body: some View {
+        Group {
+            if purchases.hasPro {
+                ProView(model: model, profile: profile, backTitle: backTitle, bought: true)
+            } else { offer }
+        }
+        .presentationDetents(purchases.hasPro || dynamicTypeSize.isAccessibilitySize || height <= 0 ? [.large] : [.height(height)])
+        .interactiveDismissDisabled(purchases.operation == .purchasing)
+    }
+
+    private var offer: some View {
+        ScrollView {
+            VStack(spacing: Space.section) {
+                VStack(spacing: Space.close) {
+                    PipView(size: PipSize.medium, mood: isLast ? .relieved : .happy)
+                    Text(isLast ? "One last time, the welcome price" : "A welcome price for you")
+                        .typography(.display).accessibilityAddTraits(.isHeader)
+                    Text(isLast ? "After this I won't bring it up again. Your free steps stay free."
+                         : "All 60 steps on every path. Pay once and keep it.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                if let welcome = purchases.welcome { price(welcome) }
+                VStack(spacing: Space.close) {
+                    if let message = purchases.message {
+                        Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let welcome = purchases.welcome {
+                        Button("Get Lifetime for \(welcome.displayPrice)") { Task { await purchases.buy(welcome) } }
+                            .buttonStyle(PrimaryFillStyle(path: path))
+                            .disabled(purchases.operation != .idle || purchases.awaitingApproval)
+                    }
+                    QuietButton(title: "No thanks") { dismiss() }
+                        .disabled(purchases.operation == .purchasing)
+                    Text("No subscription, nothing to cancel.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.section)
+            .padding(.bottom, Space.beside)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.card.ignoresSafeArea())
+        .floatingSheetStyle()
+        .presentationDragIndicator(.visible)
+    }
+
+    /// Both prices come from the App Store.
+    private func price(_ welcome: Product) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
+        return layout {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text("Lifetime").typography(.label)
+                if let lifetime = purchases.products.first(where: { $0.id == ProProduct.lifetime.rawValue }) {
+                    Text("Regular price \(lifetime.displayPrice)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+            }
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            Text(welcome.displayPrice).typography(.display)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("welcome.price")
+    }
+}
+
+/// The plans page as a sheet, then the welcome price if it's due. One sheet at a time.
+private struct PlansSheets: ViewModifier {
+    @Binding var isPresented: Bool
+    let model: AppModel
+    let profile: Profile
+    let reason: PlansReason
+    let backTitle: LocalizedStringKey?
+    let holdsRoute: Bool
+    let onDismiss: () -> Void
+    private enum Stage: Identifiable {
+        case plans, welcome(last: Bool)
+        var id: String { if case .plans = self { "plans" } else { "welcome" } }
+    }
+    @State private var stage: Stage?
+    @State private var plansOpen = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isPresented, initial: true) { _, shown in
+                if shown { if stage == nil { plansOpen = true; stage = .plans } } else { stage = nil }
+            }
+            .sheet(item: $stage, onDismiss: closed) { stage in
+                let sheet = Group {
+                    switch stage {
+                    case .plans: ProView(model: model, profile: profile, backTitle: backTitle, reason: reason)
+                    case .welcome(let last): WelcomeOfferSheet(model: model, profile: profile, backTitle: backTitle, isLast: last)
+                    }
+                }
+                if holdsRoute { sheet.holdClimbRoute(model) } else { sheet }
+            }
+    }
+
+    private func closed() {
+        if plansOpen {
+            plansOpen = false
+            if let last = model.plansClosed() { stage = .welcome(last: last); return }
+        }
+        isPresented = false
+        onDismiss()
+    }
+}
+
+extension View {
+    func plansSheet(isPresented: Binding<Bool>, model: AppModel, profile: Profile, reason: PlansReason = .climb,
+                    backTitle: LocalizedStringKey? = nil, holdsRoute: Bool = false, onDismiss: @escaping () -> Void = {}) -> some View {
+        modifier(PlansSheets(isPresented: isPresented, model: model, profile: profile, reason: reason,
+                             backTitle: backTitle, holdsRoute: holdsRoute, onDismiss: onDismiss))
     }
 }
 

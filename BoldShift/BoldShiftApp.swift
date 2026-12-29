@@ -154,6 +154,24 @@ final class AppModel {
     // MARK: Home Screen snapshot
 
     nonisolated static let widgetAskedKey = "widget.askedSparks"
+    /// How often the welcome price was shown, the day it last was, and the day the plans were last closed.
+    nonisolated static let offerKeys = [welcomeShownKey, welcomeDayKey, plansClosedKey]
+    nonisolated static let welcomeShownKey = "pro.welcomeShown", welcomeDayKey = "pro.welcomeDay", plansClosedKey = "pro.plansClosedDay"
+
+    /// The plans were closed without buying: a quiet week starts. Returns whether to show the welcome
+    /// price now, and if so whether it's the last time. Showing it is counted here, once.
+    func plansClosed() -> Bool? {
+        guard case .ready(let profile) = launch, purchases.checked, !purchases.hasPro, let today = day(for: profile) else { return nil }
+        let defaults = UserDefaults.standard
+        defaults.set(today, forKey: Self.plansClosedKey)
+        let offer = WelcomeOffer(shown: defaults.integer(forKey: Self.welcomeShownKey),
+                                 lastDay: defaults.object(forKey: Self.welcomeDayKey) == nil ? nil : defaults.integer(forKey: Self.welcomeDayKey))
+        guard purchases.welcome != nil, purchases.operation == .idle, !purchases.awaitingApproval,
+              offer.canShow(to: profile, today: today) else { return nil }
+        defaults.set(offer.shown + 1, forKey: Self.welcomeShownKey)
+        defaults.set(today, forKey: Self.welcomeDayKey)
+        return offer.isLast
+    }
     private static let widgetProgressKey = "widget.progressOptIn.v1"
     private(set) var widgetProgressEnabled = UserDefaults.standard.bool(forKey: "widget.progressOptIn.v1")
     @ObservationIgnored private var lastWidgetSnapshot: WidgetProgressSnapshot?
@@ -573,7 +591,7 @@ final class AppModel {
             routeHolds.removeAll()
             invalidatePhotoCache()
             reminders.disable()
-            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey, Self.widgetAskedKey] {
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey, Self.widgetAskedKey] + Self.offerKeys {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()
@@ -718,7 +736,8 @@ final class AppModel {
     }
 
     @discardableResult func select(_ path: Path) async -> Bool {
-        await apply { $0.selectedPath = path }
+        let entitled = purchases.hasPro
+        return await apply { try $0.switchPath(to: path, entitled: entitled) }
     }
 
     /// Daily time from You: which version each step suggests first.
@@ -1060,6 +1079,8 @@ enum DebugSeed: String, CaseIterable {
     case boundary
     /// An ordinary day with one of their own waiting beside the trail (board 174).
     case own
+    /// Both free paths begun, so the third comes with Pro; and all three begun, after Pro ended.
+    case twoPaths, threePaths
     /// An unreadable file: the "couldn't open your climb" recovery screen.
     case recovery
 
@@ -1072,7 +1093,7 @@ enum DebugSeed: String, CaseIterable {
     static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
         // Per-day screen flags from earlier runs would hide moments (a closed completion card,
         // a glide already played), so every seeded launch starts from a clean slate.
-        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "climb.firstSparkShown", ReminderManager.offeredKey, AppModel.widgetAskedKey] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "climb.firstSparkShown", ReminderManager.offeredKey, AppModel.widgetAskedKey] + AppModel.offerKeys { UserDefaults.standard.removeObject(forKey: key) }
         let files = FileManager.default
         try? files.removeItem(at: url.deletingLastPathComponent())
         try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -1082,7 +1103,7 @@ enum DebugSeed: String, CaseIterable {
             return
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
-        case .fresh, .recovery, .ready, .own, .event, .interview, .eventDay, .eventAfter: (3, 1)
+        case .fresh, .recovery, .ready, .own, .twoPaths, .threePaths, .event, .interview, .eventDay, .eventAfter: (3, 1)
         case .firstStep: (0, 1)
         case .campLimit, .speakingLimit: (7, 1)
         case .campEve: (6, 1)
@@ -1112,8 +1133,16 @@ enum DebugSeed: String, CaseIterable {
             _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
             return
         }
+        let extra: [Path] = seed == .twoPaths ? [.speaking] : seed == .threePaths ? [.speaking, .assertiveness] : []
         let path: Path = seed == .speakingLimit ? .speaking : seed == .boundary ? .assertiveness : .social
         var profile = try Profile(timezoneID: timezone, selectedPath: seed == .boundary ? path : .social, preference: .standard)
+        for other in extra {
+            guard let first = curriculum.challenge(path: other, day: 1) else { throw JourneyError.invalidState }
+            try profile.mutate(other) {
+                try $0.begin(first, variant: .standard, today: today - 5, entitled: true)
+                _ = try $0.complete(first, today: today - 5, entitled: true)
+            }
+        }
         if seed == .boundary { try profile.setPerson(Person(goal: "Speaking up in meetings")) }
         try profile.mutate(path) { progress in
             for day in stride(from: 1, through: steps, by: 1) {

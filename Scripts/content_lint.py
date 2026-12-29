@@ -21,7 +21,7 @@ RULES = [
      "British spelling: the verb is \"practise\" (the noun stays \"practice\")."),
     ("timing tag", r"\(\d+(?:\s*[–-]\s*\d+)?\s*(s|m|h|sec|min)\)", "Leftover timing note: say the time in the sentence or leave it out."),
 ]
-SCENES = {"notice", "ask", "talk", "speak", "decline"}  # TaskScene in the core
+SCENES = {"notice", "ask", "talk", "speak", "decline", "call", "message"}  # TaskScene in the core
 TITLE_MAX = 30  # the Climb card shows the title on one line
 
 

@@ -104,6 +104,8 @@ private func catalog() throws -> Curriculum {
 @Test func tomorrowsReasonComesFromTheSameKindOfStep() throws {
     let c = try catalog()
     var p = try profile()
+    let quiet = try #require(c.nextChoices(profile: p, path: .social).first { $0.scene == .notice })
+    try p.pickNextExercise(path: .social, id: quiet.id, curriculum: c)
     let first = try #require(c.resolved(profile: p, path: .social, day: 1))
     let same = c.ordered(.social).dropFirst().first { $0.scene == first.scene }
     let other = c.ordered(.social).dropFirst().first { $0.scene != first.scene }
@@ -115,6 +117,24 @@ private func catalog() throws -> Curriculum {
     }
     #expect(c.reason(for: try #require(same), profile: p) == .easierKind(try #require(first.scene)))
     #expect(c.reason(for: try #require(other), profile: p) == .general(.lastEasier))
+}
+
+/// The first two weeks decide whether people come back, so their two choices are never alike.
+@Test func earlyStepsOfferTwoKinds() throws {
+    let c = try catalog()
+    for path in BoldShiftCore.Path.allCases {
+        for first in c.ordered(path).prefix(14) {
+            var p = try Profile(timezoneID: "UTC", selectedPath: path, preference: .standard)
+            for step in c.ordered(path).prefix(first.day - 1) {
+                try p.mutate(path) {
+                    try $0.begin(step, variant: .standard, today: step.day, entitled: true)
+                    _ = try $0.complete(step, today: step.day, entitled: true)
+                }
+            }
+            let kinds = c.nextChoices(profile: p, path: path).map(\.scene)
+            #expect(kinds.count == 2 && kinds[0] != kinds[1], "\(path) step \(first.day)")
+        }
+    }
 }
 
 @Test func everyEventStepHasAPictureAndRehearsalsNeverStandInForRealChats() throws {

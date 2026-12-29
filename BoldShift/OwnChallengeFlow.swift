@@ -433,11 +433,12 @@ struct OwnChallengesView: View {
     let model: AppModel
     @State private var cover: OwnFlow?
     private enum Sheet: Identifiable {
-        case underWay(PersonalPractice), pro
-        var id: String { switch self { case .underWay(let item): item.id.uuidString; case .pro: "pro" } }
+        case underWay(PersonalPractice), pro, welcome(last: Bool)
+        var id: String { switch self { case .underWay(let item): item.id.uuidString; case .pro: "pro"; case .welcome: "welcome" } }
     }
     @State private var sheet: Sheet?
     @State private var coverAfterSheet: OwnFlow?
+    @State private var plansOpen = false
     @State private var removing: PersonalPractice?
     private var profile: Profile? { if case .ready(let profile) = model.launch { profile } else { nil } }
 
@@ -467,7 +468,7 @@ struct OwnChallengesView: View {
                     }
                     let free = profile.canAddChallenge(entitled: model.purchases.hasPro)
                     VStack(alignment: .leading, spacing: Space.close) {
-                        Button("Add a challenge") { if free { cover = .add } else { sheet = .pro } }
+                        Button("Add a challenge") { if free { cover = .add } else { plansOpen = true; sheet = .pro } }
                             .buttonStyle(PrimaryFillStyle(path: profile.selectedPath))
                             .disabled(!model.purchases.checked && !free)
                         if !free {
@@ -488,7 +489,7 @@ struct OwnChallengesView: View {
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
         }
         .fullScreenCover(item: $cover) { OwnChallengeFlow(model: model, flow: $0).holdClimbRoute(model) }
-        .sheet(item: $sheet, onDismiss: { cover = coverAfterSheet; coverAfterSheet = nil }) { current in
+        .sheet(item: $sheet, onDismiss: sheetDismissed) { current in
             switch current {
             case .underWay(let item):
                 TrayContainer {
@@ -496,7 +497,10 @@ struct OwnChallengesView: View {
                                      onFinish: { coverAfterSheet = .finish(item.id); sheet = nil }, onClose: { sheet = nil })
                 }
             case .pro:
-                if let profile { ProView(model: model, profile: profile, backTitle: "Back to my challenges").holdClimbRoute(model) }
+                if let profile { ProView(model: model, profile: profile, backTitle: "Back to my challenges",
+                                               reason: .own(profile.openChallenges.first?.fullTitle)).holdClimbRoute(model) }
+            case .welcome(let last):
+                if let profile { WelcomeOfferSheet(model: model, profile: profile, backTitle: "Back to my challenges", isLast: last).holdClimbRoute(model) }
             }
         }
         .alert("Remove this one?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { item in
@@ -505,6 +509,15 @@ struct OwnChallengesView: View {
         } message: { item in
             Text(item.litSpark ? "Its spark goes with it. This can't be undone." : "This can't be undone.")
         }
+    }
+
+    private func sheetDismissed() {
+        if plansOpen {
+            plansOpen = false
+            if let last = model.plansClosed() { sheet = .welcome(last: last); return }
+        }
+        cover = coverAfterSheet
+        coverAfterSheet = nil
     }
 
     private func waiting(_ item: PersonalPractice, path: Path) -> some View {

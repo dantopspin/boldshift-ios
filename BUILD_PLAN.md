@@ -9,7 +9,7 @@ Owner approved the product audit. This plan supersedes earlier conflicting decis
 - Climb / Practice / Growth / You. Practice: scripted rehearsal, situational preparation and custom challenges. Growth: journal, optional self-reported skill assessments, badges and camp posters. No clinical scores.
 - Pip grows with accumulated completion; recent activity affects glow, not size. One subtle idle animation; save before celebrations.
 - Three onboarding questions (goal, situation, daily time), optional private rehearsal, and immediate reveal with the actual first exercise and explicit version selection. Start now saves the setup and first attempt in one initial write; Start later saves just the plan. No simulated processing or reward before completion.
-- Initial free tier seven stops per path. Test three versus seven after release. Initial price hypothesis monthly $6.99 and lifetime $39.99; no weekly or trial initially. Verify actual StoreKit terms. Journal, earned progress, export and reset always accessible.
+- Initial free tier seven stops per path, on two paths; the third path comes with Pro (owner, December 2026). Test three versus seven after release. Prices chosen by the owner (December 2026): monthly $14.99, lifetime $79.99, and a welcome price of $49.99 for lifetime, shown after the plans are closed on three days at most; no weekly or trial initially. Verify actual StoreKit terms. Journal, earned progress, export and reset always accessible.
 - Local only, no accounts/cloud/third-party analytics. Private notifications, optional Face ID, verified backup/restore. Speech only if on-device processing explicitly required and supported; typed/scripted alternative. Future friends require separate opt-in architecture.
 - Public repository retained at owner's direction, including reference samples; verify applicable redistribution terms with the author. References excluded from app targets.
 - Swift 6 strict concurrency, zero dependencies, pure domain logic, explicit state, versioned atomic persistence, migration and regression tests. Widgets read-only until coordinated cross-process writes are implemented.
@@ -43,7 +43,7 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 
 ## Purchase and runtime validation follow-up
 - Serialize entitlement refresh publication, verify transaction product/type, and acknowledge positive transactions only after matching access is present. Subscription grace needs a verified matching current transaction and renewal status. Never acknowledge an unverified or unknown purchase.
-- Maintain the existing StoreKit products, local catalog and native subscription management; no price or App Store Connect changes. Keep personal data available when access expires.
+- Maintain the existing StoreKit products, local catalog and native subscription management; prices as chosen by the owner above, with the welcome price as its own non-consumable product. App Store Connect is set up by the owner. Keep personal data available when access expires.
 - Exercise local StoreKit purchase, restore, refund and expiration with a test-only catalog in serial simulator tests. Verify completion retained on actual app relaunch using an isolated Debug seed, and add a large-text onboarding reachability check. Production sandbox and physical-device QA remain mandatory.
 
 ## Growth recap follow-up

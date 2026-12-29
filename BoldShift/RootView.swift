@@ -135,6 +135,7 @@ struct MainView: View {
         return .climb
     }
     @State private var showingPro = false
+    @State private var plansReason = PlansReason.climb
     /// Going to another path's trail, from You.
     @State private var travel = TrailTravel()
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
@@ -153,7 +154,7 @@ struct MainView: View {
                 GrowthView(model: model, profile: profile)
             } label: { Label { Text("Growth") } icon: { BrandIcon.tabImage(.growth) } }
             Tab(value: MainTab.you) {
-                NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro, travel: travel) { tab = .climb } }
+                NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro, plansReason: $plansReason, travel: travel) { tab = .climb } }
             } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
         .environment(travel)
@@ -171,8 +172,9 @@ struct MainView: View {
         .onChange(of: model.climbRequest?.id, initial: true) { _, _ in routePending() }
         .onChange(of: model.routeHolds.isEmpty) { _, _ in routePending() }
         .onChange(of: model.busy) { _, _ in routePending() }
-        .sheet(isPresented: $showingPro, onDismiss: routePending) {
-            ProView(model: model, profile: profile).holdClimbRoute(model)
+        .plansSheet(isPresented: $showingPro, model: model, profile: profile, reason: plansReason, holdsRoute: true) {
+            plansReason = .climb
+            routePending()
         }
         .environment(model)
     }
@@ -209,6 +211,7 @@ private struct YouView: View {
     let model: AppModel
     let profile: Profile
     @Binding var showingPro: Bool
+    @Binding var plansReason: PlansReason
     let travel: TrailTravel
     let onTravel: () -> Void
     private enum Sheet: Identifiable {
@@ -224,6 +227,9 @@ private struct YouView: View {
     @State private var sheet: Sheet?
     /// The path they said yes to, until the sheet has closed.
     @State private var agreed: Path?
+    /// "See plans" on a locked path: the plans open once the tray has closed.
+    @State private var wants: Path?
+    private func access(_ item: Path) -> PathAccess { profile.access(to: item, entitled: model.purchases.hasPro) }
     /// Adding a presentation covers the page; its countdown is a small sheet. The row opens one or the other.
     @State private var addingEvent = false
     @State private var showingEvent = false
@@ -255,11 +261,13 @@ private struct YouView: View {
             .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
             .background(Palette.tint(for: item), in: Capsule())
         let count = Text("\(profile.progress(for: item).completedCount)/60").typography(.label).foregroundStyle(Palette.inkSecondary)
+        let locked = model.purchases.checked && access(item) == .locked
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Space.tight) {
                 title.fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Space.close) {
                     if item == path { current }
+                    if locked { Text("With Pro").typography(.caption).foregroundStyle(Palette.goldText) }
                     count
                 }
             }
@@ -271,8 +279,9 @@ private struct YouView: View {
                 Spacer(minLength: 0)
                 count
                 // Tapping chooses the path right here, so it shows a choice, not an arrow to another page.
-                Image(systemName: item == path ? "checkmark.circle.fill" : "circle").font(.title3)
-                    .foregroundStyle(item == path ? Palette.accent(for: item) : Palette.disabledMark)
+                Image(systemName: item == path ? "checkmark.circle.fill" : locked ? "lock.fill" : "circle").font(locked ? .body : .title3)
+                    .foregroundStyle(item == path ? Palette.accent(for: item) : locked ? Palette.goldText : Palette.disabledMark)
+                    .frame(width: 24)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: Metrics.minTapTarget)
@@ -363,11 +372,12 @@ private struct YouView: View {
                                     }
                                 }
                         }
-                        .accessibilityHint(item == path ? "" : "Asks before switching to this path.")
-                        .accessibilityValue(item == path ? "Current path" : "")
-                        .disabled(model.busy)
+                        .accessibilityHint(item == path ? "" : access(item) == .locked ? "Shows what's free and what comes with Pro." : "Asks before switching to this path.")
+                        .accessibilityValue(item == path ? "Current path" : access(item) == .locked ? "With Pro" : "")
+                        // Until the App Store has answered, a path that may be theirs isn't called locked.
+                        .disabled(model.busy || (!model.purchases.checked && access(item) != .open))
                     }
-                } header: { Eyebrow("Paths · tap to switch") }
+                } header: { Eyebrow(model.purchases.checked && !model.purchases.hasPro ? "Paths · two are free" : "Paths · tap to switch") }
                 Section {
                     NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
                         RowLabel(kind: .bell, path: path, title: "Daily reminder")
@@ -441,6 +451,12 @@ private struct YouView: View {
         .animation(Motion.choose(reduceMotion), value: travel.isLit(path))
         // The trip starts once the sheet is gone, so Pip leaves from a page that is in view.
         .traySheet(item: $sheet, onDismiss: {
+            if let wanted = wants {
+                wants = nil
+                plansReason = .path(wanted)
+                showingPro = true
+                return
+            }
             guard let path = agreed else { return }
             agreed = nil
             go(to: path)
@@ -448,8 +464,9 @@ private struct YouView: View {
             Group {
                 switch shown {
                 case .switching(let new):
-                    PathSwitchTray(model: model, profile: profile, path: new,
-                                   onSwitch: { agreed = new; sheet = nil }, onStay: { sheet = nil })
+                    PathSwitchTray(model: model, profile: profile, path: new, access: access(new),
+                                   onSwitch: { agreed = new; sheet = nil }, onStay: { sheet = nil },
+                                   onPlans: { wants = new; sheet = nil })
                 case .profile:
                     ProfileEditor(model: model, person: profile.person, path: path) { sheet = nil }
                 case .support:

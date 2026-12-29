@@ -387,3 +387,18 @@ The first spark and the widgets (boards 122 to 125):
 | 288 | Built (181): how nervous they were shows only if today was calmer; otherwise only the two titles | Always show both; skip the page | It never reads as a step back |
 | 289 | Built (181): a page of its own, without a price; "See what's next" opens the plans | Day 1 on the plans page itself | The proud moment isn't an advert |
 | 290 | Built (181): the camp flag comes after the look back and the plans | Flag first | The two pages about the camp stay together |
+| 291 | Built (186): the welcome price is a small sheet of its own after the plans close | A banner on the plans page; a full page | One thing to decide, and "No thanks" is easy |
+| 292 | Built (186): never twice in a day | Every time the plans close, up to three | Three in one evening would feel pushy |
+| 293 | Built (187): the third one says it's the last | Let it stop without a word | It's honest, and needs no countdown |
+| 294 | Built (186): "Regular price $79.99" | "Usually"; a crossed-out price; "38% off" | It's a plain fact on the first day too |
+| 295 | Built: no welcome price after a hard step or on the day of the event | Always show it | Not the moment for money |
+| 296 | Built (185): the quiet week starts when the plans are closed, after the welcome sheet | No sheet at all in that week | The user's rule for the offer and the calm week fit together this way |
+| 297 | Built (184): "9 steps before the day" | "9 steps, then a full rehearsal", as drawn | Rehearsals are free, so Pro shouldn't take credit for them |
+| 298 | Built: erasing everything in the app also forgets how often the offer was shown | Remember it for good | Erase means erase |
+| 299 | Built: a path counts from its first finished step | From the moment they switch | Looking at a path or picking the wrong one uses nothing up |
+| 300 | Built: a locked path opens a small sheet that says what's free | Straight to the plans | They learn why first, and "Stay here" is as easy |
+| 301 | Built: a small gold lock on the locked row only | Dim the row; hide the path | It stays readable and clearly theirs to open |
+| 302 | Built: after Pro ends, they keep the path they're on and the next one they choose | The first two they ever started; a page that asks | No extra page, and it's their choice |
+| 303 | Built: the summit's "Start another path" button skips a locked path | Show it and open the plans | Nothing for sale in the biggest moment |
+| 304 | Built: message and call steps on the everyday climb | Only in their own challenges | It's where many people already talk, and gives real variety |
+| 305 | Built: steps 1-14 first, the rest later | All 132 look-alike pairs at once | The first two weeks decide who stays, and 28 can be read in one sitting |

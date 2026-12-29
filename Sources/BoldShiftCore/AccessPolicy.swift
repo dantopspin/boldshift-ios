@@ -5,6 +5,42 @@ import Foundation
 public enum ProProduct: String, CaseIterable, Sendable {
     case monthly = "com.dantopspin.boldshift.pro.monthly"
     case lifetime = "com.dantopspin.boldshift.pro.lifetime"
+    /// The same lifetime access at the welcome price. Never listed on the plans page.
+    case welcome = "com.dantopspin.boldshift.pro.lifetime.welcome"
+    /// What the plans page sells.
+    public static let plans: [ProProduct] = [.monthly, .lifetime]
+}
+
+/// The welcome price: after the plans are closed without buying, on three different days at
+/// most, then never again.
+public struct WelcomeOffer: Equatable, Sendable {
+    public static let limit = 3
+    public let shown: Int
+    public let lastDay: Int?
+    public init(shown: Int, lastDay: Int?) {
+        self.shown = max(shown, 0)
+        self.lastDay = lastDay
+    }
+    /// The one about to show, or on screen, is the last.
+    public var isLast: Bool { shown == Self.limit - 1 }
+    /// Never twice a day, on the day of their event, or on a day something felt hard.
+    public func canShow(to profile: Profile, today: Int) -> Bool {
+        guard shown < Self.limit, lastDay.map({ $0 < today }) ?? true else { return false }
+        return profile.eventPhase(today: today) != .today && !profile.feltHard(on: today)
+    }
+}
+
+extension Profile {
+    /// Something done that day was very nerve-racking, or harder than they guessed.
+    func feltHard(on day: Int) -> Bool {
+        let steps = Path.allCases.flatMap { progress(for: $0).completions }
+            .contains { $0.dayOrdinal == day && Self.hard(felt: $0.felt, guess: $0.expected) }
+        return steps || personalPractices.contains { $0.completedDay == day && Self.hard(felt: $0.felt, guess: $0.expected) }
+    }
+    private static func hard(felt: Nerves?, guess: Nerves?) -> Bool {
+        guard let felt else { return false }
+        return felt == .very || (guess.map { felt > $0 } ?? false)
+    }
 }
 public struct ProGrant: Equatable, Sendable {
     public let product: ProProduct
@@ -22,7 +58,7 @@ public struct ProGrant: Equatable, Sendable {
     private var hasExpectedShape: Bool {
         switch product {
         case .monthly: expiration != nil
-        case .lifetime: expiration == nil && gracePeriodExpiration == nil
+        case .lifetime, .welcome: expiration == nil && gracePeriodExpiration == nil
         }
     }
     public func allowsAccess(at date: Date) -> Bool {
@@ -31,7 +67,7 @@ public struct ProGrant: Equatable, Sendable {
         case .monthly:
             guard let expiration else { return false }
             return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
-        case .lifetime: return expiration == nil && gracePeriodExpiration == nil
+        case .lifetime, .welcome: return expiration == nil && gracePeriodExpiration == nil
         }
     }
 
@@ -114,6 +150,47 @@ public enum ReminderBank: String, CaseIterable, Sendable {
         [ReminderTime.requestID, "\(ReminderTime.requestID).later"] + (0..<ReminderPlan.days).map { "\(ReminderTime.requestID).\($0)" }
     }
     public static var ownedIDs: [String] { legacyIDs + allCases.flatMap(\.allIDs) }
+}
+
+/// Two paths are free, the third comes with Pro. A path counts from its first finished step, so
+/// correcting a choice before that costs nothing.
+public enum PathAccess: Equatable, Sendable {
+    /// Theirs already, or nothing has been finished yet.
+    case open
+    /// Would be their second free path.
+    case second
+    /// Pro ended with all three begun: this would be the second one they keep.
+    case keep
+    case locked
+}
+
+extension Profile {
+    public static let freePathLimit = 2
+    /// Paths with at least one finished step.
+    public var begunPaths: [Path] { Path.allCases.filter { progress(for: $0).completedCount > 0 } }
+    /// The free paths, when there's no room for another.
+    public var freePaths: [Path]? {
+        let begun = begunPaths
+        return begun.count > Self.freePathLimit ? keptPaths : begun.count == Self.freePathLimit ? begun : nil
+    }
+
+    public func access(to path: Path, entitled: Bool) -> PathAccess {
+        if entitled || path == selectedPath { return .open }
+        if let freePaths { return freePaths.contains(path) ? .open : .locked }
+        let begun = begunPaths
+        if begun.count > Self.freePathLimit { return .keep }
+        return begun.isEmpty || begun.contains(path) ? .open : .second
+    }
+
+    /// Changes path, or refuses. Nothing on any path is ever lost.
+    public mutating func switchPath(to path: Path, entitled: Bool) throws {
+        switch access(to: path, entitled: entitled) {
+        case .locked: throw JourneyError.locked
+        case .keep: keptPaths = [selectedPath, path]
+        case .open, .second: if entitled { keptPaths = nil }
+        }
+        selectedPath = path
+    }
 }
 
 /// What the plans page can truthfully say about someone's own climb.

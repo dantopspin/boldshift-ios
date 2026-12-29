@@ -18,3 +18,6 @@ All 180 alternate tips now give exercise-specific guidance (180 distinct tips, e
 
 ## December 29 hardening pass
 Replaced 117 templated canonical tips with exercise-specific guidance and refined canonical task copy and nine alternate variants to reduce overlaps, remove time-range tags, restore consent and distinguish progression. The 360 stable IDs, days, paths, difficulty labels, categories, base XP and camp mapping remain unchanged. Strict lint now checks both banks for missing content, duplicate IDs and exact normalized title, instruction, gentle/private and tip repeats. All 1,080 instructions were reviewed during the audit; the updated tips and changed task copy received a development editorial pass. This does not establish that all tasks are semantically unique, clinically validated or individually timed. Independent qualified human review remains a release gate.
+
+## December 30 variety pass
+Rewrote 28 second exercises in steps 1-14 (9 Social confidence, 13 Public speaking, 6 Assertiveness) whose kind matched the first exercise. IDs, days, difficulty, category and base award are unchanged. They may now be a message or a short call. Read and approved by the owner; independent qualified review is still open.

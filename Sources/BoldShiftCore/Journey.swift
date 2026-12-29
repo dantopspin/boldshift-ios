@@ -707,6 +707,8 @@ public struct Profile: Codable, Equatable, Sendable {
     public private(set) var paths: [Path: PathProgress]
     /// The one step per path where the user asked for the other exercise. Absent in older files.
     private var swappedDays: [String: Int]?
+    /// After Pro ends with all three paths begun: the two they keep. Absent otherwise.
+    var keptPaths: [Path]?
     /// The one step per path they chose themselves the day before. Absent in older files.
     var pickedDays: [String: Int]?
     /// The climb towards a real event. Absent in older files and on the everyday climb.
@@ -858,7 +860,8 @@ public struct Profile: Codable, Equatable, Sendable {
               skillCheckIns.allSatisfy({ (-3_000_000...3_000_000).contains($0.day) }),
               (swappedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) }),
               (pickedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) }),
-              event?.isValid ?? true, person.isValid
+              event?.isValid ?? true, person.isValid,
+              keptPaths.map({ $0.count == Profile.freePathLimit && Set($0).count == $0.count }) ?? true
         else { throw JourneyError.invalidState }
         guard braveMoments.count <= BraveMoment.maximumCount, braveMoments.allSatisfy(\.isValid),
               Set(braveMoments.map(\.id)).count == braveMoments.count,

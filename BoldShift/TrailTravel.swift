@@ -83,13 +83,56 @@ struct PathSwitchTray: View {
     let model: AppModel
     let profile: Profile
     let path: Path
+    let access: PathAccess
     let onSwitch: () -> Void
     let onStay: () -> Void
+    let onPlans: () -> Void
 
     var body: some View {
+        if access == .locked { locked } else { ask }
+    }
+
+    /// The third path, on the free plan.
+    private var locked: some View {
+        let free = profile.freePaths ?? []
+        return VStack(spacing: Space.peer) {
+            PipView(size: PipSize.medium, mood: .welcoming)
+            Text("\(path.title) comes with Pro").typography(.display)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2) // "Assertiveness" stays in one piece
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Space.beside) {
+                ForEach(free, id: \.self) { item in
+                    FactRow(symbol: "checkmark", path: item, title: item.title, detail: String(localized: "Free, switch any time"))
+                    if item != free.last { Divider() }
+                }
+            }
+            .padding(Inset.button)
+            .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            VStack(spacing: Space.close) {
+                Button("See plans", action: onPlans).buttonStyle(PrimaryFillStyle(path: profile.selectedPath))
+                QuietButton(title: "Stay here", action: onStay)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.top, Space.beside)
+    }
+
+    /// Said before it happens, never after.
+    private var note: LocalizedStringKey? {
+        switch access {
+        case .second: "This is your free second path. The third comes with Pro."
+        case .keep: "Without Pro, two paths stay open: this one and \(profile.selectedPath.title)."
+        case .open, .locked: nil
+        }
+    }
+
+    private var ask: some View {
         VStack(spacing: Space.peer) {
             PipView(size: PipSize.medium)
             Text("Switch to\n\(path.title)?").typography(.display)
+                .dynamicTypeSize(...DynamicTypeSize.accessibility2) // "Assertiveness" stays in one piece
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -101,6 +144,11 @@ struct PathSwitchTray: View {
             }
             .padding(Inset.button)
             .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
+            if let note {
+                Text(note).typography(.label).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("switch.note")
+            }
             VStack(spacing: Space.close) {
                 Button("Switch path", action: onSwitch)
                     .buttonStyle(PrimaryFillStyle(path: path))
