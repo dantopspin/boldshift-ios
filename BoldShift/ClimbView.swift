@@ -125,6 +125,8 @@ struct ClimbView: View {
     }
     /// The app version Apple's rating prompt was last requested in: at most once per version.
     @AppStorage("review.askedVersion") private var reviewAskedVersion = ""
+    /// A camp was reached: ask once the celebration is closed and they're back on the trail.
+    @State private var reviewPending = false
     @Environment(\.requestReview) private var requestReview
     @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -206,7 +208,7 @@ struct ClimbView: View {
         celebration += 1
         practisedLine = nil
         if new.count % 7 == 0 && new.count <= 56 && cover == nil { campCelebration += 1 }
-        if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
+        if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { reviewPending = true }
         if new.count == 60 { summitPending = true }
         if new.count % 7 == 0, new.count <= 56,
            !CampFlag.suggestions(from: profile.campNotes(path: path, camp: new.count / 7)).isEmpty { flagPending = new.count / 7 }
@@ -296,6 +298,8 @@ struct ClimbView: View {
                 reminderOffered = true
                 sheet = .reminder
             }
+        } else if reviewPending {
+            askForReview()
         }
     }
 
@@ -316,6 +320,7 @@ struct ClimbView: View {
                                   sheet = nil
                               },
                               rehearsalTitle: rehearsalRecommendation?.script.title,
+                              rehearsalParts: rehearsalRecommendation?.script.steps.count ?? 3,
                               onSwap: model.curriculum?.otherExercise(profile: profile, path: path) == nil ? nil : {
                                   // The line rehearsed for the first exercise belongs to that one.
                                   practisedLine = nil
@@ -499,14 +504,10 @@ struct ClimbView: View {
                     Text(gentle ? "After a break, Pip suggests the gentle version. Nothing was lost, and there's no catching up to do."
                                 : "Nothing was lost, and there's no catching up to do. Pick it up whenever it suits you.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-                    momentButtons {
-                        Button("See versions") { showingStep = true }.buttonStyle(SecondaryFillStyle())
-                    } primary: {
-                        Button(gentle ? "Start gently" : "Start") {
-                            if gentle { Task { await model.begin(challenge, variant: .gentle) } } else { showingStep = true }
-                        }
+                    // The step's page first: it says what to do, with the gentle version chosen.
+                    Button(gentle ? "Start gently" : "Start") { showingStep = true }
                         .buttonStyle(PrimaryFillStyle(path: path))
-                    }
+                        .padding(.top, Space.tight)
                 }
             } else if let challenge = model.next(for: profile) {
                 let active = progress.attempt.flatMap { $0.challengeID == challenge.id && $0.dayOrdinal == today ? $0 : nil }
@@ -520,7 +521,7 @@ struct ClimbView: View {
                         // Daily time 2 minutes (or a recent "too hard") makes gentle the suggestion.
                         let suggestsGentle = challenge.supports(.gentle)
                             && progress.recommendation(today: today, preference: profile.preference) == .gentle
-                        Button(active != nil ? "Change or stop"
+                        Button(active != nil ? "What to do"
                                : suggestsGentle ? "Gentle version suggested"
                                : challenge.supports(.gentle) ? "Gentle version available" : "See details") {
                             showingStep = true
@@ -640,7 +641,9 @@ struct ClimbView: View {
         case .right: variant == .gentle && next == .standard
             ? "Gentle is going well. Next time the full step is here if you want it."
             : "Good. Your next step stays at this pace."
-        case .easy: next == .gentle
+        case .easy: profile.preference == .gentle
+            ? "Noted. Your steps stay short, as you chose. You can pick the full version any day."
+            : next == .gentle
             ? "Noted. If the next one feels easy too, we'll suggest the full version."
             : "Noted. You're ready for the full version."
         }
@@ -648,10 +651,13 @@ struct ClimbView: View {
 
     private func askForReview() {
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        guard reviewAskedVersion != version else { return }
-        reviewAskedVersion = version
+        guard reviewAskedVersion != version else { reviewPending = false; return }
         Task {
             do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            // Something opened meanwhile: ask once that's closed.
+            guard reviewPending, isActive, cover == nil, sheet == nil, coverAfterSheet == nil else { return }
+            reviewPending = false
+            reviewAskedVersion = version
             requestReview()
         }
     }
@@ -817,6 +823,8 @@ private struct ChallengeCard: View {
     var onFinish: (() -> Void)?
     /// The rehearsal on this step's subject, named on its row.
     var rehearsalTitle: String?
+    /// One when Pip suggests the short rehearsal, three otherwise.
+    var rehearsalParts = 3
     /// "Show me the other exercise": every step has two, and starting one settles it.
     var onSwap: (() -> Void)?
     /// Opens the matching rehearsal (Duolingo-style: practice sits on the path, not only in a tab).
@@ -998,7 +1006,8 @@ private struct ChallengeCard: View {
                 VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Rehearse this with Pip first").typography(.label).foregroundStyle(Palette.ink)
                     Group {
-                        if let rehearsalTitle { Text("\(rehearsalTitle) · 3 parts") }
+                        if let rehearsalTitle, rehearsalParts == 1 { Text("\(rehearsalTitle) · 1 short part") }
+                        else if let rehearsalTitle { Text("\(rehearsalTitle) · \(rehearsalParts) parts") }
                         else { Text("3 short parts. Nothing is recorded.") }
                     }
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)

@@ -338,7 +338,7 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(app.buttons["Start step 1"], in: app)
         app.buttons["Start step 1"].tap()
         wait(for: app.buttons["I did it"])
-        app.buttons["Change or stop"].tap()
+        app.buttons["What to do"].tap()
         wait(for: app.staticTexts[chosenInstruction])
     }
 
@@ -544,6 +544,38 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = launch("welcomeBack")
         wait(for: app.buttons["Start gently"])
         try audit(app)
+        // It shows what to do first, and starts nothing by itself.
+        app.buttons["Start gently"].tap()
+        wait(for: app.buttons["Start step"])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+    }
+
+    /// Closing the finishing page with a note on it asks first; staying keeps the words.
+    func testLeavingAFinishedNoteAsksFirst() {
+        continueAfterFailure = false
+        let identity = "AAAA0000-AAAA-4000-AAAA-AAAAAAAAAAAA"
+        let app = launch("firstStep", extraArguments: ["-activityTestID", identity])
+        wait(for: app.buttons["Start"])
+        app.buttons["Start"].tap()
+        wait(for: app.buttons["Start step"])
+        app.buttons["Start step"].tap()
+        slideToStart(app)
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish?attempt=\(identity)")!)
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        let note = app.descendants(matching: .any).matching(identifier: "finish.note").firstMatch
+        wait(for: note)
+        note.tap()
+        note.typeText("I asked my question\n")
+        app.buttons["Close"].tap()
+        wait(for: app.buttons["Stay"])
+        app.buttons["Stay"].tap()
+        wait(for: app.buttons["Finish step"])
+        XCTAssertEqual(note.value as? String, "I asked my question")
+        app.buttons["Close"].tap()
+        wait(for: app.buttons["Leave"])
+        app.buttons["Leave"].tap()
+        wait(for: app.buttons["I did it"])
     }
 
     func testSummitCelebration() throws {

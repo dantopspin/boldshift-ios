@@ -372,13 +372,16 @@ Suggestions come only from what the user said or did, always say why in one line
 | Signal | Suggested version |
 |---|---|
 | Back after a break | Gentle |
-| Last rated step felt too hard | Gentle |
-| Last two rated steps felt too easy | Standard |
+| Last step felt very nerve-racking, with no rating | Gentle |
+| A rated step among the last three felt too hard, and none since felt better | Gentle |
 | Daily time is 2 minutes | Gentle |
+| Last two steps both felt too easy | Standard |
 | Last two steps were gentle and felt just right or too easy | Standard |
 | Last step was gentle | Gentle |
 | None of these | Standard, with no message |
 
+- Daily time has two answers, 2 minutes and 5 minutes or more, because only those change what Pip suggests.
+- "Start gently" after a break opens the step's page with the gentle version chosen; it never starts a step unseen. While a step is under way, "What to do" opens the same page, where it can also be stopped.
 - Every step has two exercises. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
 - The rehearsal offered on the step page and in Practice shares the step's subject (`RehearsalLibrary.situation(for:)`). Once today's step is done, Practice goes back to the situation chosen in onboarding.
 - Steps rated too hard can be tried again in private from Practice. This never changes progress.
@@ -465,6 +468,8 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 - All text meets 4.5:1 against what it actually sits on, including scene chips. Check with the tokens in section 3, not by eye.
 - Dynamic Type up to AX5. Layout grows; text is never truncated in buttons.
 - **VoiceOver:** the scene is one element with a summary label ("Day 4 of 60. Days 1 to 3 done. Today: Visible Waiting."), plus a rotor or list of days so every stop can be reached without seeing it.
+- App lock covers the app in a window of its own and keeps what was open. It asks for Face ID once per opening; after a cancel, Unlock is there.
+- A page with an unsaved note or photo asks before it closes.
 - Colour is never the only signal: done stops have a check, locked stops have a lock, today has Pip.
 - Increase Contrast: the scene haze is removed, and chips and cards get a 1 pt `inkSecondary` border.
 

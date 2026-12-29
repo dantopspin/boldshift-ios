@@ -295,6 +295,9 @@ struct FinishStepFlow: View {
     @State private var photoRequest = InteractionRequest()
     @State private var finishTask: Task<Void, Never>?
     @State private var saveFailed = false
+    @State private var discarding = false
+    /// Something they'd have to make again if this page simply closed.
+    private var hasExtras: Bool { photo != nil || loadingPhoto || !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     @State private var saving = false
     @State private var sparks = 0
     @State private var burst = 0
@@ -308,7 +311,7 @@ struct FinishStepFlow: View {
     var body: some View {
         ZStack {
             FlowShell(page: page, path: path, label: "Finishing the step", showsClose: page < 2 && !saving,
-                      hidesFooter: noteFocused, onClose: { dismiss() }) {
+                      hidesFooter: noteFocused, onClose: { if hasExtras { discarding = true } else { dismiss() } }) {
                 Group {
                     switch page {
                     case 0: howItWent
@@ -390,6 +393,10 @@ struct FinishStepFlow: View {
                 .ignoresSafeArea()
         }
         .interactiveDismissDisabled(saving)
+        .confirmationDialog("Leave without finishing?", isPresented: $discarding, titleVisibility: .visible) {
+            Button("Leave", role: .destructive) { dismiss() }
+            Button("Stay", role: .cancel) {}
+        } message: { Text("Your note and photo haven't been saved.") }
         .onAppear {
             guard startCount == nil else { return }
             startCount = completedBefore
@@ -603,6 +610,7 @@ struct FinishStepFlow: View {
                     .typography(.body)
                     .lineLimit(3...6)
                     .focused($noteFocused)
+                    .accessibilityIdentifier("finish.note")
                     .submitLabel(.done)
                     // Return finishes the note (a line, not an essay) and brings the buttons back.
                     .onChange(of: note) { _, new in

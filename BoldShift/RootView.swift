@@ -355,11 +355,11 @@ private struct YouView: View {
                 NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
                     RowLabel(kind: .bell, path: path, title: "Daily reminder")
                 }
-                Picker(selection: Binding(get: { profile.preference },
+                // Older setups may have saved "10 minutes", which always gave the same steps as 5.
+                Picker(selection: Binding(get: { profile.preference == .gentle ? .gentle : .standard },
                                           set: { value in Task { await model.setPreference(value) } })) {
                     Text("2 minutes").tag(StartingPreference.gentle)
-                    Text("5 minutes").tag(StartingPreference.standard)
-                    Text("10 minutes").tag(StartingPreference.stretch)
+                    Text("5 or more").tag(StartingPreference.standard)
                 } label: {
                     RowLabel(kind: .clock, path: path, title: "Daily time")
                 }

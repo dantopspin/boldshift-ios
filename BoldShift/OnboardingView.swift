@@ -427,10 +427,8 @@ struct OnboardingView: View {
                 .padding(.bottom, Space.tight)
             TimeOption(bars: 1, title: "2 minutes", detail: "Gentle versions to start",
                        selected: preference == .gentle, path: path) { preference = .gentle }
-            TimeOption(bars: 2, title: "5 minutes", detail: "Standard steps",
-                       selected: preference == .standard, path: path) { preference = .standard }
-            TimeOption(bars: 3, title: "10 minutes", detail: "Standard steps, with time to practise",
-                       selected: preference == .stretch, path: path) { preference = .stretch }
+            TimeOption(bars: 3, title: "5 minutes or more", detail: "Standard steps",
+                       selected: preference != .gentle, path: path) { preference = .standard }
             Text("A preference, not a target. You can change any step's version before you start.")
                 .typography(.caption)
                 .foregroundStyle(Palette.inkSecondary)

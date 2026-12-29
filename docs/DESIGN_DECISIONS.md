@@ -203,3 +203,15 @@ Keeping progress safe:
 | 124 | Progress is part of iPhone backups (the owner's decision, 29 December 2026) | Left out, as before; our own cloud | A new phone shouldn't mean starting over |
 | 125 | Two identical copies on the phone; the second opens by itself, with one short message | A recovery screen; a silent switch | Nobody has to fix a file, and nothing is hidden |
 | 126 | "Last backup: Not yet" is grey, not gold | Keep it as a nudge | It's an extra now, not a warning |
+
+Small fixes, 29 December 2026:
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 127 | The lock covers the app instead of closing it, in a window above every sheet | Save drafts to disk | Notes survive, and nothing extra is stored |
+| 128 | Face ID asks once each time the app opens; after a cancel it waits for Unlock | Ask again and again; only the button | One tap less, without nagging |
+| 129 | Closing a finishing page asks only when there's a note or photo on it | Always ask; keep a draft | No question when there's nothing to lose |
+| 130 | Daily time has two answers: 2 minutes, 5 minutes or more | Keep three; make 10 minutes do something | An answer that changes nothing is a wasted question |
+| 131 | After a break there's one button, and it opens the step's page | Start at once; two buttons | They see what to do before it counts as started |
+| 132 | While a step is under way the link says "What to do"; stopping is on that page | "Change or stop"; two links | Reading it again is what people need most |
+| 133 | Apple's rating request waits until the celebration is closed | Three seconds after the camp; never | It never covers their moment |
