@@ -10,7 +10,7 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 
 - **Three paths:** Social confidence, Public speaking and Assertiveness. You pick one in onboarding.
 - **The climb:** 60 steps per path drawn from 360 total exercises, 8 camps (one every 7 steps) and a summit. Every step has a gentle, a standard and an alternative version. The gentle version still counts.
-- **No streak punishment:** there are no deadlines and no missed-day counts. Pip stands for accumulated courage, not for a streak. After a break, Pip welcomes you back and suggests the gentle version.
+- **No streak punishment:** there are no deadlines and no missed-day counts. A quiet "3 days in a row" appears from the second day and is simply absent after a gap. Pip stands for accumulated courage, not for a streak. After a break, Pip welcomes you back and suggests the gentle version.
 - **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. There are no scores and nothing is recorded.
 - **Growth:** sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
 - **Pricing:** the first 7 steps of each path are free (to Camp 1). BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.

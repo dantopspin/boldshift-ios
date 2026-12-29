@@ -65,8 +65,7 @@ Each path owns one hue. It means "you, your progress, act here". It is used for 
 | Token | Fill | Text on light | Tint | Only for |
 |---|---|---|---|---|
 | `gold` | `#F5A623` | `#8A5A00` (5.9:1) | `#FFF4DE` | Today's stop, camps, rewards, XP, the summit, Pip |
-| `ember` | `#FB5436` | `#B93A20` (5.7:1) | `#FFF1EC` | The streak, and only the streak |
-| `freeze` | `#22D3EE` | `#0E7490` (5.4:1) | `#EAFBFE` | Streak freezes |
+| `ember` | `#FB5436` | `#B93A20` (5.7:1) | `#FFF1EC` | Errors and too-long warnings (text only) |
 | `onGold` | `#2A1A00` | | | Text or icons placed on a `gold` fill (8.3:1) |
 
 - Gold is earned. Never use it for decoration, headings or buttons that are not about a reward.
@@ -165,7 +164,7 @@ The scene fills the whole screen, edge to edge, under the status bar. Everything
 
 | Layer | Position | Height |
 |---|---|---|
-| Header row: wordmark + streak pill | top safe area + 10 | 40 |
+| Header row: path title | top safe area + 10 | 40 |
 | Title row: week title, day line, view toggle | below header, 6 pt gap | 44 |
 | Optional banner (at risk, announcements) | below title row, 10 pt gap | content |
 | **Scene focus zone:** today's stop and Pip | middle third of the screen | — |
@@ -251,7 +250,7 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 | Ready | Idle on today's stop |
 | Proud | Just finished a day, the Day 1 paywall |
 | Cheering | Hopping to the next stop, reaching a camp |
-| Sleepy (dimmed colours) | Evening, today not done, streak at risk |
+| Sleepy (dimmed colours) | Resting until tomorrow's step |
 | Ready | Returning after a break; Pip retains its size |
 
 - Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
@@ -294,7 +293,7 @@ At most one subtle ambient loop on screen at once. Idle hops and sparks are off 
 
 1. **Day complete:** platform flips to path colour with a check (`snappy`) → +XP badge pops (`celebrate`) → the streak number ticks up → Pip hops along a dotted arc to the next stop (`hop`) → the camera follows (`camera`) → the completion card rises (`celebrate`). Total under 1.6 s, and tapping skips to the end.
 2. **Camp reached (every 7th day):** the above, then one confetti burst and Pip cheering. Once per camp, never repeated on revisit.
-3. **Streak at risk:** after 8 pm local time with today not done, the scene fades to the dusk palette over 1 s and Pip switches to Sleepy.
+3. **Nothing at risk:** the scene never darkens and Pip never looks sad because a day was missed.
 
 ### 8.4 Reduce Motion
 
@@ -327,14 +326,13 @@ Each component exists once in code and is reused everywhere. No one-off copies.
 
 | Component | Spec |
 |---|---|
-| **Header** | Wordmark (Bricolage 22/800) on the left; the streak pill on the right. Only the streak lives in the header. XP appears when it is earned (completion) and on the profile, never as a permanent counter. |
-| **Streak pill** | White at 92%, height 30, horizontal padding 11, flame 16, `bodyStrong` 15/800 in `ember` text: "6 day streak" |
+| **Header** | Wordmark (Bricolage 22/800) on the left; nothing else lives in the header. XP appears when it is earned (completion) and on the profile, never as a permanent counter. |
+| **Days in a row** | Quiet caption beside the sparks chip, under the sparks on the success page and in Growth's stats: "3 days in a row". See 21.4 |
 | **View toggle** | Pill, 3 pt inner padding, segments 40 × 32 (hit area 44), radius full. Glass on iOS 26+. |
 | **Today bar** | `card`, radius 24, padding 12. Contents: progress ring (52); eyebrow + `cardTitle` + the "Gentle version · 30 s" text button (path Action colour, 12/800, underlined, 44 pt hit area); primary button. On Map the middle column shows overall progress and the button reads "Go to Day N". |
 | **Progress ring** | 52 pt, path-colour arc on `#E6ECF4`, numeral + "of N" in the centre |
 | **Primary button** | Path Action colour, white `button` text, radius 15, height 48–54, 4 pt solid bottom shadow in a darker shade (the "step"). One per screen. |
 | **Secondary button** | `cardMuted` fill, `ink` text, same shape, no step shadow |
-| **Freeze button** | `freeze` tint, `freeze` text colour, shield icon |
 | **Scene chip** | White at 94%, radius 10, padding 4 × 8, `label` 11/700–800, shadow `0 2 8 rgba(20,22,28,0.06)` |
 | **Speech bubble** | `card`, radius 16, padding 9 × 11, `caption` 13/700, tail pointing at Pip |
 | **Banner** | `card`, radius 20, padding 12 × 14, 40 pt icon disc in the meaning colour's tint, title `bodyStrong` + one line of `caption` |
@@ -351,7 +349,7 @@ Shadows: the three elevations in §5.4, nothing else.
 ### 10.1 Gentle version
 
 - Every challenge has a gentle version: the same skill, smaller (about 30 seconds, lower stakes). It is offered on the today bar, never hidden in a menu.
-- Doing the gentle version keeps the streak and earns half the XP. The stop has the same completed check, and the journal notes the variant. Offer a safe alternative or defer without penalty.
+- Doing the gentle version counts in full for the day and earns half the XP. The stop has the same completed check, and the journal notes the variant. Offer a safe alternative or defer without penalty.
 - Never frame it as failure. Copy: "Gentle version · 30 s", never "Easy mode" or "Skip".
 
 ### 10.1a How Pip suggests
@@ -440,7 +438,7 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 - Second person, present tense, short: "Two minutes where people can see you."
 - Encourage, never shame. "Still time: 2 min" instead of "You're about to fail".
 - No medical or therapy claims ("cure", "treat", "anxiety disorder"). Say "build confidence", "practise", "step outside your comfort zone".
-- Buttons start with a verb and say what happens: "Start 3 free days", "Climb", "Use a streak freeze (2 left)".
+- Buttons start with a verb and say what happens: "Start 3 free days", "Climb", "Plant it".
 - Digits for numbers ("6 days", "+50 XP"). Prices exactly as StoreKit returns them.
 - No emoji in the UI. Pip carries the emotion.
 - The dismissible paywall shows localized StoreKit prices and renewal terms, Restore, Terms and Privacy. Never gate earned progress, journal or export.
@@ -490,7 +488,7 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 - Don't add a third view mode, a fifth tab, or a fifth scene chip without updating this file.
 - Don't let ambient motion run during a sheet, the keyboard or when Reduce Motion is on.
 - Don't guilt-trip, nag or use dark patterns on the paywall (no fake timers, no hidden close button).
-- Don't show XP, level or freezes as permanent counters in the header.
+- Don't show XP or level as permanent counters in the header.
 - Don't require typing to finish a day.
 - Don't rank users against each other, anywhere.
 - Don't grade rehearsals with scores.
@@ -539,3 +537,31 @@ The widget uses native system typography and adaptive system backgrounds; Pip is
 - Use the native sheet presentation surface and detents on every supported iOS version. Pre-iOS 26 sheet corners remain the token radius, not a fake inset card or UIKit private view lookup. Compact decision trays fit measured content and scroll on overflow; AX sizes use the large detent. The brand palette and content are unchanged.
 - Pip's idle movement plays one full cycle (28.6 s, where both rhythms return to zero) and then rests, so an open Climb screen costs no processor time. It plays again when the screen comes back.
 - Ambient Pip motion is opt-in only for the uncovered visible welcome or selected Climb tab. Idle pauses when the app is inactive, Low Power Mode or Reduce Motion is on, a covering sheet/coach tip is open, or the surface disappears. Other Pip poses are static by default. Earned completion celebrations are separate, unchanged.
+
+## 21. Proof, brave moments and memories (boards 54–62)
+
+The reward is "I was nervous, I did it, and it went better than I feared", in the person's own answers and words.
+
+### 21.1 Before and after
+
+- One optional question before a step ("How nervous are you?": Calm, A little, Quite, Very) and the same one after, with the earlier answer marked "Your guess". Either can be skipped. `NervesScale`, `Nerves`.
+- The guess is saved with the attempt and can't change afterwards. A step is compared only when both answers exist.
+- Success page: "Better than you guessed", "Just as you guessed, and you did it" or "Harder than you guessed, and you did it". Harder is never a failure.
+- Growth shows the last seven comparisons with a headline that says only what the numbers say. It is not a score, an average or a measure of anxiety, and it never uses clinical words.
+- "Very nervous" with no rating makes Pip suggest the gentle version next, like "Too hard".
+
+### 21.2 Brave moments
+
+- Courage outside the 60 steps: a kind, a line, or both. Each adds one spark to the chosen path. It never moves the climb along, and it is free.
+- Offered on Climb once the day's step is closed, and always in Growth. Each can be removed, and its spark goes with it.
+
+### 21.3 The trail that remembers
+
+- The sparks chip opens the list of steps; a finished step opens its photo, words and comparison (`StepMemoryView`).
+- A reached camp can have a flag with up to 40 characters. Suggestions are whole sentences from the person's notes on the way to that camp, never reworded. It is offered once when the camp is reached, if there is something to suggest, and stays available in the camp's guide.
+
+### 21.4 Days in a row
+
+- A small line of text from the second day, counting any step on any path and any brave moment.
+- Today not being done yet doesn't end it. After a gap it is absent: no message, no zero, no "lost", no best-ever record, no freeze, no reminder about it and nothing to buy.
+- No flame, badge or colour of its own, and never larger than a caption.

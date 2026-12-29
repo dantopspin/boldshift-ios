@@ -19,14 +19,15 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, journal, reminder, note(ReflectionTarget), camp(Int)
+        case step, steps, pro, moment, reminder, note(ReflectionTarget), camp(Int), flag(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
             case .step: "step"
             case .steps: "steps"
             case .pro: "pro"
-            case .journal: "journal"
+            case .moment: "moment"
+            case .flag(let number): "flag-\(number)"
             case .reminder: "reminder"
             case .note(let target): "note-\(target.id)"
             }
@@ -41,7 +42,6 @@ struct ClimbView: View {
     private var showingStep: Bool { get { sheet?.id == "step" } nonmutating set { flag(.step).wrappedValue = newValue } }
     private var showingSteps: Bool { get { sheet?.id == "steps" } nonmutating set { flag(.steps).wrappedValue = newValue } }
     private var showingPro: Bool { get { sheet?.id == "pro" } nonmutating set { flag(.pro).wrappedValue = newValue } }
-    private var showingJournal: Bool { get { sheet?.id == "journal" } nonmutating set { flag(.journal).wrappedValue = newValue } }
     private var noteTarget: ReflectionTarget? {
         get { if case .note(let target) = sheet { target } else { nil } }
         nonmutating set { sheet = newValue.map { .note($0) } }
@@ -61,16 +61,19 @@ struct ClimbView: View {
     @State private var firstSparkPending = false
     /// Mockup 36: the summit, once when it's reached and from the summit card after.
     @State private var summitPending = false
+    /// A camp was just reached and there are words of theirs to put on its flag.
+    @State private var flagPending: Int?
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
     private enum ClimbCover: Identifiable {
-        case step(StepFlow), rehearsal, firstSpark, summit
+        case step(StepFlow), rehearsal, firstSpark, summit, flag(Int)
         var id: String {
             switch self {
             case .step(let flow): flow.id
             case .rehearsal: "rehearsal"
             case .firstSpark: "first-spark"
             case .summit: "summit"
+            case .flag(let number): "flag-\(number)"
             }
         }
     }
@@ -86,7 +89,8 @@ struct ClimbView: View {
             StartStepFlow(model: model, challenge: challenge, variant: variant, path: path, practisedLine: practisedLine)
         case .finish(let challenge):
             FinishStepFlow(model: model, challenge: challenge, path: path, completedBefore: progress.completedCount,
-                           variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, earlierNote: earliestNote, campNames: campNames,
+                           variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
+                           sparksBefore: profile.sparks(for: path), earlierNote: earliestNote, campNames: campNames,
                            onFinished: { finishedFlow = true })
         }
     }
@@ -189,6 +193,8 @@ struct ClimbView: View {
         if new.count % 7 == 0 && new.count <= 56 && cover == nil { campCelebration += 1 }
         if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { askForReview() }
         if new.count == 60 { summitPending = true }
+        if new.count % 7 == 0, new.count <= 56,
+           !CampFlag.suggestions(from: profile.campNotes(path: path, camp: new.count / 7)).isEmpty { flagPending = new.count / 7 }
         let total = Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount }
         if total == 1 && !firstSparkShown { firstSparkPending = true }
         presentPendingMoment()
@@ -218,6 +224,7 @@ struct ClimbView: View {
         case .rehearsal: rehearsalCover
         case .firstSpark: FirstSparkView(path: path, completed: progress.completedCount)
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
+        case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }
     }
 
@@ -226,7 +233,8 @@ struct ClimbView: View {
         case .pro: ProView(model: model, profile: profile)
         case .camp(let number):
             CampGuide(progress: progress, path: path, initial: number, names: campNames, titles: stepTitles,
-                      onPlans: model.purchases.checked && !model.purchases.hasPro ? { sheet = .pro } : nil) {
+                      onPlans: model.purchases.checked && !model.purchases.hasPro ? { sheet = .pro } : nil,
+                      flags: profile.campFlags.filter { $0.path == path }, onFlag: { sheet = .flag($0) }) {
                 sheet = .steps
             }
         case .step: stepSheet
@@ -235,11 +243,8 @@ struct ClimbView: View {
                 .presentationDetents(dynamicTypeSize.isAccessibilitySize || reminderSheetHeight <= 0
                                      ? [.large] : [.height(reminderSheetHeight)])
         case .note(let target): ReflectionEditor(model: model, target: target)
-        case .journal:
-            NavigationStack {
-                JournalView(model: model)
-                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { sheet = nil } } }
-            }
+        case .moment: BraveMomentSheet(model: model, path: path)
+        case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         case .steps:
             NavigationStack {
                 ScrollView { AllStepsList(model: model, profile: profile).padding(Inset.page) }
@@ -262,6 +267,9 @@ struct ClimbView: View {
             firstSparkShown = true
             reminderOfferPending = !reminderOffered
             cover = .firstSpark
+        } else if let camp = flagPending {
+            flagPending = nil
+            if profile.campFlag(path: path, camp: camp) == nil { cover = .flag(camp) }
         } else if reminderOfferPending {
             reminderOfferPending = false
             Task {
@@ -350,6 +358,9 @@ struct ClimbView: View {
                             glow: false, idle: false)
                     Text("\(progress.completedCount) of 60 steps done")
                         .typography(.cardTitle).fixedSize(horizontal: false, vertical: true)
+                    if let days = daysInARowText(model.daysInARow(for: profile)) {
+                        Text(days).typography(.body).foregroundStyle(Palette.inkSecondary)
+                    }
                     CampBar(done: progress.completedCount, path: path)
                     Button("All steps") { showingSteps = true }
                         .buttonStyle(SecondaryFillStyle())
@@ -370,6 +381,8 @@ struct ClimbView: View {
             Palette.skyTop.ignoresSafeArea()
             // Full-bleed trail behind the title and the bars, as in the mockup.
             JourneyCamera(progress: progress, path: path, today: today,
+                          sparks: profile.sparks(for: path), daysInARow: today.map { profile.daysInARow(today: $0) } ?? 0,
+                          onStepsBehind: { showingSteps = true },
                           stepTitles: stepTitles, celebration: celebration,
                           pipIdle: isActive && sheet == nil && cover == nil && coverAfterSheet == nil && !coachVisible && model.message == nil,
                           pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)"
@@ -567,7 +580,7 @@ struct ClimbView: View {
         }
     }
 
-    /// Mockup 17: after Done, the next step waits for tomorrow; practise or open the journal meanwhile.
+    /// Board 58: after Done, the next step waits for tomorrow; keep a brave moment or practise meanwhile.
     private var tomorrowCard: some View {
         let next = progress.completedCount < 60 ? stepTitles[safe: progress.completedCount] : nil
         return VStack(alignment: .leading, spacing: Space.beside) {
@@ -579,16 +592,17 @@ struct ClimbView: View {
                         .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                 }
             }
-            Text("One step a day keeps it light. Want to practise in the meantime?")
-                .typography(.body).foregroundStyle(Palette.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+            BraveMomentRow(title: String(localized: "Did something brave today?"),
+                           detail: String(localized: "Keep it here. It lights a spark too."))
+                .padding(Inset.row)
+                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
             let actions = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(spacing: Space.beside))
                 : AnyLayout(HStackLayout(spacing: Space.beside))
             actions {
-                Button("Open journal") { showingJournal = true }
-                    .buttonStyle(SecondaryFillStyle())
                 Button("Practise now", action: onPractice)
+                    .buttonStyle(SecondaryFillStyle())
+                Button("Add a moment") { sheet = .moment }
                     .buttonStyle(PrimaryFillStyle(path: path))
             }
         }
@@ -1062,6 +1076,9 @@ private struct JourneyCamera: View {
     let progress: PathProgress
     let path: Path
     let today: Int?
+    let sparks: Int
+    let daysInARow: Int
+    let onStepsBehind: () -> Void
     var stepTitles: [String] = []
     var celebration = 0
     var pipIdle = false
@@ -1079,7 +1096,7 @@ private struct JourneyCamera: View {
 
     var body: some View {
         ZStack {
-            TrailScene(progress: progress, path: path, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
+            TrailScene(progress: progress, path: path, sparks: sparks, daysInARow: daysInARow, onStepsBehind: onStepsBehind, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
                        doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
                        stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit)
                 .ignoresSafeArea()
@@ -1088,7 +1105,9 @@ private struct JourneyCamera: View {
         .accessibilityLabel("Trail")
         .accessibilityIdentifier("trailScene")
         .accessibilityValue(progress.reachedSummit ? "Summit reached"
-            : "Step \(progress.completedCount + 1) of 60. \(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached. \(pipMessage)")
+            : "Step \(progress.completedCount + 1) of 60. \(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached. \(pipMessage) \(daysInARowText(daysInARow) ?? "")")
+        // The sparks chip is part of this one element, so its button is an action here.
+        .accessibilityAction(named: Text("Steps behind you"), onStepsBehind)
     }
 
     /// A step begun today: the welcome is over once you've started.
@@ -1101,7 +1120,6 @@ private struct JourneyCamera: View {
         case .ready: return "Ready when you are."
         case .returning where startedToday: return "Ready when you are."
         case .returning:
-            let sparks = progress.completedCount
             return sparks == 1 ? String(localized: "Welcome back! Your spark is right where you left it.")
                 : String(localized: "Welcome back! Your \(sparks) sparks are right where you left them.")
         case .completed: return "One more step. Nice work."
@@ -1117,6 +1135,10 @@ struct TrailScene: View {
     let progress: PathProgress
     let path: Path
     var showsPip = true
+    /// Steps done and brave moments; the chip opens the steps behind you.
+    var sparks = 0
+    var daysInARow = 0
+    var onStepsBehind: () -> Void = {}
     var celebration = 0
     var pipIdle = false
     /// Pip sleeps on the next stop until tomorrow (mockup 17).
@@ -1212,22 +1234,31 @@ struct TrailScene: View {
                         .dynamicTypeSize(.large)
                         .offset(x: anchor.0 * s, y: oy + anchor.1 * s)
                 }
-                if showsPip, progress.completedCount > 0 {
+                if showsPip, sparks > 0 {
+                    Button(action: onStepsBehind) {
                     HStack(spacing: Space.close) {
                         SparkleShape().fill(Palette.gold).frame(width: 13, height: 13)
                         // The count ticks over when a step is finished (native numeric text, no library).
-                        Text(progress.completedCount == 1 ? "1 spark" : "\(progress.completedCount) sparks")
+                        Text(sparks == 1 ? "1 spark" : "\(sparks) sparks")
                             .typography(.caption).foregroundStyle(Palette.goldText)
-                            .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(progress.completedCount)))
-                            .animation(Motion.change(reduceMotion), value: progress.completedCount)
+                            .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(sparks)))
+                            .animation(Motion.change(reduceMotion), value: sparks)
+                        // Quiet on purpose: it appears from the second day and is just absent after a gap.
+                        if let days = daysInARowText(daysInARow) {
+                            Text(days).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
                     }
                     .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
                     .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .elevation(.raised)
+                    // A 44 pt tap area around the small chip.
+                    .padding(.vertical, Space.close)
+                    .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressableButtonStyle())
                     .dynamicTypeSize(.large)
                     // Just above whichever bottom card is showing, never under it.
-                    .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - 44))
-                    .accessibilityLabel(progress.completedCount == 1 ? "1 step behind you" : "\(progress.completedCount) steps behind you")
+                    .offset(x: 18 * s, y: min(oy + 600 * s, (floor.isFinite ? floor - geometry.frame(in: .global).minY + lift : .infinity) - 44) - Space.close)
                 }
                 if !frontDone, !largeText, front < 60, stepTitles.indices.contains(front), !(showsPip && campSlot == .near) {
                     let nextTitle = stepTitles[front]
@@ -1546,6 +1577,8 @@ private struct AllStepsList: View {
     let model: AppModel
     let profile: Profile
     @State private var expanded: Int?
+    private struct Memory: Identifiable { let id: Int }
+    @State private var memory: Memory?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private var progress: PathProgress { profile.progress(for: profile.selectedPath) }
     private var openCamp: Int { expanded ?? progress.currentCamp }
@@ -1589,9 +1622,21 @@ private struct AllStepsList: View {
                             in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
             }
         }
+        .sheet(item: $memory) { StepMemoryView(model: model, path: profile.selectedPath, step: $0.id) }
     }
 
-    private func stepRow(_ step: Int) -> some View {
+    /// A finished step opens what you kept from it.
+    @ViewBuilder private func stepRow(_ step: Int) -> some View {
+        if step <= progress.completedCount {
+            Button { memory = Memory(id: step) } label: { stepLabel(step) }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityHint("Shows what you kept from this step")
+        } else {
+            stepLabel(step)
+        }
+    }
+
+    private func stepLabel(_ step: Int) -> some View {
         let done = step <= progress.completedCount
         let current = step == progress.completedCount + 1
         let title = model.curriculum?.resolved(profile: profile, path: profile.selectedPath, day: step)?.title ?? "Step \(step)"
@@ -1604,8 +1649,16 @@ private struct AllStepsList: View {
                 Text(done ? "Completed" : current ? "Next step" : "Ahead").typography(.caption)
                     .foregroundStyle(Palette.inkSecondary)
             }
+            .foregroundStyle(Palette.ink)
+            .multilineTextAlignment(.leading)
             Spacer()
+            if done {
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                    .accessibilityHidden(true)
+            }
         }
+        .frame(minHeight: done ? Metrics.minTapTarget : nil)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 }
@@ -1672,6 +1725,8 @@ private struct CampGuide: View {
     let titles: [String]
     /// Set only while the later camps need Pro.
     var onPlans: (() -> Void)?
+    var flags: [CampFlag] = []
+    let onFlag: (Int) -> Void
     let onAllSteps: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.dismiss) private var dismiss
@@ -1734,6 +1789,7 @@ private struct CampGuide: View {
                         }
                     }
                     .accessibilityElement(children: .combine)
+                    if progress.completedCount >= camp * 7 { flagRow }
                     VStack(spacing: 0) {
                         ForEach(camp * 7 - 6...camp * 7, id: \.self) { number in
                             stepRow(number)
@@ -1791,6 +1847,25 @@ private struct CampGuide: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .onAppear { camp = initial }
+    }
+
+    /// The camp's flag, or a way to make one.
+    private var flagRow: some View {
+        let words = flags.first { $0.camp == camp }?.words
+        return Button { onFlag(camp) } label: {
+            HStack(spacing: Space.beside) {
+                Image(systemName: "flag.fill").foregroundStyle(Palette.goldText).accessibilityHidden(true)
+                Text(words.map { "\u{201C}\($0)\u{201D}" } ?? String(localized: "Make this camp's flag"))
+                    .typography(.label).foregroundStyle(Palette.ink).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                Text(words == nil ? "Add" : "Change").typography(.caption).foregroundStyle(Palette.goldText)
+            }
+            .padding(Inset.button)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityIdentifier("guide.flag")
     }
 
     private var status: String {
@@ -1966,7 +2041,7 @@ private struct SummitView: View {
             Text("Sixty steps of courage, one at a time. Look how far you've come.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
             HStack(spacing: Space.close) {
-                stat("60", "sparks")
+                stat("\(profile.sparks(for: profile.selectedPath))", "sparks")
                 stat("8", "camps")
                 stat("\(days)", days == 1 ? "day" : "days")
             }

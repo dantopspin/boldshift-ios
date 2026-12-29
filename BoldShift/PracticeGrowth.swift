@@ -295,6 +295,7 @@ struct GrowthView: View {
     let model: AppModel
     let profile: Profile
     @State private var reflection: ReflectionTarget?
+    @State private var addingMoment = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
@@ -307,10 +308,13 @@ struct GrowthView: View {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         VStack(spacing: Space.peer) {
                             statsCard(now: context.date)
+                            let checks = progress.nerveChecks
+                            if !checks.isEmpty { NervesCard(checks: checks, path: path) }
                             MonthCalendar(model: model, profile: profile, now: context.date)
                         }
                     }
-                    braveMoments.padding(.top, Space.beside)
+                    momentsCard
+                    photoRow.padding(.top, Space.beside)
                     journal.padding(.top, Space.beside)
                 }
                 .padding(.horizontal, Inset.page)
@@ -322,11 +326,39 @@ struct GrowthView: View {
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
+            .sheet(isPresented: $addingMoment) { BraveMomentSheet(model: model, path: path) }
         }
     }
 
+    /// Courage outside the steps, on any path: the two newest, all of them, and a way to add one.
+    private var momentsCard: some View {
+        let moments = Array(profile.braveMoments.suffix(2).reversed())
+        return VStack(alignment: .leading, spacing: Space.beside) {
+            Eyebrow("Brave moments")
+            if moments.isEmpty {
+                Text("Did something that took nerve, planned or not? Keep it here. It lights a spark too.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+            }
+            ForEach(moments) { moment in
+                BraveMomentRow(title: moment.title, detail: model.formattedDate(for: profile, day: moment.day) ?? "")
+            }
+            let layout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: Space.beside)) : AnyLayout(HStackLayout(spacing: Space.beside))
+            layout {
+                if !moments.isEmpty {
+                    NavigationLink("See all") { BraveMomentsView(model: model) }.buttonStyle(SecondaryFillStyle())
+                }
+                Button("Add a moment") { addingMoment = true }.buttonStyle(SecondaryFillStyle())
+            }
+            .padding(.top, Space.tight)
+        }
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+
     /// "Where you were brave": the photos kept when finishing steps, as a row of prints.
-    @ViewBuilder private var braveMoments: some View {
+    @ViewBuilder private var photoRow: some View {
         let steps = model.photoSteps(path: path, in: progress.completions)
         if !steps.isEmpty {
             VStack(alignment: .leading, spacing: Space.beside) {
@@ -383,6 +415,10 @@ struct GrowthView: View {
                  : away == 1 ? String(localized: "1 step to Camp \(next) · \(name)")
                  : String(localized: "\(away) steps to Camp \(next) · \(name)"))
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            if let days = daysInARowText(model.daysInARow(for: profile, date: now)) {
+                Text(days).typography(.caption).foregroundStyle(Palette.goldText)
+                    .accessibilityIdentifier("growth.days")
+            }
             if let recap, recap.gentleCount + recap.privateCount > 0 || recap.ratedCount > 0 {
                 Divider()
                 weeklyDetails(recap)
@@ -897,9 +933,20 @@ struct JournalView: View {
                 if let mood = completion.mood { facts.append(mood.title) }
                 lines.append("### " + String(localized: "Step \((index ?? 0) + 1) · \(title)"))
                 lines.append(facts.filter { !$0.isEmpty }.joined(separator: " · "))
+                if let guess = completion.expected, let felt = completion.felt {
+                    lines.append(String(localized: "Your guess: \(guess.long). Really: \(felt.long)."))
+                }
                 if let note = completion.reflection { lines += ["", note] }
                 lines.append("")
             }
+        }
+        if !profile.braveMoments.isEmpty {
+            lines += ["## " + String(localized: "Brave moments"), ""]
+            for moment in profile.braveMoments {
+                lines.append("- " + [model.formattedDate(for: profile, day: moment.day) ?? "", moment.title]
+                    .filter { !$0.isEmpty }.joined(separator: " · "))
+            }
+            lines.append("")
         }
         guard !lines.isEmpty else { return "" }
         return (["# " + String(localized: "My BoldShift journal"),

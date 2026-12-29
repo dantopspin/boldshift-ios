@@ -237,6 +237,19 @@ public struct Completion: Codable, Equatable, Sendable {
     public var reflection: String? = nil
     public var mood: ReflectionMood? = nil
     public var photoID: UUID? = nil
+    /// How nervous they expected to be, asked before starting. Absent in older files or when skipped.
+    public private(set) var expected: Nerves? = nil
+    /// How nervous they really were.
+    public fileprivate(set) var felt: Nerves? = nil
+
+    init(challengeID: Int, dayOrdinal: Int, variant: Variant, xp: Int, rating: DifficultyRating?, expected: Nerves? = nil) {
+        self.challengeID = challengeID
+        self.dayOrdinal = dayOrdinal
+        self.variant = variant
+        self.xp = xp
+        self.rating = rating
+        self.expected = expected
+    }
 }
 
 public struct Attempt: Codable, Equatable, Sendable {
@@ -244,6 +257,8 @@ public struct Attempt: Codable, Equatable, Sendable {
     public let variant: Variant
     public let dayOrdinal: Int
     public let xp: Int
+    /// Optional guess, "How nervous are you?". Absent in older files.
+    public var expected: Nerves? = nil
 }
 
 /// A calendar day in the persisted home timezone. Never implies a missed day is a failure.
@@ -390,6 +405,10 @@ public struct PathProgress: Codable, Equatable, Sendable {
         if (-3_000_000...3_000_000).contains(today), let last = completions.last, today - last.dayOrdinal > 1 {
             return VersionSuggestion(variant: .gentle, reason: .returning)
         }
+        // "Very nervous" on the last step, with no rating to say otherwise.
+        if let last = completions.last, last.rating == nil, last.felt == .very {
+            return VersionSuggestion(variant: .gentle, reason: .feltHard)
+        }
         let recent = completions.suffix(3).compactMap(\.rating)
         if recent.last == .hard { return VersionSuggestion(variant: .gentle, reason: .feltHard) }
         if recent.count >= 2 && recent.suffix(2).allSatisfy({ $0 == .easy }) {
@@ -404,7 +423,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
         if completions.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
         return VersionSuggestion(variant: .standard, reason: .usual)
     }
-    public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool) throws {
+    public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool, expected: Nerves? = nil) throws {
         guard completedCount < 60 else { throw JourneyError.finished }
         guard entitled || completedCount < 7 else { throw JourneyError.locked }
         guard (-3_000_000...3_000_000).contains(today), challenge.path == path,
@@ -415,7 +434,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
         guard (assignedChallengeID ?? attempt?.challengeID).map({ $0 == challenge.id }) ?? true else { throw JourneyError.unavailable }
         let earned = variant == .standard ? challenge.baseXP : challenge.baseXP / 2
         assignedChallengeID = challenge.id
-        attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today, xp: earned)
+        attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today, xp: earned, expected: expected)
     }
     public mutating func deferAttempt() {
         if assignedChallengeID == nil { assignedChallengeID = attempt?.challengeID }
@@ -430,7 +449,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
               let a = attempt, a.challengeID == challenge.id, a.dayOrdinal == today,
               challenge.supports(a.variant) else { throw JourneyError.invalidCompletion }
         guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
-        completions.append(Completion(challengeID: challenge.id, dayOrdinal: today, variant: a.variant, xp: a.xp, rating: nil))
+        completions.append(Completion(challengeID: challenge.id, dayOrdinal: today, variant: a.variant, xp: a.xp, rating: nil, expected: a.expected))
         attempt = nil
         assignedChallengeID = nil
         return true
@@ -438,6 +457,10 @@ public struct PathProgress: Codable, Equatable, Sendable {
     public mutating func rate(challengeID: Int, rating: DifficultyRating) throws {
         guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
         completions[index].rating = rating
+    }
+    public mutating func recordNerves(challengeID: Int, felt: Nerves) throws {
+        guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
+        completions[index].felt = felt
     }
     public mutating func reflect(challengeID: Int, note: String, mood: ReflectionMood? = nil) throws {
         guard let index = completions.firstIndex(where: { $0.challengeID == challengeID }) else { throw JourneyError.unavailable }
@@ -458,7 +481,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
               zip(previous.completions, completions).allSatisfy({ pair in
                   let (old, new) = pair
                   return old.challengeID == new.challengeID && old.dayOrdinal == new.dayOrdinal &&
-                         old.variant == new.variant && old.xp == new.xp &&
+                         old.variant == new.variant && old.xp == new.xp && old.expected == new.expected &&
                          (old.photoID.map { $0 == new.photoID } ?? true)
               }) else { throw JourneyError.invalidState }
         // Starting or deferring commits this slot's identity. Only completing it
@@ -532,8 +555,30 @@ public struct Profile: Codable, Equatable, Sendable {
     private var swappedDays: [String: Int]?
     private var personalPracticeRecords: [PersonalPractice]?
     private var skillCheckInRecords: [SkillCheckIn]?
+    private var braveMomentRecords: [BraveMoment]?
+    private var campFlagRecords: [CampFlag]?
+    public var braveMoments: [BraveMoment] { braveMomentRecords ?? [] }
+    public var campFlags: [CampFlag] { campFlagRecords ?? [] }
     public var personalPractices: [PersonalPractice] { personalPracticeRecords ?? [] }
     public var skillCheckIns: [SkillCheckIn] { skillCheckInRecords ?? [] }
+
+    public mutating func addBraveMoment(path: Path, kind: BraveMoment.Kind?, text: String, today: Int, id: UUID = UUID()) throws {
+        let moment = BraveMoment(id: id, path: path, day: today, kind: kind,
+                                 text: text.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard moment.isValid, !braveMoments.contains(where: { $0.id == id }) else { throw JourneyError.invalidPractice }
+        guard braveMoments.count < BraveMoment.maximumCount else { throw JourneyError.practiceLimit }
+        braveMomentRecords = braveMoments + [moment]
+    }
+    public mutating func removeBraveMoment(id: UUID) throws {
+        guard braveMoments.contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
+        braveMomentRecords = braveMoments.filter { $0.id != id }
+    }
+    /// Plants or changes the flag at a camp that has been reached.
+    public mutating func plantFlag(path: Path, camp: Int, words: String) throws {
+        let flag = CampFlag(path: path, camp: camp, words: words.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard flag.isValid, progress(for: path).completedCount >= camp * 7 else { throw JourneyError.unavailable }
+        campFlagRecords = campFlags.filter { $0.path != path || $0.camp != camp } + [flag]
+    }
 
     public mutating func addPersonalPractice(path: Path, title: String, today: Int, id: UUID = UUID()) throws {
         let clean = title.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -667,6 +712,11 @@ public struct Profile: Codable, Equatable, Sendable {
               }), skillCheckIns.count <= 600, Set(skillCheckIns.map(\.id)).count == skillCheckIns.count,
               skillCheckIns.allSatisfy({ (-3_000_000...3_000_000).contains($0.day) }),
               (swappedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) })
+        else { throw JourneyError.invalidState }
+        guard braveMoments.count <= BraveMoment.maximumCount, braveMoments.allSatisfy(\.isValid),
+              Set(braveMoments.map(\.id)).count == braveMoments.count,
+              campFlags.allSatisfy({ $0.isValid && progress(for: $0.path).completedCount >= $0.camp * 7 }),
+              Set(campFlags.map { "\($0.path.rawValue)-\($0.camp)" }).count == campFlags.count
         else { throw JourneyError.invalidState }
         for path in Path.allCases {
             let days = skillCheckIns.filter { $0.path == path }.map(\.day).sorted()

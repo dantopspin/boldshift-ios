@@ -72,6 +72,7 @@ struct StartStepFlow: View {
     @State private var committed = 0
     @State private var saving = false
     @State private var startTask: Task<Void, Never>?
+    @State private var expected: Nerves?
 
     var body: some View {
         FlowShell(page: page, path: path, label: "Starting the step", totalPages: 2,
@@ -113,7 +114,7 @@ struct StartStepFlow: View {
         saving = true
         startTask = Task {
             guard !Task.isCancelled else { return }
-            let started = await model.begin(challenge, variant: variant)
+            let started = await model.begin(challenge, variant: variant, expected: expected)
             guard !Task.isCancelled else { return }
             saving = false
             guard started else { dismiss(); return }
@@ -124,19 +125,23 @@ struct StartStepFlow: View {
 
     private var commit: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: PipSize.large, mood: .curious)
-                .frame(maxWidth: .infinity)
+            PipView(size: PipSize.medium, mood: .curious)
             Text("Step \(challenge.day) · \(variant.title) version").typography(.caption)
                 .foregroundStyle(Palette.goldText)
             Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
             Text(challenge.text(for: variant) ?? challenge.description)
                 .typography(.body).fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("start.exerciseInstruction")
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Text("How nervous are you?").typography(.cardTitle)
+                NervesScale(selection: $expected, path: path).disabled(saving)
+                Text("Optional. Only for you, to compare afterwards.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            .padding(.vertical, Space.peer)
             if !challenge.proTip.isEmpty { card(eyebrow: "Pip's tip", text: challenge.proTip) }
-            Text("Try this at your pace. You can choose a gentler version or stop at any time.")
-                .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-            Text("Only practise in a safe, appropriate setting.")
-                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            Text("Try this at your pace. You can choose a gentler version or stop at any time. Only practise in a safe, appropriate setting.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -263,6 +268,10 @@ struct FinishStepFlow: View {
     let completedBefore: Int
     /// The version they chose when starting, so the gentle version is honoured as such.
     var variant: Variant? = nil
+    /// What they answered to "How nervous are you?" before starting.
+    var guess: Nerves? = nil
+    /// Sparks before this one: earlier steps and brave moments.
+    let sparksBefore: Int
     /// The oldest note from earlier steps, echoed back when a camp is reached.
     var earlierNote: (step: Int, text: String)? = nil
     /// Camp names by number (index 0 is Camp 1).
@@ -270,8 +279,11 @@ struct FinishStepFlow: View {
     var onFinished: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var page = 0
     @State private var rating: DifficultyRating?
+    @State private var felt: Nerves?
+    @State private var daysInARow = 0
     @State private var note = ""
     @State private var pickedItem: PhotosPickerItem?
     @State private var photo: UIImage?
@@ -289,6 +301,8 @@ struct FinishStepFlow: View {
     @State private var glow = false
     /// The count when the flow opened; the parent's value moves on once the step is saved.
     @State private var startCount: Int?
+    @State private var startSparks: Int?
+    @State private var startGuess: Nerves?
     @FocusState private var noteFocused: Bool
 
     var body: some View {
@@ -308,8 +322,8 @@ struct FinishStepFlow: View {
                 switch page {
                 case 0:
                     Button("Continue") { advance(to: 1) }
-                        .buttonStyle(PrimaryFillStyle(path: path)).disabled(rating == nil)
-                    Button("Skip") { rating = nil; advance(to: 1) }
+                        .buttonStyle(PrimaryFillStyle(path: path)).disabled(rating == nil && felt == nil)
+                    Button("Skip") { rating = nil; felt = nil; advance(to: 1) }
                         .typography(.button).foregroundStyle(Palette.inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 case 1:
@@ -376,7 +390,12 @@ struct FinishStepFlow: View {
                 .ignoresSafeArea()
         }
         .interactiveDismissDisabled(saving)
-        .onAppear { if startCount == nil { startCount = completedBefore } }
+        .onAppear {
+            guard startCount == nil else { return }
+            startCount = completedBefore
+            startSparks = sparksBefore
+            startGuess = guess
+        }
     }
 
     /// The moment matches how the step felt, not one canned animation.
@@ -393,7 +412,7 @@ struct FinishStepFlow: View {
     private var celebration: Celebration {
         let count = (startCount ?? completedBefore) + 1
         if count % 7 == 0 && count <= 56 { return .camp(count / 7) }
-        if rating == .hard { return .steady }
+        if rating == .hard || (rating == nil && felt == .very) { return .steady }
         if variant == .gentle { return .gentle }
         return .bright
     }
@@ -422,7 +441,7 @@ struct FinishStepFlow: View {
             let data = photo.flatMap(Self.jpeg)
             // Keep optional input available for retry if encoding or saving fails.
             guard (photo == nil || data != nil),
-                  await model.complete(challenge, rating: rating, note: note, photo: data) else {
+                  await model.complete(challenge, rating: rating, felt: felt, note: note, photo: data) else {
                 guard !Task.isCancelled else { return }
                 saving = false
                 saveFailed = true
@@ -430,8 +449,9 @@ struct FinishStepFlow: View {
             }
             guard !Task.isCancelled else { return }
             saving = false
-            let before = startCount ?? completedBefore
+            let before = startSparks ?? sparksBefore
             sparks = before
+            if case .ready(let profile) = model.launch { daysInARow = model.daysInARow(for: profile) }
             advance(to: 2)
             do { try await Task.sleep(for: .seconds(0.35)) } catch { return }
             guard !Task.isCancelled else { return }
@@ -490,45 +510,51 @@ struct FinishStepFlow: View {
     }
 
     private var howItWent: some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: PipSize.medium, mood: .listening)
-            Text("Step \(challenge.day) · \(challenge.title)").typography(.caption).textCase(.uppercase)
-                .tracking(0.5).foregroundStyle(Palette.goldText)
-            Text("How did it go?").typography(.display).accessibilityAddTraits(.isHeader)
-            Text("Optional. It helps Pip suggest the right version next time.")
-                .typography(.body).foregroundStyle(Palette.inkSecondary)
-            VStack(spacing: Space.beside) {
-                ratingOption(.easy, "Too easy", "Ready for a little more")
-                ratingOption(.right, "Just right", "A good stretch")
-                ratingOption(.hard, "Too hard", "Gentler next time, and that's fine")
+        VStack(alignment: .leading, spacing: Space.section) {
+            VStack(alignment: .leading, spacing: Space.close) {
+                Text("Step \(challenge.day) · \(challenge.title)").typography(.caption).textCase(.uppercase)
+                    .tracking(0.5).foregroundStyle(Palette.goldText)
+                Text("How was it, really?").typography(.display).accessibilityAddTraits(.isHeader)
+                Text("Both are optional. They help Pip suggest the right version next time.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary)
             }
-            .padding(.top, Space.tight)
+            .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Text("How nervous were you?").typography(.cardTitle)
+                NervesScale(selection: $felt, guess: startGuess, path: path)
+            }
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Text("And the step itself?").typography(.cardTitle)
+                let layout = dynamicTypeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.close))
+                layout {
+                    ratingOption(.easy, "Too easy")
+                    ratingOption(.right, "Just right")
+                    ratingOption(.hard, "Too hard")
+                }
+                .haptic(.choose, trigger: rating)
+                .sound(.choose, trigger: rating) { _, new in new != nil }
+            }
         }
+        .padding(.top, Space.beside)
     }
 
-    private func ratingOption(_ value: DifficultyRating, _ title: LocalizedStringKey, _ detail: LocalizedStringKey) -> some View {
+    private func ratingOption(_ value: DifficultyRating, _ title: LocalizedStringKey) -> some View {
         Button {
             withAnimation(Motion.choose(reduceMotion)) { rating = rating == value ? nil : value }
         } label: {
-            HStack(spacing: Space.beside) {
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(title).typography(.label).foregroundStyle(Palette.ink)
-                    Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: rating == value ? "checkmark.circle.fill" : "circle")
-                    .font(.title3).foregroundStyle(rating == value ? Palette.action(for: path) : Palette.disabledMark)
-                    .accessibilityHidden(true)
-            }
-            .padding(Inset.row)
-            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            .choiceSurface(rating == value, path: path)
-            .contentShape(Rectangle())
+            Text(title).typography(.label)
+                .foregroundStyle(rating == value ? Palette.action(for: path) : Palette.ink)
+                .lineLimit(1).minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
+                .choiceSurface(rating == value, path: path)
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(rating == value ? .isSelected : [])
-        .haptic(.choose, trigger: rating)
-        .sound(.choose, trigger: rating) { _, new in new == value }
+    }
+
+    private func comparisonTitle(_ guess: Nerves, _ felt: Nerves) -> LocalizedStringKey {
+        felt < guess ? "Better than you guessed" : felt > guess ? "Harder than you guessed, and you did it" : "Just as you guessed, and you did it"
     }
 
     private var memory: some View {
@@ -623,6 +649,20 @@ struct FinishStepFlow: View {
             .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
             .background(Palette.goldTint, in: Capsule())
             .accessibilityElement(children: .combine)
+            if let days = daysInARowText(daysInARow) {
+                Text(days).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .accessibilityIdentifier("success.days")
+            }
+            if let guess = startGuess, let felt {
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    Eyebrow(comparisonTitle(guess, felt))
+                    NervesComparison(guess: guess, felt: felt, path: path)
+                }
+                .padding(Inset.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardSurface()
+                .padding(.top, Space.beside)
+            }
             if case .camp = celebration, let earlierNote {
                 // Proof of growth in their own words.
                 VStack(alignment: .leading, spacing: Space.tight) {

@@ -340,6 +340,22 @@ final class AppModel {
         return false
     }
 
+    func addBraveMoment(path: Path, kind: BraveMoment.Kind?, text: String) async -> Bool {
+        await apply { profile in
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.addBraveMoment(path: path, kind: kind, text: text, today: day)
+        }
+    }
+    func removeBraveMoment(id: UUID) async {
+        await apply { try $0.removeBraveMoment(id: id) }
+    }
+    func plantFlag(path: Path, camp: Int, words: String) async -> Bool {
+        await apply { try $0.plantFlag(path: path, camp: camp, words: words) }
+    }
+    /// Today or yesterday counts as the end of the run; see `Profile.daysInARow`.
+    func daysInARow(for profile: Profile, date: Date = .now) -> Int {
+        day(for: profile, date: date).map { profile.daysInARow(today: $0) } ?? 0
+    }
     func addPersonalPractice(path: Path, title: String) async -> Bool {
         await apply { profile in
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
@@ -400,15 +416,15 @@ final class AppModel {
 
     /// True once the step is saved; on failure `message` explains and progress is unchanged.
     @discardableResult
-    func begin(_ challenge: Challenge, variant: Variant) async -> Bool {
+    func begin(_ challenge: Challenge, variant: Variant, expected: Nerves? = nil) async -> Bool {
         await journeyAction(challenge) { progress, day, entitled in
-            try progress.begin(challenge, variant: variant, today: day, entitled: entitled)
+            try progress.begin(challenge, variant: variant, today: day, entitled: entitled, expected: expected)
         }
     }
 
     /// Publish completion, rating, reflection and photo reference together or not at all.
     @discardableResult
-    func complete(_ challenge: Challenge, rating: DifficultyRating? = nil,
+    func complete(_ challenge: Challenge, rating: DifficultyRating? = nil, felt: Nerves? = nil,
                   note: String = "", photo: Data? = nil) async -> Bool {
         guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return false }
         busy = true
@@ -424,6 +440,7 @@ final class AppModel {
                 try profile.mutate(challenge.path) { progress in
                     guard try progress.complete(challenge, today: day, entitled: entitled) else { throw JourneyError.invalidCompletion }
                     if let rating { try progress.rate(challengeID: challenge.id, rating: rating) }
+                    if let felt { try progress.recordNerves(challengeID: challenge.id, felt: felt) }
                     if !note.isEmpty { try progress.reflect(challengeID: challenge.id, note: note) }
                     if let photoID { try progress.attachPhoto(challengeID: challenge.id, photoID: photoID) }
                 }
@@ -616,8 +633,12 @@ enum DebugSeed: String, CaseIterable {
                 let variant: Variant = seed == .growthRecap
                     ? [.standard, .gentle, .alternative, .standard, .gentle, .standard][day - 1]
                     : .standard
-                try progress.begin(challenge, variant: variant, today: on, entitled: true)
+                // The recap seed also answers the before and after questions: two better, one harder, one the same.
+                let guesses: [(Nerves, Nerves)?] = [nil, (.quite, .little), nil, (.little, .quite), (.very, .calm), (.little, .little)]
+                let answers = seed == .growthRecap ? guesses[day - 1] : nil
+                try progress.begin(challenge, variant: variant, today: on, entitled: true, expected: answers?.0)
                 _ = try progress.complete(challenge, today: on, entitled: true)
+                if let answers { try progress.recordNerves(challengeID: challenge.id, felt: answers.1) }
                 // Explicit ratings include an older hard response and an unrated private step.
                 if seed == .growthRecap {
                     let ratings: [DifficultyRating?] = [.hard, .right, nil, .hard, .right, .easy]
