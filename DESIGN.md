@@ -265,9 +265,10 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 
 ### Launch
 
-- `LaunchScreen.storyboard` shows Pip's face over the hills, like the app icon. `LaunchScene` draws the same picture in the app, at the same distances from the middle of the screen, then Pip hops once. Change both together.
+- `LaunchScreen.storyboard` shows Pip's face over the hills. `LaunchScene` draws the same picture in the app, at the same distances from the middle of the screen, then Pip hops once. Change both together.
 - Opening never waits for the hop. When the app is ready sooner, the picture simply fades into it. Reduce Motion: no hop.
-- The pictures and the app icon come from `Scripts/render_launch_art.swift`. Run it after changing Pip, the sky or the hills.
+- The pictures come from `Scripts/render_launch_art.swift`. Run it after changing Pip, the sky or the hills.
+- The app icon is finished art from the owner, not drawn by the script: `AppIcon.png` (sun) for light and `AppIcon-Dark.png` (moon) for dark. iOS makes the tinted version.
 
 ---
 

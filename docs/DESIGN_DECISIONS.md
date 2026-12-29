@@ -280,3 +280,4 @@ The first spark and the widgets (boards 122 to 125):
 | 181 | "Lock Screen" explains itself in a short notice when turned on, not in a caption | Keep the caption under the button | Less to read before doing the step |
 | 182 | Pictures are cropped to the middle square | Let people move and zoom | One tap; can be added if faces get cut off |
 | 183 | Lifetime comes first and is chosen when the page opens (as drawn); it was Monthly | Monthly first; nothing chosen | One payment and nothing to cancel is the calmer offer |
+| 184 | The tinted Home Screen icon is left to iOS | A separate grey version of the logo | Only light and dark were supplied |

@@ -1,4 +1,4 @@
-// Draws the app icon and the launch pictures from the app's own Pip and colours. Run on a Mac:
+// Draws the launch pictures (not the app icon, which is finished art) from the app's own Pip and colours. Run on a Mac:
 //
 //   D=BoldShift/DesignSystem; T=$(mktemp -d); cp Scripts/render_launch_art.swift $T/main.swift
 //   swiftc -swift-version 6 -o $T/art $T/main.swift $D/PipArt.swift $D/PipPoses.swift $D/Palette.swift && $T/art .
@@ -13,19 +13,6 @@ func hill(_ start: CGPoint, _ add: (inout SwiftUI.Path) -> Void, in size: CGSize
 }
 func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
 
-struct Icon: View {
-    var body: some View {
-        ZStack {
-            LinearGradient(colors: [Palette.skyTop, Palette.skyBottom], startPoint: .top, endPoint: .bottom)
-            Canvas { context, size in
-                context.fill(hill(p(0, 760), { $0.addLines([p(0, 760), p(230, 610), p(512, 760), p(800, 580), p(1024, 720)]) }, in: size), with: .color(Palette.hillMid))
-                context.fill(hill(p(0, 860), { $0.addLines([p(0, 860), p(512, 800), p(1024, 850)]) }, in: size), with: .color(Palette.hillSlope))
-            }
-            PipArt(part: .face).frame(width: 860, height: 860).offset(y: -10)
-        }
-        .frame(width: 1024, height: 1024)
-    }
-}
 struct Hills: View {
     var body: some View {
         Canvas { context, size in
@@ -51,7 +38,6 @@ MainActor.assumeIsolated {
     let root = CommandLine.arguments[1]
     CTFontManagerRegisterFontsForURL(URL(fileURLWithPath: root + "/BoldShift/Fonts/BricolageGrotesque.ttf") as CFURL, .process, nil)
     let assets = root + "/BoldShift/Assets.xcassets/"
-    save(Icon(), scale: 1, opaque: true, to: assets + "AppIcon.appiconset/AppIcon.png")
     for scale in [2, 3] {
         func path(_ name: String) -> String { assets + "\(name).imageset/\(name)@\(scale)x.png" }
         let s = CGFloat(scale)
