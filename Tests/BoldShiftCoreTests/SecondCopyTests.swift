@@ -63,7 +63,7 @@ private struct Saved {
 @Test func aNewerAppsFileIsNeverReplacedByTheSecondCopy() throws {
     let saved = Saved(); defer { saved.clean() }
     _ = try saved.start()
-    let newer = Data(#"{"version":3,"profile":{}}"#.utf8)
+    let newer = Data(#"{"version":999,"profile":{}}"#.utf8)
     try newer.write(to: saved.url)
     #expect(throws: JourneyError.unsupportedVersion) { try saved.open() }
     #expect(try Data(contentsOf: saved.url) == newer)
@@ -105,4 +105,18 @@ private struct Saved {
     _ = try saved.open()
     #expect(try !isLeftOut(saved.folder))
     #expect(try !isLeftOut(photos))
+}
+
+/// Progress saved by the version before this one, damaged before it was ever upgraded.
+@Test func aSecondCopyFromThePreviousFormatStillOpens() async throws {
+    let saved = Saved(); defer { saved.clean() }
+    try await saved.start().transaction { $0.selectedPath = .speaking }
+    var file = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: saved.copy)) as? [String: Any])
+    #expect(file["version"] as? Int == 3)
+    file["version"] = 2
+    try JSONSerialization.data(withJSONObject: file).write(to: saved.copy)
+    try Data("not json".utf8).write(to: saved.url)
+    let store = try saved.open()
+    #expect(await store.openedSecondCopy)
+    #expect(await store.snapshot().selectedPath == .speaking)
 }

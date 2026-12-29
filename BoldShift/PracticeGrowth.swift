@@ -232,11 +232,12 @@ private struct RehearsalLink<Style: ButtonStyle, Label: View>: View {
     @ViewBuilder let rehearsal: () -> RehearsalView
     @ViewBuilder let label: () -> Label
     @State private var open = false
+    @Environment(AppModel.self) private var model: AppModel?
     var body: some View {
         // The style stays on the button, so it never reaches the buttons inside the rehearsal.
         Button { open = true } label: { label() }
             .buttonStyle(style)
-            .fullScreenCover(isPresented: $open) { NavigationStack { rehearsal() } }
+            .fullScreenCover(isPresented: $open) { NavigationStack { rehearsal() }.holdClimbRoute(model) }
     }
 }
 
@@ -325,8 +326,8 @@ struct GrowthView: View {
             .clippedBelowStatusBar()
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
-            .sheet(isPresented: $addingMoment) { BraveMomentSheet(model: model, path: path) }
+            .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target).holdClimbRoute(model) }
+            .sheet(isPresented: $addingMoment) { BraveMomentSheet(model: model, path: path).holdClimbRoute(model) }
         }
     }
 
@@ -366,10 +367,10 @@ struct GrowthView: View {
                 ScrollView(.horizontal) {
                     LazyHStack(spacing: Space.beside) {
                         ForEach(Array(steps.enumerated()), id: \.element.challengeID) { index, completion in
-                            if let photo = model.photo(path: path, id: completion.challengeID) {
+                            SavedPhotoPreview(model: model, path: path, challengeID: completion.challengeID, pixels: 640) { photo, finished in
                                 Button { reflection = ReflectionTarget(path: path, completion: completion) } label: {
                                     PolaroidPhoto(image: photo, caption: caption(for: completion),
-                                                  tilt: index.isMultiple(of: 2) ? -2 : 1.5)
+                                                  tilt: index.isMultiple(of: 2) ? -2 : 1.5, finished: finished)
                                         .frame(width: 168)
                                 }
                                 .buttonStyle(PressableButtonStyle())
@@ -483,6 +484,7 @@ struct GrowthView: View {
             if let latest {
                 Button { reflection = latest } label: { JournalCard(model: model, profile: profile, target: latest) }
                     .buttonStyle(PressableButtonStyle())
+                    .accessibilityIdentifier("growth.latestJournal")
             }
             VStack(spacing: 0) {
                 NavigationLink { JournalView(model: model) } label: { row(.write, "All entries") }
@@ -812,8 +814,8 @@ private struct JournalCard: View {
                 .lineLimit(3)
                 .multilineTextAlignment(.leading)
             // The photo kept when the step was finished, framed like a print.
-            if let photo = model.photo(path: target.path, id: target.completion.challengeID) {
-                PolaroidPhoto(image: photo, caption: "", tilt: -1.5)
+            SavedPhotoPreview(model: model, path: target.path, challengeID: target.completion.challengeID, pixels: 640) { photo, finished in
+                PolaroidPhoto(image: photo, caption: "", tilt: -1.5, finished: finished)
                     .frame(maxWidth: 190)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, Space.close)
@@ -881,7 +883,7 @@ struct JournalView: View {
     var body: some View {
         let visible = groups
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.peer) {
+            LazyVStack(alignment: .leading, spacing: Space.peer) {
                 // In the page, not the navigation bar: the bar clips the hook of the "J".
                 ScreenTitle("Journal", subtitle: String(localized: "Your steps and reflections · private"))
                 // Filters help once there's something to look through.
@@ -942,7 +944,7 @@ struct JournalView: View {
                 }
             }
         }
-        .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target) }
+        .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target).holdClimbRoute(model) }
     }
 
     /// Every finished step with its version, rating, mood and note, as Markdown-style text.
@@ -1031,6 +1033,7 @@ struct ReflectionEditor: View {
                     TextEditor(text: $note)
                         .frame(minHeight: Metrics.primaryHeight * 3)
                         .accessibilityLabel("Private reflection")
+                        .accessibilityIdentifier("reflection.note")
                     DictationButton(path: target.path) { words in
                         note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
                     }
@@ -1240,18 +1243,61 @@ private struct SkillCheckInView: View {
     }
 }
 
+/// Visible rows decode on a dedicated actor. Reserve the same geometry while
+/// loading; cancellation or a restore invalidates the result before display.
+struct SavedPhotoPreview<Content: View>: View {
+    let model: AppModel
+    let path: Path
+    let challengeID: Int
+    let pixels: Int
+    @ViewBuilder let content: (UIImage?, Bool) -> Content
+    @State private var loadedKey: PhotoPreviewKey?
+    @State private var image: UIImage?
+
+    var body: some View {
+        if let key = model.photoKey(path: path, id: challengeID, pixels: pixels) {
+            content(loadedKey == key ? image : nil, loadedKey == key)
+                .task(id: key) {
+                    let decoded = await model.photo(for: key, path: path, challengeID: challengeID)
+                    guard !Task.isCancelled, key == model.photoKey(path: path, id: challengeID, pixels: pixels) else { return }
+                    image = decoded
+                    loadedKey = key
+                }
+        }
+    }
+}
+
+struct PhotoPreviewPlaceholder: View {
+    let finished: Bool
+    var body: some View {
+        ZStack {
+            Palette.cardMuted
+            if finished {
+                Image(systemName: "photo").foregroundStyle(Palette.inkSecondary)
+                    .accessibilityLabel("Photo unavailable")
+            } else {
+                ProgressView().accessibilityLabel("Preparing photo")
+            }
+        }
+    }
+}
+
 /// A photo framed like an instant print: a white border, a wider foot with a caption, and a
 /// slight tilt, so a step's proof feels like a keepsake rather than a thumbnail.
 struct PolaroidPhoto: View {
-    let image: UIImage
+    let image: UIImage?
     let caption: String
     var tilt: Double = 0
+    var finished = true
 
     var body: some View {
         VStack(spacing: Space.close) {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
-                .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                .overlay {
+                    if let image { Image(uiImage: image).resizable().scaledToFill() }
+                    else { PhotoPreviewPlaceholder(finished: finished) }
+                }
                 .clipped()
             // A blank foot when there is no caption, as on a real print.
             Text(caption.isEmpty ? " " : caption).typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -1264,7 +1310,8 @@ struct PolaroidPhoto: View {
         .elevation(.raised)
         .rotationEffect(.degrees(tilt))
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(caption.isEmpty ? Text("Your photo from this step") : Text("Your photo · \(caption)"))
+        .accessibilityLabel(image == nil ? (finished ? Text("Photo unavailable") : Text("Preparing photo")) :
+                            (caption.isEmpty ? Text("Your photo from this step") : Text("Your photo · \(caption)")))
     }
 }
 

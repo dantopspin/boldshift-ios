@@ -138,7 +138,7 @@ struct MainView: View {
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: MainTab.climb) {
-                ClimbView(model: model, profile: profile, isActive: tab == .climb && !showingPro) { tab = .practice }
+                ClimbView(model: model, profile: profile, isActive: tab == .climb && !showingPro && model.routeHolds.isEmpty) { tab = .practice }
                     .overlay { if let trip = travel.trip { TrailTravelView(travel: travel, trip: trip).id(trip.id) } }
             } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
             Tab(value: MainTab.practice) {
@@ -159,16 +159,42 @@ struct MainView: View {
             travel.stopGreeting()
         }
         .haptic(.commit, trigger: travel.landings)
-        .onChange(of: climbRequest) { _, _ in tab = .climb }
+        .onChange(of: climbRequest) { _, _ in model.request(.climb) }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
         .environment(\.soundsEnabled, soundsEnabled)
-        .onChange(of: model.climbRequest?.id, initial: true) { _, id in
-            guard id != nil else { return }
-            showingPro = false
-            tab = .climb
+        .onChange(of: model.climbRequest?.id, initial: true) { _, _ in routePending() }
+        .onChange(of: model.routeHolds.isEmpty) { _, _ in routePending() }
+        .onChange(of: model.busy) { _, _ in routePending() }
+        .sheet(isPresented: $showingPro, onDismiss: routePending) {
+            ProView(model: model, profile: profile).holdClimbRoute(model)
         }
-        .sheet(isPresented: $showingPro) { ProView(model: model, profile: profile) }
+        .environment(model)
+    }
+
+    private func routePending() {
+        guard let request = model.climbRequest else { return }
+        guard !request.expired else { model.clearRequest(); return }
+        guard !showingPro, !model.busy, model.routeHolds.isEmpty else { return }
+        tab = .climb
+    }
+}
+
+/// A presented surface may have unsaved text or an active interaction. The
+/// root waits until it disappears; an incoming link never dismisses it.
+private struct ClimbRouteHold: ViewModifier {
+    let model: AppModel?
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model?.holdRoute(id) }
+            .onDisappear { model?.releaseRoute(id) }
+    }
+}
+
+extension View {
+    func holdClimbRoute(_ model: AppModel?) -> some View {
+        modifier(ClimbRouteHold(model: model))
     }
 }
 

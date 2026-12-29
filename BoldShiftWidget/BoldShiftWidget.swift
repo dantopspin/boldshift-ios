@@ -87,7 +87,7 @@ private struct StepLiveActivity: Widget {
                     StepWords(state: context.state, stale: context.isStale)
                     Spacer(minLength: 0)
                 }
-                if !context.isStale { StepLinks() }
+                if !context.isStale { StepLinks(key: context.attributes.key) }
             }
             .padding(Inset.button)
             .foregroundStyle(Palette.onAction)
@@ -102,7 +102,7 @@ private struct StepLiveActivity: Widget {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 DynamicIslandExpandedRegion(.bottom) {
-                    if !context.isStale { StepLinks() }
+                    if !context.isStale { StepLinks(key: context.attributes.key) }
                 }
             } compactLeading: {
                 WidgetPip(size: islandPip)
@@ -139,9 +139,10 @@ private struct StepWords: View {
 
 /// Links, not background actions: both open BoldShift, behind its lock if one is set.
 private struct StepLinks: View {
+    let key: String
     var body: some View {
         HStack(spacing: Space.close) {
-            Link(destination: StepSurface.finishURL) {
+            Link(destination: StepSurface.finishURL(for: key)) {
                 label("I did it").foregroundStyle(Palette.ink)
                     .background(Palette.pipGlow, in: RoundedRectangle(cornerRadius: Metrics.buttonRadius))
             }

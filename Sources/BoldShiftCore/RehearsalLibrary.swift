@@ -246,18 +246,31 @@ public struct PracticeRecommendation: Equatable, Sendable {
     public let step: Challenge?
 }
 public extension RehearsalLibrary {
-    /// The situation closest to a step's subject. Both exercises of a step share one subject,
-    /// so this goes by day; days not listed use the path's own situation.
-    static func situation(for step: Challenge) -> PracticeSituation {
+    /// Match the exercise by stable identity, not its position. A broad exercise can
+    /// use the situation chosen by the person; an explicit subject takes precedence.
+    static func situation(for step: Challenge, preferred: PracticeSituation? = nil) -> PracticeSituation {
         // Event steps carry their situation; their place on the path says nothing about it.
         if step.say != nil, let situation = PracticeSituation(rawValue: step.category) { return situation }
-        return switch (step.path, step.day) {
-        case (.social, 39), (.social, 46): .group
-        case (.social, 37), (.social, 43): .boundary
-        case (.speaking, 7), (.speaking, 32), (.speaking, 40), (.speaking, 45), (.speaking, 48), (.speaking, 53): .interview
-        case (.speaking, 47): .group
-        case (.assertiveness, 31...33), (.assertiveness, 36), (.assertiveness, 40), (.assertiveness, 54): .group
-        default: defaultSituation(for: step.path)
+        switch (step.path, step.id) {
+        case (.social, 46), (.social, 1046): return .group
+        case (.social, 31...32), (.social, 37), (.social, 43), (.social, 54),
+             (.social, 1031...1032), (.social, 1037), (.social, 1043), (.social, 1054): return .boundary
+        case (.speaking, 132), (.speaking, 140), (.speaking, 145), (.speaking, 148), (.speaking, 153),
+             (.speaking, 1132), (.speaking, 1140), (.speaking, 1145), (.speaking, 1148), (.speaking, 1153): return .interview
+        case (.speaking, 147), (.speaking, 1147): return .group
+        case (.assertiveness, 231...233), (.assertiveness, 236), (.assertiveness, 240), (.assertiveness, 254),
+             (.assertiveness, 1231...1233), (.assertiveness, 1236), (.assertiveness, 1240), (.assertiveness, 1254): return .group
+        case (.assertiveness, 211...224), (.assertiveness, 227...229), (.assertiveness, 246), (.assertiveness, 252),
+             (.assertiveness, 1211...1224), (.assertiveness, 1227...1229), (.assertiveness, 1246), (.assertiveness, 1252): return .boundary
+        default:
+            guard let preferred else { return defaultSituation(for: step.path) }
+            switch (step.path, preferred) {
+            case (.social, .conversation), (.social, .group), (.social, .call),
+                 (.speaking, .presentation), (.speaking, .group), (.speaking, .call), (.speaking, .interview),
+                 (.assertiveness, .boundary), (.assertiveness, .group), (.assertiveness, .call):
+                return preferred
+            default: return defaultSituation(for: step.path)
+            }
         }
     }
 
@@ -266,15 +279,16 @@ public extension RehearsalLibrary {
     /// starting preference or last hard rating suggests a shorter rehearsal,
     /// never a mandatory change to difficulty or a journey award.
     static func recommendation(for profile: Profile, today: Int? = nil, step: Challenge? = nil) throws -> PracticeRecommendation {
-        let situation = step.map { self.situation(for: $0) } ?? profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
+        let situation = step.map { self.situation(for: $0, preferred: profile.preferredSituation) } ?? profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
         let progress = profile.progress(for: profile.selectedPath)
         let source = try script(for: situation)
         let returning = today.map { day in
             (-3_000_000...3_000_000).contains(day) &&
             (progress.completions.last.map { day - $0.dayOrdinal > 1 } ?? false)
         } ?? false
-        let recentRating = progress.completions.reversed().compactMap(\.rating).first
-        if returning || profile.preference == .gentle || recentRating == .hard {
+        let recentRating = progress.completions.suffix(3).compactMap(\.rating).last
+        let nervous = progress.completions.last.map { $0.rating == nil && $0.felt == .very } ?? false
+        if returning || profile.preference == .gentle || recentRating == .hard || nervous {
             let guided = try RehearsalScript(id: "short." + situation.rawValue + ".v1",
                 situation: situation, title: source.title, steps: Array(source.steps.suffix(1)))
             return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice, step: step)

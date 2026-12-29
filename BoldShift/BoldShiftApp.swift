@@ -21,9 +21,12 @@ struct BoldShiftApp: App {
                 .onOpenURL { url in
                     guard url.scheme == "boldshift" else { return }
                     switch url.host {
-                    case "climb": ClimbRoute.request()
+                    case "climb": model.request(.climb)
                     case "step": model.request(.step)
-                    case "finish": model.request(.finish)
+                    case "finish":
+                        let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                            .queryItems?.first(where: { $0.name == "attempt" })?.value
+                        model.request(.finish, activityKey: key)
                     default: break
                     }
                 }
@@ -43,8 +46,9 @@ struct BoldShiftApp: App {
 
 struct ClimbRequest: Equatable {
     /// The step page, or finishing the step that's under way.
-    enum Kind { case step, finish }
+    enum Kind { case climb, step, finish }
     let kind: Kind
+    var activityKey: String? = nil
     var id = UUID()
     var madeAt = Date.now
     var expired: Bool { Date.now.timeIntervalSince(madeAt) > 120 }
@@ -65,7 +69,14 @@ final class AppModel {
     /// Somewhere on Climb that a link, a reminder or the plans page asked to open. Kept until
     /// Climb can show it, and dropped after two minutes so it never opens out of the blue.
     private(set) var climbRequest: ClimbRequest?
-    func request(_ kind: ClimbRequest.Kind) { climbRequest = ClimbRequest(kind: kind) }
+    func request(_ kind: ClimbRequest.Kind, activityKey: String? = nil) {
+        climbRequest = ClimbRequest(kind: kind, activityKey: activityKey)
+    }
+    // Presented editors/rehearsals on other tabs retain their own state until dismissed.
+    // A set (rather than a Boolean) handles nested presentations independently.
+    private(set) var routeHolds: Set<UUID> = []
+    func holdRoute(_ id: UUID) { routeHolds.insert(id) }
+    func releaseRoute(_ id: UUID) { routeHolds.remove(id) }
     func clearRequest() { climbRequest = nil }
     @ObservationIgnored private var store: ProgressStore?
     @ObservationIgnored private var savedSetup: Profile?
@@ -76,9 +87,13 @@ final class AppModel {
         #if DEBUG
         guard DebugSeed.requested == nil else { return nil }
         #endif
+        return currentAttemptKey
+    }
+
+    var currentAttemptKey: String? {
         guard !PrivacyLock.persistedEnabled, case .ready(let profile) = launch, let today = day(for: profile),
               let attempt = profile.progress(for: profile.selectedPath).attempt, attempt.dayOrdinal == today else { return nil }
-        return "\(profile.selectedPath.rawValue)-\(attempt.challengeID)-\(today)"
+        return attempt.activityKey(path: profile.selectedPath)
     }
 
     var activityReconciliationToken: String {
@@ -91,6 +106,14 @@ final class AppModel {
         guard case .ready(let profile) = launch, let today = day(for: profile) else { return false }
         return Path.allCases.contains { profile.progress(for: $0).completions.last?.dayOrdinal == today }
     }
+    /// Reminder times follow the local clock, but completion is anchored to the
+    /// user's saved journey timezone, even when travelling.
+    var reminderQuietUntil: Date? {
+        guard doneToday, case .ready(let profile) = launch, let zone = TimeZone(identifier: profile.timezoneID) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = zone
+        return calendar.dateInterval(of: .day, for: .now)?.end
+    }
     var reminderToken: String {
         if case .ready = launch { return doneToday ? "done" : "open" }
         return "waiting"
@@ -100,7 +123,7 @@ final class AppModel {
         guard DebugSeed.requested == nil else { return }
         #endif
         guard case .ready = launch else { return }
-        await reminders.renew(doneToday: doneToday)
+        await reminders.renew(doneToday: doneToday, quietUntil: reminderQuietUntil)
     }
 
     func reconcileStepActivity() async {
@@ -295,7 +318,9 @@ final class AppModel {
                 try ProgressStore.eraseOwnedFiles(at: storageURL())
             }
             store = nil
-            photoCache.removeAllObjects()
+            clearRequest()
+            routeHolds.removeAll()
+            invalidatePhotoCache()
             reminders.disable()
             for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey] {
                 UserDefaults.standard.removeObject(forKey: key)
@@ -393,6 +418,9 @@ final class AppModel {
     func plantFlag(path: Path, camp: Int, words: String) async -> Bool {
         await apply { try $0.plantFlag(path: path, camp: camp, words: words) }
     }
+    func removeFlag(path: Path, camp: Int) async -> Bool {
+        await apply { try $0.removeFlag(path: path, camp: camp) }
+    }
     /// Today or yesterday counts as the end of the run; see `Profile.daysInARow`.
     func daysInARow(for profile: Profile, date: Date = .now) -> Int {
         day(for: profile, date: date).map { profile.daysInARow(today: $0) } ?? 0
@@ -458,8 +486,20 @@ final class AppModel {
     /// True once the step is saved; on failure `message` explains and progress is unchanged.
     @discardableResult
     func begin(_ challenge: Challenge, variant: Variant, expected: Nerves? = nil) async -> Bool {
-        await journeyAction(challenge) { progress, day, entitled in
-            try progress.begin(challenge, variant: variant, today: day, entitled: entitled, expected: expected)
+        // UI tests can exercise the same link without actually starting an
+        // ActivityKit activity on the shared simulator.
+        let activityID: UUID
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if DebugSeed.requested != nil, let index = arguments.firstIndex(of: "-activityTestID"),
+           arguments.indices.contains(index + 1), let value = UUID(uuidString: arguments[index + 1]) {
+            activityID = value
+        } else { activityID = UUID() }
+        #else
+        activityID = UUID()
+        #endif
+        return await journeyAction(challenge) { progress, day, entitled in
+            try progress.begin(challenge, variant: variant, today: day, entitled: entitled, expected: expected, activityID: activityID)
         }
     }
 
@@ -569,7 +609,7 @@ final class AppModel {
 
     private func publishRestore(_ outcome: RestoreOutcome, from store: ProgressStore) async {
         await stepActivity.reconcile(keeping: nil)
-        photoCache.removeAllObjects()
+        invalidatePhotoCache()
         launch = .ready(await store.snapshot())
         if outcome.unavailablePhotoCount > 0 {
             message = String(localized: "Progress was restored. Some photos in that local copy are unavailable. Their references and remaining files were kept.")
@@ -587,18 +627,30 @@ final class AppModel {
         return cache
     }()
 
-    private func photoID(path: Path, id: Int) -> UUID? {
-        guard case .ready(let profile) = launch else { return nil }
-        return profile.progress(for: path).completions.first(where: { $0.challengeID == id })?.photoID
+    private let photoDecoder = PhotoPreviewDecoder()
+    private var photoEpoch = UUID()
+
+    private func invalidatePhotoCache() {
+        photoEpoch = UUID()
+        photoCache.removeAllObjects()
     }
 
-    func photo(path: Path, id: Int) -> UIImage? {
-        guard let photoID = photoID(path: path, id: id), let primary = try? storageURL() else { return nil }
-        let key = photoID.uuidString as NSString
-        if let cached = photoCache.object(forKey: key) { return cached }
-        guard let thumbnail = ProgressStore.photoPreview(id: photoID, beside: primary) else { return nil }
+    func photoKey(path: Path, id: Int, pixels: Int) -> PhotoPreviewKey? {
+        guard case .ready(let profile) = launch,
+              let photoID = profile.progress(for: path).completions.first(where: { $0.challengeID == id })?.photoID else { return nil }
+        return PhotoPreviewKey(id: photoID, pixels: pixels, epoch: photoEpoch)
+    }
+
+    func photo(for key: PhotoPreviewKey, path: Path, challengeID: Int) async -> UIImage? {
+        guard !Task.isCancelled, key == photoKey(path: path, id: challengeID, pixels: key.pixels),
+              let primary = try? storageURL() else { return nil }
+        let cacheKey = "\(key.id)-\(key.pixels)-\(key.epoch)" as NSString
+        if let cached = photoCache.object(forKey: cacheKey) { return cached }
+        guard let decoded = await photoDecoder.load(key, beside: primary), !Task.isCancelled,
+              key == photoKey(path: path, id: challengeID, pixels: key.pixels) else { return nil }
+        let thumbnail = decoded.image
         let image = UIImage(cgImage: thumbnail)
-        photoCache.setObject(image, forKey: key, cost: thumbnail.bytesPerRow * thumbnail.height)
+        photoCache.setObject(image, forKey: cacheKey, cost: thumbnail.bytesPerRow * thumbnail.height)
         return image
     }
 
@@ -608,6 +660,27 @@ final class AppModel {
 
     func rate(path: Path, id: Int, rating: DifficultyRating) async {
         await apply { profile in try profile.mutate(path) { try $0.rate(challengeID: id, rating: rating) } }
+    }
+}
+
+/// The key changes when a different attachment or restored profile is shown.
+struct PhotoPreviewKey: Equatable, Sendable {
+    let id: UUID
+    let pixels: Int
+    let epoch: UUID
+}
+
+/// CGImage is an immutable Core Graphics bitmap. Only that immutable value
+/// crosses the actor boundary; UIKit images and cache publication stay on main.
+private struct DecodedPhoto: @unchecked Sendable {
+    let image: CGImage
+}
+private actor PhotoPreviewDecoder {
+    func load(_ key: PhotoPreviewKey, beside primary: URL) -> DecodedPhoto? {
+        guard !Task.isCancelled,
+              let image = ProgressStore.photoPreview(id: key.id, beside: primary, pixels: key.pixels),
+              !Task.isCancelled else { return nil }
+        return DecodedPhoto(image: image)
     }
 }
 

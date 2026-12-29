@@ -324,8 +324,18 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(quite, in: app)
         quite.tap()
         XCTAssertTrue(quite.isSelected)
+        reveal(app.buttons["Gentle"], in: app)
+        app.buttons["Gentle"].tap()
+        reveal(quite, in: app)
+        XCTAssertFalse(quite.isSelected, "A new version must not inherit the old nerves answer")
+        reveal(privateVersion, in: app)
+        privateVersion.tap()
+        reveal(quite, in: app)
+        XCTAssertFalse(quite.isSelected)
+        quite.tap()
         capture(app, name: "Onboarding-first-step")
         try audit(app)
+        reveal(app.buttons["Start step 1"], in: app)
         app.buttons["Start step 1"].tap()
         wait(for: app.buttons["I did it"])
         app.buttons["Change or stop"].tap()
@@ -450,7 +460,8 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// Board 51: the reminder is offered once, after the first spark, and can be declined.
     func testFirstStepOffersReminder() throws {
-        let app = launch("firstStep")
+        let identity = "AAAA0000-AAAA-4000-AAAA-AAAAAAAAAAAA"
+        let app = launch("firstStep", extraArguments: ["-activityTestID", identity])
         let start = app.buttons["Start"]
         wait(for: start)
         start.tap()
@@ -458,7 +469,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Start step"].tap()
         slideToStart(app)
         // The Live Activity's "I did it" opens the finishing page and saves nothing by itself.
-        XCUIDevice.shared.system.open(URL(string: "boldshift://finish")!)
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish?attempt=\(identity)")!)
         let skip = app.buttons["Skip"]
         wait(for: skip)
         skip.tap()
@@ -485,6 +496,48 @@ final class AccessibilityAuditTests: XCTestCase {
         XCUIDevice.shared.system.open(URL(string: "boldshift://finish")!)
         wait(for: app.buttons["Start step"])
         XCTAssertFalse(app.buttons["Finish step"].exists)
+    }
+
+    func testLinkWaitsForUnsavedJournalNote() {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "growth"])
+        let latest = app.buttons["growth.latestJournal"]
+        reveal(latest, in: app)
+        latest.tap()
+        let note = app.textViews["reflection.note"]
+        reveal(note, in: app)
+        note.tap()
+        note.typeText("A private test draft")
+        XCUIDevice.shared.system.open(URL(string: "boldshift://step")!)
+        wait(for: note)
+        XCTAssertTrue((note.value as? String)?.contains("A private test draft") == true)
+        app.navigationBars.buttons["Save"].tap()
+        wait(for: app.buttons["Start step"])
+    }
+
+    func testLinksWaitForRootPlansToClose() {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        let plans = app.buttons["See plans"]
+        reveal(plans, in: app)
+        plans.tap()
+        let close = app.buttons["Not now"]
+        wait(for: close)
+        XCUIDevice.shared.system.open(URL(string: "boldshift://step")!)
+        wait(for: close)
+        XCTAssertTrue(close.isHittable)
+        close.tap()
+        wait(for: app.buttons["Start step"])
+    }
+
+    func testStaleActivityDoesNotOpenFinishingPage() {
+        continueAfterFailure = false
+        let app = launch("ready")
+        wait(for: app.buttons["Start"])
+        XCUIDevice.shared.system.open(URL(string: "boldshift://finish?attempt=not-current")!)
+        wait(for: app.buttons["Start"])
+        XCTAssertFalse(app.buttons["Finish step"].exists)
+        XCTAssertFalse(app.buttons["Start step"].exists)
     }
 
     func testWelcomeBack() throws {

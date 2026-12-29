@@ -41,7 +41,7 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
 @Test func veryNervousSuggestsGentleUnlessTheRatingSaysOtherwise() throws {
     var value = try profile(steps: 1)
     try value.mutate(.social) { try $0.recordNerves(challengeID: 101, felt: .very) }
-    #expect(value.progress(for: .social).suggestion(today: 101, preference: .standard) == VersionSuggestion(variant: .gentle, reason: .feltHard))
+    #expect(value.progress(for: .social).suggestion(today: 101, preference: .standard) == VersionSuggestion(variant: .gentle, reason: .feltNervous))
     try value.mutate(.social) { try $0.rate(challengeID: 101, rating: .right) }
     #expect(value.progress(for: .social).suggestion(today: 101, preference: .standard).variant == .standard)
 }
@@ -98,4 +98,47 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     let lines = CampFlag.suggestions(from: ["Old note.", "Sat in the café for ten long minutes with my coat on. Nobody even looked up."])
     #expect(lines == ["Nobody even looked up.", "Old note."])
     #expect(CampFlag.suggestions(from: [String(repeating: "word ", count: 30)]).isEmpty)
+}
+
+@Test func versionTwoMigratesWithoutLosingCourageData() async throws {
+    struct V2: Encodable { let version = 2; let profile: Profile }
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appendingPathComponent("progress.json")
+    var original = try profile(steps: 7)
+    try original.plantFlag(path: .social, camp: 1, words: "Kept going")
+    try original.addBraveMoment(path: .speaking, kind: .spokeUp, text: "", today: 106)
+    try original.mutate(.social) { try $0.recordNerves(challengeID: 101, felt: .little) }
+    let legacy = try JSONEncoder().encode(V2(profile: original))
+    try legacy.write(to: url)
+    let migrated = try ProgressStore(url: url)
+    #expect(await migrated.snapshot() == original)
+    let manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    #expect(manifest["version"] as? Int == 3)
+    #expect(try ProgressStore.validateBackup(legacy) == original)
+    let portable = try await migrated.exportBackup()
+    #expect(try ProgressStore.validateBackup(portable) == original)
+    try await migrated.transaction { try $0.removeFlag(path: .social, camp: 1) }
+    let after = await migrated.snapshot()
+    #expect(after.campFlags.isEmpty)
+    #expect(after.braveMoments == original.braveMoments)
+    #expect(after.progress(for: .social) == original.progress(for: .social))
+}
+
+@Test func repeatedStartCannotReplaceGuessAndActivityIdentity() throws {
+    var progress = PathProgress()
+    let challenge = try step(1)
+    try progress.begin(challenge, variant: .standard, today: 100, entitled: false, expected: .quite)
+    let first = try #require(progress.attempt)
+    try progress.begin(challenge, variant: .standard, today: 100, entitled: false, expected: .calm)
+    #expect(progress.attempt == first)
+    #expect(throws: JourneyError.unavailable) {
+        try progress.begin(challenge, variant: .gentle, today: 100, entitled: false)
+    }
+    progress.deferAttempt()
+    try progress.begin(challenge, variant: .gentle, today: 100, entitled: false, expected: .little)
+    let second = try #require(progress.attempt)
+    #expect(second.activityKey(path: .social) != first.activityKey(path: .social))
+    #expect(second.expected == .little)
 }

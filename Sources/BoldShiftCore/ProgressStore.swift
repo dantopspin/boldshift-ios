@@ -31,6 +31,7 @@ public actor ProgressStore {
     private static let maximumOriginalPhotoDimension = 6000
     private static let maximumProfileBytes = 8 * 1024 * 1024
     private enum RecoveryError: Error { case healthyPrimary }
+    private static let currentVersion = 3
     private struct Header: Decodable { let version: Int }
     private struct Envelope: Codable {
         let version: Int
@@ -92,6 +93,11 @@ public actor ProgressStore {
                 loaded = migrated.profile
                 legacyPhotoIssues = migrated.skipped
                 try Self.save(loaded, to: url)
+            } else if envelope.version < Self.currentVersion {
+                // V3 protects nerves, flags, brave moments and assignment metadata
+                // from older builds that would decode and silently discard the fields.
+                // Everything is already read, so a full disk only delays this to the next save.
+                try? Self.save(loaded, to: url)
             } else if !FileManager.default.fileExists(atPath: Self.secondCopyURL(for: url).path) {
                 // Progress saved before second copies existed gets one now.
                 try? Self.writeProtected(data, to: Self.secondCopyURL(for: url))
@@ -160,7 +166,7 @@ public actor ProgressStore {
             guard total <= maximumBackupBytes * 3 / 4 - maximumProfileBytes else { throw JourneyError.invalidState }
             photos[id.uuidString] = data
         }
-        let data = try JSONEncoder().encode(Envelope(version: 2, profile: profile, photos: photos))
+        let data = try JSONEncoder().encode(Envelope(version: currentVersion, profile: profile, photos: photos))
         guard data.count <= maximumBackupBytes else { throw JourneyError.invalidState }
         return data
     }
@@ -169,7 +175,7 @@ public actor ProgressStore {
         jpegThumbnail(data, limit: limit, maximumDimension: maximumDimension) != nil
     }
 
-    private static func jpegThumbnail(_ data: Data, limit: Int, maximumDimension: Int) -> CGImage? {
+    private static func jpegThumbnail(_ data: Data, limit: Int, maximumDimension: Int, pixels: Int = ProgressStore.maximumNewPhotoDimension) -> CGImage? {
         guard (4...limit).contains(data.count), data.starts(with: [0xff, 0xd8]),
               data.suffix(2).elementsEqual([0xff, 0xd9]),
               let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -183,7 +189,7 @@ public actor ProgressStore {
         // Force a bounded decoder to read the image rather than accepting marker-only bytes.
         let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: maximumNewPhotoDimension,
+            kCGImageSourceThumbnailMaxPixelSize: min(max(1, pixels), maximumNewPhotoDimension),
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true
         ] as CFDictionary)
@@ -199,9 +205,9 @@ public actor ProgressStore {
     }
 
     /// Bounded display thumbnail, validated and decoded once.
-    public static func photoPreview(id: UUID, beside primary: URL) -> CGImage? {
+    public static func photoPreview(id: UUID, beside primary: URL, pixels: Int = 1600) -> CGImage? {
         guard let data = try? boundedRead(at: photoURL(id: id, beside: primary), limit: maximumLegacyPhotoBytes) else { return nil }
-        return jpegThumbnail(data, limit: maximumLegacyPhotoBytes, maximumDimension: maximumLegacyPhotoDimension)
+        return jpegThumbnail(data, limit: maximumLegacyPhotoBytes, maximumDimension: maximumLegacyPhotoDimension, pixels: pixels)
     }
 
     public static func photoURL(id: UUID, beside primary: URL) -> URL {
@@ -325,7 +331,7 @@ public actor ProgressStore {
         guard data.count <= maximumBackupBytes else { throw JourneyError.invalidState }
         let decoder = JSONDecoder()
         let header = try decoder.decode(Header.self, from: data)
-        guard header.version == 1 || header.version == 2 else { throw JourneyError.unsupportedVersion }
+        guard (1...currentVersion).contains(header.version) else { throw JourneyError.unsupportedVersion }
         let envelope = try decoder.decode(Envelope.self, from: data)
         try envelope.profile.validate()
         try curriculum?.validateHistory(envelope.profile)
@@ -399,7 +405,7 @@ public actor ProgressStore {
         let data = try retainedRecoveryData(id: id)
         guard file.requiresLocalPhotos else { return try restoreBackup(data) }
         let envelope = try Self.decode(data, curriculum: curriculum, external: false)
-        guard envelope.version == 2 else { throw JourneyError.invalidState }
+        guard (2...Self.currentVersion).contains(envelope.version) else { throw JourneyError.invalidState }
         let count = envelope.profile.photoIDs.reduce(0) { total, photoID in
             total + ((try? Self.readPhoto(id: photoID, beside: url)) == nil ? 1 : 0)
         }
@@ -520,7 +526,7 @@ public actor ProgressStore {
     }
 
     private static func manifestData(_ profile: Profile) throws -> Data {
-        let data = try JSONEncoder().encode(Envelope(version: 2, profile: profile))
+        let data = try JSONEncoder().encode(Envelope(version: currentVersion, profile: profile))
         guard data.count <= maximumProfileBytes else { throw JourneyError.invalidState }
         return data
     }
@@ -551,7 +557,7 @@ public actor ProgressStore {
         }
         let envelope = try decode(data, curriculum: curriculum, external: false)
         // Version 1 still needs its photos migrated, which only the main file goes through.
-        guard envelope.version == 2 else { throw JourneyError.invalidState }
+        guard (2...currentVersion).contains(envelope.version) else { throw JourneyError.invalidState }
         return envelope.profile
     }
 

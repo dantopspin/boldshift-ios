@@ -8,6 +8,7 @@ struct CampPosterView: View {
     let path: Path
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var rendered: UIImage?
+    @State private var attempted = false
 
     var body: some View {
         ScrollView {
@@ -19,9 +20,11 @@ struct CampPosterView: View {
                         .elevation(.floating)
                         .frame(maxHeight: Metrics.posterPreviewHeight)
                         .accessibilityLabel("BoldShift progress poster, \(completedCount) of 60 steps completed")
-                } else {
+                } else if attempted {
                     Text("The poster could not be prepared. You can still share your progress as text.")
                         .typography(.caption)
+                } else {
+                    ProgressView("Preparing poster").frame(maxWidth: .infinity)
                 }
                 VStack(spacing: Space.tight) {
                     Text("Your progress, your choice.").typography(.title)
@@ -69,6 +72,7 @@ struct CampPosterView: View {
     }
 
     @MainActor private func render() {
+        defer { attempted = true }
         guard (1...60).contains(completedCount) else { rendered = nil; return }
         let artwork = CampPosterArtwork(completedCount: completedCount)
             .environment(\.dynamicTypeSize, .large)

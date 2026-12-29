@@ -543,7 +543,11 @@ struct OnboardingView: View {
 
     private func versionChip(_ variant: Variant) -> some View {
         let on = variant == firstVariant
-        return Button { firstVariant = variant } label: {
+        return Button {
+            guard firstVariant != variant else { return }
+            firstVariant = variant
+            firstGuess = nil
+        } label: {
             Text(variant.title).typography(.caption).fontWeight(.heavy)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Inset.chip)
@@ -608,6 +612,7 @@ struct OnboardingView: View {
 
     private func enterReveal() {
         guard step == .time else { return }
+        firstGuess = nil
         firstVariant = preference == .gentle && firstStep?.supports(.gentle) == true ? .gentle : .standard
         move(to: made ? .reveal : .making)
     }

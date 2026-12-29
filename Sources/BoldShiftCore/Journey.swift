@@ -293,6 +293,12 @@ public struct Attempt: Codable, Equatable, Sendable {
     public let xp: Int
     /// Optional guess, "How nervous are you?". Absent in older files.
     public var expected: Nerves? = nil
+    /// A fresh identity for each explicit start, even within the same civil day.
+    public var activityID: UUID? = nil
+
+    public func activityKey(path: Path) -> String {
+        activityID?.uuidString ?? "\(path.rawValue)-\(challengeID)-\(dayOrdinal)"
+    }
 }
 
 /// A calendar day in the persisted home timezone. Never implies a missed day is a failure.
@@ -445,23 +451,26 @@ public struct PathProgress: Codable, Equatable, Sendable {
         }
         // "Very nervous" on the last step, with no rating to say otherwise.
         if let last = completions.last, last.rating == nil, last.felt == .very {
-            return VersionSuggestion(variant: .gentle, reason: .feltHard)
+            return VersionSuggestion(variant: .gentle, reason: .feltNervous)
         }
         let recent = completions.suffix(3).compactMap(\.rating)
-        if recent.last == .hard { return VersionSuggestion(variant: .gentle, reason: .feltHard) }
-        if recent.count >= 2 && recent.suffix(2).allSatisfy({ $0 == .easy }) {
-            return VersionSuggestion(variant: .standard, reason: .feltEasy)
+        if recent.last == .hard {
+            return VersionSuggestion(variant: .gentle, reason: completions.last?.rating == .hard ? .feltHard : .recentHard)
         }
-        // Daily time is a lasting default (You › Daily time), not only the first step's.
+        // The two-minute preference is a lasting default, even after easy steps.
         if preference == .gentle { return VersionSuggestion(variant: .gentle, reason: .dailyTime) }
         let lastTwo = completions.suffix(2)
+        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.rating == .easy }) {
+            return VersionSuggestion(variant: .standard, reason: .feltEasy)
+        }
         if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .gentle && ($0.rating == .right || $0.rating == .easy) }) {
             return VersionSuggestion(variant: .standard, reason: .gentleGoingWell)
         }
         if completions.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
         return VersionSuggestion(variant: .standard, reason: .usual)
     }
-    public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool, expected: Nerves? = nil) throws {
+    public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool, expected: Nerves? = nil,
+                               activityID: UUID = UUID()) throws {
         guard completedCount < 60 else { throw JourneyError.finished }
         guard entitled || completedCount < 7 else { throw JourneyError.locked }
         guard (-3_000_000...3_000_000).contains(today), challenge.path == path,
@@ -470,9 +479,16 @@ public struct PathProgress: Codable, Equatable, Sendable {
         guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
         guard challenge.supports(variant) else { throw JourneyError.missingVariant }
         guard (assignedChallengeID ?? attempt?.challengeID).map({ $0 == challenge.id }) ?? true else { throw JourneyError.unavailable }
+        // A repeated start action cannot replace the original guess or activity
+        // identity. A different version requires explicitly stopping first.
+        if let current = attempt, current.dayOrdinal == today {
+            guard current.challengeID == challenge.id, current.variant == variant else { throw JourneyError.unavailable }
+            return
+        }
         let earned = variant == .standard ? challenge.baseXP : challenge.baseXP / 2
         assignedChallengeID = challenge.id
-        attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today, xp: earned, expected: expected)
+        attempt = Attempt(challengeID: challenge.id, variant: variant, dayOrdinal: today, xp: earned,
+                          expected: expected, activityID: activityID)
     }
     public mutating func deferAttempt() {
         if assignedChallengeID == nil { assignedChallengeID = attempt?.challengeID }
@@ -556,7 +572,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
 
 public struct VersionSuggestion: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
-        case returning, feltHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, usual
+        case returning, feltHard, feltNervous, recentHard, feltEasy, dailyTime, gentleGoingWell, stayingGentle, usual
     }
     public let variant: Variant
     public let reason: Reason
@@ -618,6 +634,11 @@ public struct Profile: Codable, Equatable, Sendable {
         let flag = CampFlag(path: path, camp: camp, words: words.trimmingCharacters(in: .whitespacesAndNewlines))
         guard flag.isValid, progress(for: path).completedCount >= camp * 7 else { throw JourneyError.unavailable }
         campFlagRecords = campFlags.filter { $0.path != path || $0.camp != camp } + [flag]
+    }
+
+    public mutating func removeFlag(path: Path, camp: Int) throws {
+        guard campFlag(path: path, camp: camp) != nil else { throw JourneyError.unavailable }
+        campFlagRecords = campFlags.filter { $0.path != path || $0.camp != camp }
     }
 
     public mutating func addPersonalPractice(path: Path, title: String, today: Int, id: UUID = UUID()) throws {
