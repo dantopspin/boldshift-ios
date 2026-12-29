@@ -35,27 +35,6 @@ private func calendar(_ zone: String) -> Calendar {
     #expect(Set(dates.map { calendar.startOfDay(for: $0) }).count == 14)
 }
 
-@Test func trailAheadNamesWhatComesNext() {
-    let first = TrailAhead(completed: 7)
-    #expect(first.camps.map(\.number) == [2, 3])
-    #expect(first.camps.map(\.first) == [8, 15] && first.camps.map(\.last) == [14, 21])
-    #expect(first.moreCamps == 5 && first.restFirst == 22)
-    // Free steps still open: Pro still begins at camp 2.
-    #expect(TrailAhead(completed: 2) == first)
-    // A lapsed plan partway through a camp continues from the next step.
-    #expect(TrailAhead(completed: 23).camps.first == .init(number: 4, first: 24, last: 28))
-    #expect(TrailAhead(completed: 50).camps.map(\.number) == [8] && TrailAhead(completed: 50).moreCamps == 0)
-    #expect(TrailAhead(completed: 57).camps.isEmpty && TrailAhead(completed: 57).restFirst == 58)
-}
-
-@Test func lifetimeValueComesFromRealPrices() {
-    #expect(LifetimeValue.months(lifetime: 39.99, monthly: 6.99) == 6)
-    #expect(LifetimeValue.months(lifetime: 60, monthly: 10) == 6)
-    #expect(LifetimeValue.months(lifetime: 5, monthly: 10) == nil)
-    #expect(LifetimeValue.months(lifetime: 1000, monthly: 1) == nil)
-    #expect(LifetimeValue.months(lifetime: 10, monthly: 0) == nil)
-}
-
 @Test func reminderReplacementBanksNeverOverwriteTheActivePlan() {
     let a = Set(ReminderBank.a.allIDs), b = Set(ReminderBank.b.allIDs)
     let legacy = Set(ReminderBank.legacyIDs)

@@ -183,23 +183,43 @@ struct StartStepFlow: View {
 struct StepCueControl: View {
     let model: AppModel
     let challenge: Challenge
+    /// A plain button beside another, without the note; turning it on says what shows.
+    var quiet = false
     @Environment(PrivacyLock.self) private var privacy
+    @Environment(ToastCenter.self) private var toasts
 
     var body: some View {
         if !privacy.enabled, let key = model.activityKey {
             let enabled = model.stepActivity.activeKey == key
-            VStack(alignment: .leading, spacing: Space.tight) {
-                Button(enabled ? "Remove Lock Screen cue" : "Keep on Lock Screen") {
-                    Task { await model.setStepActivity(!enabled, for: challenge) }
+            if quiet {
+                SideButton(title: "Lock Screen", symbol: enabled ? "checkmark" : "iphone") {
+                    Task {
+                        await model.setStepActivity(!enabled, for: challenge)
+                        guard !enabled, model.stepActivity.activeKey == key else { return }
+                        toasts.show(String(localized: "On your Lock Screen: only the title and step number"))
+                    }
                 }
-                .buttonStyle(SecondaryFillStyle())
+                .accessibilityLabel(enabled ? "Remove from Lock Screen" : "Keep on Lock Screen")
                 .disabled(model.stepActivity.busy || model.busy)
-                Text("Optional: shows only this exercise’s title and step number on the Lock Screen.")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                .task { await model.reconcileStepActivity() }
+            } else {
+                note(enabled)
             }
-            .task { await model.reconcileStepActivity() }
         }
+    }
+
+    private func note(_ enabled: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Button(enabled ? "Remove Lock Screen cue" : "Keep on Lock Screen") {
+                Task { await model.setStepActivity(!enabled, for: challenge) }
+            }
+            .buttonStyle(SecondaryFillStyle())
+            .disabled(model.stepActivity.busy || model.busy)
+            Text("Optional: shows only this exercise’s title and step number on the Lock Screen.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .task { await model.reconcileStepActivity() }
     }
 }
 
@@ -508,7 +528,7 @@ struct FinishStepFlow: View {
 
     /// Downsample picked HEIC/JPEG/PNG without inflating a full-resolution frame.
     /// Reject very large/invalid inputs and leave the optional memory empty for retry.
-    private static func preview(_ data: Data) -> UIImage? {
+    static func preview(_ data: Data) -> UIImage? {
         guard data.count <= 64 * 1024 * 1024,
               let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -811,7 +831,7 @@ struct FinishStepFlow: View {
 }
 
 /// The camera, for a photo of the moment (the camera-picker idea; Apple's PhotosPicker covers the library).
-private struct CameraPicker: UIViewControllerRepresentable {
+struct CameraPicker: UIViewControllerRepresentable {
     let onImage: (UIImage) -> Void
     @Environment(\.dismiss) private var dismiss
 

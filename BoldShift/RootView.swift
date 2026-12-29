@@ -206,17 +206,26 @@ private struct YouView: View {
     @Binding var showingPro: Bool
     let travel: TrailTravel
     let onTravel: () -> Void
-    /// The path they tapped, while the sheet asks; then the one they said yes to, until it closes.
-    @State private var asking: PathChoice?
+    private enum Sheet: Identifiable {
+        case switching(Path), profile, support
+        var id: String {
+            switch self {
+            case .switching(let path): "switching-\(path.rawValue)"
+            case .profile: "profile"
+            case .support: "support"
+            }
+        }
+    }
+    @State private var sheet: Sheet?
+    /// The path they said yes to, until the sheet has closed.
     @State private var agreed: Path?
     @State private var picture = PagePicture.Source()
-    /// Pip on the courage card, in window space: where the hop to a new trail starts.
+    /// The picture on the profile card, in window space: where Pip hops from to a new trail.
     @State private var pipFrame: CGRect = .zero
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("soundsEnabled") private var soundsEnabled = true
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
-    @State private var showingSupport = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     @Environment(PrivacyLock.self) private var privacy
@@ -266,14 +275,13 @@ private struct YouView: View {
             do { try await Task.sleep(for: .seconds(0.12)) } catch { travel.cancel(); return }
             // At accessibility sizes the Climb has no trail to land on, so the page only fades.
             let fades = reduceMotion || dynamicTypeSize.isAccessibilitySize
-            travel.leave(for: item, page: picture.take(removing: fades ? .null : pipFrame), start: pipFrame, fades: fades)
+            // Their own photo stays on the page; Pip's face leaves it.
+            let staysPut = fades || profile.person.photoID != nil
+            travel.leave(for: item, page: picture.take(removing: staysPut ? .null : pipFrame), start: pipFrame, fades: fades)
             onTravel()
             AccessibilityNotification.Announcement(String(localized: "You're on \(item.title). Your other paths are kept.")).post()
         }
     }
-
-    /// The same count the climb shows: every step and brave moment, on every path.
-    private var sparks: Int { Path.allCases.reduce(0) { $0 + profile.sparks(for: $1) } }
 
     var body: some View {
         Form {
@@ -281,18 +289,7 @@ private struct YouView: View {
                 VStack(alignment: .leading, spacing: Space.peer) {
                     // The list row clips at its edge; the heavy "Y" leans past it.
                     ScreenTitle("You").padding(.leading, Space.tight)
-                    HStack(spacing: Space.beside) {
-                        PipView(size: PipSize.small)
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pipFrame = $0 }
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            Text(sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.cardTitle)
-                            Text("One for every step and brave moment.").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(Inset.card)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                    .accessibilityElement(children: .combine)
+                    ProfileCard(model: model, profile: profile, onAvatar: { pipFrame = $0 }) { sheet = .profile }
                     if !model.purchases.checked {
                         ProgressView("Checking access").frame(maxWidth: .infinity)
                     } else if !model.purchases.hasPro {
@@ -302,9 +299,8 @@ private struct YouView: View {
                             : AnyLayout(HStackLayout(spacing: Space.beside))
                         proLayout {
                             VStack(alignment: .leading, spacing: Space.tight) {
-                                Text("BoldShift Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
-                                Text("All 60 steps, every path").typography(.cardTitle)
-                                Text("Free plan: the first 7 steps of each path.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                                Text("BoldShift Pro").typography(.cardTitle)
+                                Text("All 60 steps, every path").typography(.caption).foregroundStyle(Palette.inkSecondary)
                             }
                             Spacer(minLength: 0)
                             Button("See plans") { showingPro = true }
@@ -312,8 +308,7 @@ private struct YouView: View {
                                 .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                         }
                         .padding(Inset.card)
-                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: Stroke.outline))
+                        .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                     }
                 }
                 .listRowInsets(EdgeInsets())
@@ -339,7 +334,7 @@ private struct YouView: View {
                 ForEach(Path.allCases, id: \.self) { item in
                     Button {
                         guard item != path else { return }
-                        asking = PathChoice(path: item)
+                        sheet = .switching(item)
                     } label: {
                         pathRow(item)
                             .background {
@@ -413,7 +408,7 @@ private struct YouView: View {
                 EraseDataControl(model: model)
             } header: { Eyebrow("Your data") }
             Section {
-                Button { showingSupport = true } label: { RowLabel(kind: .practice, path: path, title: "Need more support?") }
+                Button { sheet = .support } label: { RowLabel(kind: .practice, path: path, title: "Need more support?") }
                     .foregroundStyle(Palette.ink)
                 Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
             }
@@ -422,16 +417,24 @@ private struct YouView: View {
         .scrollContentBackground(.hidden)
         .background { PagePicture(source: picture) }
         .animation(Motion.choose(reduceMotion), value: travel.isLit(path))
-        .supportTray(isPresented: $showingSupport)
         // The trip starts once the sheet is gone, so Pip leaves from a page that is in view.
-        .traySheet(item: $asking, onDismiss: {
+        .traySheet(item: $sheet, onDismiss: {
             guard let path = agreed else { return }
             agreed = nil
             go(to: path)
-        }) { choice in
-            PathSwitchTray(model: model, profile: profile, path: choice.path,
-                           onSwitch: { agreed = choice.path; asking = nil }, onStay: { asking = nil })
-                .holdClimbRoute(model)
+        }) { shown in
+            Group {
+                switch shown {
+                case .switching(let new):
+                    PathSwitchTray(model: model, profile: profile, path: new,
+                                   onSwitch: { agreed = new; sheet = nil }, onStay: { sheet = nil })
+                case .profile:
+                    ProfileEditor(model: model, person: profile.person, path: path) { sheet = nil }
+                case .support:
+                    SupportTray { sheet = nil }
+                }
+            }
+            .holdClimbRoute(model)
         }
         .listSectionSpacing(Space.peer)
         .contentMargins(.top, Space.close, for: .scrollContent)
@@ -483,7 +486,7 @@ private struct BackupView: View {
     var body: some View {
         Form {
             Section("Export") {
-                Text("Your progress is part of your iPhone backups, so it moves with you to a new phone. A backup file is an extra copy, for when you don't use iPhone backups or want to delete the app. It holds your progress, reflections and photos. It's private and isn't encrypted by BoldShift.")
+                Text("Your progress is part of your iPhone backups, so it moves with you to a new phone. A backup file is an extra copy, for when you don't use iPhone backups or want to delete the app. It holds your progress, reflections and photos, and your name and picture if you added them. It's private and isn't encrypted by BoldShift.")
                     .typography(.body)
                 LabeledContent("Last backup") {
                     Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)

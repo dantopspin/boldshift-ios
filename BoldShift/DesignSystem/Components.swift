@@ -75,7 +75,8 @@ extension View {
     func traySheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         sheet(isPresented: isPresented) { TrayContainer(content: content) }
     }
-    /// The same sheet for one chosen item.
+    /// The same sheet for one chosen item. A page with several uses this once, with an enum: of
+    /// several sheets on one page, iOS lets only the last one change its height.
     func traySheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
                                                       @ViewBuilder content: @escaping (Item) -> Content) -> some View {
         sheet(item: item, onDismiss: onDismiss) { value in TrayContainer { content(value) } }
@@ -100,9 +101,9 @@ private struct TrayContainer<Content: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var detents: Set<PresentationDetent> {
-        if dynamicTypeSize.isAccessibilitySize { return [.large] }
-        return height > 0 ? [.height(height)] : [.medium]
+    private var detent: PresentationDetent {
+        if dynamicTypeSize.isAccessibilitySize { return .large }
+        return height > 0 ? .height(height) : .medium
     }
 
     var body: some View {
@@ -112,9 +113,11 @@ private struct TrayContainer<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
+        // A page's own margins would otherwise reach the sheets it opens.
+        .contentMargins(.all, 0, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(Palette.ink)
-        .presentationDetents(detents)
+        .presentationDetents([detent])
         .presentationBackground(Palette.card)
         .presentationDragIndicator(dynamicTypeSize.isAccessibilitySize ? .visible : .automatic)
         .floatingSheetStyle()
@@ -493,19 +496,24 @@ private struct CoachMarkOverlay: View {
 extension View {
     /// "Need more support?" (DESIGN.md 10.8): honest about what BoldShift is, in a tray.
     func supportTray(isPresented: Binding<Bool>) -> some View {
-        traySheet(isPresented: isPresented) {
-            VStack(alignment: .leading, spacing: Space.beside) {
-                HStack(spacing: Space.beside) {
-                    PipView(size: PipSize.small, idle: false)
-                    Text("Need more support?").typography(.title)
-                }
-                Text("BoldShift is practice for everyday conversations, not therapy or crisis support.")
-                    .typography(.body).fixedSize(horizontal: false, vertical: true)
-                Text("If things feel heavy, talk to someone you trust, your doctor or a local helpline. If you or someone else is in danger, call your local emergency number now.")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-                Button("Got it") { isPresented.wrappedValue = false }
-                    .buttonStyle(PrimaryFillStyle(path: .social))
+        traySheet(isPresented: isPresented) { SupportTray { isPresented.wrappedValue = false } }
+    }
+}
+
+struct SupportTray: View {
+    let onClose: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            HStack(spacing: Space.beside) {
+                PipView(size: PipSize.small, idle: false)
+                Text("Need more support?").typography(.title)
             }
+            Text("BoldShift is practice for everyday conversations, not therapy or crisis support.")
+                .typography(.body).fixedSize(horizontal: false, vertical: true)
+            Text("If things feel heavy, talk to someone you trust, your doctor or a local helpline. If you or someone else is in danger, call your local emergency number now.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+            Button("Got it", action: onClose)
+                .buttonStyle(PrimaryFillStyle(path: .social))
         }
     }
 }

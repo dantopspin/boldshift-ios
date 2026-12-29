@@ -413,6 +413,23 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    /// Board 129: while a step is under way its page has one big button and two quiet ones.
+    func testStepPageWhileDoingIt() throws {
+        continueAfterFailure = false
+        let app = launch("ready")
+        wait(for: app.buttons["Start"])
+        app.buttons["Start"].tap()
+        wait(for: app.buttons["Start step"])
+        app.buttons["Start step"].tap()
+        slideToStart(app)
+        app.buttons["What to do"].tap()
+        wait(for: app.buttons["Change step"])
+        capture(app, name: "Step-page")
+        try audit(app)
+        app.buttons["Change step"].tap()
+        wait(for: app.buttons["Start step"])
+    }
+
     private func slideToStart(_ app: XCUIApplication) {
         let slider = app.buttons["Slide to start"]
         wait(for: slider)
@@ -422,6 +439,7 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: back)
         back.tap()
         wait(for: app.buttons["I did it"])
+        capture(app, name: "Step-active")
     }
 
     /// Boards 49 and 53: the plans page names the next camp, and the camp guide leads to it.
@@ -433,8 +451,10 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: plans)
         capture(app, name: "Guide-plans")
         plans.tap()
-        wait(for: app.staticTexts["Next up: Everyday exchanges"])
+        wait(for: app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You did 7 brave steps.'")).firstMatch)
         XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 8))
+        // Without a test store there are no prices: the page says so and offers another try.
+        XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 20))
         try audit(app)
     }
 
@@ -444,7 +464,7 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: keep)
         reveal(keep, in: app)
         keep.tap()
-        wait(for: app.staticTexts["Next up: Everyday exchanges"])
+        wait(for: app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You did 7 brave steps.'")).firstMatch)
         capture(app, name: "Plans-large")
         let restore = app.buttons["Restore"]
         for _ in 0..<8 where !restore.isHittable { app.swipeUp() }
@@ -1260,6 +1280,85 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.buttons["Switch path"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.tabBars.buttons["You"].isSelected)
         XCTAssertNotEqual(row.value as? String, "Current path")
+    }
+
+    /// Name and goal are added on You, never asked for, and "Not now" keeps nothing.
+    func testProfileIsAddedOnYou() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        let add = app.buttons["Add your name and photo"]
+        wait(for: add)
+        XCTAssertTrue(app.staticTexts["Hello there"].exists)
+        capture(app, name: "Profile-empty")
+        add.tap()
+        let name = app.textFields["Name"]
+        wait(for: name)
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Profile-edit")
+        XCTAssertTrue(app.buttons["Not now"].isHittable, "The whole page should fit")
+        try audit(app)
+        name.tap()
+        name.typeText("Nobody")
+        app.buttons["Not now"].tap()
+        wait(for: add)
+        add.tap()
+        wait(for: name)
+        name.tap()
+        name.typeText("Alex\n")
+        app.typeText("Speaking up in meetings\n")
+        app.buttons["Save"].tap()
+        wait(for: app.staticTexts["Alex"])
+        XCTAssertTrue(app.buttons["Edit profile"].exists)
+        XCTAssertFalse(add.exists)
+        capture(app, name: "Profile-filled")
+        try audit(app)
+    }
+
+    /// A picture from the library shows on the page, is saved, and can be taken away again.
+    func testProfilePhotoIsAddedAndRemoved() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        wait(for: app.buttons["Add your name and photo"])
+        app.buttons["Add your name and photo"].tap()
+        wait(for: app.buttons["Add photo"])
+        RunLoop.current.run(until: .now + 1)
+        app.buttons["Add photo"].tap()
+        wait(for: app.buttons["Choose photo"])
+        capture(app, name: "Photo-ask")
+        app.buttons["Choose photo"].tap()
+        let first = app.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo'")).firstMatch
+        XCTAssertTrue(first.waitForExistence(timeout: 15))
+        RunLoop.current.run(until: .now + 1)
+        first.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
+        wait(for: app.buttons["Change photo"])
+        XCTAssertTrue(app.buttons["Not now"].isHittable)
+        capture(app, name: "Photo-chosen")
+        app.buttons["Save"].tap()
+        wait(for: app.buttons["Edit profile"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Photo-saved")
+        app.buttons["Edit profile"].tap()
+        wait(for: app.buttons["Change photo"])
+        app.buttons["Change photo"].tap()
+        wait(for: app.buttons["Remove photo"])
+        app.buttons["Remove photo"].tap()
+        wait(for: app.buttons["Add photo"])
+        app.buttons["Save"].tap()
+        wait(for: app.buttons["Add your name and photo"])
+    }
+
+    func testProfileLargeText() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let add = app.buttons["Add your name and photo"]
+        wait(for: add)
+        capture(app, name: "Profile-large")
+        reveal(add, in: app)
+        add.tap()
+        wait(for: app.textFields["Name"])
+        capture(app, name: "Profile-large-edit")
+        let save = app.buttons["Save"]
+        for _ in 0..<6 where !save.isHittable { app.swipeUp() }
+        XCTAssertTrue(save.isHittable)
     }
 
     func testYou() throws {

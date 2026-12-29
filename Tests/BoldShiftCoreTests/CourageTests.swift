@@ -142,3 +142,29 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     #expect(second.activityKey(path: .social) != first.activityKey(path: .social))
     #expect(second.expected == .little)
 }
+
+@Test func plansPageSaysOnlyWhatIsTrue() throws {
+    // The free camp comes first, so Pro always opens camp 2 or later, and nothing past the last camp.
+    #expect(PlansFacts(progress: try profile().progress(for: .social)).nextCamp == 2)
+    #expect(PlansFacts(progress: try profile(steps: 7).progress(for: .social)).nextCamp == 2)
+    #expect(PlansFacts(progress: try profile(steps: 23).progress(for: .social)).nextCamp == 4)
+    #expect(PlansFacts(progress: try profile(steps: 57).progress(for: .social)).nextCamp == nil)
+
+    func facts(_ felt: [Nerves]) throws -> PlansFacts {
+        var value = try profile()
+        for (index, nerves) in felt.enumerated() {
+            try value.mutate(.social) {
+                try $0.begin(step(index + 1), variant: .standard, today: 100 + index, entitled: true, expected: .quite)
+                try $0.complete(step(index + 1), today: 100 + index, entitled: true)
+                try $0.recordNerves(challengeID: 101 + index, felt: nerves)
+            }
+        }
+        return PlansFacts(progress: value.progress(for: .social))
+    }
+    let good = try facts([.calm, .little, .quite])
+    #expect(good.wentBetter == 2 && good.guesses == 3)
+    // One good answer proves nothing, and half isn't most.
+    #expect(try facts([.calm]).wentBetter == nil)
+    #expect(try facts([.calm, .calm, .quite, .very]).wentBetter == nil)
+    #expect(try facts([]).wentBetter == nil)
+}

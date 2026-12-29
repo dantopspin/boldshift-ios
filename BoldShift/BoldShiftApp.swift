@@ -768,6 +768,20 @@ final class AppModel {
         return false
     }
 
+    /// Name, goal and picture from You. The words are checked here so nothing else can store a longer one.
+    func setPerson(name: String, goal: String, portrait: ProgressStore.PortraitChange) async -> Bool {
+        guard !busy, let store else { return false }
+        busy = true
+        defer { busy = false }
+        do {
+            try await store.setPerson(name: name, goal: goal, portrait: portrait)
+            publishProfile(await store.snapshot())
+            return true
+        } catch {
+            return false
+        }
+    }
+
     func deferAttempt(path: Path) async {
         await apply { profile in
             guard profile.selectedPath == path else { throw JourneyError.unavailable }
@@ -875,12 +889,26 @@ final class AppModel {
     }
 
     func photo(for key: PhotoPreviewKey, path: Path, challengeID: Int) async -> UIImage? {
-        guard !Task.isCancelled, key == photoKey(path: path, id: challengeID, pixels: key.pixels),
+        await photo(for: key) { self.photoKey(path: path, id: challengeID, pixels: key.pixels) }
+    }
+
+    /// Their own picture on You.
+    func portraitKey(pixels: Int) -> PhotoPreviewKey? {
+        guard case .ready(let profile) = launch, let id = profile.person.photoID else { return nil }
+        return PhotoPreviewKey(id: id, pixels: pixels, epoch: photoEpoch)
+    }
+    func portrait(for key: PhotoPreviewKey) async -> UIImage? {
+        await photo(for: key) { self.portraitKey(pixels: key.pixels) }
+    }
+
+    /// `current` is asked again after decoding: a picture changed meanwhile is never shown.
+    private func photo(for key: PhotoPreviewKey, current: () -> PhotoPreviewKey?) async -> UIImage? {
+        guard !Task.isCancelled, key == current(),
               let primary = try? storageURL() else { return nil }
         let cacheKey = "\(key.id)-\(key.pixels)-\(key.epoch)" as NSString
         if let cached = photoCache.object(forKey: cacheKey) { return cached }
         guard let decoded = await photoDecoder.load(key, beside: primary), !Task.isCancelled,
-              key == photoKey(path: path, id: challengeID, pixels: key.pixels) else { return nil }
+              key == current() else { return nil }
         let thumbnail = decoded.image
         let image = UIImage(cgImage: thumbnail)
         photoCache.setObject(image, forKey: cacheKey, cost: thumbnail.bytesPerRow * thumbnail.height)

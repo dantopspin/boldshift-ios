@@ -8,7 +8,7 @@ BoldShift has no accounts, no ads, no tracking and no analytics. What you write 
 
 ## What is saved on this iPhone
 
-The steps you finish, your answers, notes, photos, brave moments and settings. iOS encrypts your progress while the phone is locked. It is part of your iPhone backups, so it can move with you to a new phone.
+The steps you finish, your answers, notes, photos, brave moments and settings, and your name and picture if you add them. iOS encrypts your progress while the phone is locked. It is part of your iPhone backups, so it can move with you to a new phone.
 
 ## Camera, photos and microphone
 

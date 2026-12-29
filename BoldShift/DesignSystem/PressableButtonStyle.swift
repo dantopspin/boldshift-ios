@@ -73,3 +73,21 @@ struct PrimaryFill: ViewModifier {
 extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
 }
+
+/// A secondary action beside another one, under the page's one big button.
+struct SideButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.close) {
+                Image(systemName: symbol).font(.subheadline.weight(.bold)).accessibilityHidden(true)
+                Text(title).typography(.button)
+            }
+            .foregroundStyle(Palette.inkSecondary)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
+}

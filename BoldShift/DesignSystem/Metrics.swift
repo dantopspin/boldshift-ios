@@ -2,6 +2,10 @@ import SwiftUI
 enum Metrics {
     /// How far scrolled content takes to fade out under the clock.
     static let topFade: CGFloat = 32
+    /// The person's picture on You, on the page that changes it, and as saved.
+    static let avatar: CGFloat = 84
+    static let avatarLarge: CGFloat = 104
+    static let avatarPixels: CGFloat = 640
     static let cardRadius: CGFloat = 24
     static let buttonRadius: CGFloat = 15
     static let minTapTarget: CGFloat = 44

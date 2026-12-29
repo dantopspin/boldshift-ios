@@ -116,37 +116,20 @@ public enum ReminderBank: String, CaseIterable, Sendable {
     public static var ownedIDs: [String] { legacyIDs + allCases.flatMap(\.allIDs) }
 }
 
-/// What Pro opens next on a path: up to two camps by number, then everything up to the summit.
-public struct TrailAhead: Equatable, Sendable {
-    public struct Camp: Equatable, Sendable, Identifiable {
-        public let number: Int, first: Int, last: Int
-        public var id: Int { number }
-    }
-    public let camps: [Camp]
-    /// Camps after the ones listed, before the summit.
-    public let moreCamps: Int
-    /// First step of the last stretch; it always ends at 60.
-    public let restFirst: Int
+/// What the plans page can truthfully say about someone's own climb.
+public struct PlansFacts: Equatable, Sendable {
+    /// The camp Pro opens next. The first camp is free, so never below 2; nil past the last camp.
+    public let nextCamp: Int?
+    /// "4 of 7 went better than you guessed": only when better is the most common outcome.
+    public let wentBetter: Int?
+    public let guesses: Int
 
-    public init(completed: Int) {
-        // The first camp is free, so Pro always starts at camp 2.
-        let done = min(max(completed, 7), 59)
-        let next = done / 7 + 1
-        camps = next > 8 ? [] : (next...min(next + 1, 8)).map {
-            Camp(number: $0, first: max(done + 1, $0 * 7 - 6), last: $0 * 7)
-        }
-        moreCamps = max(0, 8 - (camps.last?.number ?? 8))
-        restFirst = (camps.last?.last ?? done) + 1
-    }
-}
-
-/// How soon one lifetime payment costs less than paying monthly, from the store's own prices.
-public enum LifetimeValue {
-    public static func months(lifetime: Decimal, monthly: Decimal) -> Int? {
-        guard lifetime > 0, monthly > 0 else { return nil }
-        var ratio = lifetime / monthly, rounded = Decimal()
-        NSDecimalRound(&rounded, &ratio, 0, .up)
-        let months = NSDecimalNumber(decimal: rounded).intValue
-        return (2...24).contains(months) ? months : nil
+    public init(progress: PathProgress) {
+        let next = max(2, progress.completedCount / 7 + 1)
+        nextCamp = next > 8 ? nil : next
+        let checks = progress.nerveChecks
+        guesses = checks.count
+        let better = checks.count { $0.outcome == .better }
+        wentBetter = better >= 2 && better * 2 > checks.count ? better : nil
     }
 }

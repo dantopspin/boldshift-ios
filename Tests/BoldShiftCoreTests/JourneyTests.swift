@@ -1544,3 +1544,58 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     let short = try RehearsalLibrary.recommendation(for: profile, today: 1, step: turn)
     #expect(short.script.steps.count == 1 && short.script.situation == .group && short.reason == .gentlerPractice)
 }
+
+@Test func personIsTidiedCheckedAndAbsentInOlderFiles() throws {
+    var profile = try Profile(timezoneID: "UTC", selectedPath: .social, preference: .standard)
+    let before = try JSONEncoder().encode(profile)
+    #expect(!String(decoding: before, as: UTF8.self).contains("person"))
+    #expect(try JSONDecoder().decode(Profile.self, from: before).person.isEmpty)
+    try profile.setPerson(Person(name: "  Sam \n Lee ", goal: "   "))
+    #expect(profile.person.name == "Sam Lee" && profile.person.goal == nil)
+    #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile)) == profile)
+    let kept = profile
+    #expect(throws: JourneyError.invalidState) { try profile.setPerson(Person(name: String(repeating: "a", count: 41))) }
+    #expect(throws: JourneyError.invalidState) { try profile.setPerson(Person(goal: String(repeating: "a", count: 61))) }
+    #expect(profile == kept)
+    try profile.setPerson(Person())
+    #expect(try JSONEncoder().encode(profile).count == before.count)
+}
+
+@Test func portraitIsBackedUpReplacedRemovedAndErased() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let other = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder); try? FileManager.default.removeItem(at: other) }
+    let source = folder.appendingPathComponent("progress.json"), target = other.appendingPathComponent("progress.json")
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let initial = try Profile(timezoneID: "UTC", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: source, initial: initial, curriculum: catalog)
+    let bytes = try jpegFixture()
+    try await store.setPerson(name: "Sam", goal: "Speak up", portrait: .replace(bytes))
+    let first = try #require(await store.snapshot().person.photoID)
+    #expect(try ProgressStore.readPhoto(id: first, beside: source) == bytes)
+    // Editing the words keeps the picture.
+    try await store.setPerson(name: "Sam", goal: "", portrait: .keep)
+    #expect(await store.snapshot().person == Person(name: "Sam", photoID: first))
+    // A backup carries it to another phone.
+    let backup = try await store.exportBackup()
+    try ProgressStore.installBackup(at: target, from: backup, curriculum: catalog)
+    #expect(try ProgressStore.readPhoto(id: first, beside: target) == bytes)
+    // A bad picture changes nothing.
+    await #expect(throws: (any Error).self) { try await store.setPerson(name: "Other", goal: "", portrait: .replace(Data([1, 2]))) }
+    #expect(await store.snapshot().person.name == "Sam")
+    #expect(FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: first, beside: source).path))
+    // Replacing or removing deletes the old file.
+    try await store.setPerson(name: "Sam", goal: "", portrait: .replace(bytes))
+    let second = try #require(await store.snapshot().person.photoID)
+    #expect(second != first && !FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: first, beside: source).path))
+    try await store.setPerson(name: "Sam", goal: "", portrait: .remove)
+    #expect(await store.snapshot().person.photoID == nil)
+    #expect(!FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: second, beside: source).path))
+    // Restoring brings the backed-up picture back; erasing leaves nothing.
+    try await store.restoreBackup(backup)
+    let restored = try #require(await store.snapshot().person.photoID)
+    #expect(try ProgressStore.readPhoto(id: restored, beside: source) == bytes)
+    try await store.eraseLocalData()
+    #expect(!FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: restored, beside: source).path))
+}

@@ -147,6 +147,24 @@ public actor ProgressStore {
         }
     }
 
+    public enum PortraitChange: Sendable { case keep, remove, replace(Data) }
+
+    /// Saves the name, the goal and the picture together or not at all. A picture that was
+    /// replaced or removed is deleted once the change is safely saved.
+    public func setPerson(name: String, goal: String, portrait: PortraitChange) throws {
+        let old = profile.person.photoID
+        var bytes: Data?
+        if case .replace(let data) = portrait { bytes = data }
+        try transactionWithPhoto(bytes) { profile, id in
+            var kept: UUID?
+            if case .keep = portrait { kept = old }
+            try profile.setPerson(Person(name: name, goal: goal, photoID: id ?? kept))
+        }
+        if let old, !profile.photoIDs.contains(old) {
+            try? FileManager.default.removeItem(at: Self.photoURL(id: old, beside: url))
+        }
+    }
+
     /// Export the authoritative snapshot and all its referenced memory photos.
     /// Exported files contain private, unencrypted data.
     public func exportBackup() throws -> Data {
@@ -406,12 +424,18 @@ public actor ProgressStore {
         guard file.requiresLocalPhotos else { return try restoreBackup(data) }
         let envelope = try Self.decode(data, curriculum: curriculum, external: false)
         guard (2...Self.currentVersion).contains(envelope.version) else { throw JourneyError.invalidState }
-        let count = envelope.profile.photoIDs.reduce(0) { total, photoID in
+        // A picture they have since replaced is gone for good; without this the profile would
+        // point at a missing file and no backup could be made.
+        var restored = envelope.profile
+        if let id = restored.person.photoID, (try? Self.readPhoto(id: id, beside: url)) == nil {
+            try restored.setPerson(Person(name: restored.person.name ?? "", goal: restored.person.goal ?? ""))
+        }
+        let count = restored.photoIDs.reduce(0) { total, photoID in
             total + ((try? Self.readPhoto(id: photoID, beside: url)) == nil ? 1 : 0)
         }
         let local = try retainCurrent()
-        try Self.save(envelope.profile, to: url)
-        profile = envelope.profile
+        try Self.save(restored, to: url)
+        profile = restored
         return RestoreOutcome(retainedLocalManifest: local, unavailablePhotoCount: count)
     }
 

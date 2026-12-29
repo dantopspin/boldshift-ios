@@ -85,6 +85,7 @@ struct PathSwitchTray: View {
     let path: Path
     let onSwitch: () -> Void
     let onStay: () -> Void
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: Space.peer) {
@@ -104,11 +105,7 @@ struct PathSwitchTray: View {
             VStack(spacing: Space.close) {
                 Button("Switch path", action: onSwitch)
                     .buttonStyle(PrimaryFillStyle(path: path))
-                Button(action: onStay) {
-                    Text("Stay here").typography(.button).foregroundStyle(Palette.inkSecondary)
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                }
-                .buttonStyle(PressableButtonStyle())
+                QuietButton(title: "Stay here", action: onStay)
             }
         }
         .frame(maxWidth: .infinity)
@@ -137,7 +134,10 @@ struct PathSwitchTray: View {
     }
 
     private func row(_ symbol: String, tint: Path, title: String, detail: String) -> some View {
-        HStack(spacing: Space.beside) {
+        // Large text needs the whole width, so the symbol goes above it.
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
+        return layout {
             Image(systemName: symbol).font(.subheadline.weight(.heavy))
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its tile
                 .foregroundStyle(Palette.action(for: tint))
@@ -149,16 +149,10 @@ struct PathSwitchTray: View {
                 if !detail.isEmpty { Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary) }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }
-}
-
-/// A path waiting for "Switch path" or "Stay here".
-struct PathChoice: Identifiable {
-    let path: Path
-    var id: String { path.rawValue }
 }
 
 /// Finds the tab's page in UIKit, to take its picture without the tab bar.

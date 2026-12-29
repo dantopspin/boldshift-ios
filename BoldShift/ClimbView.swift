@@ -920,22 +920,30 @@ private struct ChallengeCard: View {
     private var page: some View {
         Group {
             if let active {
-                VStack(alignment: .leading, spacing: Space.beside) {
-                    heading
-                    Text(challenge.text(for: active.variant) ?? challenge.description).typography(.body)
-                    if let say = challenge.say { SayCard(text: say) }
-                    Text("Only practise in a safe, appropriate setting. Stop whenever you need to.")
-                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
-                        onFinish?()
+                // What to do, then one button; the two quiet ones wait below it (board 129).
+                VStack(alignment: .leading, spacing: Space.section) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        heading
+                        Text(challenge.text(for: active.variant) ?? challenge.description).typography(.cardTitle)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let say = challenge.say { SayCard(text: say) }
+                        Text("Somewhere safe and suitable. Stop whenever you need to.")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     }
-                    StepCueControl(model: model, challenge: challenge)
-                    Button("Stop and choose again") {
-                        Task { await model.deferAttempt(path: challenge.path) }
+                    VStack(spacing: Space.close) {
+                        PrimaryButton(title: String(localized: "I did it"), path: challenge.path) {
+                            onFinish?()
+                        }
+                        let quiet = dynamicTypeSize.isAccessibilitySize
+                            ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 0))
+                        quiet {
+                            StepCueControl(model: model, challenge: challenge, quiet: true)
+                            SideButton(title: "Change step", symbol: "arrow.triangle.2.circlepath") {
+                                Task { await model.deferAttempt(path: challenge.path) }
+                            }
+                            .disabled(model.busy)
+                        }
                     }
-                    .typography(.button)
-                    .foregroundStyle(Palette.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                 }
             } else {
                 // What the step is, how to do it, a rehearsal, and starting: four subjects.

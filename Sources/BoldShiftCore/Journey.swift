@@ -607,6 +607,30 @@ public struct SkillCheckIn: Codable, Equatable, Identifiable, Sendable {
     public let ease: SkillEase
 }
 
+/// What someone chose to say about themselves on You. Every part is optional.
+public struct Person: Codable, Equatable, Sendable {
+    public static let maximumName = 40, maximumGoal = 60
+    public internal(set) var name: String?
+    /// "What I'm climbing for", in their own words.
+    public internal(set) var goal: String?
+    public internal(set) var photoID: UUID?
+
+    public init(name: String = "", goal: String = "", photoID: UUID? = nil) {
+        func clean(_ text: String) -> String? {
+            let line = text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            return line.isEmpty ? nil : line
+        }
+        self.name = clean(name)
+        self.goal = clean(goal)
+        self.photoID = photoID
+    }
+    public var isEmpty: Bool { name == nil && goal == nil && photoID == nil }
+    var isValid: Bool {
+        (name.map { !$0.isEmpty && $0.count <= Self.maximumName && $0.utf8.count <= 512 } ?? true) &&
+        (goal.map { !$0.isEmpty && $0.count <= Self.maximumGoal && $0.utf8.count <= 1024 } ?? true)
+    }
+}
+
 public struct Profile: Codable, Equatable, Sendable {
     public let timezoneID: String
     public var selectedPath: Path
@@ -622,6 +646,15 @@ public struct Profile: Codable, Equatable, Sendable {
     private var skillCheckInRecords: [SkillCheckIn]?
     private var braveMomentRecords: [BraveMoment]?
     private var campFlagRecords: [CampFlag]?
+    /// Absent in older files and until they add something.
+    private var personRecord: Person?
+    public var person: Person { personRecord ?? Person() }
+    public mutating func setPerson(_ person: Person) throws {
+        guard person.isValid else { throw JourneyError.invalidState }
+        personRecord = person.isEmpty ? nil : person
+    }
+    /// The first day any step was finished, on any path.
+    public var firstStepDay: Int? { Path.allCases.compactMap { progress(for: $0).completions.first?.dayOrdinal }.min() }
     public var braveMoments: [BraveMoment] { braveMomentRecords ?? [] }
     public var campFlags: [CampFlag] { campFlagRecords ?? [] }
     public var personalPractices: [PersonalPractice] { personalPracticeRecords ?? [] }
@@ -760,13 +793,14 @@ public struct Profile: Codable, Equatable, Sendable {
     }
 
     public var photoIDs: [UUID] {
-        Path.allCases.flatMap { progress(for: $0).completions.compactMap(\.photoID) }
+        Path.allCases.flatMap { progress(for: $0).completions.compactMap(\.photoID) } + [person.photoID].compactMap(\.self)
     }
 
     /// Used only after explicit restore to avoid overwriting a different local attachment.
     func remappingPhotosForRestore(_ mapping: [UUID: UUID]) throws -> Profile {
         var result = self
         for path in Path.allCases { result.paths[path]?.remapPhotosForRestore(mapping) }
+        if let id = person.photoID, let moved = mapping[id] { result.personRecord?.photoID = moved }
         try result.validate()
         return result
     }
@@ -782,7 +816,7 @@ public struct Profile: Codable, Equatable, Sendable {
               }), skillCheckIns.count <= 600, Set(skillCheckIns.map(\.id)).count == skillCheckIns.count,
               skillCheckIns.allSatisfy({ (-3_000_000...3_000_000).contains($0.day) }),
               (swappedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) }),
-              event?.isValid ?? true
+              event?.isValid ?? true, person.isValid
         else { throw JourneyError.invalidState }
         guard braveMoments.count <= BraveMoment.maximumCount, braveMoments.allSatisfy(\.isValid),
               Set(braveMoments.map(\.id)).count == braveMoments.count,
