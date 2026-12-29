@@ -381,7 +381,7 @@ final class AppModel {
         await apply { try $0.removeSkillCheckIn(id: id) }
     }
 
-    func select(_ path: Path) async {
+    @discardableResult func select(_ path: Path) async -> Bool {
         await apply { $0.selectedPath = path }
     }
 

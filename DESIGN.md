@@ -577,3 +577,11 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 - **Every button shows its shape.** Secondary buttons use one fill, `control`, on the page and on cards. `test_controls_stand_out` fails if a control's fill fades into either.
 - Growth opens on this week; the month is one tap away. Journal filters appear from five entries.
 - You ends with About: privacy policy, terms and version. The policy text lives in `PrivacyPolicyView` and `docs/PRIVACY_POLICY.md`; change both together.
+
+## 23. Switching paths (boards 76–78)
+
+Choosing a path in You lights its row, then goes to that path's trail. The page slides off to the right and Pip hops from the courage card to today's platform (`TrailTravel`, `Motion.hop`). On landing he says "A new climb. Let's start small." or "Welcome back. Last time: …". A tap skips the move. VoiceOver hears which path is on.
+
+- Reduce Motion and accessibility text sizes: the page only fades.
+- `TrailTravel` times the move, never the view: switching tabs can rebuild the view and cancel its work.
+- `-slowTravel 8` (debug) slows the move so tests can act during it.

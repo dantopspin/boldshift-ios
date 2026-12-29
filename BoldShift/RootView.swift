@@ -133,6 +133,8 @@ struct MainView: View {
         return .climb
     }
     @State private var showingPro = false
+    /// Going to another path's trail, from You.
+    @State private var travel = TrailTravel()
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("soundsEnabled") private var soundsEnabled = true
 
@@ -140,6 +142,7 @@ struct MainView: View {
         TabView(selection: $tab) {
             Tab(value: MainTab.climb) {
                 ClimbView(model: model, profile: profile, isActive: tab == .climb && !showingPro) { tab = .practice }
+                    .overlay { if let trip = travel.trip { TrailTravelView(travel: travel, trip: trip).id(trip.id) } }
             } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
             Tab(value: MainTab.practice) {
                 PracticeView(model: model, preferred: profile.preferredSituation) { tab = .climb }
@@ -148,9 +151,17 @@ struct MainView: View {
                 GrowthView(model: model, profile: profile)
             } label: { Label { Text("Growth") } icon: { BrandIcon.tabImage(.growth) } }
             Tab(value: MainTab.you) {
-                NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro) }
+                NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro, travel: travel) { tab = .climb } }
             } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
+        .environment(travel)
+        .onChange(of: tab) { _, tab in
+            guard tab != .climb else { return }
+            // Leaving mid-move ends it; Pip is on the new trail when they come back.
+            if let trip = travel.trip { travel.land(trip.id) }
+            travel.stopGreeting()
+        }
+        .haptic(.commit, trigger: travel.landings)
         .onChange(of: climbRequest) { _, _ in tab = .climb }
         .tint(Palette.action(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
@@ -170,11 +181,16 @@ private struct YouView: View {
     let model: AppModel
     let profile: Profile
     @Binding var showingPro: Bool
+    let travel: TrailTravel
+    let onTravel: () -> Void
+    @State private var picture = PagePicture.Source()
+    /// Pip on the courage card, in window space: where the hop to a new trail starts.
+    @State private var pipFrame: CGRect = .zero
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("soundsEnabled") private var soundsEnabled = true
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
     @State private var showingSupport = false
-    @Environment(ToastCenter.self) private var toasts
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var path: Path { profile.selectedPath }
@@ -214,6 +230,21 @@ private struct YouView: View {
             .frame(minHeight: Metrics.minTapTarget)
         }
     }
+    /// Lights the row, switches, then goes to the new trail: Pip leaves this page and lands there.
+    private func go(to item: Path) {
+        guard travel.choose(item) else { return }
+        Task {
+            guard await model.select(item) else { travel.cancel(); return }
+            // Long enough to see the choice land before the page moves.
+            do { try await Task.sleep(for: .seconds(0.12)) } catch { travel.cancel(); return }
+            // At accessibility sizes the Climb has no trail to land on, so the page only fades.
+            let fades = reduceMotion || dynamicTypeSize.isAccessibilitySize
+            travel.leave(for: item, page: picture.take(removing: fades ? .null : pipFrame), start: pipFrame, fades: fades)
+            onTravel()
+            AccessibilityNotification.Announcement(String(localized: "You're on \(item.title). Your other paths are kept.")).post()
+        }
+    }
+
     private var courage: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
 
     var body: some View {
@@ -224,6 +255,7 @@ private struct YouView: View {
                     ScreenTitle("You").padding(.leading, Space.tight)
                     HStack(spacing: Space.beside) {
                         PipView(size: PipSize.small, glow: false)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { pipFrame = $0 }
                         VStack(alignment: .leading, spacing: Space.tight) {
                             Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
                             Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -279,13 +311,19 @@ private struct YouView: View {
                 ForEach(Path.allCases, id: \.self) { item in
                     Button {
                         guard item != path else { return }
-                        Task {
-                            await model.select(item)
-                            toasts.show(String(localized: "You're on \(item.title). Your other paths are kept."))
-                        }
+                        go(to: item)
                     } label: {
                         pathRow(item)
+                            .background {
+                                if travel.isLit(item) {
+                                    RoundedRectangle(cornerRadius: Metrics.optionRadius).fill(Palette.tint(for: item))
+                                        .strokeBorder(Palette.fill(for: item), lineWidth: Stroke.selected)
+                                        .padding(.horizontal, -Space.beside)
+                                        .transition(.opacity)
+                                }
+                            }
                     }
+                    .accessibilityHint(item == path ? "" : "Opens this path on the Climb.")
                     .accessibilityValue(item == path ? "Current path" : "")
                     .disabled(model.busy)
                 }
@@ -342,6 +380,8 @@ private struct YouView: View {
             AboutSection(path: path)
         }
         .scrollContentBackground(.hidden)
+        .background { PagePicture(source: picture) }
+        .animation(Motion.choose(reduceMotion), value: travel.isLit(path))
         .supportTray(isPresented: $showingSupport)
         .listSectionSpacing(Space.peer)
         .contentMargins(.top, Space.close, for: .scrollContent)

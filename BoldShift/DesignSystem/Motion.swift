@@ -7,6 +7,11 @@ enum Motion {
     static let camera = Animation.spring(duration: 0.60, bounce: 0)
     /// The road gliding toward you when a new step arrives (path idea 1).
     static let glide = Animation.spring(duration: 0.9, bounce: 0)
+    /// Pip hopping from one trail to another. Quick at both ends, so it reads as a jump.
+    static let hopDuration: Double = 0.85
+    /// How long the system takes to fade from one tab to another.
+    static let tabFade: Double = 0.16
+    static let hop = Animation.timingCurve(0.3, 0.1, 0.6, 1, duration: hopDuration)
     static let celebrate = Animation.spring(duration: 0.50, bounce: 0.15)
     /// The walked line growing to the next stop when a step is done (path draws itself).
     static let walk = Animation.spring(duration: 0.8, bounce: 0)

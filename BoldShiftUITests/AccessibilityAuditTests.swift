@@ -785,6 +785,76 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "Reminders-large-text")
     }
 
+    /// Choosing a path in You goes to its trail, where Pip says where you left off.
+    func testSwitchingPathGoesToItsTrail() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you"])
+        let trail = app.descendants(matching: .any).matching(identifier: "trailScene").firstMatch
+        /// Pip speaks once he has landed.
+        func waitForPip(_ line: String) {
+            let says = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value CONTAINS %@", line), object: trail)
+            XCTAssertEqual(XCTWaiter.wait(for: [says], timeout: 3), .completed, "\(trail.value ?? "")")
+        }
+        func choose(_ title: String) {
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            reveal(row, in: app)
+            row.tap()
+        }
+        choose("Public speaking")
+        wait(for: app.staticTexts["Public speaking"])
+        wait(for: trail)
+        XCTAssertTrue(app.tabBars.buttons["Climb"].isSelected)
+        waitForPip("A new climb.")
+        RunLoop.current.run(until: .now + 2)
+        try audit(app)
+        // Back to a trail already begun.
+        app.tabBars.buttons["You"].tap()
+        choose("Social confidence")
+        wait(for: app.staticTexts["Social confidence"])
+        waitForPip("Last time: A Simple Greeting")
+    }
+
+    /// The move slowed down eight times, to act while Pip is in the air.
+    func testPathSwitchCanBeSkippedOrLeft() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "you", "-slowTravel", "8"])
+        let trail = app.descendants(matching: .any).matching(identifier: "trailScene").firstMatch
+        func arrived() -> Bool { (trail.value as? String ?? "").contains("A new climb.") }
+        func choose(_ title: String) {
+            let row = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", title)).firstMatch
+            reveal(row, in: app)
+            row.tap()
+            wait(for: trail)
+        }
+        choose("Public speaking")
+        XCTAssertFalse(arrived(), "The move was over before the tap")
+        capture(app, name: "Travel-midway")
+        // A tap anywhere ends it, and doesn't press what's underneath.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+        XCTAssertTrue(arrived(), "A tap should end the move")
+        XCTAssertTrue(app.buttons["Start"].isHittable)
+        // Leaving mid-move must not strand Pip or the page in the air.
+        app.tabBars.buttons["You"].tap()
+        choose("Assertiveness")
+        XCTAssertFalse(arrived(), "The move was over before leaving")
+        app.tabBars.buttons["Practice"].tap()
+        app.tabBars.buttons["Climb"].tap()
+        wait(for: app.staticTexts["Assertiveness"])
+        XCTAssertTrue(app.buttons["Start"].isHittable)
+        capture(app, name: "Travel-left")
+    }
+
+    /// At the largest sizes the Climb is a list without a trail: the page fades and nothing flies.
+    func testPathSwitchLargeText() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let row = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Public speaking'")).firstMatch
+        reveal(row, in: app)
+        row.tap()
+        wait(for: app.staticTexts["Public speaking"])
+        wait(for: app.buttons["Start"])
+        capture(app, name: "Travel-largeText")
+    }
+
     func testYou() throws {
         let app = launch("ready")
         app.tabBars.buttons["You"].tap()

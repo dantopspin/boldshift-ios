@@ -124,6 +124,7 @@ struct ClimbView: View {
     /// The app version Apple's rating prompt was last requested in: at most once per version.
     @AppStorage("review.askedVersion") private var reviewAskedVersion = ""
     @Environment(\.requestReview) private var requestReview
+    @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
@@ -407,7 +408,7 @@ struct ClimbView: View {
         }
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
-        .coachMarks(active: progress.completedCount >= 1 && sheet == nil && cover == nil
+        .coachMarks(active: progress.completedCount >= 1 && sheet == nil && cover == nil && travel?.isMoving != true
                     && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips,
                     onVisibilityChange: { coachVisible = $0 })
         .onAppear { tipsAllowedFor = tipsKey }
@@ -1086,6 +1087,7 @@ private struct JourneyCamera: View {
     var floor: CGFloat = .infinity
     /// The free steps are done: the front platform is Camp 1 (mockup 34).
     var campLimit = false
+    @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pipMood: PipView.Mood {
@@ -1113,8 +1115,19 @@ private struct JourneyCamera: View {
     /// A step begun today: the welcome is over once you've started.
     private var startedToday: Bool { today != nil && progress.attempt?.dayOrdinal == today }
 
+    /// Just came here from another trail: Pip says where you left off.
+    private var arrivalLine: String? {
+        guard travel?.greets == path, !startedToday, !campLimit else { return nil }
+        guard progress.completedCount > 0 else { return String(localized: "A new climb. Let's start small.") }
+        guard let last = stepTitles[safe: progress.completedCount - 1],
+              // The bubble is narrow: a very long word would break in the middle.
+              last.split(separator: " ").allSatisfy({ $0.count <= 11 }) else { return nil }
+        return String(localized: "Welcome back. Last time: \(last)")
+    }
+
     private var pipMessage: String {
         guard let today else { return "One step at a time." }
+        if let arrivalLine, today != progress.completions.last?.dayOrdinal, !progress.reachedSummit { return arrivalLine }
         switch progress.pipState(today: today) {
         case .firstStep: return "Every climb starts somewhere."
         case .ready: return "Ready when you are."
@@ -1152,6 +1165,7 @@ struct TrailScene: View {
     var pipLine: String?
     var pipMood: PipView.Mood = .happy
     var campLimit = false
+    @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// At accessibility sizes the header and card take the room the trail's chips and bubble
     /// sit in, so they'd collide. Pip's line is still read by VoiceOver from the trail.
@@ -1284,6 +1298,7 @@ struct TrailScene: View {
                     // completion card (mockup 3), and stays a little smaller with the distance.
                     // Leaping toward the next stop after Done's card (mockup 3), resting on it after (mockup 17).
                     let k = (ahead ? (pipResting ? 1.0 : 1.25) : campLimit ? 1.35 : 1.5) * CGFloat(progress.pipScale)
+                    let flying = travel?.hidesPip ?? false
                     let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : campLimit ? (196, 598) : (220, 598)
                     PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, idle: pipIdle)
                         .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
@@ -1302,11 +1317,16 @@ struct TrailScene: View {
                                 SpringKeyframe(1, duration: 0.20)
                             }
                         }
+                        // On the way from another trail, Pip is drawn by `TrailTravelView` and lands here.
+                        .opacity(flying ? 0 : 1)
                         .background { SparkBurst(trigger: reduceMotion ? 0 : celebration, size: 120 * s) }
+                        // Wider, so the landing shows around Pip, and at once.
+                        .background { SparkBurst(trigger: reduceMotion ? 0 : travel?.landings ?? 0, size: 230 * s, delay: 0.02) }
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { travel?.pipSpot = $0 }
                         .position(x: stand.0 * s, y: oy + (stand.1 - 24 * k) * s)
                         .animation(reduceMotion ? nil : Motion.celebrate, value: ahead)
                         .allowsHitTesting(false)
-                    if let pipLine, !frontDone, !largeText {
+                    if let pipLine, !frontDone, !largeText, !flying {
                         TypewriterText(text: pipLine)
                             .typography(.caption)
                             .foregroundStyle(Palette.ink)
@@ -1349,7 +1369,8 @@ struct TrailScene: View {
         guard arrivedStep != key else { return }
         let firstVisit = arrivedStep.isEmpty || progress.completedCount == 0
         arrivedStep = key
-        guard !reduceMotion, !firstVisit else { return }
+        // Coming from another trail is already a move; a second one on top would fight it.
+        guard !reduceMotion, !firstVisit, travel?.isMoving != true else { return }
         glide = -110
         withAnimation(Motion.glide) { glide = 0 }
     }
@@ -1676,6 +1697,8 @@ private struct Hop {
 private struct SparkBurst: View {
     let trigger: Int
     let size: CGFloat
+    /// Until Pip is off the ground, when a step is done.
+    var delay: Double = 0.24
     var body: some View {
         ZStack {
             ForEach(0..<8, id: \.self) { index in
@@ -1691,7 +1714,7 @@ private struct SparkBurst: View {
                             .opacity(t == 0 || t >= 1 ? 0 : 1 - Double(t * t))
                     } keyframes: { _ in
                         KeyframeTrack {
-                            LinearKeyframe(0, duration: 0.24)
+                            LinearKeyframe(0, duration: delay)
                             SpringKeyframe(1, duration: 0.70)
                         }
                     }
