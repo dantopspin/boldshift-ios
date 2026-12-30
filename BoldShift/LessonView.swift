@@ -115,7 +115,7 @@ struct LessonView: View {
     private var idea: some View {
         layout { size in
             VStack(spacing: Space.section) {
-                PipView(size: min(PipSize.hero, max(PipSize.medium, size.height * 0.36)), mood: .curious)
+                TouchPip(size: min(PipSize.hero, max(PipSize.medium, size.height * 0.36)), mood: .curious, moment: .lesson)
                 VStack(spacing: Space.beside) {
                     Eyebrow("The idea")
                     Text(lesson.idea).typography(.display).accessibilityAddTraits(.isHeader)

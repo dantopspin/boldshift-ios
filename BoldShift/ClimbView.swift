@@ -19,11 +19,12 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, steps, pro, welcome(last: Bool), moment, own(PersonalPractice), reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
+        case step, next, steps, pro, welcome(last: Bool), moment, own(PersonalPractice), reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
             case .step: "step"
+            case .next: "next"
             case .steps: "steps"
             case .pro: "pro"
             case .welcome: "welcome"
@@ -460,6 +461,14 @@ struct ClimbView: View {
                 sheet = .steps
             }
         case .step: stepSheet
+        case .next:
+            if let step = model.curriculum?.resolved(profile: profile, path: path, day: progress.completedCount + 2) {
+                TrayContainer {
+                    NextStepTray(step: step, number: progress.completedCount + 2, path: path,
+                                 needsPlan: progress.completedCount + 2 > 7 && model.purchases.checked && !model.purchases.hasPro,
+                                 onClose: { sheet = nil }, onAllSteps: { sheet = .steps })
+                }
+            }
         case .reminder:
             ReminderOffer(model: model, path: path, onHeight: { reminderSheetHeight = $0 })
                 .presentationDetents(dynamicTypeSize.isAccessibilitySize || reminderSheetHeight <= 0
@@ -640,7 +649,7 @@ struct ClimbView: View {
             // Full-bleed trail behind the title and the bars, as in the mockup.
             JourneyCamera(progress: progress, path: path, today: today,
                           sparks: profile.sparks(for: path), daysInARow: today.map { profile.daysInARow(today: $0) } ?? 0,
-                          onStepsBehind: { showingSteps = true },
+                          onStepsBehind: { showingSteps = true }, onNext: { sheet = .next }, onCamp: { sheet = .camp($0) },
                           stepTitles: stepTitles, celebration: celebration,
                           pipIdle: isActive && sheet == nil && cover == nil && coverAfterSheet == nil && !coachVisible && model.message == nil,
                           doneToday: isDone(today: today),
@@ -1353,6 +1362,8 @@ private struct JourneyCamera: View {
     let sparks: Int
     let daysInARow: Int
     let onStepsBehind: () -> Void
+    let onNext: () -> Void
+    let onCamp: (Int) -> Void
     var stepTitles: [String] = []
     var celebration = 0
     var pipIdle = false
@@ -1383,7 +1394,7 @@ private struct JourneyCamera: View {
 
     var body: some View {
         ZStack {
-            TrailScene(progress: progress, path: path, sparks: sparks, daysInARow: daysInARow, onStepsBehind: onStepsBehind, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
+            TrailScene(progress: progress, path: path, sparks: sparks, daysInARow: daysInARow, onStepsBehind: onStepsBehind, onNext: onNext, onCamp: onCamp, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
                        doneToday: doneToday,
                        stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit, sendOff: sendOff)
                 .ignoresSafeArea()
@@ -1393,8 +1404,12 @@ private struct JourneyCamera: View {
         .accessibilityIdentifier("trailScene")
         .accessibilityValue(progress.reachedSummit ? "Summit reached"
             : "Step \(progress.completedCount + 1) of 60. \(progress.camps.filter { $0.reached && !$0.isSummit }.count) of 8 camps reached. \(pipMessage) \(daysInARowText(daysInARow) ?? "")")
-        // The sparks chip is part of this one element, so its button is an action here.
-        .accessibilityAction(named: Text("Steps behind you"), onStepsBehind)
+        // The chips are part of this one element, so their buttons are actions here. Touching Pip
+        // is only play, and the line under the title already opens the camps.
+        .accessibilityActions {
+            Button("Steps behind you", action: onStepsBehind)
+            if !doneToday, !campLimit, progress.completedCount < 59 { Button("Look at the next step", action: onNext) }
+        }
     }
 
     /// A step begun today: the welcome is over once you've started.
@@ -1442,6 +1457,9 @@ struct TrailScene: View {
     var sparks = 0
     var daysInARow = 0
     var onStepsBehind: () -> Void = {}
+    /// The two chips on the trail: the step after today's, and a camp close by.
+    var onNext: () -> Void = {}
+    var onCamp: (Int) -> Void = { _ in }
     var celebration = 0
     var pipIdle = false
     /// Pip sleeps on the next stop until tomorrow (mockup 17).
@@ -1458,12 +1476,23 @@ struct TrailScene: View {
     var pipMood: PipView.Mood = .happy
     var campLimit = false
     var sendOff = 0
+    /// Pip's answer to a touch, in place of its usual line.
+    @State private var said: String?
     @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// At accessibility sizes the header and card take the room the trail's chips and bubble
     /// sit in, so they'd collide. Pip's line is still read by VoiceOver from the trail.
     private var largeText: Bool { dynamicTypeSize.isAccessibilitySize }
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var pipMoment: PipMoment {
+        if pipResting { return .resting }
+        return switch pipMood {
+        case .determined: .underWay
+        case .celebrating: .proud
+        default: .climbing
+        }
+    }
 
     private var frontDone: Bool { doneToday || progress.reachedSummit || campLimit }
 
@@ -1530,17 +1559,23 @@ struct TrailScene: View {
                 // stops away, and then it replaces the Next chip if both would name the same stop.
                 if showsPip, !frontDone, !largeText, let camp = nextCamp, let slot = campSlot, slot != .far {
                     let anchor: (CGFloat, CGFloat) = switch slot {
-                    case .near: (196, 488)
+                    // Where the Next chip would be: beside its platform it hid behind Pip.
+                    case .near: (18, 488)
                     case .middle: (176, 418)
                     case .far: (198, 356)
                     }
-                    Text("Camp \(camp) · Step \(camp * 7)")
-                        .typography(.caption)
-                        .foregroundStyle(Palette.goldText)
-                        .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
-                        .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
-                        .dynamicTypeSize(.large)
-                        .offset(x: anchor.0 * s, y: oy + anchor.1 * s)
+                    Button { onCamp(camp) } label: {
+                        Text("Camp \(camp) · Step \(camp * 7)")
+                            .typography(.caption)
+                            .foregroundStyle(Palette.goldText)
+                            .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
+                            .background(Palette.card.opacity(0.94), in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                            // A 44 pt tap area around the small chip.
+                            .padding(.vertical, Space.beside)
+                    }
+                    .buttonStyle(PressableButtonStyle())
+                    .dynamicTypeSize(.large)
+                    .offset(x: anchor.0 * s, y: oy + anchor.1 * s - Space.beside)
                 }
                 if showsPip, sparks > 0 {
                     Button(action: onStepsBehind) {
@@ -1574,8 +1609,9 @@ struct TrailScene: View {
                 }
                 if !frontDone, !largeText, front < 60, stepTitles.indices.contains(front), !(showsPip && campSlot == .near) {
                     let nextTitle = stepTitles[front]
+                    Button(action: onNext) {
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(frontDone ? "Tomorrow · Step \(front + 1)" : "Next · Step \(front + 1)")
+                        Text("Next · Step \(front + 1)")
                             .typography(.caption).textCase(.uppercase)
                             .foregroundStyle(Palette.inkSecondary)
                         // Two lines, so a title never stops mid-word ("Ask a Simple Que…").
@@ -1588,6 +1624,8 @@ struct TrailScene: View {
                     .frame(maxWidth: 112 * s, alignment: .leading)
                     .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .elevation(.raised)
+                    }
+                    .buttonStyle(PressableButtonStyle())
                     .dynamicTypeSize(.large)
                     .offset(x: 18 * s, y: oy + 474 * s)
                 }
@@ -1600,23 +1638,8 @@ struct TrailScene: View {
                     let k = (ahead ? (pipResting ? 1.3 : 1.6) : campLimit ? 1.75 : 1.95) * grown
                     let flying = travel?.hidesPip ?? false
                     let stand: (CGFloat, CGFloat) = ahead ? (pipResting ? (160, 498) : (176, 470)) : campLimit ? (196, 598) : (220, 598)
-                    PipView(size: 68 * k * s, mood: pipResting ? .resting : pipMood, part: .whole, idle: pipIdle)
-                        .keyframeAnimator(initialValue: Hop(), trigger: reduceMotion ? 0 : celebration) { pip, hop in
-                            pip.scaleEffect(x: hop.stretch, y: 2 - hop.stretch, anchor: .bottom)
-                                .offset(y: hop.lift * 31 * k * s)
-                        } keyframes: { _ in
-                            KeyframeTrack(\.lift) {
-                                SpringKeyframe(0, duration: 0.12)
-                                SpringKeyframe(-0.55, duration: 0.28)
-                                SpringKeyframe(0, duration: 0.26)
-                            }
-                            KeyframeTrack(\.stretch) {
-                                SpringKeyframe(1.12, duration: 0.12)
-                                SpringKeyframe(0.94, duration: 0.28)
-                                SpringKeyframe(1.08, duration: 0.10)
-                                SpringKeyframe(1, duration: 0.20)
-                            }
-                        }
+                    TouchPip(size: 68 * k * s, mood: pipResting ? .resting : pipMood, part: .whole, idle: pipIdle, moment: pipMoment) { said = $0 }
+                        .pipHop(trigger: reduceMotion ? 0 : celebration, size: 68 * k * s)
                         // A step has begun: three quick strides onto the platform.
                         .keyframeAnimator(initialValue: Run(), trigger: reduceMotion ? 0 : sendOff) { pip, run in
                             pip.offset(x: run.x * s, y: run.lift * s)
@@ -1643,23 +1666,13 @@ struct TrailScene: View {
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { travel?.pipSpot = $0 }
                         .position(x: stand.0 * s, y: oy + (stand.1 - 26 * k) * s)
                         .animation(reduceMotion ? nil : Motion.celebrate, value: ahead)
-                        .allowsHitTesting(false)
-                    if let pipLine, !frontDone, !largeText, !flying {
-                        TypewriterText(text: pipLine)
-                            .typography(.caption)
-                            .foregroundStyle(Palette.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
-                            .frame(width: 100 * s, alignment: .leading)
-                            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                            .overlay(alignment: .topLeading) {
-                                Rectangle().fill(Palette.card).frame(width: 12, height: 12)
-                                    .rotationEffect(.degrees(45)).offset(x: -5, y: 22)
-                            }
-                            .elevation(.raised)
-                            .dynamicTypeSize(.large)
-                            .offset(x: 280 * s, y: oy + 486 * s)
-                            .accessibilityHidden(true)
+                        .allowsHitTesting(!flying)
+                    // Its usual line is only for a step still to do; an answer to a touch shows anywhere.
+                    if let line = said ?? (frontDone ? nil : pipLine), !largeText, !flying {
+                        PipSays(text: line)
+                            .frame(width: PipSays.width * s)
+                            .offset(x: (ahead ? 222 : 280) * s, y: oy + (ahead ? 376 : 486) * s)
+                            .allowsHitTesting(false)
                     }
                 }
             }
@@ -2025,15 +2038,10 @@ private struct AllStepsList: View {
     }
 }
 
-/// Pip's hop when a step is done: a squash, a jump, a settle.
+/// Pip's three strides onto a step just begun.
 private struct Run {
     var x: CGFloat = 0
     var lift: CGFloat = 0
-}
-
-private struct Hop {
-    var lift: CGFloat = 0
-    var stretch: CGFloat = 1
 }
 
 /// Eight small gold sparks that fly out from Pip once, then fade (DESIGN.md 8.3).
@@ -2075,6 +2083,38 @@ struct SparkBurst: View {
         .frame(width: size, height: size)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// A look at the step after today's, from its chip on the trail (board 278). It can be read, not started.
+private struct NextStepTray: View {
+    let step: Challenge
+    let number: Int
+    let path: Path
+    let needsPlan: Bool
+    let onClose: () -> Void
+    let onAllSteps: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.peer) {
+            VStack(alignment: .leading, spacing: Space.close) {
+                Text("Step \(number) · Comes next").typography(.caption).textCase(.uppercase).tracking(0.5)
+                    .foregroundStyle(Palette.goldText)
+                Text(step.title).typography(.display).accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("next.title")
+                Text(step.description).typography(.body).foregroundStyle(Palette.inkSecondary)
+            }
+            Text(needsPlan ? "It opens with BoldShift Pro." : "It opens after step \(number - 1).")
+                .typography(.label)
+                .padding(Inset.button)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+            VStack(spacing: Space.close) {
+                Button("Got it", action: onClose).buttonStyle(PrimaryFillStyle(path: path))
+                QuietButton(title: "All 60 steps", action: onAllSteps)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 

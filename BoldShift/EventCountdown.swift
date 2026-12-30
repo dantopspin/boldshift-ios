@@ -221,7 +221,7 @@ struct EventSheet: View {
 
     private func thanksPage(_ outcome: EventOutcome) -> some View {
         VStack(spacing: Space.peer) {
-            PipView(size: PipSize.large, mood: outcome == .harder ? .relieved : .celebrating)
+            TouchPip(size: PipSize.large, mood: outcome == .harder ? .relieved : .celebrating, moment: outcome == .harder ? .calm : .proud)
             VStack(spacing: Space.close) {
                 title(String(localized: "You did it."))
                 Text(outcome == .better ? "And it was easier than the worry."

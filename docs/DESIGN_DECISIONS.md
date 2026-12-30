@@ -586,3 +586,13 @@ The first spark and the widgets (boards 122 to 125):
 | 482 | The tag says "Launch offer" (owner) and nothing more | "Launch offer · Save $20"; "New Year" | Both don't fit the half-width card at full size, and the two prices show the saving; it doesn't go stale on a date |
 | 483 | Version 1.0 waits for a manual release after Apple approves it | Release by itself | The owner picks the day |
 | 484 | The App Store names are "BoldShift Pro Lifetime", "(Launch)", "(Welcome)" and "BoldShift Pro Monthly" | One name for all three Lifetimes | A receipt says which one was bought |
+| 485 | Touching Pip never gives a spark or counts as anything | A small reward for exploring | Sparks are only for real brave things |
+| 486 | Pip's line and face go back to normal after four seconds | Keep the new line until the next touch | The usual line says something about today |
+| 487 | Lines come in a fixed order | Random lines | The same line never comes twice in a row |
+| 488 | No sound, only the soft tap of a button | A small sound | The app may be open in a quiet room |
+| 489 | After a hard step, and asleep, Pip takes a slow breath | The same hop everywhere | A happy hop would feel wrong there |
+| 490 | The next step can be read early, not started | Keep it a surprise; let them skip ahead | Its name was already on the trail; one step at a time stays true |
+| 491 | Past the free steps, the next step says it opens with BoldShift Pro, with no plans button | Offer the plans there | They touched it to look, not to buy |
+| 492 | Only large Pips answer | Every Pip in the app | The small ones sit beside words or inside buttons, where a touch means something else |
+| 493 | On other pages Pip's line appears beside its head | Under Pip; above its head | Nothing on the page has to move |
+| 494 | One step before a camp, its label stands on the left, where "Next" usually is | Beside its platform, as before | It was hidden behind Pip there |

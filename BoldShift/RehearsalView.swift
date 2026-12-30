@@ -228,7 +228,7 @@ struct RehearsalView: View {
             ScrollView {
                 VStack(spacing: Space.section) {
                     VStack(spacing: Space.close) {
-                        PipView(size: PipSize.hero, mood: .celebrating)
+                        TouchPip(size: PipSize.hero, mood: .celebrating, moment: .proud)
                         Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
                         Text(completionMessage(session))
                             .typography(.body).foregroundStyle(Palette.inkSecondary)

@@ -963,7 +963,9 @@ struct FinishStepFlow: View {
                 .rotationEffect(.degrees(-90))
             // Behind Pip, over the ring and well past it. Nothing flies after a hard one.
             if celebration != .steady { SparkBurst(trigger: burst, size: ringSize, delay: 0.02, reach: 1.7) }
-            PipView(size: ringSize * 0.66, mood: !lit ? .happy : celebration == .steady ? .relieved : .celebrating)
+            TouchPip(size: ringSize * 0.66, mood: !lit ? .happy : celebration == .steady ? .relieved : .celebrating,
+                     moment: celebration == .steady ? .calm : .proud)
+                .allowsHitTesting(lit)
                 .scaleEffect(lit && !reduceMotion && celebration != .steady ? 1.08 : 1)
         }
         .frame(width: ringSize, height: ringSize)
@@ -1591,7 +1593,7 @@ private struct LookBackPage: View {
             ScrollView {
                 VStack(spacing: Space.peer) {
                     VStack(spacing: Space.close) {
-                        PipView(size: PipSize.hero, mood: .celebrating)
+                        TouchPip(size: PipSize.hero, mood: .celebrating, moment: .proud)
                         Text("Look how far you've come").typography(.display).accessibilityAddTraits(.isHeader)
                         Text(look.calmer == nil ? "Camp 1. Seven brave steps." : "Camp 1. This is how nervous you were.")
                             .typography(.body).foregroundStyle(Palette.inkSecondary)

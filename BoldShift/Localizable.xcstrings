@@ -1201,6 +1201,9 @@
     "First, Pip shows you a line to say. It takes a minute." : {
 
     },
+    "Five more minutes." : {
+
+    },
     "For practice only. Your climb and sparks stay as they are." : {
 
     },
@@ -1358,7 +1361,13 @@
     "Here we go!" : {
 
     },
+    "Hey, that tickles!" : {
+
+    },
     "Hide this suggestion" : {
+
+    },
+    "High five!" : {
 
     },
     "Hold to erase" : {
@@ -1424,6 +1433,9 @@
     "I did my first brave step with BoldShift. It's one small thing a day." : {
 
     },
+    "I practised today too." : {
+
+    },
     "I reached the summit" : {
 
     },
@@ -1445,7 +1457,13 @@
     "I'm in" : {
 
     },
+    "I'm learning this too." : {
+
+    },
     "I'm not sure yet" : {
+
+    },
+    "I'm right here." : {
 
     },
     "If things feel heavy, talk to someone you trust, your doctor or a local helpline. If you or someone else is in danger, call your local emergency number now." : {
@@ -1488,6 +1506,12 @@
 
     },
     "It leaves your trail. Your sparks and steps stay." : {
+
+    },
+    "It opens after step %lld." : {
+
+    },
+    "It opens with BoldShift Pro." : {
 
     },
     "It replaces your current progress, which is kept as a new copy." : {
@@ -1652,6 +1676,9 @@
     "Let this one go?" : {
 
     },
+    "Let's just breathe." : {
+
+    },
     "Lifetime" : {
 
     },
@@ -1693,6 +1720,9 @@
 
     },
     "Lock with passcode" : {
+
+    },
+    "Look at the next step" : {
 
     },
     "Look how far you've come" : {
@@ -1777,6 +1807,9 @@
 
     },
     "Mixed" : {
+
+    },
+    "Mm. See you tomorrow." : {
 
     },
     "Monthly" : {
@@ -1894,6 +1927,9 @@
 
     },
     "No recovery copies are stored." : {
+
+    },
+    "No rush at all." : {
 
     },
     "No scores. Every option is allowed." : {
@@ -2788,6 +2824,9 @@
     "Small steps on %@, one a day" : {
 
     },
+    "Small steps. I like those." : {
+
+    },
     "Social confidence" : {
 
     },
@@ -2968,6 +3007,9 @@
           }
         }
       }
+    },
+    "Step %lld · Comes next" : {
+
     },
     "Step %lld · Doing it now" : {
 
@@ -3157,6 +3199,9 @@
 
     },
     "That took courage. Your next step opens tomorrow." : {
+
+    },
+    "That was a hard one." : {
 
     },
     "That's %lld of %lld. The next one is ready tomorrow." : {
@@ -3427,9 +3472,6 @@
     "Tomorrow builds on this." : {
 
     },
-    "Tomorrow · Step %lld" : {
-
-    },
     "Tomorrow: %@" : {
 
     },
@@ -3530,6 +3572,9 @@
 
     },
     "Want to say it once more?" : {
+
+    },
+    "We did it!" : {
 
     },
     "Welcome back!" : {

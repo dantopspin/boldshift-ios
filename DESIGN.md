@@ -880,3 +880,15 @@ iOS closes apps in the background without asking. Coming back should feel like t
 - **The tab, and today's step if it was open,** come back within an hour. After that the app opens on Climb. A link or a reminder they tapped always goes first.
 - **Chats with Pip start over.** What they answer there is never written down.
 - It's one small file beside the progress, encrypted while the phone is locked, never in a backup file they export, and gone when data is erased or a backup is restored. It never counts as progress.
+
+## 42. Touching the page (boards 276-282)
+
+If something looks touchable, it answers. If there's something useful behind it, it opens.
+
+- **Pip** (`TouchPip`) squashes under the finger, hops on letting go and says a short line, a different one each time. The face and the line go back to normal after four seconds. It answers on the Climb, on a lesson's idea, and where something was just finished. Small Pips beside a tip stay still.
+- **The answer fits the moment** (`PipMoment`): no hop after a hard step or while Pip sleeps, only one slow breath.
+- **The "Next" chip** shows the step after today's. It can be read there, not started. **The "Camp" chip** opens that camp's guide.
+- **Touching is never progress.** No sparks, no counting, nothing saved, no sound; only the soft tap of a button.
+- **Reduce Motion:** Pip lights up instead of moving. **VoiceOver** gets "Look at the next step" as an action on the trail. Pip's play stays hidden, because there is nothing in it to miss.
+- **Very large text:** the trail gives way to a page with its own buttons. Elsewhere Pip moves without its bubble.
+- Stones, the flag and the scenery (boards 279 and 280) aren't built yet.

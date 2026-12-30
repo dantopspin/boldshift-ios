@@ -1148,6 +1148,9 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: element("lesson.idea", in: app))
         try audit(app)
         capture(app, name: "Lesson-idea")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)).tap()
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Lesson-pip")
         app.buttons["Try it with Pip"].tap()
         let first = element("lesson.choice.0", in: app)
         wait(for: first)
@@ -2020,6 +2023,9 @@ final class AccessibilityAuditTests: XCTestCase {
         lightSpark(app, then: flag)
         RunLoop.current.run(until: .now + 1)
         capture(app, name: "Camp-result")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)).tap()
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Camp-pip")
         flag.tap()
         // The flag, then day 1 beside today, and only then the plans.
         wait(for: app.buttons["Plant it"])
@@ -2797,6 +2803,80 @@ final class AccessibilityAuditTests: XCTestCase {
         let save = app.buttons.matching(NSPredicate(format: "label IN %@", ["Turn on reminder", "Update reminder"])).firstMatch
         reveal(save, in: app)
         capture(app, name: "Reminders-large-text")
+    }
+
+    /// A point on the trail's 390 × 844 drawing, as the scene places it: full width, from the bottom up.
+    private func trailPoint(_ x: CGFloat, _ y: CGFloat, in app: XCUIApplication) -> XCUICoordinate {
+        let frame = app.windows.firstMatch.frame
+        let s = frame.width / 390
+        return app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: x * s, dy: frame.height - (844 - y) * s))
+    }
+
+    private func closeTips(_ app: XCUIApplication) {
+        while app.buttons["Got it"].waitForExistence(timeout: 1.5) { app.buttons["Got it"].tap() }
+    }
+
+    /// Pip answers, and the "Next" chip shows that step (boards 277 and 278). Neither one counts as progress.
+    func testTouchingPipAndTheNextStep() throws {
+        continueAfterFailure = false
+        let app = launch("ready")
+        let trail = element("trailScene", in: app)
+        wait(for: app.buttons["Start"])
+        closeTips(app)
+        let before = trail.value as? String
+        for number in 1...3 {
+            trailPoint(222, 560, in: app).tap()
+            capture(app, name: "Touch-pip-\(number)")
+        }
+        XCTAssertEqual(trail.value as? String, before, "Touching Pip must not change the climb")
+        XCTAssertTrue(app.buttons["Start"].isHittable)
+        trailPoint(60, 500, in: app).tap()
+        wait(for: app.staticTexts["next.title"])
+        XCTAssertTrue(app.staticTexts["It opens after step 4."].exists)
+        XCTAssertFalse(app.buttons["Start"].isHittable, "The next step can be read, not started")
+        RunLoop.current.run(until: .now + 0.6)
+        capture(app, name: "Touch-next")
+        try audit(app)
+        app.buttons["Got it"].tap()
+        XCTAssertTrue(app.staticTexts["next.title"].waitForNonExistence(timeout: 3))
+        RunLoop.current.run(until: .now + 0.6)
+        trailPoint(60, 500, in: app).tap()
+        wait(for: app.buttons["All 60 steps"])
+        app.buttons["All 60 steps"].tap()
+        wait(for: app.navigationBars["All steps"])
+        XCTAssertEqual(trail.exists ? trail.value as? String : before, before)
+    }
+
+    /// A camp's chip opens that camp, one stop away and two.
+    func testCampChipOpensItsCamp() throws {
+        continueAfterFailure = false
+        for seed in ["boundary", "welcomeBack"] {
+            let app = launch(seed)
+            let chip = app.buttons["Camp 1 · Step 7"]
+            wait(for: chip)
+            closeTips(app)
+            capture(app, name: "Touch-camp-\(seed)")
+            XCTAssertTrue(chip.isHittable, "Something covers the camp chip")
+            chip.tap()
+            wait(for: app.buttons["Camp 1"])
+            XCTAssertTrue(app.buttons["Camp 1"].isSelected)
+            app.terminate()
+        }
+    }
+
+    /// Asleep once the day is done, Pip still answers, and quietly.
+    func testTouchingPipAsleep() throws {
+        let app = launch("growthRecap")
+        wait(for: app.tabBars.buttons["Climb"])
+        closeTips(app)
+        if app.buttons["Done"].exists { app.buttons["Done"].tap() }
+        RunLoop.current.run(until: .now + 2)
+        capture(app, name: "Touch-asleep-before")
+        // The tall card lifts the scene, so this is where Pip is on the screen.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.47)).tap()
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Touch-asleep")
     }
 
     /// Choosing a path in You goes to its trail, where Pip says where you left off.
