@@ -24,7 +24,7 @@ jobs:
       - run: python3 Scripts/content_lint.py --strict
   ios-app:
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version

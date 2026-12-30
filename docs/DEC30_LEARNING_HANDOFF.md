@@ -59,7 +59,7 @@ On December 30, on a Mac and an iPhone 16 simulator with iOS 26.2.
 | App tests of every flow that changed | Pass, about 35 of the 103. Largest text, night, setup, steps, events, challenges, Growth, purchase |
 | Screen pictures | 8 of 8 match. A picture altered by 2% fails the test |
 
-- **Not run here:** the rest of the app tests, and iOS 18. The Mac was kept cool; GitHub runs the full set when this is pushed.
+- **Not run here:** the rest of the app tests, and iOS 18. The Mac was kept cool. GitHub hasn't finished the full set either: on f29a495 it was stopped by its 60-minute limit, now 150. Don't merge until that run has finished and passed.
 - **Reduce Motion:** the new pages have their branch in code; they weren't watched with it on.
 - **Two app tests needed a change, not the app:** after purchase tests, the simulator's store keeps its products, so closing the plans shows the welcome price. The tests now decline it.
 - **One odd run:** the picture test once passed with an altered picture in place. It didn't happen again in five tries, the same pair of tests included, and the cause isn't known.
