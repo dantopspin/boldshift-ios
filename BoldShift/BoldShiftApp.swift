@@ -41,7 +41,7 @@ struct BoldShiftApp: App {
                     await model.renewReminders()
                 }
                 .task(id: model.activityReconciliationToken) { await model.reconcileStepActivity() }
-                .task(id: model.reminderToken) { await model.renewReminders() }
+                .task(id: model.reminderState) { await model.renewReminders() }
         }
     }
 }
@@ -357,22 +357,25 @@ final class AppModel {
     }
     /// Reminder times follow the local clock, but completion is anchored to the
     /// user's saved journey timezone, even when travelling.
-    var reminderQuietUntil: Date? {
+    private var reminderQuietUntil: Date? {
         guard doneToday, case .ready(let profile) = launch, let zone = TimeZone(identifier: profile.timezoneID) else { return nil }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = zone
         return calendar.dateInterval(of: .day, for: .now)?.end
     }
-    var reminderToken: String {
-        if case .ready = launch { return doneToday ? "done" : "open" }
-        return "waiting"
+    var reminderState: ReminderState {
+        guard case .ready(let profile) = launch, let today = day(for: profile) else { return ReminderState() }
+        return ReminderState(doneToday: doneToday, quietUntil: reminderQuietUntil,
+                             allowsName: reminders.namesStep && !PrivacyLock.persistedEnabled,
+                             step: curriculum?.namedStep(for: profile, today: today, entitled: purchases.hasPro),
+                             timezoneID: profile.timezoneID)
     }
     func renewReminders() async {
         #if DEBUG
         guard DebugSeed.requested == nil else { return }
         #endif
         guard case .ready = launch else { return }
-        await reminders.renew(doneToday: doneToday, quietUntil: reminderQuietUntil)
+        await reminders.renew(reminderState)
     }
 
     func reconcileStepActivity() async {
@@ -592,7 +595,8 @@ final class AppModel {
             routeHolds.removeAll()
             invalidatePhotoCache()
             reminders.disable()
-            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "backup.lastExport", "reminder.cue", ReminderManager.offeredKey, Self.widgetAskedKey] + Self.offerKeys {
+            reminders.namesStep = true
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "backup.lastExport", "reminder.cue", ReminderManager.namesStepKey, ReminderManager.offeredKey, Self.widgetAskedKey] + Self.offerKeys {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()

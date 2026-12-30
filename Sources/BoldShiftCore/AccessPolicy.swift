@@ -100,8 +100,8 @@ public struct ReminderTime: Equatable, Sendable {
 public enum ReminderPlan {
     public static let days = 14
 
-    /// A small, generic copy rotation: no notification-open tracking, no
-    /// progress or path content, and no change to the chosen reminder time.
+    /// The words for every day without a named step (`NamedStep`): no notification-open
+    /// tracking, no progress or path content, and no change to the chosen reminder time.
     public enum Tone: Int, CaseIterable, Hashable, Sendable {
         case smallStep, privatePractice, welcome, ownPace
     }
@@ -131,6 +131,35 @@ public enum ReminderPlan {
             return date
         }
         return Array(candidates.prefix(days))
+    }
+}
+
+/// The step a reminder calls by name, on one day only. Naming the same one day after day would nag.
+public struct NamedStep: Equatable, Sendable {
+    public let title: String
+    /// They picked it themselves, rather than leaving it to Pip.
+    public let picked: Bool
+    /// The journey day it's for.
+    public let day: Int
+
+    /// The first reminder on its day, in the journey's own timezone.
+    public func index(in dates: [Date], timezoneID: String) -> Int? {
+        guard let policy = try? DayPolicy(timezoneID: timezoneID) else { return nil }
+        return dates.firstIndex { (try? policy.ordinal(at: $0)) == day }
+    }
+}
+
+extension Curriculum {
+    /// The next step, for the day after the last one done. Nil when that day has passed, when the
+    /// step isn't open to them, and on the day of their event, which has words of its own.
+    public func namedStep(for profile: Profile, today: Int, entitled: Bool) -> NamedStep? {
+        let path = profile.selectedPath, progress = profile.progress(for: path)
+        guard let last = Path.allCases.compactMap({ profile.progress(for: $0).completions.last?.dayOrdinal }).max(),
+              (today - 1...today).contains(last), !progress.reachedSummit,
+              entitled || progress.completedCount < 7, profile.access(to: path, entitled: entitled) != .locked,
+              profile.event.map({ $0.outcome != nil || $0.eventDay != last + 1 }) ?? true,
+              let step = resolved(profile: profile, path: path, day: progress.completedCount + 1) else { return nil }
+        return NamedStep(title: step.title, picked: profile.pickedNext(for: path), day: last + 1)
     }
 }
 

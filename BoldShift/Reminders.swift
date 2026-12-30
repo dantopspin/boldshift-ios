@@ -3,6 +3,18 @@ import UIKit
 import Observation
 import UserNotifications
 
+/// What a reminder needs to know about the journey, taken when it's planned.
+struct ReminderState: Equatable {
+    var doneToday = false
+    var quietUntil: Date?
+    /// Off with app lock on, or when they turned names off.
+    var allowsName = false
+    var step: NamedStep?
+    var timezoneID = TimeZone.current.identifier
+
+    var name: NamedStep? { allowsName ? step : nil }
+}
+
 /// The daily reminder. The chosen time lives in UserDefaults; what iOS holds is one-off
 /// reminders for the next two weeks (`ReminderPlan`), renewed whenever the app opens or a
 /// step is done. That keeps it quiet on days already done, and after two weeks away it stops.
@@ -12,10 +24,15 @@ final class ReminderManager {
     private(set) var busy = false
     private(set) var message: String?
     @ObservationIgnored private var lastPlan: String?
-    @ObservationIgnored private var pendingRenewal: (done: Bool, quietUntil: Date?)?
+    @ObservationIgnored private var pendingRenewal: ReminderState?
     private(set) var needsSettings = false
+    /// Whether a reminder may say which step is next. The day after a step, once.
+    var namesStep = UserDefaults.standard.object(forKey: ReminderManager.namesStepKey) as? Bool ?? true {
+        didSet { UserDefaults.standard.set(namesStep, forKey: Self.namesStepKey) }
+    }
 
     nonisolated static let timeKey = "reminder.time", savedCueKey = "reminder.savedCue", offeredKey = "reminder.offered"
+    nonisolated static let namesStepKey = "reminder.namesStep", namedIDKey = "reminder.namedID"
     nonisolated static let categoryID = "boldshift.daily", snoozeCategoryID = "boldshift.snooze"
     nonisolated static let openAction = "open", laterAction = "later"
     nonisolated static let activeKey = "reminder.activePlan", quietKey = "reminder.quietUntil"
@@ -39,7 +56,7 @@ final class ReminderManager {
             Task {
                 guard !busy, let pending = pendingRenewal else { return }
                 pendingRenewal = nil
-                await renew(doneToday: pending.done, quietUntil: pending.quietUntil)
+                await renew(pending)
             }
         }
     }
@@ -80,16 +97,17 @@ final class ReminderManager {
 
     /// Renew the rolling plan serially. Never record success until iOS has
     /// accepted the complete replacement, and retry when pending requests drift.
-    func renew(doneToday: Bool, quietUntil: Date? = nil) async {
-        saveQuiet(until: quietUntil)
+    func renew(_ state: ReminderState) async {
+        saveQuiet(until: state.quietUntil)
         // A completion during a settings edit is applied immediately after it.
-        if busy { pendingRenewal = (doneToday, quietUntil); return }
+        if busy { pendingRenewal = state; return }
         pendingRenewal = nil
         busy = true
         defer { finishOperation() }
         await adoptRepeatingReminder()
         guard let time = scheduled else { return }
         let center = UNUserNotificationCenter.current()
+        if !state.allowsName { hideName(center) }
         let status = await authorizationStatus(center)
         guard !Task.isCancelled else { return }
         guard status != UNAuthorizationStatus.denied.rawValue,
@@ -100,12 +118,12 @@ final class ReminderManager {
         }
         needsSettings = false
         let cue = UserDefaults.standard.string(forKey: Self.savedCueKey) ?? ""
-        let dates = Self.dates(at: time, doneToday: doneToday, quietUntil: quietUntil)
-        let signature = Self.signature(dates, cue: cue)
-        if doneToday {
+        let dates = Self.dates(at: time, doneToday: state.doneToday, quietUntil: state.quietUntil)
+        let signature = Self.signature(dates, cue: cue, state: state)
+        if state.doneToday {
             // Silence only the completed journey day, even if the replacement
             // is rejected. Keep later requests in the previously valid bank.
-            let cutoff = quietUntil ?? Calendar.current.dateInterval(of: .day, for: .now)?.end ?? .now
+            let cutoff = state.quietUntil ?? Calendar.current.dateInterval(of: .day, for: .now)?.end ?? .now
             let due = await dueIDs(center, before: cutoff)
             center.removePendingNotificationRequests(withIdentifiers: Array(due) + ReminderBank.allCases.map(\.snoozeID) + [ReminderTime.requestID, "\(ReminderTime.requestID).later"])
             center.removeDeliveredNotifications(withIdentifiers: ReminderBank.ownedIDs)
@@ -116,12 +134,21 @@ final class ReminderManager {
             return
         }
         do {
-            try await replacePlan(center, dates: dates, cue: cue, time: time, explicit: false)
+            try await replacePlan(center, dates: dates, cue: cue, state: state, time: time, explicit: false)
             message = nil
         } catch {
             lastPlan = nil
             if !Task.isCancelled { message = String(localized: "The reminder could not be saved. Please try again.") }
         }
+    }
+
+    /// Names were turned off or app lock went on: what already says a step goes at once, even if
+    /// iOS then refuses the new plan.
+    private func hideName(_ center: UNUserNotificationCenter) {
+        guard let id = UserDefaults.standard.string(forKey: Self.namedIDKey) else { return }
+        center.removePendingNotificationRequests(withIdentifiers: [id] + ReminderBank.allCases.map(\.snoozeID))
+        center.removeDeliveredNotifications(withIdentifiers: ReminderBank.ownedIDs)
+        UserDefaults.standard.removeObject(forKey: Self.namedIDKey)
     }
 
     /// Whether notifications are off, for the settings page.
@@ -143,17 +170,23 @@ final class ReminderManager {
         return await authorizationStatus(UNUserNotificationCenter.current()) != UNAuthorizationStatus.denied.rawValue
     }
 
-    /// Only user-authorized routine text and generic, low-pressure copy.
-    /// The preview shows one example; the four templates rotate by local day.
-    static func body(cue: String, tone: ReminderPlan.Tone = .smallStep) -> String {
+    static func title(_ step: NamedStep?) -> String {
+        guard let step else { return String(localized: "Pip is ready when you are") }
+        return step.picked ? String(localized: "The one you picked") : String(localized: "Pip picked one for you")
+    }
+
+    /// Their own routine text, then the step by name or one of four generic lines, which rotate by local day.
+    static func body(cue: String, step: NamedStep?, tone: ReminderPlan.Tone = .smallStep) -> String {
         let cue = String(cue.prefix(cueLimit)).trimmingCharacters(in: .whitespacesAndNewlines)
             .trimmingCharacters(in: CharacterSet(charactersIn: ".:"))
-        let line: String = switch tone {
+        let line: String = if let step {
+            String(localized: "Today: \(step.title.prefix(1).lowercased() + step.title.dropFirst()).")
+        } else { switch tone {
         case .smallStep: String(localized: "One small step, at your pace.")
         case .privatePractice: String(localized: "A private rehearsal is always an option.")
         case .welcome: String(localized: "However today goes, a small step counts.")
         case .ownPace: String(localized: "Take a moment for yourself, if now is a good time.")
-        }
+        } }
         return cue.isEmpty ? line : String(localized: "\(cue). \(line)")
     }
     static let cueLimit = 40
@@ -164,20 +197,22 @@ final class ReminderManager {
         return ReminderPlan.dates(at: time, now: .now, calendar: calendar, doneToday: doneToday, quietUntil: quietUntil)
     }
 
-    private static func signature(_ dates: [Date], cue: String) -> String {
+    private static func signature(_ dates: [Date], cue: String, state: ReminderState) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
         return dates.map { "\($0.timeIntervalSince1970):\(ReminderPlan.tone(for: $0, calendar: calendar).rawValue)" }
-            .joined(separator: ",") + "|" + cue
+            .joined(separator: ",") + "|\(cue)|\(state.name.map { "\($0)" } ?? "")"
     }
 
-    private static func requests(dates: [Date], cue: String, bank: ReminderBank, token: String) -> [UNNotificationRequest] {
+    private static func requests(dates: [Date], cue: String, named: (index: Int, step: NamedStep)?, bank: ReminderBank, token: String) -> [UNNotificationRequest] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .current
-        return zip(bank.dailyIDs, dates).map { id, date in
+        return zip(bank.dailyIDs, dates).enumerated().map { index, item in
+            let (id, date) = item
+            let step = named?.index == index ? named?.step : nil
             let content = UNMutableNotificationContent()
-            content.title = String(localized: "Pip is ready when you are")
-            content.body = body(cue: cue, tone: ReminderPlan.tone(for: date, calendar: calendar))
+            content.title = title(step)
+            content.body = body(cue: cue, step: step, tone: ReminderPlan.tone(for: date, calendar: calendar))
             content.sound = .default
             content.categoryIdentifier = categoryID
             content.userInfo = [tokenKey: token]
@@ -212,10 +247,13 @@ final class ReminderManager {
     /// Stage into the inactive bank. An explicit update which fails leaves both
     /// the previous configuration and its pending notifications untouched.
     private func replacePlan(_ center: UNUserNotificationCenter, dates: [Date], cue: String,
-                             time: ReminderTime, explicit: Bool) async throws {
+                             state: ReminderState, time: ReminderTime, explicit: Bool) async throws {
         let bank = Self.activePlan()?.bank.other ?? .a
         let token = UUID().uuidString
-        let requests = Self.requests(dates: dates, cue: cue, bank: bank, token: token)
+        let named = state.name.flatMap { step in
+            step.index(in: dates, timezoneID: state.timezoneID).map { (index: $0, step: step) }
+        }
+        let requests = Self.requests(dates: dates, cue: cue, named: named, bank: bank, token: token)
         guard requests.count == ReminderPlan.days else { throw JourneyError.invalidState }
         // Only the daily ones: an "In an hour" may still be waiting in this bank.
         center.removePendingNotificationRequests(withIdentifiers: bank.dailyIDs)
@@ -237,18 +275,19 @@ final class ReminderManager {
         // The previous bank is only removed once the full new plan was accepted.
         save(time, cue: cue)
         UserDefaults.standard.set(["bank": bank.rawValue, "token": token], forKey: Self.activeKey)
-        lastPlan = Self.signature(dates, cue: cue)
+        if let named { UserDefaults.standard.set(bank.dailyIDs[named.index], forKey: Self.namedIDKey) }
+        lastPlan = Self.signature(dates, cue: cue, state: state)
         center.removePendingNotificationRequests(withIdentifiers: bank.retiredIDs(keepingSnooze: !explicit))
         if explicit { center.removeDeliveredNotifications(withIdentifiers: ReminderBank.ownedIDs) }
     }
 
-    func schedule(hour: Int, minute: Int, cue: String = "", doneToday: Bool, quietUntil: Date? = nil) async {
+    func schedule(hour: Int, minute: Int, cue: String = "", state: ReminderState) async {
         guard !busy, let time = ReminderTime(hour: hour, minute: minute) else { return }
         busy = true
         defer { finishOperation() }
         message = nil
         needsSettings = false
-        saveQuiet(until: quietUntil)
+        saveQuiet(until: state.quietUntil)
         let center = UNUserNotificationCenter.current()
         do {
             let status = await authorizationStatus(center)
@@ -269,9 +308,9 @@ final class ReminderManager {
                 message = String(localized: "Notifications are off. You can enable them in Settings.")
                 return
             }
-            let effective = pendingRenewal ?? (done: doneToday, quietUntil: quietUntil)
-            let dates = Self.dates(at: time, doneToday: effective.done, quietUntil: effective.quietUntil)
-            try await replacePlan(center, dates: dates, cue: cue, time: time, explicit: true)
+            let effective = pendingRenewal ?? state
+            let dates = Self.dates(at: time, doneToday: effective.doneToday, quietUntil: effective.quietUntil)
+            try await replacePlan(center, dates: dates, cue: cue, state: effective, time: time, explicit: true)
         } catch {
             message = String(localized: "The reminder could not be saved. Please try again.")
         }
@@ -296,6 +335,7 @@ final class ReminderManager {
         save(nil, cue: "")
         UserDefaults.standard.removeObject(forKey: Self.activeKey)
         UserDefaults.standard.removeObject(forKey: Self.quietKey)
+        UserDefaults.standard.removeObject(forKey: Self.namedIDKey)
         pendingRenewal = nil
         needsSettings = false
         message = nil
@@ -358,7 +398,7 @@ struct ReminderOffer: View {
     /// The content's height, so the sheet fits it.
     let onHeight: (CGFloat) -> Void
     private enum Choice: Hashable { case morning, lunch, evening, other }
-    @State private var choice = Choice.evening
+    @State private var choice = Choice.morning
     @State private var other = ReminderOffer.time(19, 0)
     @AppStorage("reminder.cue") private var cue = ""
     @Environment(\.dismiss) private var dismiss
@@ -386,8 +426,8 @@ struct ReminderOffer: View {
                 VStack(alignment: .leading, spacing: Space.beside) {
                     PipView(size: PipSize.medium, mood: .welcoming)
                     VStack(alignment: .leading, spacing: Space.close) {
-                        Text("When should Pip knock?").typography(.display).accessibilityAddTraits(.isHeader)
-                        Text("Once a day, and only on days you haven't done your step.")
+                        Text("When should I remind you?").typography(.display).accessibilityAddTraits(.isHeader)
+                        Text("Once a day, and never after your step is done.")
                             .typography(.body).foregroundStyle(Palette.inkSecondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -409,6 +449,7 @@ struct ReminderOffer: View {
                     }
                 }
                 .haptic(.choose, trigger: choice)
+                ReminderPreview(cue: cue, step: model.reminderState.name, time: text(picked))
                 VStack(spacing: Space.close) {
                     if let message = model.reminders.message {
                         Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -471,7 +512,7 @@ struct ReminderOffer: View {
         guard let hour = parts.hour, let minute = parts.minute else { return }
         let time = text(picked)
         Task {
-            await model.reminders.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday, quietUntil: model.reminderQuietUntil)
+            await model.reminders.schedule(hour: hour, minute: minute, cue: cue, state: model.reminderState)
             guard model.reminders.message == nil, model.reminders.scheduled != nil else { return }
             toasts.show(String(localized: "Reminder set for \(time)"))
             dismiss()
@@ -488,6 +529,7 @@ struct ReminderSettingsView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.openURL) private var openURL
     @Environment(ToastCenter.self) private var toasts
+    @Environment(PrivacyLock.self) private var privacy
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
@@ -497,12 +539,10 @@ struct ReminderSettingsView: View {
     var body: some View {
         Form {
             Group {
-                if manager.scheduled == nil {
-                    Section {
-                        ReminderPrimer(message: ReminderManager.body(cue: cue))
-                            .listRowInsets(EdgeInsets())
-                            .listRowBackground(Color.clear)
-                    }
+                Section {
+                    ReminderPreview(cue: cue, step: model.reminderState.name, time: time.formatted(date: .omitted, time: .shortened))
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
                 }
                 Section("Daily reminder") {
                     Text("Pip changes the wording, not the time you choose. Reminders stay quiet on days you've done your step and stop after two weeks away.")
@@ -523,15 +563,19 @@ struct ReminderSettingsView: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(.vertical, Space.tight)
-                    // Before a reminder is set, the card at the top already shows this.
-                    if manager.scheduled != nil {
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            Text("Example reminder").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.inkSecondary)
-                            Text("Pip is ready when you are").typography(.label)
-                            Text(ReminderManager.body(cue: cue)).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        }
-                        .accessibilityElement(children: .combine)
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Toggle("Name my step", isOn: Binding(get: { manager.namesStep && !privacy.enabled }, set: { manager.namesStep = $0 }))
+                            .typography(.label)
+                            .tint(Palette.action(for: path))
+                            .disabled(privacy.enabled)
+                            .frame(minHeight: Metrics.minTapTarget)
+                            .accessibilityIdentifier("reminder.namesStep")
+                        Text(privacy.enabled ? "App lock is on, so Pip never names your step."
+                             : "Only on the day after a step. Your iPhone's notification settings decide if the words show while it's locked.")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
+                    .padding(.vertical, Space.tight)
                     if dynamicTypeSize.isAccessibilitySize {
                         saveButton.listRowSeparator(.hidden)
                     }
@@ -578,7 +622,7 @@ struct ReminderSettingsView: View {
             let parts = Calendar.current.dateComponents([.hour, .minute], from: time)
             if let hour = parts.hour, let minute = parts.minute {
                 Task {
-                    await manager.schedule(hour: hour, minute: minute, cue: cue, doneToday: model.doneToday, quietUntil: model.reminderQuietUntil)
+                    await manager.schedule(hour: hour, minute: minute, cue: cue, state: model.reminderState)
                     if manager.scheduled != nil && manager.message == nil {
                         toasts.show(String(localized: "Reminder set for \(time.formatted(date: .omitted, time: .shortened))"))
                     }
@@ -601,35 +645,35 @@ struct ReminderSettingsView: View {
     }
 }
 
-/// Show exactly one sample before the system prompt. The copy rotation is
-/// intentionally not an animated carousel or a claim about three notifications.
-private struct ReminderPrimer: View {
-    var message = ReminderManager.body(cue: "")
+/// The next reminder with its real words, so what will be on the Lock Screen is seen before iOS asks.
+private struct ReminderPreview: View {
+    let cue: String
+    let step: NamedStep?
+    let time: String
 
     var body: some View {
-        VStack(spacing: Space.close) {
+        VStack(alignment: .leading, spacing: Space.close) {
+            // The list row clips at its edge, so the words line up with the card's text instead.
+            Eyebrow("How it looks").padding(.leading, Inset.row)
             HStack(spacing: Space.beside) {
                 PipView(size: PipSize.mini, idle: false)
                     .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    HStack {
-                        Text("BoldShift").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        Spacer()
-                        Text("now").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(ReminderManager.title(step)).typography(.label)
+                        Spacer(minLength: Space.close)
+                        Text(time).typography(.caption).foregroundStyle(Palette.inkSecondary)
                     }
-                    Text("Pip is ready when you are").typography(.label)
-                    Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text(ReminderManager.body(cue: cue, step: step)).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
+                .fixedSize(horizontal: false, vertical: true)
             }
             .padding(Inset.row)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .cardSurface()
             .accessibilityElement(children: .combine)
-            Text("One gentle nudge a day, at the time you choose.")
-                .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                .multilineTextAlignment(.center)
+            .accessibilityIdentifier("reminder.preview")
         }
-        .padding(.vertical, Space.close)
     }
 }
