@@ -558,3 +558,8 @@ The first spark and the widgets (boards 122 to 125):
 | 454 | Built (254): the page opened from You names the next camp | "Flexible preparation programs and more personal challenges", as before | It's concrete and shorter |
 | 455 | Lifetime is compared with Monthly only up to 12 months | Always show the number | "Less than 20 months" is no reason to buy |
 | 456 | On a 4.7-inch iPhone the plans page drops its small label and one line the picture already says | Smaller text; let people scroll to the prices | Both prices stay in view |
+| 457 | Drawn (259): the launch picture stays about 1.2 seconds on a fresh start only | 2 seconds or more; every time the app comes back | Long enough to see Pip stretch, short enough not to be a wait |
+| 458 | Drawn (260): "I'm not sure yet" stays a quiet button above Continue and moves on by itself | A seventh answer in the list; remove it | It's a way out, not an answer to weigh up |
+| 459 | Drawn (262): the first spark says "Your next step builds on this" | Keep "Tomorrow builds on this" | The next step is now open the same day |
+| 460 | Drawn (263): on day one step 2 is open, with "That's enough for today" just below | Open every step; keep one a day from the start | A real first try the same day, and stopping is just as easy |
+| 461 | Drawn (264): with a date, day one offers a private rehearsal instead of the plan's next step | Open the plan's step 2 as well | The plan has one step per day; using two today would leave a day empty |
