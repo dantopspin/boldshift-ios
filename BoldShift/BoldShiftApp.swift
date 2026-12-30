@@ -812,6 +812,12 @@ final class AppModel {
     }
 
     /// The answer to "How nervous are you?", given once the step has begun.
+    /// What they took from the step's lesson.
+    func chooseLine(_ choice: Int, for challenge: Challenge) async {
+        guard let curriculum else { return }
+        await apply { try $0.chooseLine(choice, for: challenge, curriculum: curriculum) }
+    }
+
     func recordGuess(_ challenge: Challenge, _ guess: Nerves) async {
         await apply { profile in
             try profile.mutate(challenge.path) { try $0.recordGuess(challengeID: challenge.id, guess) }
@@ -1019,7 +1025,7 @@ final class AppModel {
         completions.reversed().filter { $0.photoID != nil }
     }
 
-    func rate(path: Path, id: Int, rating: DifficultyRating) async {
+    @discardableResult func rate(path: Path, id: Int, rating: DifficultyRating) async -> Bool {
         await apply { profile in try profile.mutate(path) { try $0.rate(challengeID: id, rating: rating) } }
     }
 }

@@ -834,10 +834,45 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// The climb behind the page has the same three buttons, for someone who left before the result.
-    private func rate(_ title: String, in app: XCUIApplication) throws {
-        let choice = try XCTUnwrap(app.buttons.matching(identifier: title).allElementsBoundByIndex.last { $0.isHittable })
-        choice.tap()
-        XCTAssertTrue(choice.isSelected)
+    private func element(_ id: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(identifier: id).firstMatch
+    }
+
+    /// Learn, try, why, and the line is on the step's page (boards 188–192). Leaving takes nothing.
+    func testLesson() throws {
+        let app = launch("ready")
+        wait(for: app.buttons["Start"])
+        app.buttons["Start"].tap()
+        let card = element("start.lesson", in: app)
+        wait(for: card)
+        capture(app, name: "Lesson-door")
+        card.tap()
+        wait(for: element("lesson.idea", in: app))
+        try audit(app)
+        capture(app, name: "Lesson-idea")
+        app.buttons["Try it with Pip"].tap()
+        let first = element("lesson.choice.0", in: app)
+        wait(for: first)
+        XCTAssertFalse(app.buttons["Try this one"].isEnabled)
+        first.tap()
+        XCTAssertTrue(first.isSelected)
+        try audit(app)
+        capture(app, name: "Lesson-try")
+        app.buttons["Try this one"].tap()
+        wait(for: app.buttons["Try another"])
+        RunLoop.current.run(until: .now + 1.5)
+        try audit(app)
+        capture(app, name: "Lesson-why")
+        app.buttons["Try another"].tap()
+        wait(for: element("lesson.choice.1", in: app))
+        element("lesson.choice.1", in: app).tap()
+        app.buttons["Try this one"].tap()
+        let take = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Take this'")).firstMatch
+        wait(for: take)
+        take.tap()
+        wait(for: app.staticTexts["start.title"])
+        XCTAssertTrue(element("start.lesson", in: app).label.hasPrefix("Your "))
+        capture(app, name: "Lesson-ready")
     }
 
     private func lightSpark(_ app: XCUIApplication, then next: XCUIElement? = nil) {
@@ -1078,7 +1113,9 @@ final class AccessibilityAuditTests: XCTestCase {
     func testStepFlows() throws {
         let app = try completeStepFlow(auditScreens: true)
         wait(for: app.staticTexts["Easier than you guessed"])
-        try rate("Just right", in: app)
+        // The skill has a name, and nothing asks to be rated.
+        XCTAssertTrue(element("result.skill", in: app).exists)
+        XCTAssertFalse(app.buttons["This one was too hard"].exists)
     }
 
     private func completeStepFlow(auditScreens: Bool, guess: String = "Quite", felt: String = "A little") throws -> XCUIApplication {
@@ -1284,7 +1321,7 @@ final class AccessibilityAuditTests: XCTestCase {
             RunLoop.current.run(until: .now + 1)
             capture(app, name: "Scene-\(seed)")
             if seed == "boundary" {
-                XCTAssertTrue(app.staticTexts["Your last two felt easier than you guessed."].exists)
+                XCTAssertTrue(element("start.lesson", in: app).exists)
                 try audit(app)
             }
             if seed == "event" { XCTAssertFalse(app.staticTexts["start.encouragement"].exists) }
@@ -1296,7 +1333,10 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = try completeStepFlow(auditScreens: false, guess: "A little", felt: "Quite")
         wait(for: app.staticTexts["You did it anyway"])
         wait(for: app.staticTexts["Harder than you guessed. That one counts too."])
-        try rate("Too hard", in: app)
+        let hard = app.buttons["This one was too hard"]
+        for _ in 0..<3 where !hard.isHittable { app.swipeUp() }
+        hard.tap()
+        wait(for: app.staticTexts["Thanks. Pip will suggest a smaller one next time."])
     }
 
     /// The version is chosen on its own page, and the instruction follows it.

@@ -1037,6 +1037,7 @@ extension TomorrowReason {
             case .call, .message: "Your last one felt easier than you guessed."
             }
         case .general(let encouragement): encouragement.line
+        case .picked(let reason): reason.line
         }
     }
 }
@@ -1086,10 +1087,15 @@ private struct TomorrowChoice: View {
                 if !dynamicTypeSize.isAccessibilitySize {
                     TaskSceneView(scene: choice.scene ?? .speak, second: choice.id != choices.first?.id, step: step, showsPip: false).frame(height: 104)
                 }
-                Text(choice.title).typography(.label).foregroundStyle(Palette.ink)
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(Inset.row)
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    Text(choice.title).typography(.label).foregroundStyle(Palette.ink)
+                    if let skill = choice.skill {
+                        Text(skill.title).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Inset.row)
                 Spacer(minLength: 0)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

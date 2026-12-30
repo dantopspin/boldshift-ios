@@ -197,7 +197,7 @@ struct StartStepFlow: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private enum Page { case task, guess }
+    private enum Page { case task, lesson, guess }
     private enum StartSheet: String, Identifiable { case how, easier; var id: String { rawValue } }
     @State private var page = Page.task
     @State private var sheet: StartSheet?
@@ -217,6 +217,16 @@ struct StartStepFlow: View {
         ZStack {
             switch page {
             case .task: task.transition(.opacity)
+            case .lesson:
+                if let lesson {
+                    LessonView(lesson: lesson, path: path, onClose: { show(.task) }) { choice in
+                        startTask = Task {
+                            await model.chooseLine(choice, for: challenge)
+                            show(.task)
+                        }
+                    }
+                    .transition(.opacity)
+                }
             case .guess:
                 NervesQuestion(title: "How nervous are you?", detail: "Just a guess, only for you.", mood: .nervous, path: path,
                                onClose: leaveStarted, onSkip: leaveStarted) { guess in
@@ -239,6 +249,10 @@ struct StartStepFlow: View {
         .haptic(.commit, trigger: committed)
         .sound(.commit, trigger: committed)
     }
+
+    private func show(_ next: Page) { withAnimation(Motion.crossFade) { page = next } }
+    private var profile: Profile? { if case .ready(let profile) = model.launch { profile } else { nil } }
+    private var lesson: Lesson? { model.curriculum?.lesson(for: challenge) }
 
     private func leaveStarted() {
         onStarted()
@@ -287,11 +301,16 @@ struct StartStepFlow: View {
                 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            // One gold card at most: words to use, or one true thing about them.
+            // One card at most: words to use, the lesson, or one true thing about them.
             if let say = challenge.say {
                 SayCard(text: say)
             } else if let practisedLine {
                 SayCard(title: "The line you practised", text: practisedLine)
+            } else if lesson != nil {
+                LessonCard(choice: profile.flatMap { model.curriculum?.chosenLine(for: challenge, profile: $0) }, path: path) { show(.lesson) }
+                    .disabled(saving)
+            } else if let recall = profile.flatMap({ model.curriculum?.recall(for: challenge, profile: $0) }) {
+                RecallCard(recall: recall)
             } else if let line = progress.encouragement?.line {
                 TrueLine(text: line).accessibilityIdentifier("start.encouragement")
             }
@@ -637,9 +656,9 @@ struct FinishStepFlow: View {
     @State private var lookBack: LookBack?
     @State private var page = Page.felt
     @State private var felt: Nerves?
-    @State private var rating: DifficultyRating?
-    @State private var savedRating: DifficultyRating?
-    @State private var ratingTask: Task<Void, Never>?
+    /// Said once, after a hard one: Pip suggests the gentle version next time.
+    @State private var tooHard = false
+    @State private var timesPractised = 0
     @State private var saving = false
     @State private var saveFailed = false
     @State private var lighting = false
@@ -803,6 +822,9 @@ struct FinishStepFlow: View {
                 daysInARow = model.daysInARow(for: profile)
                 let progress = profile.progress(for: path)
                 easierCount = progress.easierCount
+                if case .step(let challenge) = subject, let skill = challenge.skill {
+                    timesPractised = model.curriculum?.timesPractised(skill, profile: profile) ?? 0
+                }
                 if subject.day != nil {
                     choosesNext = (model.curriculum?.nextChoices(profile: profile, path: path).count ?? 0) > 1
                     lookBack = progress.completedCount == 7 ? progress.lookBack : nil
@@ -981,7 +1003,10 @@ struct FinishStepFlow: View {
             VStack(spacing: Space.peer) {
                 if let guessed, let felt { NervesSlide(guess: guessed, felt: felt, path: path) }
                 // The first time there's only the spark to take in.
-                if subject.day != nil, !first { stepRating }
+                if case .step(let challenge) = subject, let skill = challenge.skill, !first {
+                    SkillRow(skill: skill, times: timesPractised)
+                    if felt == .very || outcome == .harder { hardLink(challenge) }
+                }
                 if case .camp = celebration, let earlierNote { echo(earlierNote) }
             }
             .padding(.top, Space.close)
@@ -1027,43 +1052,21 @@ struct FinishStepFlow: View {
         }
     }
 
-    /// Optional, saved on the tap. Only for the climb's steps: "Too hard" makes Pip suggest the gentle version next time.
-    private var stepRating: some View {
-        VStack(spacing: Space.close) {
-            Text("And the step itself?").typography(.label).foregroundStyle(Palette.inkSecondary)
-            let layout = dynamicTypeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.close))
-            layout {
-                ratingOption(.easy, "Too easy")
-                ratingOption(.right, "Just right")
-                ratingOption(.hard, "Too hard")
-            }
-        }
-        .haptic(.choose, trigger: rating)
-        .sound(.choose, trigger: rating) { _, new in new != nil }
-    }
-
-    private func ratingOption(_ value: DifficultyRating, _ title: LocalizedStringKey) -> some View {
-        Button {
-            withAnimation(Motion.choose(reduceMotion)) { rating = value }
-            guard ratingTask == nil, case .step(let challenge) = subject else { return }
-            // A quick change of mind waits its turn, so the last tap is what's kept.
-            ratingTask = Task {
-                while let wanted = rating, wanted != savedRating {
-                    await model.rate(path: path, id: challenge.id, rating: wanted)
-                    savedRating = wanted
+    /// Only after a hard one. It changes the version Pip suggests, never what was earned.
+    @ViewBuilder private func hardLink(_ challenge: Challenge) -> some View {
+        if tooHard {
+            Text("Thanks. Pip will suggest a smaller one next time.").typography(.label).foregroundStyle(Palette.inkSecondary)
+                .multilineTextAlignment(.center)
+                .frame(minHeight: Metrics.minTapTarget)
+        } else {
+            TaskLink(title: "This one was too hard", path: path) {
+                Task {
+                    guard await model.rate(path: path, id: challenge.id, rating: .hard) else { return }
+                    withAnimation(Motion.crossFade) { tooHard = true }
+                    AccessibilityNotification.Announcement(String(localized: "Thanks. Pip will suggest a smaller one next time.")).post()
                 }
-                ratingTask = nil
             }
-        } label: {
-            Text(title).typography(.label)
-                .foregroundStyle(rating == value ? Palette.accent(for: path) : Palette.ink)
-                .lineLimit(1).minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                .choiceSurface(rating == value, path: path)
         }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityAddTraits(rating == value ? .isSelected : [])
     }
 
     /// Proof of growth in their own words.

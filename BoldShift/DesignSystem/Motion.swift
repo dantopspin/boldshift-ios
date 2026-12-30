@@ -13,6 +13,8 @@ enum Motion {
     static let tabFade: Double = 0.16
     /// A tapped answer shows as chosen this long before the next question.
     static let answerPause: Double = 0.18
+    /// Pip thinks this long before answering in a lesson.
+    static let replyPause: Double = 0.45
     /// One line of the climb being made. Four lines and the pause around them take about four seconds.
     static let makingLine: Double = 0.8
     static let hop = Animation.timingCurve(0.3, 0.1, 0.6, 1, duration: hopDuration)
