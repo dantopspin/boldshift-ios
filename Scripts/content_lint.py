@@ -70,11 +70,11 @@ def main() -> int:
                         findings.append(f"{where}: duplicates {field} from {seen[field][normalized]}.")
                     else:
                         seen[field][normalized] = where
-    # Steps 1-45 of every path always offer two kinds of exercise (DESIGN.md 10.1a).
+    # Every step of every path offers two kinds of exercise (DESIGN.md 10.1a).
     kinds = {(path, item["day"]): item.get("scene") for path, items in data.get("challenges", {}).items() for item in items}
     for path, items in data.get("alternateChallenges", {}).items():
         for item in items:
-            if item["day"] <= 45 and item.get("scene") == kinds.get((path, item["day"])):
+            if item.get("scene") == kinds.get((path, item["day"])):
                 findings.append(f"{path} step {item['day']}: both exercises are \"{item.get('scene')}\", so there's no real choice.")
     if len(ids) != 360:
         findings.append(f"Expected 360 unique exercises; found {len(ids)}.")
