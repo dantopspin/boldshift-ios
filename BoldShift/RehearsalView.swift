@@ -107,7 +107,7 @@ struct RehearsalView: View {
                             .typography(.caption).textCase(.uppercase).tracking(0.5)
                             .foregroundStyle(Palette.inkSecondary)
                         if let step {
-                            PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id(step.prompt)
+                            PipBubble(text: step.prompt, mood: Self.mood(session.expression)).id(step.prompt)
                             content(step, session: session, locked: inFeedback)
                         }
                     }
@@ -362,12 +362,6 @@ struct RehearsalView: View {
         case .celebrating: .celebrating
         case .resting: .resting
         }
-    }
-
-    /// Pip says the line in its own bubble, so a leading "Pip · …:" speaker label is dropped.
-    static func spoken(_ prompt: String) -> String {
-        guard prompt.hasPrefix("Pip"), let colon = prompt.firstIndex(of: ":") else { return prompt }
-        return prompt[prompt.index(after: colon)...].trimmingCharacters(in: .whitespaces)
     }
 
     /// Every action carries the session's token, so a late or repeated tap can't apply twice.

@@ -13,76 +13,76 @@ public enum RehearsalLibrary {
         switch situation {
         case .conversation:
             title = "Start a conversation"
-            first = "You are waiting with someone you know who seems open to chatting. What could you say?"
+            first = "You're waiting with someone you know a little. They look up and smile. What could you say?"
             options = [
-                c("greet", "Hi! How has your day been?", "A simple greeting leaves room for a reply."),
-                c("context", "Have you been here before?", "A shared setting can give you something natural to talk about."),
-                c("wait", "I'll wait for a better moment.", "Waiting is reasonable if the other person seems occupied or you prefer not to chat.")]
-            follow = "Pip, as your practice partner: Pretty good, thanks. What about you?"
+                c("greet", "Hi! How has your day been?", "Easy to ask, and easy to answer."),
+                c("context", "Have you been here before?", "You both know the place, so there's something to talk about."),
+                c("wait", "I'll wait for a better moment.", "Waiting is fine. You decide when to talk.")]
+            follow = "Pretty good, thanks. What about you?"
             followOptions = [
-                c("detail", "Good, I went for a walk earlier.", "A small, non-sensitive detail gives the other person an opening."),
-                c("brief", "Not bad, thanks.", "A brief reply is enough. You do not owe a longer conversation.")]
-            practice = "Try a greeting and a possible closing in your usual communication style. Stop whenever you want."
+                c("detail", "Good, I went for a walk earlier.", "A small detail gives them something to ask about."),
+                c("brief", "Not bad, thanks.", "Short is fine. You don't owe a longer chat.")]
+            practice = "Say hello, then a line to end the chat. Out loud, signed or in your head."
         case .group:
             title = "Speak in a group"
-            first = "A familiar group is discussing an ordinary shared plan. You have an idea. How could you enter the discussion?"
+            first = "Your group is planning a day out, and you have an idea. How could you join in?"
             options = [
-                c("add", "I'd like to add one thought.", "This signals that you have something to contribute."),
-                c("question", "Could I ask a question about that?", "A relevant question is another way to take part."),
-                c("later", "I'll think about it and share later.", "Taking time is a valid option, particularly when the group allows follow-up.")]
-            follow = "Pip, as a group member: What do you think we should do?"
+                c("add", "I'd like to add one thought.", "Now they know you have something to say."),
+                c("question", "Could I ask a question about that?", "A question is a way to join in too."),
+                c("later", "I'll think about it and tell you later.", "You don't have to answer on the spot.")]
+            follow = "What do you think we should do?"
             followOptions = [
-                c("idea", "I would suggest one option, because…", "A preference and a reason can make your idea easier to understand."),
-                c("clarify", "Could you clarify what we need to decide?", "Clarifying the task may be more useful than rushing to an answer.")]
-            practice = "Rehearse one contribution or question. You may use notes, sign, write or speak."
+                c("idea", "I'd start earlier, because it gets busy.", "A reason helps them follow your idea."),
+                c("clarify", "What do we need to decide today?", "It helps to know the question before you answer it.")]
+            practice = "Say one idea or one question for a group you know. Notes are fine."
         case .call:
             title = "Make a phone call"
-            first = "Imagine calling an office to ask an ordinary practical question. How might you begin?"
+            first = "You're calling an office to ask when they're open. They pick up. How do you start?"
             options = [
-                c("direct", "Hello, I'm calling to ask about your hours.", "A brief purpose helps the listener understand what you need."),
-                c("check", "Hello, is now a good time to ask a question?", "Checking availability can be considerate."),
-                c("alternative", "I'll write down my question first.", "A written prompt or another accessible contact method may suit you.")]
-            follow = "Pip, as the person answering: Could you repeat your question?"
+                c("direct", "Hello, I'm calling to ask when you're open.", "They know at once what you need."),
+                c("check", "Hello, can I ask a quick question?", "It's polite, and it gives you a second to breathe."),
+                c("alternative", "I'll write down my question first.", "A note next to you makes the call easier.")]
+            follow = "Sorry, could you say that again?"
             followOptions = [
-                c("repeat", "Of course. I'd like to know your opening hours.", "Repeating the key detail may help."),
-                c("pause", "One moment, I'll check my notes.", "A pause and notes are useful communication supports.")]
-            practice = "Privately rehearse a greeting, a question and a thank-you. No actual call is required."
+                c("repeat", "Of course. When are you open?", "Say it again, a little shorter."),
+                c("pause", "One moment, let me check my notes.", "Taking a second is fine on the phone too.")]
+            practice = "Say hello, your question and thank you. You don't have to call anyone."
         case .presentation:
             title = "Give a presentation"
-            first = "You are preparing a short explanation of a familiar topic for a willing listener. How might you open?"
+            first = "You're about to explain something you know well to someone who wants to hear it. How do you start?"
             options = [
-                c("point", "Today I'd like to share one idea.", "A clear opening helps the listener follow your main point."),
-                c("example", "Here's a small example of what I mean.", "An accurate, relevant example can make an idea concrete."),
-                c("notes", "I'll use a short outline to guide me.", "Notes are a valid support, not a sign of weakness.")]
-            follow = "Pip, as your listener: What is the one thing you want me to remember?"
+                c("point", "Today I'd like to share one idea.", "They know what to listen for."),
+                c("example", "Let me start with an example.", "An example is easier to picture than an idea."),
+                c("notes", "I have a few notes to help me.", "Many speakers use notes. You can say so.")]
+            follow = "What's the one thing I should remember?"
             followOptions = [
-                c("summary", "The main point is…", "A concise summary helps distinguish the key idea from details."),
-                c("time", "Give me a moment to put that into words.", "Taking time can support a clearer answer.")]
-            practice = "Try a beginning, one main point and a closing. Use any communication aids you prefer."
+                c("summary", "That small steps add up.", "One short sentence is easy to take home."),
+                c("time", "Give me a moment to put that into words.", "A pause helps you say what you mean.")]
+            practice = "Say your first line, your main point and your last line. Notes are fine."
         case .boundary:
             title = "Set a boundary"
-            first = "Someone makes an optional, low-stakes request, but you already have plans. What could you say?"
+            first = "Someone asks for a small favour today, but you already have plans. What could you say?"
             options = [
-                c("accept", "I can help if I have enough time.", "Consider your capacity and any responsibilities before agreeing."),
-                c("decline", "That doesn't work for me today.", "A clear limit can help the other person understand your availability."),
-                c("negotiate", "Could we discuss another time?", "An alternative may help if the request is flexible and you want to offer one.")]
-            follow = "Pip, as your practice partner: Could you do it another day instead?"
+                c("accept", "I can help if I have time.", "You're open to it, and you haven't promised."),
+                c("decline", "I can't today.", "Short and clear. You don't have to explain."),
+                c("negotiate", "I can't today. Could we do another day?", "Say this only if you'd like to help another day.")]
+            follow = "Could you do it another day instead?"
             followOptions = [
-                c("consider", "I'll check and get back to you.", "You can ask for time instead of committing immediately."),
-                c("limit", "I can't take that on right now.", "Restating a limit may be appropriate in a safe, optional exchange.")]
-            practice = "Rehearse a small boundary privately. Consider context and shared obligations; disengage if a situation becomes unsafe."
+                c("consider", "I'll check and tell you.", "You don't have to decide right away."),
+                c("limit", "No, I can't take that on right now.", "The same answer again is fine.")]
+            practice = "Say one small no out loud, signed or in your head. If someone makes you feel unsafe, leaving matters more than the words."
         case .interview:
             title = "Prepare for an interview"
-            first = "Imagine an interviewer asking about a skill you have practised. How might you begin?"
+            first = "They ask about something you're good at. How do you start?"
             options = [
-                c("example", "One example is a project where I…", "A relevant example can support your answer."),
-                c("clarify", "Could you tell me which part you'd like me to focus on?", "Clarifying a broad question may help you give a useful answer."),
-                c("pause", "Let me think of a relevant example.", "A brief pause can help you choose an accurate example.")]
-            follow = "Pip, as the interviewer: What did you learn from that experience?"
+                c("example", "Let me give you an example.", "A real example says more than \"I'm good at it\"."),
+                c("clarify", "Which part would you like to hear about?", "A big question gets easier when it's smaller."),
+                c("pause", "Let me think of a good example.", "Thinking first is better than rushing.")]
+            follow = "What did you learn from that?"
             followOptions = [
-                c("lesson", "I learned that…", "A specific, genuine lesson can explain how you approached the experience."),
-                c("uncertainty", "I'm still developing that skill.", "Acknowledging what you are learning can be appropriate; avoid making unsupported claims.")]
-            practice = "Rehearse one accurate example and what you learned from it. You do not need to record or share it."
+                c("lesson", "I learned to ask for help sooner.", "One real lesson is enough."),
+                c("uncertainty", "I'm still learning that.", "It's fine to be honest about what you're still learning.")]
+            practice = "Tell one true example: what you did, and what you learned."
         }
         return try RehearsalScript(id: "situation." + situation.rawValue + ".v1", situation: situation, title: title, steps: [
             RehearsalStep(id: "opening", prompt: first, format: .responseSelection(options)),
@@ -92,37 +92,73 @@ public enum RehearsalLibrary {
     }
 
     private static func contextualReplies(for situation: PracticeSituation) -> [String: DialogueReply] {
-        func reply(_ prompt: String, _ first: String, _ second: String) -> DialogueReply {
-            DialogueReply(prompt: "Pip · scripted scenario: " + prompt, choices: [
-                RehearsalChoice(id: "reply1", text: first, perspective: "Consider whether this response fits your circumstances. You can adapt it."),
-                RehearsalChoice(id: "reply2", text: second, perspective: "This is another possible way to respond or pause. Choose what suits you.")
+        func reply(_ prompt: String, _ first: String, _ why1: String, _ second: String, _ why2: String) -> DialogueReply {
+            DialogueReply(prompt: prompt, choices: [
+                RehearsalChoice(id: "reply1", text: first, perspective: why1),
+                RehearsalChoice(id: "reply2", text: second, perspective: why2)
             ])
         }
         switch situation {
         case .conversation: return [
-            "greet": reply("Pretty good, thanks. What about you?", "Not bad, thanks.", "I'm enjoying a quiet day."),
-            "context": reply("Yes, I have been here before.", "Oh, nice. Do you come here often?", "Thanks, that's helpful."),
-            "wait": reply("No need to continue the conversation right now.", "I'll give them space.", "I'll return to my own activity.")]
+            "greet": reply("Pretty good, thanks. What about you?",
+                "Not bad, thanks.", "Short is fine. You answered, and they can go on or stop.",
+                "Good. I had a quiet morning.", "A small detail gives them something to ask about."),
+            "context": reply("Yes, a few times. It's usually quieter.",
+                "Oh, nice. Do you come here often?", "It follows what they just said.",
+                "It's my first time. What's good here?", "People often like to be asked for a tip."),
+            "wait": reply("No problem. We can talk another time.",
+                "See you later, then.", "A friendly goodbye keeps the door open.",
+                "Enjoy the rest of your day.", "You ended it kindly, in one line.")]
         case .group: return [
-            "add": reply("Of course. What did you have in mind?", "One option is to start earlier.", "I'd like to explain one small idea."),
-            "question": reply("Sure. What's your question?", "What time would work for everyone?", "Could you clarify the plan?"),
-            "later": reply("That's fine; we can revisit this later.", "Thanks, I'll think it over.", "I'll share if I have something useful.")]
+            "add": reply("Of course. What is it?",
+                "We could start an hour earlier.", "One clear idea is easy to talk about.",
+                "It's a small idea, but it might help.", "You can start small. They're listening now."),
+            "question": reply("Sure. What would you like to know?",
+                "What time works for everyone?", "Your question helps the whole group decide.",
+                "Which plan are we talking about?", "If you're not sure, someone else may not be either."),
+            "later": reply("That's fine. Tell us when you're ready.",
+                "Thanks. I'll let you know tonight.", "Naming a time shows you mean it.",
+                "Thanks. I'd like to think first.", "You asked for time, and you got it.")]
         case .call: return [
-            "direct": reply("Certainly. Which day are you asking about?", "Could you tell me about Saturday?", "I'm asking about today's hours."),
-            "check": reply("Yes, how can I help?", "I'd like to know your opening hours.", "I have a quick question about your schedule."),
-            "alternative": reply("You have time to prepare before calling.", "I'll write down the hours question.", "I'll choose another contact method if available.")]
+            "direct": reply("Of course. Which day do you mean?",
+                "Saturday, please.", "One word can be a full answer.",
+                "Today, if you're still open.", "You said exactly what you need."),
+            "check": reply("Yes, how can I help?",
+                "When are you open tomorrow?", "Short and clear. That's all they need.",
+                "I'd like to know when you're open.", "You said what the call is about."),
+            "alternative": reply("Good idea. What will you write?",
+                "\"When are you open on Saturday?\"", "Now you can read it out if you go blank.",
+                "The question, and my name.", "Those are the two things they ask for most.")]
         case .presentation: return [
-            "point": reply("What is your main idea?", "The main idea is…", "Let me refer to my notes."),
-            "example": reply("What does your example illustrate?", "It illustrates the main point because…", "I'll explain the connection briefly."),
-            "notes": reply("Take your time with the outline.", "I'll begin with the first point.", "I'll check my notes before continuing.")]
+            "point": reply("I'm listening. What's the idea?",
+                "It's this: start small.", "Said in a few words, it's easy to remember.",
+                "Let me look at my notes for a second.", "Looking at your notes is part of speaking."),
+            "example": reply("Nice. What does it show?",
+                "It shows why this matters.", "You tied the example to your point.",
+                "I'll tell you in a second. First, the story.", "They'll wait for the answer."),
+            "notes": reply("Good. Take your time.",
+                "Thanks. Here's my first point.", "You went straight to what you came to say.",
+                "Give me a second to find my place.", "A short pause feels longer to you than to them.")]
         case .boundary: return [
-            "accept": reply("When would you know if you have time?", "I'll check before committing.", "I can't promise a time yet."),
-            "decline": reply("Okay, thanks for letting me know.", "Thanks for understanding.", "I appreciate you checking with me."),
-            "negotiate": reply("Could another day work?", "I'll check my schedule first.", "I may not be available another day either.")]
+            "accept": reply("When will you know?",
+                "I'll tell you tonight.", "A clear time means they don't have to ask again.",
+                "I'm not sure yet, so please ask someone else too.", "They can plan without waiting for you."),
+            "decline": reply("Okay, thanks for telling me.",
+                "Thanks for understanding.", "You can stop here. Nothing needs fixing.",
+                "I hope you find someone.", "You can be kind and still say no."),
+            "negotiate": reply("Sure. How about tomorrow?",
+                "Let me check first.", "Looking first keeps you from saying yes too fast.",
+                "Tomorrow doesn't work either. Sorry.", "You can say no to the second date too.")]
         case .interview: return [
-            "example": reply("What was your role in that project?", "My actual role was…", "I'll describe my contribution."),
-            "clarify": reply("Please focus on how you used the skill.", "I'll describe one specific example.", "I'll explain the skill and the result."),
-            "pause": reply("Of course. Take a moment.", "Thank you. One example is…", "I'd like to choose an accurate example.")]
+            "example": reply("Great. What was your part in it?",
+                "I planned it, and two others helped.", "They can see what you did yourself.",
+                "My part was small, but it mattered.", "Being honest about your part makes people trust you."),
+            "clarify": reply("Tell me how you used it at work.",
+                "I'll tell you about one day.", "One day is easier to tell than a whole job.",
+                "First what I did, then how it ended.", "They know where your answer is going."),
+            "pause": reply("Of course. Take a moment.",
+                "Thank you. Last year I helped at a busy shop.", "You took your time, and then you began.",
+                "I have one. It's from school.", "An example doesn't have to come from a job.")]
         }
     }
 
@@ -133,16 +169,6 @@ public enum RehearsalLibrary {
         case .assertiveness: .boundary
         }
     }
-
-    /// One authored response for onboarding, independent of journey rewards.
-    /// Explicit situational preference takes precedence over the selected path.
-    public static func activationScript(path: Path, preferred: PracticeSituation?) throws -> RehearsalScript {
-        let situation = preferred ?? defaultSituation(for: path)
-        let source = try script(for: situation)
-        return try RehearsalScript(id: "activation." + situation.rawValue + ".v1", situation: situation,
-                                   title: source.title, steps: Array(source.steps.prefix(1)))
-    }
-
 }
 
 public struct PracticeRecommendation: Equatable, Sendable {

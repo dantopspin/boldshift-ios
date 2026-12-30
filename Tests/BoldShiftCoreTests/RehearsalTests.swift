@@ -184,13 +184,13 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     try session.select("wait", expected: session.token)
     try session.submit(expected: session.token)
     try session.continueAfterFeedback(expected: session.token)
-    #expect(session.currentStep?.prompt.contains("No need to continue") == true)
+    #expect(session.currentStep?.prompt == "No problem. We can talk another time.")
     #expect(session.completedParts == 1)
-    #expect(session.currentStep?.format.choices.first?.text == "I'll give them space.")
+    #expect(session.currentStep?.format.choices.first?.text == "See you later, then.")
     try session.select("reply1", expected: session.token)
     try session.submit(expected: session.token)
     try session.exploreAnotherResponse(expected: session.token)
-    #expect(session.currentStep?.prompt.contains("No need to continue") == true)
+    #expect(session.currentStep?.prompt == "No problem. We can talk another time.")
 }
 @Test func allContextualRepliesValidate() throws {
     for situation in PracticeSituation.allCases {
@@ -288,6 +288,17 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     #expect(explanations.count == 120)
 }
 
+@Test func theMainChatsExplainEveryReplyInItsOwnWords() throws {
+    for situation in PracticeSituation.allCases {
+        let script = try RehearsalLibrary.script(for: situation)
+        #expect(Set(script.steps[1].replies.keys) == Set(script.steps[0].format.choices.map(\.id)))
+        let replies = script.steps[1].replies.values.flatMap(\.choices)
+        #expect(Set(replies.map(\.perspective)).count == replies.count)
+        // Pip speaks as the other person: no stage directions in the bubble.
+        #expect(!script.steps[1].prompt.hasPrefix("Pip") && !script.steps[1].replies.values.contains { $0.prompt.hasPrefix("Pip") })
+    }
+}
+
 @Test func everyPrepareOpeningAndFollowUpCanCompleteWithoutRewards() throws {
     for situation in PracticeSituation.allCases {
         for scenario in try PrepareLibrary.scenarios(for: situation) {
@@ -325,28 +336,6 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
                 try quick.continueAfterFeedback(expected: quick.token)
                 #expect(quick.phase == .completed)
                 #expect(quick.completedParts == 1)
-            }
-        }
-    }
-}
-
-@Test func activationRehearsalUsesSelectedSituationAndCompletesInOnePart() throws {
-    for path in Path.allCases {
-        let fallback = try RehearsalLibrary.activationScript(path: path, preferred: nil)
-        #expect(fallback.situation == RehearsalLibrary.defaultSituation(for: path))
-        for situation in PracticeSituation.allCases {
-            let script = try RehearsalLibrary.activationScript(path: path, preferred: situation)
-            #expect(script.situation == situation)
-            #expect(script.steps.count == 1)
-            for choice in script.steps[0].format.choices {
-                var session = RehearsalSession(script: script)
-                let start = session.token
-                try session.select(choice.id, expected: start)
-                #expect(throws: RehearsalError.staleAction) { try session.submit(expected: start) }
-                try session.submit(expected: session.token)
-                #expect(session.perspective == choice.perspective)
-                try session.continueAfterFeedback(expected: session.token)
-                #expect(session.phase == .completed)
             }
         }
     }
