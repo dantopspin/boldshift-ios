@@ -22,6 +22,7 @@ struct RehearsalView: View {
     @State private var openingLine: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var session: RehearsalSession?
     @State private var leaving = false
     @State private var unavailable = false
@@ -94,13 +95,19 @@ struct RehearsalView: View {
             .padding(.top, Space.close)
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.peer) {
-                    Text(guided ? String(localized: "Private practice · Part \(session.completedParts + 1)")
-                                : String(localized: "Rehearse · \(session.script.title)"))
-                        .typography(.caption).textCase(.uppercase).tracking(0.5)
-                        .foregroundStyle(Palette.inkSecondary)
-                    if let step {
-                        PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id(step.prompt)
-                        content(step, session: session, locked: inFeedback)
+                    if inFeedback && dynamicTypeSize.isAccessibilitySize {
+                        // Keep the header and leave button reachable; let feedback and
+                        // its actions scroll instead of covering the whole screen.
+                        feedbackSheet(session)
+                    } else {
+                        Text(guided ? String(localized: "Private practice · Part \(session.completedParts + 1)")
+                                    : String(localized: "Rehearse · \(session.script.title)"))
+                            .typography(.caption).textCase(.uppercase).tracking(0.5)
+                            .foregroundStyle(Palette.inkSecondary)
+                        if let step {
+                            PipBubble(text: Self.spoken(step.prompt), mood: Self.mood(session.expression)).id(step.prompt)
+                            content(step, session: session, locked: inFeedback)
+                        }
                     }
                 }
                 .padding(.horizontal, Inset.page)
@@ -108,10 +115,11 @@ struct RehearsalView: View {
                 .padding(.bottom, Space.section)
             }
             .scrollBounceBehavior(.basedOnSize)
+            .id(inFeedback && dynamicTypeSize.isAccessibilitySize)
             if !inFeedback { footer(session, guided: guided) }
         }
         .overlay(alignment: .bottom) {
-            if inFeedback {
+            if inFeedback && !dynamicTypeSize.isAccessibilitySize {
                 feedbackSheet(session)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
@@ -168,13 +176,21 @@ struct RehearsalView: View {
             HStack(spacing: Space.beside) {
                 PipView(size: PipSize.mini, mood: .encouraging)
                 Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            if dynamicTypeSize.isAccessibilitySize, let choice = session.selectedChoice {
+                Text(choice.text).typography(.label).foregroundStyle(Palette.onGold)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             if let line = session.perspective {
                 TypewriterText(text: line)
                     .typography(.body).foregroundStyle(Palette.onGold)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            HStack(spacing: Space.beside) {
+            let actions = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: Space.beside))
+                : AnyLayout(HStackLayout(spacing: Space.beside))
+            actions {
                 Button("Try another") { act(expected: session.token) { try $0.exploreAnotherResponse(expected: session.token) } }
                     .buttonStyle(SecondaryFillStyle())
                 Button("Continue") {
@@ -299,7 +315,7 @@ struct RehearsalView: View {
         for (index, step) in session.script.steps.enumerated() where !skippedParts.contains(index) {
             let kind = switch step.format {
             case .responseSelection: String(localized: "Chose a reply")
-            case .dialogue: String(localized: "Kept the talk going")
+            case .dialogue: String(localized: "Responded to a follow-up")
             case .guidedPractice: String(localized: "Practised it your way")
             }
             if !kinds.contains(kind) { kinds.append(kind) }

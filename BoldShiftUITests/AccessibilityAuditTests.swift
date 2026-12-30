@@ -1686,6 +1686,67 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app, types: largeText ? .sufficientElementDescription : .all)
     }
 
+    func testPreparedConversationFeedbackAndRetry() throws {
+        try checkPreparedConversationFeedback(largeText: false)
+    }
+
+    func testPreparedConversationFeedbackLargeText() throws {
+        try checkPreparedConversationFeedback(largeText: true)
+    }
+
+    private func checkPreparedConversationFeedback(largeText: Bool) throws {
+        continueAfterFailure = false
+        let arguments = ["-tab", "practice"] + (largeText
+            ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
+        let app = launch("ready", extraArguments: arguments)
+        wait(for: app.buttons["Start rehearsal"])
+        let prepare = app.buttons["Choose a situation"]
+        reveal(prepare, in: app)
+        prepare.tap()
+        let scenario = element("prepare.scenario.prepare.conversation.leave-chat.v1", in: app)
+        reveal(scenario, in: app)
+        scenario.tap()
+        let full = app.buttons["Full rehearsal · 3 parts"]
+        reveal(full, in: app)
+        full.tap()
+        let opening = app.buttons["It was nice chatting. I'm going to take a little break."]
+        reveal(opening, in: app)
+        opening.tap()
+        let submit = app.buttons["See how it might land"]
+        reveal(submit, in: app)
+        submit.tap()
+        let next = app.buttons["Continue"]
+        reveal(next, in: app)
+        next.tap()
+        let exit = app.buttons["I think I'll head off after my break. Enjoy the event."]
+        reveal(exit, in: app)
+        exit.tap()
+        reveal(submit, in: app)
+        submit.tap()
+        let explanation = app.staticTexts["A plain goodbye is appropriate when you're not planning to return."]
+        reveal(explanation, in: app)
+        capture(app, name: largeText ? "Prepare-feedback-AX5" : "Prepare-feedback")
+        try audit(app, types: largeText ? .sufficientElementDescription : .all)
+        let another = app.buttons["Try another"]
+        reveal(another, in: app)
+        another.tap()
+        let later = app.buttons["Maybe, I'll see how the evening goes."]
+        reveal(later, in: app)
+        later.tap()
+        reveal(submit, in: app)
+        submit.tap()
+        let alternative = app.staticTexts["Leaving the timing open avoids making a promise you may not keep."]
+        reveal(alternative, in: app)
+        reveal(next, in: app)
+        next.tap()
+        let skip = app.buttons["Skip this part"]
+        reveal(skip, in: app)
+        skip.tap()
+        wait(for: app.staticTexts["Rehearsal done."])
+        reveal(app.staticTexts["Responded to a follow-up"], in: app)
+        XCTAssertFalse(app.staticTexts["Practised it your way"].exists)
+    }
+
     func testRehearsal() throws {
         let app = launch("ready")
         app.tabBars.buttons["Practice"].tap()
