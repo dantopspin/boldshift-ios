@@ -1205,6 +1205,72 @@ final class AccessibilityAuditTests: XCTestCase {
         celebrate.tap()
         wait(for: app.staticTexts["Summit reached."])
         try audit(app)
+        app.buttons["Keep practising this path"].tap()
+        wait(for: app.buttons["practice.summit.start"])
+    }
+
+    func testSummitPrivatePracticeAndLibraryRemainFree() throws {
+        continueAfterFailure = false
+        let app = launch("summit", extraArguments: ["-tab", "growth"])
+        let before = growthElement("growth.stat.steps", in: app).label
+        XCTAssertTrue(before.contains("60"), before)
+        app.tabBars.buttons["Climb"].tap()
+        let keep = app.buttons["Keep practising"]
+        reveal(keep, in: app)
+        keep.tap()
+        let practice = app.buttons["practice.summit.start"]
+        reveal(practice, in: app)
+        try audit(app)
+        practice.tap()
+        let tried = app.buttons["I tried it"]
+        reveal(tried, in: app)
+        tried.tap()
+        wait(for: app.staticTexts["Rehearsal done."])
+        XCTAssertFalse(app.buttons["Go to today's step"].exists)
+        app.buttons["Back to Practice"].tap()
+        let library = app.buttons["practice.summit.library"]
+        reveal(library, in: app)
+        library.tap()
+        wait(for: app.navigationBars["More to explore"])
+        let search = app.searchFields.firstMatch
+        wait(for: search)
+        search.tap()
+        search.typeText("Send one short hello")
+        let exercise = app.buttons["practice.extra.1001"]
+        reveal(exercise, in: app)
+        exercise.tap()
+        reveal(tried, in: app)
+        tried.tap()
+        wait(for: app.staticTexts["Rehearsal done."])
+        XCTAssertFalse(app.buttons["Go to today's step"].exists)
+        app.buttons["Back to exercises"].tap()
+        wait(for: app.navigationBars["More to explore"])
+        // The earned summit is invariant even after relaunching the saved profile.
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        XCTAssertEqual(growthElement("growth.stat.steps", in: app).label, before)
+    }
+
+    func testSummitContinuationLargeText() throws {
+        continueAfterFailure = false
+        let app = launch("summit", extraArguments: [
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        let celebrate = app.buttons["Celebrate"]
+        reveal(celebrate, in: app)
+        celebrate.tap()
+        let keep = app.buttons["Keep practising this path"]
+        reveal(keep, in: app)
+        capture(app, name: "Summit-continuation-AX5")
+        try audit(app, types: [.sufficientElementDescription, .hitRegion])
+        keep.tap()
+        let start = app.buttons["practice.summit.start"]
+        reveal(start, in: app)
+        capture(app, name: "Summit-practice-AX5")
+        try audit(app, types: [.sufficientElementDescription, .hitRegion])
+        start.tap()
+        reveal(app.buttons["I tried it"], in: app)
     }
 
     /// The start flow (slide to start, off you go) and the finish flow (rating, memory,
@@ -2672,6 +2738,7 @@ final class StoreKitFlowTests: XCTestCase {
         let rehearsal = app.buttons["practice.rehearsal"]
         wait(rehearsal)
         XCTAssertTrue(rehearsal.label.contains("For your preparation"))
+        XCTAssertFalse(app.buttons["practice.summit.start"].exists)
         keep(app, "Again-practice")
         row.tap()
         wait(app.staticTexts["repeat.title"])
@@ -2687,6 +2754,7 @@ final class StoreKitFlowTests: XCTestCase {
         // The main card is Pip's suggestion again; what they're getting ready for is a row.
         XCTAssertTrue(row.label.contains("Done for today"), row.label)
         XCTAssertTrue(app.buttons["Practise with Pip"].exists)
+        XCTAssertFalse(app.buttons["practice.summit.start"].exists, "Do not displace the active plan after today's practice")
         keep(app, "Again-practice-done")
     }
 

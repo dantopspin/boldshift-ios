@@ -31,11 +31,12 @@ struct PracticeView: View {
         return RehearsalLibrary.compatibleSituation(preferred, for: selectedPath) ?? RehearsalLibrary.defaultSituation(for: selectedPath)
     }
     private enum PracticeCover: Identifiable {
-        case own(OwnFlow), revisit(RevisitRow)
+        case own(OwnFlow), revisit(RevisitRow), summit(SummitPractice)
         var id: String {
             switch self {
             case .own(let flow): flow.id
             case .revisit(let row): "revisit-\(row.id)"
+            case .summit(let practice): practice.script.id
             }
         }
     }
@@ -72,6 +73,11 @@ struct PracticeView: View {
                         RehearsalView(situation: row.script.situation, path: row.suggestion.path, script: row.script,
                                       onRevisitPractised: { model.practisedRevisit(row.suggestion) })
                     }
+                case .summit(let practice):
+                    NavigationStack {
+                        RehearsalView(situation: practice.script.situation, path: practice.exercise.path,
+                                      script: practice.script)
+                    }
                 }
             }
             .holdClimbRoute(model)
@@ -90,6 +96,11 @@ struct PracticeView: View {
                 readyCard(program)
                 ownCard
                 rehearsalRow(suggested, recommendation: recommended)
+            } else if let practice = summitPractice(now: now) {
+                summitPracticeCard(practice)
+                rehearsalRow(suggested, recommendation: recommended)
+                ownCard
+                comingUpRow
             } else {
                 suggestedCard(suggested, recommendation: recommended)
                 ownCard
@@ -107,6 +118,44 @@ struct PracticeView: View {
             .buttonStyle(PressableButtonStyle())
             .accessibilityIdentifier("practice.more")
         }
+    }
+
+    private func summitPractice(now: Date) -> SummitPractice? {
+        guard case .ready(let profile) = model.launch, let curriculum = model.curriculum,
+              let day = model.day(for: profile, date: now) else { return nil }
+        return RehearsalLibrary.summitPractice(for: profile, today: day, curriculum: curriculum)
+    }
+
+    /// No extra journey target. Present the script chosen at the time of the tap
+    /// through our existing cover, so midnight cannot replace an open rehearsal.
+    private func summitPracticeCard(_ practice: SummitPractice) -> some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            pipHeading(Text("Beyond the summit"), title: practice.exercise.title, mood: .happy)
+            if let skill = practice.exercise.skill {
+                Text("Skill: \(skill.title)").typography(.label).foregroundStyle(Palette.ink)
+            }
+            Text("A private exercise you didn't meet on the climb. The suggestion rotates each day.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Practise with Pip") { cover = .summit(practice) }
+                .buttonStyle(PrimaryFillStyle(path: practice.exercise.path))
+                .accessibilityIdentifier("practice.summit.start")
+            if case .ready(let profile) = model.launch, let curriculum = model.curriculum {
+                NavigationLink {
+                    ExtraPracticeView(profile: profile, curriculum: curriculum)
+                } label: {
+                    Text("Explore more exercises").typography(.button).underline()
+                        .foregroundStyle(Palette.accent(for: practice.exercise.path))
+                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityIdentifier("practice.summit.library")
+            }
+        }
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
     private func preparationRecommendation(_ plan: RepeatPlan, now: Date) -> PracticeRecommendation? {
@@ -1844,35 +1893,65 @@ private struct LessonReviewView: View {
 private struct ExtraPracticeView: View {
     let profile: Profile
     let curriculum: Curriculum
+    @State private var search = ""
 
     var body: some View {
         let path = profile.selectedPath
-        let exercises = curriculum.unusedExercises(profile: profile, path: path)
+        let exercises = RehearsalLibrary.summitLibrary(path: path, profile: profile, curriculum: curriculum)
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        let matching = exercises.filter { item in
+            query.isEmpty || item.exercise.title.localizedStandardContains(query)
+                || item.exercise.skill?.title.localizedStandardContains(query) == true
+        }
+        let groups = Dictionary(grouping: matching, by: \.exercise.skill)
         List {
             Group {
-                Section {
-                    Text("Your summit stays yours. Explore the exercises you did not meet along the way, without changing your progress.")
-                        .typography(.body)
-                }
-                Section("Private practice") {
-                    ForEach(exercises, id: \.id) { exercise in
-                        if let script = try? RehearsalLibrary.extraPractice(challengeID: exercise.id, path: path, profile: profile, curriculum: curriculum) {
-                            RehearsalLink(style: PressableButtonStyle()) {
-                                RehearsalView(situation: script.situation, path: path, script: script)
-                            } label: {
-                                Text(exercise.title).typography(.label).foregroundStyle(Palette.ink)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .contentShape(Rectangle())
-                            }
-                            .frame(minHeight: Metrics.minTapTarget)
-                        }
+                if query.isEmpty && !exercises.isEmpty {
+                    Section {
+                        Text("Your summit stays yours. These \(exercises.count) exercises are available for private practice without changing your progress.")
+                            .typography(.body)
                     }
+                }
+                ForEach(Skill.allCases.filter { groups[$0] != nil }, id: \.self) { skill in
+                    Section(skill.title) {
+                        exerciseRows(groups[skill] ?? [], path: path)
+                    }
+                }
+                if let other = groups[nil] {
+                    Section("Other private practice") { exerciseRows(other, path: path) }
                 }
             }
             .listRowBackground(Palette.card)
         }
+        .overlay {
+            if matching.isEmpty {
+                if query.isEmpty {
+                    ContentUnavailableView("No extra exercises available", systemImage: "book.closed")
+                } else {
+                    ContentUnavailableView.search(text: query)
+                }
+            }
+        }
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search exercises or skills")
         .navigationTitle("More to explore")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
         .brandPage()
+    }
+
+    @ViewBuilder private func exerciseRows(_ exercises: [SummitPractice], path: Path) -> some View {
+        ForEach(exercises) { item in
+            RehearsalLink(style: PressableButtonStyle()) {
+                RehearsalView(situation: item.script.situation, path: path, script: item.script,
+                              backTitle: "Back to exercises")
+            } label: {
+                Text(item.exercise.title).typography(.label).foregroundStyle(Palette.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .frame(minHeight: Metrics.minTapTarget)
+            .accessibilityIdentifier("practice.extra.\(item.id)")
+        }
     }
 }
 

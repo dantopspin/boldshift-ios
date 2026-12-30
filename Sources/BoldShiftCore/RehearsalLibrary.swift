@@ -161,6 +161,13 @@ public struct PracticeRecommendation: Equatable, Sendable {
     public let step: Challenge?
     public let focus: Focus?
 }
+/// An optional practice from the unwalked side of a finished climb.
+public struct SummitPractice: Equatable, Sendable, Identifiable {
+    public let exercise: Challenge
+    public let script: RehearsalScript
+    public var id: Int { exercise.id }
+}
+
 public extension RehearsalLibrary {
     static func compatibleSituation(_ preferred: PracticeSituation?, for path: Path) -> PracticeSituation? {
         guard let preferred else { return nil }
@@ -316,14 +323,63 @@ public extension RehearsalLibrary {
         return (best.1, .practiceVariety(best.2))
     }
 
+    /// A civil-day rotation of the unused exercises on the finished path.
+    /// It is discovery, not a schedule of obligations: no completion log or
+    /// inference about missed practices. Real preparation takes precedence.
+    static func summitPractice(for profile: Profile, today: Int, curriculum: Curriculum) -> SummitPractice? {
+        let path = profile.selectedPath
+        let progress = profile.progress(for: path)
+        guard (-3_000_000...3_000_000).contains(today), progress.reachedSummit,
+              let last = progress.completions.last, last.dayOrdinal <= today,
+              !profile.hasPendingRepeat(today: today) else { return nil }
+        if profile.event?.path == path, let phase = profile.eventPhase(today: today) {
+            switch phase {
+            case .counting, .today, .unscheduled: return nil
+            case .after: break
+            }
+        }
+        // Stable catalog order and seed make the choice repeatable for a home
+        // day and cover the bank over successive days without storing anything.
+        let bank = curriculum.unusedExercises(profile: profile, path: path)
+            .filter { $0.supports(.alternative) }
+            .sorted { ($0.day, $0.id) < ($1.day, $1.id) }
+        guard !bank.isEmpty else { return nil }
+        let offset = Int((profile.exerciseSeed ?? 0) % UInt64(bank.count))
+        let index = ((today % bank.count + bank.count) % bank.count + offset) % bank.count
+        // If a draft exercise fails script validation, continue to a usable one.
+        for shift in 0..<bank.count {
+            let exercise = bank[(index + shift) % bank.count]
+            if let script = try? extraScript(for: exercise, profile: profile) {
+                return SummitPractice(exercise: exercise, script: script)
+            }
+        }
+        return nil
+    }
+
+    /// The same bank for explicit discovery. Count only usable private scripts,
+    /// even if an older catalog includes an exercise without a valid alternative.
+    static func summitLibrary(path: Path, profile: Profile, curriculum: Curriculum) -> [SummitPractice] {
+        guard profile.progress(for: path).reachedSummit else { return [] }
+        return curriculum.unusedExercises(profile: profile, path: path).compactMap { exercise in
+            guard let script = try? extraScript(for: exercise, profile: profile) else { return nil }
+            return SummitPractice(exercise: exercise, script: script)
+        }
+    }
+
     /// After the summit, unassigned bank exercises can be practised privately.
     /// Never creates a journey attempt or awards another completion.
     static func extraPractice(challengeID: Int, path: Path, profile: Profile, curriculum: Curriculum) throws -> RehearsalScript {
         guard profile.progress(for: path).reachedSummit,
-              let exercise = curriculum.unusedExercises(profile: profile, path: path).first(where: { $0.id == challengeID }),
-              let prompt = exercise.text(for: .alternative) else { throw JourneyError.unavailable }
-        return try RehearsalScript(id: "extra." + path.rawValue + "." + String(challengeID),
-            situation: defaultSituation(for: path), title: exercise.title,
+              let exercise = curriculum.unusedExercises(profile: profile, path: path).first(where: { $0.id == challengeID })
+        else { throw JourneyError.unavailable }
+        return try extraScript(for: exercise, profile: profile)
+    }
+
+    private static func extraScript(for exercise: Challenge, profile: Profile) throws -> RehearsalScript {
+        guard let prompt = exercise.text(for: .alternative) else { throw JourneyError.unavailable }
+        return try RehearsalScript(id: "extra." + exercise.path.rawValue + "." + String(exercise.id),
+            situation: situation(for: exercise, preferred: compatibleSituation(profile.preferredSituation, for: exercise.path)),
+            title: exercise.title,
             steps: [RehearsalStep(id: "private", prompt: prompt, format: .guidedPractice)])
     }
 
