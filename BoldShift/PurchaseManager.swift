@@ -8,7 +8,11 @@ final class PurchaseManager {
     private(set) var operation: Operation = .idle
     /// What the plans page sells.
     private(set) var products: [Product] = []
-    /// The welcome price, only when it's really lower than Lifetime.
+    /// Lifetime at its regular price, only while the lower launch price has its place in `products`.
+    private(set) var regular: Product?
+    /// Lifetime as it's sold now: at the launch price, or the regular one.
+    var lifetime: Product? { products.first { $0.type == .nonConsumable } }
+    /// The welcome price, only when it's really lower than Lifetime as it's sold now.
     private(set) var welcome: Product?
     /// A purchase is waiting for someone else's approval.
     private(set) var awaitingApproval = false
@@ -32,7 +36,7 @@ final class PurchaseManager {
     private static func grant(_ transaction: StoreKit.Transaction, graceUntil: Date? = nil) -> ProGrant? {
         guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
         switch (product, transaction.productType) {
-        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable), (.welcome, .nonConsumable): break
+        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable), (.welcome, .nonConsumable), (.launch, .nonConsumable): break
         default: return nil
         }
         return ProGrant(product: product, expiration: transaction.expirationDate,
@@ -134,6 +138,7 @@ final class PurchaseManager {
         defer { operation = .idle }
         message = nil
         products = []
+        regular = nil
         welcome = nil
         #if DEBUG
         // Lets a test see the page without prices, whatever store the simulator remembers.
@@ -149,7 +154,15 @@ final class PurchaseManager {
                         : product.type == .nonConsumable
                 }
             }
-            if let lifetime = products.first(where: { $0.id == ProProduct.lifetime.rawValue }) {
+            if let index = products.firstIndex(where: { $0.id == ProProduct.lifetime.rawValue }),
+               let launch = found.first(where: { $0.id == ProProduct.launch.rawValue && $0.type == .nonConsumable }),
+               !hidesLaunchPrice,
+               PlansComparison.isReduced(from: products[index].price, currency: products[index].priceFormatStyle.currencyCode,
+                                         to: launch.price, launchCurrency: launch.priceFormatStyle.currencyCode) {
+                regular = products[index]
+                products[index] = launch
+            }
+            if let lifetime {
                 welcome = found.first { $0.id == ProProduct.welcome.rawValue && $0.type == .nonConsumable && $0.price < lifetime.price }
             }
             // With no plans at all, the page says so itself.
@@ -159,6 +172,15 @@ final class PurchaseManager {
         } catch {
             products = []
         }
+    }
+
+    private var hidesLaunchPrice: Bool {
+        #if DEBUG
+        // Lets a test see the regular price: the local store always has the launch price.
+        return ProcessInfo.processInfo.arguments.contains("-noLaunchPrice")
+        #else
+        return false
+        #endif
     }
 
     func buy(_ product: Product) async {
@@ -503,6 +525,8 @@ struct ProView: View {
                 .disabled(purchases.operation != .idle)
                 if monthly {
                     terms("Renews at \(chosen.displayPrice) a month until you cancel in Apple settings. Your steps and journal stay yours.")
+                } else if purchases.regular != nil {
+                    terms("Pay once. Nothing to cancel.")
                 } else if let months = monthsAboveLifetime {
                     terms("\(chosen.displayPrice) once. Less than \(months) months of Monthly.")
                 } else {
@@ -519,7 +543,7 @@ struct ProView: View {
     }
 
     private var monthsAboveLifetime: Int? {
-        let lifetime = ordered.first { $0.type == .nonConsumable }, monthly = ordered.first { $0.type == .autoRenewable }
+        let lifetime = purchases.lifetime, monthly = ordered.first { $0.type == .autoRenewable }
         return PlansComparison.monthsAbove(lifetime: lifetime?.price, currency: lifetime?.priceFormatStyle.currencyCode,
                                            monthly: monthly?.price, monthlyCurrency: monthly?.priceFormatStyle.currencyCode)
     }
@@ -634,6 +658,8 @@ struct ProView: View {
                 ? AnyLayout(VStackLayout(spacing: Space.beside)) : AnyLayout(HStackLayout(spacing: Space.beside))
             layout { ForEach(ordered) { plan($0) } }
                 .fixedSize(horizontal: false, vertical: true)
+                // Room for the part of the tag that sits above the card.
+                .padding(.top, purchases.regular == nil ? 0 : dynamicTypeSize.isAccessibilitySize ? Space.hero : Space.close)
             if ordered.count < ProProduct.plans.count {
                 Button("Reload plans") { Task { await purchases.loadProducts() } }
                     .buttonStyle(SecondaryFillStyle())
@@ -646,7 +672,7 @@ struct ProView: View {
         let on = product.id == chosen?.id
         let monthly = product.type == .autoRenewable
         return Button { chosenID = product.id } label: {
-            VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: Space.tight) {
                 HStack(spacing: Space.close) {
                     Text(monthly ? "Monthly" : "Lifetime").typography(.label)
                     Spacer(minLength: 0)
@@ -658,14 +684,22 @@ struct ProView: View {
                     HStack(alignment: .firstTextBaseline, spacing: Space.tight) { price(product, monthly: monthly) }
                     VStack(alignment: .leading, spacing: 0) { price(product, monthly: monthly) }
                 }
-                Text(monthly ? "Cancel anytime" : "Pay once, keep it")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(Palette.ink)
             .choiceSurface(on, path: path)
+            .overlay(alignment: .topLeading) {
+                if !monthly, purchases.regular != nil {
+                    Text("Launch offer").typography(.caption).foregroundStyle(Palette.onGold)
+                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
+                        .background(Palette.gold, in: Capsule())
+                        .padding(.horizontal, Inset.button)
+                        // Ends where the plan's name begins, whatever the text size. An alignment guide is lost inside an `if`.
+                        .visualEffect { tag, geometry in tag.offset(y: Inset.row - geometry.size.height) }
+                }
+            }
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -675,7 +709,12 @@ struct ProView: View {
 
     @ViewBuilder private func price(_ product: Product, monthly: Bool) -> some View {
         Text(product.displayPrice).typography(.title).lineLimit(1).minimumScaleFactor(0.7)
-        if monthly { Text("a month").typography(.caption).foregroundStyle(Palette.inkSecondary) }
+        if monthly {
+            Text("a month").typography(.caption).foregroundStyle(Palette.inkSecondary)
+        } else if let regular = purchases.regular {
+            Text(regular.displayPrice).strikethrough().typography(.label).foregroundStyle(Palette.inkSecondary).lineLimit(1)
+                .accessibilityLabel("Regular price \(regular.displayPrice)")
+        }
     }
 }
 
@@ -752,8 +791,9 @@ struct WelcomeOfferSheet: View {
         return layout {
             VStack(alignment: .leading, spacing: Space.tight) {
                 Text("Lifetime").typography(.label)
-                if let lifetime = purchases.products.first(where: { $0.id == ProProduct.lifetime.rawValue }) {
-                    Text("Regular price \(lifetime.displayPrice)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                if let lifetime = purchases.lifetime {
+                    // The price they just saw on the plans page.
+                    Text("Instead of \(lifetime.displayPrice)").typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
             }
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }

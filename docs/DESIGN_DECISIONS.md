@@ -577,3 +577,12 @@ The first spark and the widgets (boards 122 to 125):
 | 473 | Drawn: the welcome sheet says "Launch price $59.99" | "Regular price $79.99" | It has to match what they just saw |
 | 474 | Drawn (270-272): three calmer launch prices; the pick is a tag with two lines per card | One plan per row; prices only with a line below | The owner found four lines in one card too much |
 | 475 | Drawn (273-275): a "Save $20" tag with $79.99 crossed out, or "$79.99 later" | Only one of the two | Crossed out is fair only once it has really been sold at $79.99 |
+| 476 | The launch discount shows from day one as D, with $79.99 crossed out (owner) | E, "$79.99 later", which I advised because nobody has paid $79.99 yet | The owner wants the discount plain at a glance |
+| 477 | The launch price is its own App Store product that takes Lifetime's place | Lowering Lifetime's price | Both prices stay real and local, and the launch price ends without an update |
+| 478 | "Cancel anytime" and "Pay once, keep it" leave the plan cards | Keep them | The line under the button says it for the chosen plan |
+| 479 | At the launch price the months comparison steps aside | Show both | One reason at a time |
+| 480 | On a 4.7-inch iPhone the goal list tightens (48 pt rows) so "I'm not sure yet" stays above Continue | Let the page scroll | Nobody scrolls to something they can't see |
+| 481 | The welcome sheet says "Instead of $59.99" | "Launch price" or "Regular price" | It names the price they just saw, whichever that is |
+| 482 | The tag says "Launch offer" (owner) and nothing more | "Launch offer · Save $20"; "New Year" | Both don't fit the half-width card at full size, and the two prices show the saving; it doesn't go stale on a date |
+| 483 | Version 1.0 waits for a manual release after Apple approves it | Release by itself | The owner picks the day |
+| 484 | The App Store names are "BoldShift Pro Lifetime", "(Launch)", "(Welcome)" and "BoldShift Pro Monthly" | One name for all three Lifetimes | A receipt says which one was bought |

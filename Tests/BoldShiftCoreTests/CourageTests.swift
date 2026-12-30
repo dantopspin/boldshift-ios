@@ -331,3 +331,14 @@ private func begun(_ paths: [BoldShiftCore.Path], selected: BoldShiftCore.Path) 
     try value.switchPath(to: .assertiveness, entitled: true)
     #expect(value.access(to: .social, entitled: false) == .keep)
 }
+
+@Test func regularPriceIsOnlyCrossedOutWhenTheLaunchPriceIsLower() {
+    func reduced(_ regular: String, _ launch: String, _ other: String = "USD") -> Bool {
+        PlansComparison.isReduced(from: Decimal(string: regular)!, currency: "USD", to: Decimal(string: launch)!, launchCurrency: other)
+    }
+    #expect(reduced("79.99", "59.99"))
+    #expect(!reduced("59.99", "59.99"))
+    #expect(!reduced("49.99", "59.99"))
+    #expect(!reduced("79.99", "0"))
+    #expect(!reduced("79.99", "59.99", "EUR"))
+}

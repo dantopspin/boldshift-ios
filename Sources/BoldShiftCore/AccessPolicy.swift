@@ -7,6 +7,9 @@ public enum ProProduct: String, CaseIterable, Sendable {
     case lifetime = "com.dantopspin.boldshift.pro.lifetime"
     /// The same lifetime access at the welcome price. Never listed on the plans page.
     case welcome = "com.dantopspin.boldshift.pro.lifetime.welcome"
+    /// The same lifetime access at the launch price. While the App Store offers it, it takes
+    /// Lifetime's place on the plans page; ending it there needs no app update.
+    case launch = "com.dantopspin.boldshift.pro.lifetime.launch"
     /// What the plans page sells.
     public static let plans: [ProProduct] = [.monthly, .lifetime]
 }
@@ -77,7 +80,7 @@ public struct ProGrant: Equatable, Sendable {
     private var hasExpectedShape: Bool {
         switch product {
         case .monthly: expiration != nil
-        case .lifetime, .welcome: expiration == nil && gracePeriodExpiration == nil
+        case .lifetime, .welcome, .launch: expiration == nil && gracePeriodExpiration == nil
         }
     }
     public func allowsAccess(at date: Date) -> Bool {
@@ -86,7 +89,7 @@ public struct ProGrant: Equatable, Sendable {
         case .monthly:
             guard let expiration else { return false }
             return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
-        case .lifetime, .welcome: return expiration == nil && gracePeriodExpiration == nil
+        case .lifetime, .welcome, .launch: return expiration == nil && gracePeriodExpiration == nil
         }
     }
 
@@ -252,13 +255,19 @@ public struct PlansFacts: Equatable, Sendable {
     }
 }
 
-/// "Less than 6 months of Monthly": what Lifetime costs beside Monthly, from the store's own prices.
+/// What the plans page may say about its prices, worked out from the store's own.
 public enum PlansComparison {
     /// The first whole number of months that costs more than Lifetime. Nil when there's nothing fair
     /// or useful to say: a price or currency is missing, the currencies differ, or it takes over a year.
     public static func monthsAbove(lifetime: Decimal?, currency: String?, monthly: Decimal?, monthlyCurrency: String?) -> Int? {
         guard let lifetime, let monthly, let currency, currency == monthlyCurrency, monthly > 0, lifetime > monthly else { return nil }
         return (2...12).first { lifetime < monthly * Decimal($0) }
+    }
+
+    /// Whether the regular price may be crossed out: both prices are known, in one currency, and the
+    /// launch price is really lower.
+    public static func isReduced(from regular: Decimal, currency: String, to launch: Decimal, launchCurrency: String) -> Bool {
+        currency == launchCurrency && launch > 0 && launch < regular
     }
 }
 

@@ -641,7 +641,10 @@ private func date(_ s: String) throws -> Date {
     #expect(ProGrant(product: .welcome, expiration: nil).allowsAccess(at: now))
     #expect(!ProGrant(product: .welcome, expiration: nil, revoked: true).allowsAccess(at: now))
     #expect(!ProGrant(product: .welcome, expiration: now).allowsAccess(at: now))
-    #expect(ProProduct.plans == [.monthly, .lifetime], "The welcome price is never on the plans page")
+    #expect(ProGrant(product: .launch, expiration: nil).allowsAccess(at: now))
+    #expect(!ProGrant(product: .launch, expiration: nil, revoked: true).allowsAccess(at: now))
+    #expect(!ProGrant(product: .launch, expiration: now).allowsAccess(at: now))
+    #expect(ProProduct.plans == [.monthly, .lifetime], "The launch price only ever stands in for Lifetime")
     #expect(ProProduct(rawValue: "unknown") == nil)
 }
 @Test func transactionAcknowledgementRequiresVerifiedProductDelivery() {

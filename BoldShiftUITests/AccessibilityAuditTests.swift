@@ -3093,7 +3093,7 @@ final class StoreKitFlowTests: XCTestCase {
 
     private func launchCampLimit() -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-seed", "campLimit", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-seed", "campLimit", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-noLaunchPrice"]
         app.launch()
         return app
     }
@@ -3206,7 +3206,7 @@ final class StoreKitFlowTests: XCTestCase {
     func testBuyingFromAPresentationPlanReturnsToIt() throws {
         let session = try session()
         let app = XCUIApplication()
-        app.launchArguments = ["-seed", "speakingLimit", "-tab", "you", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-seed", "speakingLimit", "-tab", "you", "-AppleLanguages", "(en)", "-AppleLocale", "en_US", "-noLaunchPrice"]
         app.launch()
         defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
         wait(app.buttons["you.event"])
@@ -3247,9 +3247,11 @@ final class StoreKitFlowTests: XCTestCase {
         add(shot)
     }
 
-    private func launchOffer(_ extra: [String] = []) -> XCUIApplication {
+    /// The regular price unless a test is about the launch price.
+    private func launchOffer(_ extra: [String] = [], launchPrice: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-seed", "campLimit", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + extra
+        app.launchArguments = ["-seed", "campLimit", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+            + (launchPrice ? [] : ["-noLaunchPrice"]) + extra
         app.launch()
         return app
     }
@@ -3341,6 +3343,69 @@ final class StoreKitFlowTests: XCTestCase {
         XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Self.lifetime + ".welcome"])
         app.buttons["Go to step 8"].tap()
         wait(app.buttons["Slide to start"])
+    }
+
+    /// Board 273: the tag, the regular price crossed out, and buying at the launch price.
+    func testLaunchPriceIsShownAndBought() throws {
+        let session = try session()
+        let app = launchOffer(launchPrice: true)
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        wait(app.buttons["Keep climbing"])
+        app.buttons["Keep climbing"].tap()
+        let plan = app.buttons["pro.plan." + Self.lifetime + ".launch"]
+        wait(plan)
+        for words in ["Launch offer", "$59.99", "Regular price $79.99"] {
+            XCTAssertTrue(plan.label.contains(words), "\(words) in \(plan.label)")
+        }
+        XCTAssertFalse(app.buttons["pro.plan." + Self.lifetime].exists, "One Lifetime at a time")
+        let buy = app.buttons["Get Lifetime for $59.99"]
+        XCTAssertTrue(plan.isHittable, "Prices are in view without scrolling")
+        XCTAssertLessThanOrEqual(plan.frame.maxY, buy.frame.minY)
+        keep(app, "Launch-price-plans")
+        checkTag(on: plan)
+        try app.performAccessibilityAudit(for: [.contrast, .dynamicType, .sufficientElementDescription, .textClipped, .hitRegion]) { issue in
+            issue.element.map { !$0.isHittable } ?? true
+        }
+        app.buttons["Not now"].firstMatch.tap()
+        // The welcome price sits beside the price they just saw.
+        wait(app.staticTexts["A welcome price for you"])
+        XCTAssertTrue(app.descendants(matching: .any)["welcome.price"].firstMatch.label.contains("Instead of $59.99"))
+        keep(app, "Launch-price-welcome")
+        app.buttons["No thanks"].tap()
+        wait(app.buttons["Camp 2 with Pro"].firstMatch)
+        app.buttons["Camp 2 with Pro"].firstMatch.tap()
+        reveal(buy, in: app)
+        buy.tap()
+        wait(app.staticTexts["The whole trail is open."])
+        XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Self.lifetime + ".launch"])
+        app.terminate()
+        // Still theirs once the launch price has ended.
+        let later = launchOffer()
+        wait(later.tabBars.buttons["Climb"])
+        XCTAssertFalse(later.buttons["Keep climbing"].waitForExistence(timeout: 5))
+        later.terminate()
+    }
+
+    func testLaunchPriceLargeText() throws {
+        let session = try session()
+        let app = launchOffer(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"], launchPrice: true)
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        reveal(app.buttons["Keep climbing"], in: app)
+        app.buttons["Keep climbing"].tap()
+        let plan = app.buttons["pro.plan." + Self.lifetime + ".launch"]
+        for _ in 0..<8 where !plan.exists || !plan.isHittable { app.swipeUp() }
+        XCTAssertTrue(plan.isHittable)
+        checkTag(on: plan)
+        // The page behind the sheet has the same line.
+        let above = try XCTUnwrap(app.staticTexts.matching(identifier: "Your journal and rehearsals stay free")
+            .allElementsBoundByIndex.first(where: \.isHittable))
+        XCTAssertLessThanOrEqual(above.frame.maxY, plan.staticTexts["Launch offer"].frame.minY, "Nor the line above it")
+        keep(app, "Launch-price-large")
+    }
+
+    private func checkTag(on plan: XCUIElement) {
+        let tag = plan.staticTexts["Launch offer"], name = plan.staticTexts["Lifetime"]
+        XCTAssertLessThanOrEqual(tag.frame.maxY, name.frame.minY + 1, "The tag must not cover the plan's name")
     }
 
     func testWelcomeOfferIsGoneAfterThreeTimes() throws {
