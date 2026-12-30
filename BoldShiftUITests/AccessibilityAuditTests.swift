@@ -2363,7 +2363,10 @@ final class BoldShiftPerformanceTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.tabBars.buttons["Climb"].waitForExistence(timeout: 15))
         var metrics: [any XCTMetric] = [XCTClockMetric(), XCTCPUMetric(application: app), XCTMemoryMetric(application: app)]
+        // Xcode 16, which GitHub can still pick, has no hitch metric.
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) { metrics.append(XCTHitchMetric(application: app)) }
+        #endif
         measure(metrics: metrics, options: options) {
             for page in ["Practice", "Growth", "You", "Climb"] {
                 let tab = app.tabBars.buttons[page]
