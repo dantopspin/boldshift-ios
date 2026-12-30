@@ -25,6 +25,70 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     return p
 }
 
+@Test func summitRotationCoversExactlyTheUnusedBankWithoutChangingEarnedProgress() throws {
+    let c = try catalog()
+    for path in Path.allCases {
+        let almost = try climbed(path, 59, c)
+        #expect(RehearsalLibrary.summitLibrary(path: path, profile: almost, curriculum: c).isEmpty)
+        #expect(RehearsalLibrary.summitPractice(for: almost, today: day, curriculum: c) == nil)
+        let earned = try climbed(path, 60, c)
+        let before = earned
+        let library = RehearsalLibrary.summitLibrary(path: path, profile: earned, curriculum: c)
+        #expect(library.count == 60)
+        let usedIDs = Set(earned.progress(for: path).completions.map(\.challengeID))
+        let bankIDs = Set(library.map(\.id))
+        #expect(usedIDs.isDisjoint(with: bankIDs))
+        #expect(library.allSatisfy { $0.exercise.path == path && $0.script.steps.count == 1 })
+        for item in library {
+            #expect(item.script.situation == RehearsalLibrary.situation(for: item.exercise))
+            #expect(item.script.steps.first?.prompt == item.exercise.text(for: .alternative))
+        }
+        let first = try #require(RehearsalLibrary.summitPractice(for: earned, today: day, curriculum: c))
+        #expect(first == RehearsalLibrary.summitPractice(for: earned, today: day, curriculum: c))
+        let rotation = (day..<(day + library.count)).compactMap {
+            RehearsalLibrary.summitPractice(for: earned, today: $0, curriculum: c)?.id
+        }
+        #expect(rotation.count == library.count)
+        #expect(Set(rotation) == bankIDs)
+        #expect(first == RehearsalLibrary.summitPractice(for: earned, today: day + library.count, curriculum: c))
+        #expect(RehearsalLibrary.summitPractice(for: earned, today: day - 2, curriculum: c) == nil)
+        #expect(RehearsalLibrary.summitPractice(for: earned, today: Int.max, curriculum: c) == nil)
+        var rehearsal = RehearsalSession(script: first.script)
+        try rehearsal.submit(expected: rehearsal.token)
+        #expect(rehearsal.phase == .completed)
+        #expect(earned == before)
+        var switched = earned
+        switched.selectedPath = try #require(Path.allCases.first { $0 != path })
+        #expect(RehearsalLibrary.summitPractice(for: switched, today: day, curriculum: c) == nil)
+    }
+}
+
+@Test func summitRotationDefersToPreparationAndRealEvents() throws {
+    let c = try catalog()
+    var p = try climbed(.social, 60, c)
+    let first = RehearsalLibrary.summitPractice(for: p, today: day, curriculum: c)
+    #expect(first != nil)
+    try p.startPreparation(situation: .interview, worry: nil, length: .seven, today: day, entitled: true, curriculum: c)
+    let plan = try #require(p.openRepeat(today: day))
+    #expect(RehearsalLibrary.summitPractice(for: p, today: day, curriculum: c) == nil)
+    try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[0], today: day, entitled: true)
+    #expect(RehearsalLibrary.summitPractice(for: p, today: day, curriculum: c) == nil)
+    #expect(RehearsalLibrary.summitLibrary(path: .social, profile: p, curriculum: c).count == 60)
+    try p.stopRepeat(id: plan.id, today: day)
+    #expect(RehearsalLibrary.summitPractice(for: p, today: day, curriculum: c) == first)
+
+    // An event at the final climb slot is still relevant before and on its day.
+    var speaking = try climbed(.speaking, 59, c)
+    try speaking.addEvent(situation: .presentation, worry: nil, eventDay: day + 3, today: day, curriculum: c)
+    try finish(&speaking, .speaking, on: day, c)
+    #expect(speaking.progress(for: .speaking).reachedSummit)
+    // Event substitutions leave both bank exercises at that slot available.
+    #expect(RehearsalLibrary.summitLibrary(path: .speaking, profile: speaking, curriculum: c).count == 61)
+    #expect(RehearsalLibrary.summitPractice(for: speaking, today: day, curriculum: c) == nil)
+    #expect(RehearsalLibrary.summitPractice(for: speaking, today: day + 3, curriculum: c) == nil)
+    #expect(RehearsalLibrary.summitPractice(for: speaking, today: day + 4, curriculum: c) != nil)
+}
+
 @Test func everyExerciseHasASkillAndTeachingCheckpointsHaveLessons() throws {
     let c = try catalog()
     var used = Set<Skill>()

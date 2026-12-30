@@ -654,14 +654,16 @@ struct ClimbView: View {
         switch progress.availability(today: today, entitled: model.purchases.hasPro) {
         case .summit:
             if progress.completions.last?.dayOrdinal == today && !closedCompletion.hasSuffix("-\(today)") { completionCard } else {
-                BarCard {
+                momentCard {
                     VStack(alignment: .leading, spacing: Space.tight) {
                         Text("All 8 camps · Step 60").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                         Text("60 steps of courage").typography(.cardTitle)
-                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                     }
-                    Spacer(minLength: 0)
-                    BarButton(title: String(localized: "Celebrate"), path: path) { cover = .summit }
+                    momentButtons {
+                        Button("Celebrate") { cover = .summit }.buttonStyle(SecondaryFillStyle())
+                    } primary: {
+                        Button("Keep practising", action: onPractice).buttonStyle(PrimaryFillStyle(path: path))
+                    }
                 }
             }
         case .clockBehind:
@@ -2180,6 +2182,7 @@ private struct SummitView: View {
     let profile: Profile
     let onPractice: () -> Void
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var burst = 0
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
@@ -2192,6 +2195,22 @@ private struct SummitView: View {
     }
 
     var body: some View {
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                ScrollView { content }
+            } else { content }
+        }
+        .foregroundStyle(Palette.ink)
+        .background(LinearGradient(colors: [Palette.sunrise, Palette.goldTint, Palette.ground], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .signatureHaptic(.summit, trigger: burst) { _, new in new > 0 }
+        .task {
+            do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
+            guard !Task.isCancelled, burst == 0 else { return }
+            burst += 1
+        }
+    }
+
+    private var content: some View {
         VStack(spacing: Space.beside) {
             VStack(spacing: Space.tight) {
                 Text("\(path.title) · Step 60").typography(.caption).textCase(.uppercase).tracking(0.5)
@@ -2229,40 +2248,40 @@ private struct SummitView: View {
             .mask(LinearGradient(stops: [.init(color: Palette.ink, location: 0.75), .init(color: Palette.ink.opacity(0), location: 1)],
                                  startPoint: .top, endPoint: .bottom))
             .padding(.horizontal, -Inset.page)
+            .frame(height: dynamicTypeSize.isAccessibilitySize ? PipSize.hero : nil)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .accessibilityHidden(true)
             Text("Sixty steps of courage, one at a time. Look how far you've come.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
-            HStack(spacing: Space.close) {
+            let statsLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.close))
+            statsLayout {
                 stat("\(profile.sparks(for: profile.selectedPath))", "sparks")
                 stat("8", "camps")
                 stat("\(days)", days == 1 ? "day" : "days")
             }
-            ShareLink(item: String(localized: "I reached the summit of \(path.title) on BoldShift: 60 steps of courage.")) {
-                Text("Share your summit")
-            }
-            .buttonStyle(PrimaryFillStyle(path: path))
+            Button("Keep practising this path") { dismiss(); onPractice() }
+                .buttonStyle(PrimaryFillStyle(path: path))
+                .disabled(model.busy)
             if let nextPath {
-                Button("Start \(nextPath.title)") {
-                    Task { await model.select(nextPath) }
-                    dismiss()
+                Button(profile.progress(for: nextPath).completedCount == 0
+                       ? String(localized: "Start \(nextPath.title)") : String(localized: "Continue \(nextPath.title)")) {
+                    Task { if await model.select(nextPath) { dismiss() } }
                 }
                 .buttonStyle(SecondaryFillStyle())
+                .disabled(model.busy)
             }
-            Button("Keep practising this path") { dismiss(); onPractice() }
-                .typography(.button).foregroundStyle(Palette.inkSecondary)
-                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+            ShareLink(item: String(localized: "I reached the summit of \(path.title) on BoldShift: 60 steps of courage.")) {
+                Text("Share your summit").typography(.button).underline()
+                    .foregroundStyle(Palette.inkSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableButtonStyle())
+            .disabled(model.busy)
         }
         .padding(.horizontal, Inset.page)
         .padding(.bottom, Space.close)
-        .foregroundStyle(Palette.ink)
-        .background(LinearGradient(colors: [Palette.sunrise, Palette.goldTint, Palette.ground], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
-        .signatureHaptic(.summit, trigger: burst) { _, new in new > 0 }
-        .task {
-            do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
-            guard !Task.isCancelled, burst == 0 else { return }
-            burst += 1
-        }
     }
 
     private func stat(_ value: String, _ label: LocalizedStringKey) -> some View {
