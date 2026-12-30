@@ -6,6 +6,8 @@ struct FirstSessionView: View {
     let model: AppModel
     let first: FirstStep
     let exerciseSeed: UInt64?
+    /// What a friend asked them along for; it comes after this line.
+    let friendStep: Challenge?
     let onBack: () -> Void
 
     private enum Page { case lesson, say, spark, ready }
@@ -19,10 +21,11 @@ struct FirstSessionView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var titleFocused: Bool
 
-    init(model: AppModel, first: FirstStep, exerciseSeed: UInt64?, onBack: @escaping () -> Void) {
+    init(model: AppModel, first: FirstStep, exerciseSeed: UInt64?, friendStep: Challenge?, onBack: @escaping () -> Void) {
         self.model = model
         self.first = first
         self.exerciseSeed = exerciseSeed
+        self.friendStep = friendStep
         self.onBack = onBack
         // The line they had picked, if it's still in the lesson: they go on from there.
         let choices = model.curriculum?.lesson(for: first.step)?.choices.indices
@@ -52,7 +55,7 @@ struct FirstSessionView: View {
                 FinishStepFlow(model: model, subject: .step(step), path: path, completedBefore: 0, variant: variant, sparksBefore: 0, isFirst: true,
                                setup: .init(did: first.did(variant), onBack: { move(to: .say) }) { felt in
                                    await model.finishFirstSession(situation: first.situation, exerciseSeed: exerciseSeed, line: line ?? 0,
-                                                                  variant: variant, done: true, felt: felt)
+                                                                  variant: variant, done: true, felt: felt, friendStep: friendStep)
                                }) { move(to: .ready) }
                     .transition(.opacity)
             case .ready:
@@ -75,7 +78,7 @@ struct FirstSessionView: View {
     private func facts(_ profile: Profile) -> [String] {
         [String(localized: "\(path.title), in 60 small steps"), String(localized: "Step 1 is done"),
          model.curriculum?.resolved(profile: profile, path: path, day: 2).map { String(localized: "Tomorrow: \($0.title)") },
-         String(localized: "The first camp is seven steps, and free")].compactMap(\.self)
+         friendStep.map { String(localized: "With your friend: \($0.title)") } ?? String(localized: "The first camp is seven steps, and free")].compactMap(\.self)
     }
 
     // MARK: Right here, with Pip
@@ -148,7 +151,7 @@ struct FirstSessionView: View {
         guard !saving else { return }
         saving = true
         Task {
-            if await model.finishFirstSession(situation: first.situation, exerciseSeed: exerciseSeed, line: line, variant: variant, done: false) {
+            if await model.finishFirstSession(situation: first.situation, exerciseSeed: exerciseSeed, line: line, variant: variant, done: false, friendStep: friendStep) {
                 model.enterClimb()
             }
             saving = false

@@ -1336,8 +1336,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(app.buttons["This one was too hard"].exists)
     }
 
-    private func completeStepFlow(auditScreens: Bool, guess: String = "Quite nervous", felt: String = "A little nervous") throws -> XCUIApplication {
-        let app = launch("ready")
+    private func completeStepFlow(auditScreens: Bool, guess: String = "Quite nervous", felt: String = "A little nervous",
+                                  extraArguments: [String] = [], until next: String = "Back to my climb") throws -> XCUIApplication {
+        let app = launch("ready", extraArguments: extraArguments)
         let start = app.buttons["Start"]
         let gotIt = app.buttons["Got it"]
         if gotIt.waitForExistence(timeout: 2) { gotIt.tap() }
@@ -1386,7 +1387,7 @@ final class AccessibilityAuditTests: XCTestCase {
         RunLoop.current.run(until: .now + 1)
         if auditScreens { try audit(app) }
         capture(app, name: "Task-hold")
-        lightSpark(app)
+        lightSpark(app, then: app.buttons[next])
         RunLoop.current.run(until: .now + 2)
         XCTAssertEqual(app.staticTexts["success.days"].label, "4 days in a row")
         if auditScreens { try audit(app) }
@@ -1425,6 +1426,132 @@ final class AccessibilityAuditTests: XCTestCase {
         app.launch()
         wait(for: app.buttons["Did something brave?"])
         XCTAssertTrue(growthElement("tomorrow.next", in: app).label.contains(picked), picked)
+    }
+
+    /// Boards 242–243: a camp is worth showing, and a step is named only if they choose it.
+    func testShowAFriend() throws { try showAFriend(audited: true) }
+    func testShowAFriendLargeText() throws { try showAFriend(audited: false) }
+
+    private func showAFriend(audited: Bool) throws {
+        continueAfterFailure = false
+        let app = launch("campLimit", extraArguments: audited ? [] : largeText)
+        let size = audited ? "" : "-AX5"
+        let show = app.buttons["Show a friend"]
+        wait(for: show)
+        reveal(show, in: app)
+        capture(app, name: "Friend-camp" + size)
+        show.tap()
+        let picture = element("share.picture", in: app)
+        wait(for: picture)
+        XCTAssertEqual(picture.label, "7 brave steps. Camp 1 of 8")
+        if audited { try audit(app) }
+        capture(app, name: "Friend-number" + size)
+        reveal(app.buttons["With a step I did"], in: app)
+        app.buttons["With a step I did"].tap()
+        RunLoop.current.run(until: .now + 1)
+        XCTAssertTrue(picture.label.hasPrefix("7 brave steps. Camp 1 of 8. "), picture.label)
+        capture(app, name: "Friend-step" + size)
+        reveal(app.buttons["Not now"], in: app)
+        app.buttons["Not now"].tap()
+        wait(for: show)
+    }
+
+    private var largeText: [String] { ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] }
+
+    /// Boards 245–246: asking a friend to do tomorrow's step too.
+    func testAskAFriend() throws {
+        continueAfterFailure = false
+        let app = try completeStepFlow(auditScreens: false)
+        app.buttons["Back to my climb"].tap()
+        pickTomorrow(app)
+        let ask = app.buttons["tomorrow.friend"]
+        reveal(ask, in: app)
+        XCTAssertEqual(ask.label, "Do it with a friend")
+        capture(app, name: "Friend-tomorrow")
+        ask.tap()
+        wait(for: app.buttons["Choose a friend"])
+        RunLoop.current.run(until: .now + 1)
+        try audit(app)
+        app.buttons["Choose a friend"].tap()
+        // Copying counts as sending: they can paste it anywhere.
+        let copy = app.cells["Copy"].firstMatch.waitForExistence(timeout: 8) ? app.cells["Copy"].firstMatch : app.buttons["Copy"].firstMatch
+        wait(for: copy)
+        copy.tap()
+        wait(for: app.buttons["Did something brave?"])
+        XCTAssertEqual(ask.label, "Ask someone else")
+    }
+
+    /// Board 249: having asked, the result page leads to telling them.
+    func testTellAFriendAfterwards() throws {
+        continueAfterFailure = false
+        let app = try completeStepFlow(auditScreens: false, extraArguments: ["-askedStep", "4"], until: "Tell my friend")
+        try audit(app)
+        app.buttons["Tell my friend"].tap()
+        let copy = app.cells["Copy"].firstMatch.waitForExistence(timeout: 8) ? app.cells["Copy"].firstMatch : app.buttons["Copy"].firstMatch
+        wait(for: copy)
+        copy.tap()
+        XCTAssertTrue(app.buttons["Tell my friend"].waitForNonExistence(timeout: 5))
+        wait(for: app.buttons["Back to my climb"])
+    }
+
+    /// Board 248: a friend's link opens on the step, before any question, and the step waits after setup.
+    func testFriendStartsOnTheSharedStep() throws { try friendStarts(audited: true) }
+    func testFriendStartsOnTheSharedStepLargeText() throws { try friendStarts(audited: false) }
+
+    private func friendStarts(audited: Bool) throws {
+        continueAfterFailure = false
+        let app = launch("fresh", extraArguments: audited ? [] : largeText)
+        wait(for: app.buttons["Get started"])
+        openInvite(12, in: app)
+        let title = app.staticTexts["friend.title"]
+        wait(for: title)
+        let step = title.label
+        RunLoop.current.run(until: .now + 1)
+        if audited { try audit(app) }
+        capture(app, name: "Friend-first" + (audited ? "" : "-AX5"))
+        guard audited else { return }
+        app.buttons["I'm in"].tap()
+        wait(for: element("lesson.idea", in: app))
+        app.buttons["Try it with Pip"].tap()
+        wait(for: element("lesson.choice.0", in: app))
+        element("lesson.choice.0", in: app).tap()
+        wait(for: app.buttons["Take this line with me"])
+        app.buttons["Take this line with me"].tap()
+        wait(for: app.buttons["I said it"])
+        app.buttons["I said it"].tap()
+        wait(for: app.buttons["A little nervous"])
+        app.buttons["A little nervous"].tap()
+        wait(for: app.buttons["Hold to light it"])
+        app.buttons["Hold to light it"].press(forDuration: 1.4)
+        wait(for: app.buttons["See my climb"])
+        app.buttons["See my climb"].tap()
+        wait(for: app.staticTexts["Your climb is ready"])
+        let fact = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "With your friend: \(step)")).firstMatch
+        wait(for: fact)
+        capture(app, name: "Friend-ready")
+    }
+
+    /// Someone who already climbs does a friend's step beside their own climb.
+    func testFriendStepBesideTheClimb() throws {
+        continueAfterFailure = false
+        let app = launch("ready")
+        wait(for: app.buttons["Start"])
+        openInvite(1012, in: app)
+        let title = app.staticTexts["friend.title"]
+        wait(for: title)
+        let step = title.label
+        RunLoop.current.run(until: .now + 1)
+        try audit(app)
+        capture(app, name: "Friend-beside")
+        app.buttons["I'm in"].tap()
+        wait(for: app.staticTexts["own.title"])
+        XCTAssertEqual(app.staticTexts["own.title"].label, step)
+    }
+
+    private func openInvite(_ step: Int, in app: XCUIApplication) {
+        app.open(URL(string: "boldshift://with?step=\(step)")!)
+        let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if open.waitForExistence(timeout: 2) { open.tap() }
     }
 
     /// Boards 170–174, from Practice to the spark.
@@ -2267,15 +2394,13 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Mockups 38 and 41.
-    func testJournalAndPoster() throws {
+    func testJournalAndPicture() throws {
         let app = launch("ready", extraArguments: ["-tab", "growth"])
-        reveal(app.buttons["Progress poster"], in: app)
-        app.buttons["Progress poster"].tap()
-        wait(for: app.buttons["Share poster"])
-        XCTAssertTrue(app.buttons["Share as text"].isHittable)
-        capture(app, name: "poster")
+        reveal(app.buttons["Show a friend"], in: app)
+        app.buttons["Show a friend"].tap()
+        wait(for: element("share.picture", in: app))
         try audit(app)
-        app.navigationBars.buttons.firstMatch.tap()
+        app.buttons["Not now"].tap()
         reveal(app.buttons["All entries"], in: app)
         app.buttons["All entries"].tap()
         wait(for: app.staticTexts["Journal"])

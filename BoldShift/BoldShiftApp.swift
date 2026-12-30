@@ -23,9 +23,13 @@ struct BoldShiftApp: App {
                 #endif
                 .task { await model.purchases.monitor() }
                 .onOpenURL { url in
-                    guard url.scheme == "boldshift" else { return }
+                    guard url.scheme == "boldshift" else {
+                        if url.host == ShareLinks.site?.host, let invite = StepInvite(url: url) { model.request(.friend(invite)) }
+                        return
+                    }
                     switch url.host {
                     case "climb": model.request(.climb)
+                    case "with": if let invite = StepInvite(url: url) { model.request(.friend(invite)) }
                     case "step": model.request(.step)
                     case "finish":
                         let key = URLComponents(url: url, resolvingAgainstBaseURL: false)?
@@ -57,8 +61,8 @@ struct RehearsalHandoff: Equatable {
 }
 
 struct ClimbRequest: Equatable {
-    /// The step page, or finishing the step that's under way.
-    enum Kind { case climb, step, finish }
+    /// The step page, finishing the step that's under way, or a step a friend asked them along for.
+    enum Kind: Equatable { case climb, step, finish, friend(StepInvite) }
     let kind: Kind
     var activityKey: String? = nil
     var rehearsal: RehearsalHandoff? = nil
@@ -469,6 +473,11 @@ final class AppModel {
             }
             #endif
             let page = try place.open(storageURL().deletingLastPathComponent().appendingPathComponent("kept-place.json"))
+            #if DEBUG
+            // `-askedStep 4`: a friend was asked along for that step yesterday.
+            let asked = UserDefaults.standard.integer(forKey: "askedStep")
+            if asked > 0 { place.asked(asked) }
+            #endif
             let opened: ProgressStore
             do {
                 // The first launch after an update may shrink many photos; keep that off the main thread.
@@ -516,11 +525,17 @@ final class AppModel {
     }
 
     /// Setup without a date: the line, and the first step done or left for later.
+    /// With a friend, the step they were asked along for waits beside the climb as one of their own.
     func finishFirstSession(situation: PracticeSituation, exerciseSeed: UInt64?, line: Int?, variant: Variant,
-                            done: Bool, felt: Nerves? = nil) async -> Bool {
+                            done: Bool, felt: Nerves? = nil, friendStep: Challenge? = nil) async -> Bool {
         await saveSetup { curriculum in
-            try Profile.startingFirstStep(timezoneID: TimeZone.current.identifier, exerciseSeed: exerciseSeed, situation: situation,
+            var profile = try Profile.startingFirstStep(timezoneID: TimeZone.current.identifier, exerciseSeed: exerciseSeed, situation: situation,
                                           line: line, variant: variant, done: done, felt: felt, curriculum: curriculum, now: .now)
+            if let friendStep {
+                let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+                try profile.addOwnChallenge(kind: .other, words: friendStep.title, path: profile.selectedPath, today: today, entitled: false)
+            }
+            return profile
         }
     }
 
@@ -646,6 +661,11 @@ final class AppModel {
             message = String(localized: "Recovery could not complete. The original file has not been silently reset.")
             return false
         }
+    }
+
+    /// What a step on the path they're on is called, finished or next.
+    func stepTitle(_ number: Int, profile: Profile) -> String? {
+        curriculum?.resolved(profile: profile, path: profile.selectedPath, day: number)?.title
     }
 
     func day(for profile: Profile, date: Date = .now) -> Int? {

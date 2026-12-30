@@ -37,6 +37,7 @@ struct ClimbView: View {
             }
         }
     }
+    @Environment(ToastCenter.self) private var toasts
     @State private var sheet: ClimbSheet?
     private func flag(_ value: ClimbSheet) -> Binding<Bool> {
         Binding(get: { sheet?.id == value.id }, set: { shown in
@@ -77,7 +78,7 @@ struct ClimbView: View {
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
     private enum ClimbCover: Identifiable {
-        case step(StepFlow), own(OwnFlow), rehearsal, summit, flag(Int), openingLine(String)
+        case step(StepFlow), own(OwnFlow), rehearsal, summit, flag(Int), openingLine(String), share(ShareMoment), ask(Challenge), friend(Challenge)
         var id: String {
             switch self {
             case .step(let flow): flow.id
@@ -86,6 +87,9 @@ struct ClimbView: View {
             case .openingLine: "openingLine"
             case .summit: "summit"
             case .flag(let number): "flag-\(number)"
+            case .share: "share"
+            case .ask(let step): "ask-\(step.id)"
+            case .friend(let step): "friend-\(step.id)"
             }
         }
     }
@@ -268,6 +272,12 @@ struct ClimbView: View {
         guard !request.expired else { model.clearRequest(); return }
         if request.kind == .climb { model.clearRequest(); return }
         guard model.purchases.checked else { return }
+        if case .friend(let invite) = request.kind {
+            model.clearRequest()
+            if let step = model.curriculum?.shared(invite) { cover = .friend(step) }
+            else { model.message = String(localized: "This step isn't in your version of BoldShift yet. Update the app and tap the link again.") }
+            return
+        }
         guard let today = model.day(for: profile), let next = model.next(for: profile),
               progress.availability(today: today, entitled: model.purchases.hasPro) == .ready else {
             model.clearRequest()
@@ -382,9 +392,41 @@ struct ClimbView: View {
         case .rehearsal: rehearsalCover
         case .openingLine(let line):
             OpeningLineView(line: line, path: profile.event?.path ?? path, situation: profile.event?.situation ?? .presentation) { eventLineSaid = profile.event?.eventDay ?? 0 }
+        case .share(let moment): ShareMomentView(moment: moment, path: path)
+        case .ask(let step):
+            AskFriendView(step: step, second: model.curriculum?.isSecond(step) ?? false, path: path) {
+                model.place.asked(step.id)
+                toasts.show(String(localized: "Now you're both in."))
+            }
+        case .friend(let step): friendStepPage(step)
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
         case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }
+    }
+
+    /// A friend's step is done beside the climb, as one of their own; or it's today's step already.
+    private func friendStepPage(_ step: Challenge) -> some View {
+        let isNext = model.next(for: profile)?.id == step.id
+        let same = profile.openChallenges.first { $0.title == step.title }
+        let waiting = same ?? (profile.canAddChallenge(entitled: model.purchases.hasPro) ? nil : profile.openChallenges.first)
+        let blocked = !isNext && same == nil && waiting != nil
+        return FriendStepView(step: step, second: model.curriculum?.isSecond(step) ?? false, path: path,
+                              note: isNext ? "It's your next step too." : blocked ? "One of your own is still waiting. Finish that one first."
+                                  : "It waits beside your climb, for when you're ready.",
+                              action: blocked ? String(localized: "See what's waiting") : String(localized: "I'm in"),
+                              onAction: {
+                                  if isNext { coverAfterCover = .step(.start); cover = nil; return }
+                                  Task {
+                                      let id = if let waiting { Optional(waiting.id) } else {
+                                          await model.addOwnChallenge(kind: .other, words: step.title, path: path)
+                                      }
+                                      guard let id else { return }
+                                      coverAfterCover = .own(.open(id))
+                                      cover = nil
+                                  }
+                              },
+                              quiet: "Not today", onQuiet: { cover = nil })
+            .disabled(model.busy)
     }
 
     @ViewBuilder private func sheetContent(_ current: ClimbSheet) -> some View {
@@ -823,6 +865,9 @@ struct ClimbView: View {
                 } primary: {
                     Button("Keep climbing") { showingPro = true }.buttonStyle(PrimaryFillStyle(path: path))
                 }
+                if firstCamp {
+                    TaskLink(title: "Show a friend", path: path) { cover = .share(shareMoment) }.frame(maxWidth: .infinity)
+                }
             }
             .onAppear { limitCardSeen = "\(place)\(today)" }
         }
@@ -846,32 +891,34 @@ struct ClimbView: View {
         .animation(Motion.finish(reduceMotion), value: profile.pickedNext(for: path))
     }
 
+    private var shareMoment: ShareMoment {
+        ShareMoment(count: progress.completedCount, step: model.stepTitle(progress.completedCount, profile: profile))
+    }
+
     private var tomorrowNext: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
             if let next = model.next(for: profile) {
-                HStack(spacing: Space.beside) {
-                    if !dynamicTypeSize.isAccessibilitySize {
-                        TaskSceneView(scene: next.scene ?? .speak, second: model.curriculum?.isSecond(next) ?? false, step: next.day, showsPip: false)
-                            .frame(width: 104, height: 88)
-                            .clipShape(RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                    }
-                    VStack(alignment: .leading, spacing: Space.tight) {
-                        Text("Tomorrow").typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
-                        Text(next.title).typography(.title)
-                    }
-                    .fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("tomorrow.next")
+                TomorrowStep(step: next, second: model.curriculum?.isSecond(next) ?? false)
+                    .accessibilityIdentifier("tomorrow.next")
                 if let reason = model.curriculum?.reason(for: next, profile: profile) {
                     TrueLine(text: reason.line).accessibilityIdentifier("tomorrow.reason")
                 }
+            }
+            if let next = model.next(for: profile), model.curriculum?.canInvite(to: next) == true {
+                Button { cover = .ask(next) } label: {
+                    Label(model.place.askedStep == next.id ? "Ask someone else" : "Do it with a friend", systemImage: "person.2")
+                }
+                .buttonStyle(SecondaryFillStyle())
+                .accessibilityIdentifier("tomorrow.friend")
             }
             let links = dynamicTypeSize.isAccessibilitySize
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Space.peer))
             links {
                 TaskLink(title: "Did something brave?", path: path) { sheet = .moment }
-                if ownChallenge == nil {
+                // On the first spark and at a camp there's something to show.
+                if shareMoment.isMilestone {
+                    TaskLink(title: "Show a friend", path: path) { cover = .share(shareMoment) }
+                } else if ownChallenge == nil {
                     TaskLink(title: "Add your own", path: path) { cover = .own(.add) }
                 }
             }
@@ -2181,6 +2228,7 @@ private struct SummitView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var burst = 0
+    @State private var sharing = false
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
     private var days: Int { Set(progress.completions.map(\.dayOrdinal)).count }
@@ -2199,6 +2247,9 @@ private struct SummitView: View {
         }
         .foregroundStyle(Palette.ink)
         .background(LinearGradient(colors: [Palette.sunrise, Palette.goldTint, Palette.ground], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+        .fullScreenCover(isPresented: $sharing) {
+            ShareMomentView(moment: ShareMoment(count: 60, step: model.stepTitle(60, profile: profile)), path: path)
+        }
         .signatureHaptic(.summit, trigger: burst) { _, new in new > 0 }
         .task {
             do { try await Task.sleep(for: .seconds(0.4)) } catch { return }
@@ -2268,14 +2319,7 @@ private struct SummitView: View {
                 .buttonStyle(SecondaryFillStyle())
                 .disabled(model.busy)
             }
-            ShareLink(item: String(localized: "I reached the summit of \(path.title) on BoldShift: 60 steps of courage.")) {
-                Text("Share your summit").typography(.button).underline()
-                    .foregroundStyle(Palette.inkSecondary)
-                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableButtonStyle())
-            .disabled(model.busy)
+            QuietButton(title: "Show a friend") { sharing = true }
         }
         .padding(.horizontal, Inset.page)
         .padding(.bottom, Space.close)

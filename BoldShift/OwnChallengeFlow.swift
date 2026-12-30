@@ -317,7 +317,7 @@ struct OwnChallengeFlow: View {
                 if let practisedLine, practisedLine.id == item.id {
                     SayCard(title: "The line you practised", text: practisedLine.text)
                 } else {
-                    TrueLine(text: "You picked this one yourself.")
+                    TrueLine(text: "This one is yours, beside your 60 steps.")
                 }
                 Text("Only practise in a safe, appropriate setting. You can stop at any time.")
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)

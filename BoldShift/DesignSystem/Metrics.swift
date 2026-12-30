@@ -23,7 +23,9 @@ enum Metrics {
     static let brandGlyph: CGFloat = 32
     static let posterWidth: CGFloat = 360
     static let posterHeight: CGFloat = 640
-    static let posterPip: CGFloat = 232
+    static let posterPip: CGFloat = 272
+    /// From Pip's feet to the words, down the snow.
+    static let posterGap: CGFloat = 48
     static let posterPreviewHeight: CGFloat = 420
     static let stepMark: CGFloat = 30
     static let pressedScale: CGFloat = 0.97

@@ -517,3 +517,16 @@ The first spark and the widgets (boards 122 to 125):
 | 418 | Drawn (248): a friend's first page is the step itself, with an easier one below | The normal setup | They came for this one thing |
 | 419 | Drawn (249): "Tell my friend" stands in for the usual button only when they asked someone | Show it after every step | It isn't an advert |
 | 420 | No ranking, no friend's step count, no reward for inviting | A leaderboard, or free Pro for an invite | Comparing hurts nervous people, and paid invites sound like spam |
+| 421 | The three moments share one quiet link, "Show a friend", also at the summit under "Keep practising" | A main button at every camp or at the summit | The next step, or practising on, stays the main thing |
+| 422 | "Show a friend" takes the place of "Add your own" on the first spark and at camps | A third link on the card | Two links fit on one line, and "Add your own" is also in Practice |
+| 423 | The page in You is "Show a friend" too; the old poster and its separate "Share as text" are gone | Keep both | One page to learn. The words go along with the picture |
+| 424 | The message quotes the step's title: "Tomorrow I'm doing this: “Ask where something is”" | A sentence written for each step, as drawn | 360 titles, and a quote always reads right |
+| 425 | The button says "Ask someone else" once they've asked | Hide it | It shows the first one worked, and a second friend is fine |
+| 426 | Copying the message counts as asking | Only a sent message counts | Many people paste it into another app |
+| 427 | A new friend says one line with Pip first; the shared step waits beside their climb | The shared step as their very first | They may be at home, and it can be a harder one. This one takes a minute |
+| 428 | Someone who already climbs does it beside the 60 steps, as one of their own | Swap it in for today's step | Their own order stays theirs |
+| 429 | "It's your next step too." when it is the same one | Do it twice | Doing it once counts for both |
+| 430 | Steps for an interview or a talk can't be shared | Share them with general words | They belong to someone's own day |
+| 431 | "Tell my friend" goes away after they tell them, or when they go back to the climb | Ask again next time | Asked once is kind, twice is nagging |
+| 432 | Combined: where both lines had a share button at the summit, one stays, with the picture | Text and picture side by side | One way to do one thing |
+| 433 | On the result page, "You asked a friend along" comes first, above the nerves | Under the skill, as first built | The button below speaks of it, and it was hidden behind that button |

@@ -15,11 +15,14 @@ public struct KeptPlace: Codable, Equatable, Sendable {
         public var choice: Int?
         /// Their own first sentence for an event.
         public var line: String?
+        /// The step a friend asked them along for.
+        public var friendStep: Int?
         public fileprivate(set) var savedAt: Date
 
-        public init(goal: PracticeSituation, start: Start? = nil, now: Date = .now) {
+        public init(goal: PracticeSituation, start: Start? = nil, friendStep: Int? = nil, now: Date = .now) {
             self.goal = goal
             self.start = start
+            self.friendStep = friendStep
             savedAt = now
         }
     }
@@ -56,6 +59,8 @@ public struct KeptPlace: Codable, Equatable, Sendable {
     public static let maximumBytes = 1_048_576
 
     public private(set) var setup: Setup?
+    /// The step they last asked a friend to do too, until they've told them how it went.
+    public var askedStep: Int?
     private var page: Page?
     private var words: [Words] = []
 

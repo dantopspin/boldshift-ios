@@ -396,11 +396,12 @@ Suggestions come only from what the user said or did, always say why in one line
 - The card asks **"How challenging was it?"** with optional responses (Too easy, Just right, Too hard). Mood is a separate optional journal field and an optional voice note (up to 30 seconds, transcribed on device). No minimum text, no required field.
 - Optional photo and a written note live in the journal entry, not in the completion card.
 
-### 10.3 Camp poster
+### 10.3 Show a friend (boards 242–244)
 
-- Reaching a camp (every 7th day) opens a full-screen poster: Pip cheering at the camp, "Camp N of 8", a headline ("7 days braver."), the week name, days left, the streak and the wordmark.
-- Actions: "Share your camp" (primary, system share sheet with a 9:16 image) and "Save to Photos".
-- The poster never shows reflections, moods or anything private. Only progress.
+- Offered at three moments: after the first spark, at each camp and at the summit. A quiet "Show a friend" on Climb's card, never on the win itself (10.9). At the summit it's the quiet button under "Keep practising". Also in You, "Show a friend", at any time.
+- `ShareMomentView`: the picture, one choice ("Just the number" or "With a step I did"), "Your notes, feelings and photos are never on it.", and Share. The number is chosen from the start.
+- `ShareMoment` holds a count and a step's title. The page is never given the profile, so nothing private can reach the picture.
+- The picture is an export: always light, always the same text size, 9:16. It goes with one line of text and, once `ShareLinks.appStore` is filled in, the app's address.
 
 ### 10.4 Widgets, Live Activity and reminder (board 52)
 
@@ -408,16 +409,20 @@ Suggestions come only from what the user said or did, always say why in one line
 - **Live Activity:** only when someone keeps a step on the Lock Screen, never with app lock on. Shows Pip, the exercise's title and "I did it" / "See the step" on `Palette.ink`. Both are links into the app: "I did it" opens the finishing page and saves nothing by itself. Dynamic Island compact: Pip and "Step 12".
 - **Daily reminder:** one a day at a chosen time, quiet on days a step is done. iOS holds 14 one-off reminders (`ReminderPlan`), renewed each time the app opens, so they stop after two weeks away. Buttons: "Open my step" and "In an hour". Never contains progress. On the day after a step it names the next one, once ("The one you picked" or "Pip picked one for you", then "Today: ask where something is."); on every other day the words are general (`NamedStep`, boards 195-198). "Name my step" in You turns this off, and app lock always does.
 - **Offer (board 51):** once, after the first spark and after tomorrow's step is picked (or after one of the next two steps, if that visit ended first), with four times to pick from. The sheet shows the real reminder before iOS asks. iOS asks for permission only after a time is picked. Not offered if a reminder is set or notifications are off.
-- Links: `boldshift://climb`, `boldshift://step`, `boldshift://finish`. They only open pages, wait for anything on screen to close, and expire after two minutes.
+- Links: `boldshift://climb`, `boldshift://step`, `boldshift://finish`, `boldshift://with?step=12` (a friend's invitation, 10.6). They only open pages, wait for anything on screen to close, and expire after two minutes.
 
 ### 10.5 Onboarding
 
 Section 24: one goal, whether there's a date, then the first step itself. The climb is shown after the first spark. Reminders are offered once, on the climb, before any system permission.
 
-### 10.6 Climbing with friends (v1.1)
+### 10.6 Do this one with me (boards 245–249)
 
-- Invite one or more friends with a link. On the Map view, each friend is a small gold spark with their initial and a "Sam · Day 6" chip.
-- Cooperative only: send a spark when a friend finishes a day. No leaderboards, no rankings, no "you're behind".
+- On the card for tomorrow, once the step is picked: "Do it with a friend". `AskFriendView` writes the message, they can change it, and Apple's share sheet sends it. "Nothing else is sent."
+- An invitation (`StepInvite`) is a link with the exercise's number in it: no name, no progress. Until `ShareLinks.site` is filled in, only the words are sent. A step from an event's climb can't be shared: it belongs to that person's day.
+- **A friend who's new** starts on the step itself (`FriendStepView`), before any question. "I'm in" goes to the first session of the same kind; the shared step then waits on their climb as one of their own (§31). "Show me something easier" is the normal setup. iOS doesn't pass a link through the App Store, so after installing they tap the message again.
+- **A friend who already climbs** gets the same page. The step goes beside their climb, or is simply today's step when it's the same one. If one of their own is still waiting on the free plan, the page says so and opens that one.
+- **Afterwards:** the result page of that step says "You asked a friend along", and "Tell my friend" is the main button. Only for the step they asked about, and only until they've told them or gone back to the climb. The app remembers one step's number, in the file of §41.
+- Never: rankings, a friend's step count, a reward for inviting, a reminder to invite, or the contacts list. Climbing together, with each other's sparks in view, needs a server and a new privacy promise; it's left until after launch.
 
 ### 10.7 Rehearse with Pip
 

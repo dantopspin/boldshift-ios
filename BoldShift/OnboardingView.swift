@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What they'd like to get easier decides the way in (DESIGN.md 24). With a day in mind it gets its own
 /// climb (`EventSetupView`); otherwise the first step starts right away (`FirstSessionView`).
-private enum SetupStep { case welcome, goal, dated, event, first }
+private enum SetupStep { case welcome, friend, goal, dated, event, first }
 
 struct OnboardingView: View {
     let model: AppModel
@@ -25,6 +25,8 @@ struct OnboardingView: View {
     @AccessibilityFocusState private var questionFocused: Bool
     /// Their answer; everything else follows from it.
     @State private var goal: PracticeSituation?
+    /// The step a friend asked them along for: it answers the questions, and waits on the climb after.
+    @State private var friendStep: Challenge?
     @State private var showingSupport = false
 
     private var first: FirstStep? { goal.flatMap { model.curriculum?.firstStep(for: $0) } }
@@ -35,7 +37,10 @@ struct OnboardingView: View {
         self.model = model
         let kept = model.place.setup
         _goal = State(initialValue: kept?.goal)
+        let friendStep = kept?.friendStep.flatMap { model.curriculum?.shared(StepInvite(stepID: $0)) }
+        _friendStep = State(initialValue: friendStep)
         _step = State(initialValue: kept.map {
+            if friendStep != nil, $0.start == nil { return .friend }
             if $0.goal.dateQuestion == nil { return .first }
             return switch $0.start {
             case .event: .event
@@ -50,6 +55,14 @@ struct OnboardingView: View {
             switch step {
             // A screen fading out takes no taps, so a quick second tap can't land on it.
             case .welcome: welcome.transition(.opacity).allowsHitTesting(step == .welcome)
+            case .friend:
+                if let friendStep {
+                    FriendStepView(step: friendStep, second: model.curriculum?.isSecond(friendStep) ?? false, path: friendStep.path,
+                                   note: "First, Pip shows you a line to say. It takes a minute.",
+                                   action: String(localized: "I'm in"), onAction: { move(to: .first) },
+                                   quiet: "Show me something easier", onQuiet: { move(to: .goal) })
+                        .transition(.opacity).allowsHitTesting(step == .friend)
+                }
             case .goal: goalQuestion.transition(.opacity).allowsHitTesting(step == .goal)
             case .dated: dateQuestion.transition(.opacity).allowsHitTesting(step == .dated)
             case .event:
@@ -59,7 +72,9 @@ struct OnboardingView: View {
                 }
             case .first:
                 if let first {
-                    FirstSessionView(model: model, first: first, exerciseSeed: exerciseSeed) { move(to: first.situation.dateQuestion == nil ? .goal : .dated) }
+                    FirstSessionView(model: model, first: first, exerciseSeed: exerciseSeed, friendStep: friendStep) {
+                        move(to: friendStep != nil ? .friend : first.situation.dateQuestion == nil ? .goal : .dated)
+                    }
                         .transition(.opacity).allowsHitTesting(step == .first)
                 }
             }
@@ -69,6 +84,7 @@ struct OnboardingView: View {
         .tint(Palette.accent(for: path))
         .disabled(model.busy || inspectingBackup)
         .onChange(of: step) { _, _ in questionFocused = true }
+        .onChange(of: model.climbRequest?.id, initial: true) { _, _ in openInvite() }
         .supportTray(isPresented: $showingSupport)
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
@@ -219,16 +235,29 @@ struct OnboardingView: View {
         }
     }
 
+    /// A friend's link opens on that step, unless they're already past the questions.
+    private func openInvite() {
+        guard case .friend(let invite) = model.climbRequest?.kind else { return }
+        guard step != .first, step != .event, let shared = model.curriculum?.shared(invite) else { model.clearRequest(); return }
+        model.clearRequest()
+        friendStep = shared
+        goal = RehearsalLibrary.situation(for: shared)
+        move(to: .friend)
+    }
+
     // MARK: Navigation
 
     private func move(to next: SetupStep) {
         guard next != step else { return }
         // Going back to the goal means it's still open; the answers after it go with it.
         switch next {
-        case .welcome, .goal: model.place.startSetup(nil)
+        case .welcome, .goal:
+            friendStep = nil
+            model.place.startSetup(nil)
+        case .friend: model.place.startSetup(goal.map { .init(goal: $0, friendStep: friendStep?.id) })
         case .dated: model.place.startSetup(goal.map { .init(goal: $0) })
         case .event: model.place.startSetup(goal.map { .init(goal: $0, start: .event) })
-        case .first: model.place.startSetup(goal.map { .init(goal: $0, start: .first) })
+        case .first: model.place.startSetup(goal.map { .init(goal: $0, start: .first, friendStep: friendStep?.id) })
         }
         withAnimation(Motion.change(reduceMotion)) { step = next }
     }

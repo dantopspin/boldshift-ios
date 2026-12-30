@@ -695,6 +695,7 @@ struct GrowthView: View {
     let profile: Profile
     @State private var reflection: ReflectionTarget?
     @State private var addingMoment = false
+    @State private var sharing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
@@ -728,6 +729,10 @@ struct GrowthView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target).holdClimbRoute(model) }
             .sheet(isPresented: $addingMoment) { BraveMomentSheet(model: model, path: path).holdClimbRoute(model) }
+            .fullScreenCover(isPresented: $sharing) {
+                ShareMomentView(moment: ShareMoment(count: progress.completedCount, step: model.stepTitle(progress.completedCount, profile: profile)), path: path)
+                    .holdClimbRoute(model)
+            }
         }
     }
 
@@ -977,7 +982,7 @@ struct GrowthView: View {
                 NavigationLink { SkillCheckInView(model: model) } label: { row(.haptic, "Skill check-in") }
                 if progress.completedCount > 0 {
                     Divider().padding(.leading, Metrics.iconTile + Space.beside)
-                    NavigationLink { CampPosterView(completedCount: progress.completedCount, path: path) } label: { row(.backup, "Progress poster") }
+                    Button { sharing = true } label: { row(.backup, "Show a friend") }
                 }
             }
             .padding(.horizontal, Inset.button)

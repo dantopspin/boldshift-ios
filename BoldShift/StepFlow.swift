@@ -683,6 +683,9 @@ struct FinishStepFlow: View {
     @State private var daysInARow = 0
     /// Steps that felt easier than guessed, this one included.
     @State private var easierCount = 0
+    /// They asked a friend to do this one too: telling them comes first.
+    @State private var tellsFriend = false
+    @State private var telling = false
     @State private var addingMemory = false
     @State private var memorySaved = false
     /// What was true when the flow opened; the parent's values move on once the step is saved.
@@ -730,6 +733,17 @@ struct FinishStepFlow: View {
             return true
         }
         .haptic(.finishSoftly, trigger: burst) { _, new in new > 0 && celebration == .steady }
+        .sheet(isPresented: $telling) {
+            if case .step(let challenge) = subject {
+                ShareSheet(items: [String(localized: "I did it: “\(challenge.title)”. How did yours go?")]) { sent in
+                    telling = false
+                    guard sent else { return }
+                    model.place.asked(nil)
+                    withAnimation(Motion.change(reduceMotion)) { tellsFriend = false }
+                }
+                .presentationDetents([.medium, .large])
+            }
+        }
         .sheet(isPresented: $addingMemory) {
             if case .step(let challenge) = subject {
                 MemoryEditor(model: model, path: path, challengeID: challenge.id) { memorySaved = true }
@@ -806,6 +820,7 @@ struct FinishStepFlow: View {
                     lookBack = progress.completedCount == 7 ? progress.lookBack : nil
                 }
             }
+            if case .step(let challenge) = subject { tellsFriend = model.place.askedStep == challenge.id }
             saving = false
             if setup?.lightsAtOnce == true {
                 page = .hold
@@ -858,14 +873,13 @@ struct FinishStepFlow: View {
                 if page == .hold {
                     holdButton
                 } else {
-                    if lookBack != nil {
-                        Button("See how far you've come") { withAnimation(Motion.crossFade) { page = .lookBack } }
-                            .buttonStyle(PrimaryFillStyle(path: path))
+                    if tellsFriend {
+                        PrimaryButton(title: String(localized: "Tell my friend"), path: path) { telling = true }
+                        QuietButton(title: onward) { model.place.asked(nil); goOn() }
                     } else {
-                        Button(first && choosesNext ? "Pick tomorrow's" : setup != nil ? "See my climb" : "Back to my climb") { leave() }
-                            .buttonStyle(PrimaryFillStyle(path: path))
+                        Button(onward, action: goOn).buttonStyle(PrimaryFillStyle(path: path))
+                        if setup == nil { memoryLink }
                     }
-                    if setup == nil { memoryLink }
                 }
             }
             .padding(.horizontal, Inset.page)
@@ -874,6 +888,13 @@ struct FinishStepFlow: View {
         .background {
             LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).ignoresSafeArea()
         }
+    }
+
+    private var onward: LocalizedStringKey {
+        lookBack != nil ? "See how far you've come" : first && choosesNext ? "Pick tomorrow's" : setup != nil ? "See my climb" : "Back to my climb"
+    }
+    private func goOn() {
+        if lookBack != nil { withAnimation(Motion.crossFade) { page = .lookBack } } else { leave() }
     }
 
     /// Smaller once lit: the result underneath is what's new.
@@ -986,6 +1007,17 @@ struct FinishStepFlow: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: first ? Space.beside : Space.peer) {
+                if tellsFriend {
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text("You asked a friend along").typography(.cardTitle)
+                        Text("Tell them you did it, and ask how theirs went.").typography(.body).foregroundStyle(Palette.inkSecondary)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Inset.card)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .cardSurface()
+                    .accessibilityElement(children: .combine)
+                }
                 if let guessed, let felt { NervesSlide(guess: guessed, felt: felt, path: path) }
                 if case .step(let challenge) = subject, let skill = challenge.skill {
                     SkillRow(skill: skill, times: timesPractised)

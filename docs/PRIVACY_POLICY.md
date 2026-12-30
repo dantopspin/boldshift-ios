@@ -24,7 +24,7 @@ Apple handles payment. BoldShift learns only whether you have Pro, and never see
 
 ## When something leaves this iPhone
 
-In your iPhone backups, which Apple or your computer keeps for you, and when you send something yourself: a backup file, your journal as text or a poster. Backup files and journal text aren't encrypted by BoldShift, so keep them somewhere you trust. If you share analytics with app developers in iOS Settings, Apple may send us crash reports without your notes.
+In your iPhone backups, which Apple or your computer keeps for you, and when you send something yourself: a backup file, your journal as text, a picture of your progress, or a message asking a friend to do a step with you. Backup files and journal text aren't encrypted by BoldShift, so keep them somewhere you trust. If you share analytics with app developers in iOS Settings, Apple may send us crash reports without your notes.
 
 ## Deleting everything
 

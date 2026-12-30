@@ -2,14 +2,16 @@ import SwiftUI
 
 /// Keeps `KeptPlace` in one file beside the progress, encrypted while the phone is locked.
 /// Best effort: when a write fails, the words are still on the screen in front of them.
-@MainActor
+@MainActor @Observable
 final class PlaceKeeper {
-    private var value = KeptPlace()
-    private var url: URL?
-    private var writing: Task<Void, Never>?
+    /// The step they asked a friend to do too. The only part a page watches.
+    private(set) var askedStep: Int?
+    @ObservationIgnored private var value = KeptPlace()
+    @ObservationIgnored private var url: URL?
+    @ObservationIgnored private var writing: Task<Void, Never>?
     /// What is on screen now, written down when the app goes to the background.
-    var tab: String?
-    var stepIsOpen = false
+    @ObservationIgnored var tab: String?
+    @ObservationIgnored var stepIsOpen = false
 
     /// Reads the file and returns the page to reopen, if they left it within the hour.
     func open(_ url: URL) -> KeptPlace.Page? {
@@ -17,6 +19,7 @@ final class PlaceKeeper {
         self.url = url
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
         value = KeptPlace.read(size <= KeptPlace.maximumBytes ? try? Data(contentsOf: url) : nil)
+        askedStep = value.askedStep
         let page = value.takePage()
         // Taken once: a page that can't be shown is not tried again.
         if page != nil { write() }
@@ -26,6 +29,8 @@ final class PlaceKeeper {
     var setup: KeptPlace.Setup? { value.setup }
     func startSetup(_ setup: KeptPlace.Setup?) { value.startSetup(setup); write() }
     func updateSetup(_ change: (inout KeptPlace.Setup) -> Void) { value.updateSetup(change); write() }
+
+    func asked(_ step: Int?) { askedStep = step; value.askedStep = step; write() }
 
     func words(for key: KeptPlace.WordsKey) -> String? { value.words(for: key) }
     /// Called on every letter, so it waits for a pause before writing.
@@ -57,6 +62,7 @@ final class PlaceKeeper {
     func clear() -> Bool {
         writing?.cancel()
         value = KeptPlace()
+        askedStep = nil
         return url.map(Self.remove) ?? true
     }
 
