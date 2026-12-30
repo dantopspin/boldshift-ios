@@ -22,7 +22,6 @@ enum EventCover: Identifiable {
         case .steps(let plan): plan.id.uuidString
         }
     }
-    init(again plan: RepeatPlan?) { self = plan.map(Self.steps) ?? .add }
 }
 
 extension View {
@@ -323,6 +322,7 @@ private struct PreparationProgramView: View {
                         VStack(alignment: .leading, spacing: Space.beside) {
                             ForEach(steps.dropFirst(3), id: \.id) { step in previewRow(step) }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, Space.close)
                     } label: { Text("See all \(steps.count) practices").typography(.label) }
                     .frame(minHeight: Metrics.minTapTarget)

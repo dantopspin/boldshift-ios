@@ -53,7 +53,7 @@ Use made-up progress only. The chart must match the text beside it.
 - **App privacy:** Data Not Collected. The app makes no network requests of its own.
 - **Encryption:** none beyond what iOS provides (`ITSAppUsesNonExemptEncryption` is false in Info.plist).
 - **Category:** Lifestyle.
-- **Notes for review:** No sign-in. Steps 1 to 7 are free on two paths, one a day. The third path and doing an event's steps again come with Pro. The microphone and speech recognition are optional, run on the iPhone only, and are asked for on the first tap (journal and rehearsals). Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
+- **Notes for review:** No sign-in. Steps 1 to 7 are free on two paths, one a day. The third path and doing an event's steps again and the 7 and 14-day programs come with Pro. The microphone and speech recognition are optional, run on the iPhone only, and are asked for on the first tap (journal and rehearsals). Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
 
 ## Only the owner can do
 
@@ -62,6 +62,6 @@ Use made-up progress only. The chart must match the text beside it.
 - [ ] Paid Apps agreement, tax and banking.
 - [ ] Create the three products (Monthly, Lifetime, and Lifetime at the welcome price) (`docs/storekit-setup.md`) with prices, and submit them with the first version.
 - [ ] Age rating questionnaire, and whether to offer the app to children.
-- [ ] Have a person read the 465 exercises, 42 lessons and 24 rehearsals.
+- [ ] Have a person read the 465 exercises, 60 lessons and 36 rehearsals.
 - [ ] Try it on a real iPhone (`docs/device-verification.md`): purchase and restore in the sandbox, Face ID, camera, dictation, reminder buttons, Lock Screen widgets, Live Activity.
 - [ ] Archive, upload to TestFlight, then submit.

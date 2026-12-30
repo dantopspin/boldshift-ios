@@ -206,7 +206,7 @@ public struct Curriculum: Decodable, Sendable {
     /// Validate historical identity, not current award values or difficulty copy.
     public func validateHistory(_ profile: Profile) throws {
         // A format-valid backup must also refer to the authored catalog. Never load a plan
-        // that can open a blank step, or a chosen line that belongs to no lesson.
+        // that can open a blank step.
         for plan in profile.repeatPlans {
             guard let climb = eventClimbs?[plan.situation.rawValue],
                   Set(plan.stepIDs).isSubset(of: Set(climb.all.map(\.id))) else { throw JourneyError.invalidState }
@@ -215,13 +215,8 @@ public struct Curriculum: Decodable, Sendable {
             guard let climb = eventClimbs?[plan.situation.rawValue], climb.path == plan.path,
                   Set(plan.challengeIDs).isSubset(of: Set(climb.all.map(\.id))) else { throw JourneyError.invalidState }
         }
-        for (key, index) in profile.chosenLines ?? [:] {
-            guard let lesson = lessons?[key], lesson.choices.indices.contains(index) else { throw JourneyError.invalidState }
-        }
-        if let version = profile.plannedVersion {
-            guard Path.allCases.contains(where: { exercise(path: $0, id: version.challengeID)?.supports(version.variant) == true })
-            else { throw JourneyError.invalidState }
-        }
+        // A chosen line or version that no longer fits is ignored where it's read
+        // (`chosenLine`, `plannedVariant`). It's a preference, never a reason to refuse someone's progress.
         if let plan = profile.event {
             guard plan.isValid, let climb = eventClimbs?[plan.situation.rawValue], climb.path == plan.path else {
                 throw JourneyError.invalidState

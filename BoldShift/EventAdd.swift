@@ -330,6 +330,6 @@ struct EventRow: View {
         }
         .buttonStyle(PressableButtonStyle())
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("you.event")
+        .accessibilityIdentifier(again == nil ? "you.event" : "event.steps")
     }
 }

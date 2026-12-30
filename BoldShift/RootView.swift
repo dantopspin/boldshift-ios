@@ -236,8 +236,8 @@ private struct YouView: View {
 
     @Environment(PrivacyLock.self) private var privacy
     private var path: Path { profile.selectedPath }
-    /// Its steps under way again, when nothing is counting down on the climb.
-    private var again: RepeatPlan? { eventPhase == nil ? model.day(for: profile).flatMap { profile.openRepeat(today: $0) } : nil }
+    /// A program or an event's steps again, under way beside the climb.
+    private var again: RepeatPlan? { model.day(for: profile).flatMap { profile.openRepeat(today: $0) } }
     private var eventPhase: EventPhase? { model.day(for: profile).flatMap { profile.eventPhase(today: $0) } }
 
     /// Dot, title, count and a tick on the current one in one row; at accessibility sizes the
@@ -303,8 +303,13 @@ private struct YouView: View {
                         // The list row clips at its edge; the heavy "Y" leans past it.
                         ScreenTitle("You").padding(.leading, Space.tight)
                         ProfileCard(model: model, profile: profile, onAvatar: { pipFrame = $0 }) { sheet = .profile }
-                        EventRow(profile: profile, phase: eventPhase, again: again, today: model.day(for: profile) ?? 0) {
-                            if eventPhase == nil { eventCover = EventCover(again: again) } else { showingEvent = true }
+                        if let again {
+                            EventRow(profile: profile, phase: nil, again: again, today: model.day(for: profile) ?? 0) { eventCover = .steps(again) }
+                                .disabled(model.busy)
+                        }
+                        // Always its own row: a real event can come up while a program is running.
+                        EventRow(profile: profile, phase: eventPhase, again: nil, today: model.day(for: profile) ?? 0) {
+                            if eventPhase == nil { eventCover = .add } else { showingEvent = true }
                         }
                         .disabled(model.busy)
                         if !model.purchases.checked {
