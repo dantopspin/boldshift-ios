@@ -95,6 +95,8 @@ struct PrivacyGate: View {
         }
         .environment(privacy)
         .onChange(of: privacy.session.allowsContent, initial: true) { _, allowed in if allowed { opened = true } }
+        // A reminder that names a step goes when app lock comes on.
+        .onChange(of: privacy.enabled) { _, _ in Task { await model.renewReminders() } }
         .onChange(of: privacy.enabled, initial: true) { _, enabled in
             if enabled {
                 model.disableWidgetProgress()

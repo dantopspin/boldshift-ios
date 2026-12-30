@@ -564,3 +564,43 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
         #expect(own.openRepeat(today: day)?.id == p.openRepeat(today: day)?.id)
     }
 }
+
+/// Named once, on the day after a step, and only when that step is really open to them.
+@Test func aReminderNamesTheNextStepOnItsDayOnly() throws {
+    let c = try catalog()
+    var p = try profile(.social)
+    #expect(c.namedStep(for: p, today: day, entitled: false) == nil)
+    try finish(&p, .social, on: day, c)
+    let next = try #require(c.resolved(profile: p, path: .social, day: 2))
+    #expect(c.namedStep(for: p, today: day, entitled: false) == NamedStep(title: next.title, picked: false, day: day + 1))
+    let other = try #require(c.otherExercise(profile: p, path: .social))
+    try p.pickNextExercise(path: .social, id: other.id, curriculum: c)
+    let picked = NamedStep(title: other.title, picked: true, day: day + 1)
+    #expect(c.namedStep(for: p, today: day, entitled: false) == picked)
+    #expect(c.namedStep(for: p, today: day + 1, entitled: false) == picked)
+    #expect(c.namedStep(for: p, today: day + 2, entitled: false) == nil)
+    #expect(c.namedStep(for: p, today: day - 1, entitled: false) == nil)
+
+    // On the day of their event the climb has its own words.
+    var event = p
+    try event.addEvent(situation: .interview, worry: nil, eventDay: day + 1, today: day, curriculum: c)
+    #expect(c.namedStep(for: event, today: day, entitled: false) == nil)
+
+    // After the free steps it's named only with Pro.
+    for offset in 1...6 { try finish(&p, .social, on: day + offset, c) }
+    #expect(c.namedStep(for: p, today: day + 6, entitled: false) == nil)
+    #expect(c.namedStep(for: p, today: day + 6, entitled: true)?.day == day + 7)
+}
+
+@Test func theNamedReminderIsTheOneOnTheJourneysOwnDay() throws {
+    let zone = "Asia/Tashkent", policy = try DayPolicy(timezoneID: zone)
+    let dates = try (0..<14).map { try policy.date(for: day + $0) }
+    #expect(NamedStep(title: "Ask where something is", picked: true, day: day + 1).index(in: dates, timezoneID: zone) == 1)
+    #expect(NamedStep(title: "Ask where something is", picked: true, day: day - 1).index(in: dates, timezoneID: zone) == nil)
+    // Travelling: 23:00 in New York on one day is already the next day at home.
+    var away = Calendar(identifier: .gregorian)
+    away.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+    let late = try #require(away.date(from: DateComponents(year: 2026, month: 12, day: 29, hour: 23)))
+    let home = try policy.ordinal(at: late)
+    #expect(NamedStep(title: "Ask where something is", picked: true, day: home).index(in: [late], timezoneID: zone) == 0)
+}

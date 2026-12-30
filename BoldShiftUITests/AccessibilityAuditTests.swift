@@ -107,10 +107,10 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(app.buttons["Back"].exists)
         try audit(app)
         app.buttons["Continue"].tap()
-        wait(for: app.staticTexts["When should Pip knock?"])
+        wait(for: app.staticTexts["When should I remind you?"])
         capture(app, name: "Presentation-reminder")
         app.buttons["Not now"].tap()
-        XCTAssertTrue(app.staticTexts["When should Pip knock?"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["When should I remind you?"].waitForNonExistence(timeout: 5))
         RunLoop.current.run(until: .now + 1)
         capture(app, name: "Presentation-climb")
         // The win was already shown: no second celebration.
@@ -381,7 +381,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(app.buttons["Back"].exists)
         try audit(app)
         app.buttons["Continue"].tap()
-        wait(for: app.staticTexts["When should Pip knock?"])
+        wait(for: app.staticTexts["When should I remind you?"])
     }
 
     /// Later saves the climb without a step; the first one waits on the trail with its words.
@@ -819,12 +819,12 @@ final class AccessibilityAuditTests: XCTestCase {
         pick.tap()
         wait(for: app.staticTexts["Which one tomorrow?"])
         RunLoop.current.run(until: .now + 2)
-        XCTAssertFalse(app.staticTexts["When should Pip knock?"].exists, "One question at a time")
+        XCTAssertFalse(app.staticTexts["When should I remind you?"].exists, "One question at a time")
         capture(app, name: "First-tomorrow" + size)
         let choice = app.buttons["tomorrow.choice"].firstMatch
         reveal(choice, in: app)
         choice.tap()
-        wait(for: app.staticTexts["When should Pip knock?"])
+        wait(for: app.staticTexts["When should I remind you?"])
     }
 
     func testRecoveryDoesNotReset() throws {
@@ -1046,13 +1046,19 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["tomorrow.choice"].firstMatch)
         RunLoop.current.run(until: .now + 1)
         app.buttons["tomorrow.choice"].firstMatch.tap()
-        wait(for: app.staticTexts["When should Pip knock?"])
+        wait(for: app.staticTexts["When should I remind you?"])
         try audit(app)
+        // The real words, with the step they just picked.
+        let preview = app.descendants(matching: .any).matching(identifier: "reminder.preview").firstMatch
+        reveal(preview, in: app)
+        XCTAssertTrue(preview.label.contains("The one you picked") && preview.label.contains("Today: "), preview.label)
+        capture(app, name: "Reminder-offer")
         // iOS writes the time with a narrow space, so match around it.
+        reveal(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning'")).firstMatch, in: app)
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Morning'")).firstMatch.tap()
         XCTAssertTrue(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remind me at 9:00'")).firstMatch.waitForExistence(timeout: 3))
         app.buttons["Not now"].tap()
-        XCTAssertTrue(app.staticTexts["When should Pip knock?"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["When should I remind you?"].waitForNonExistence(timeout: 5))
     }
 
     /// Board 125: with a widget on the Home Screen, the app asks once about showing sparks.
@@ -2133,6 +2139,10 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(save.isHittable)
         XCTAssertLessThanOrEqual(save.frame.maxY, app.tabBars.firstMatch.frame.minY)
         try audit(app)
+        capture(app, name: "Reminders-top")
+        let names = app.switches["reminder.namesStep"].firstMatch
+        reveal(names, in: app)
+        XCTAssertEqual(names.value as? String, "1")
         for _ in 0..<3 { app.swipeUp() }
         capture(app, name: "Reminders-bottom")
     }

@@ -448,3 +448,6 @@ The first spark and the widgets (boards 122 to 125):
 | 349 | Drawn: Practice keeps one suggestion, "Your own challenge", "Something coming up?" and a link to the rest | Suggestion and one card only | The owner asked for the challenge near the top |
 | 350 | Drawn: while getting ready, that day takes the main card and today's rehearsal becomes a row | Two large cards | One main button on the page |
 | 351 | Drawn: "How do you want to get ready?" offers one rehearsal (free) or a little every day (Pro) | Separate entries for rehearsals, programs and repeated steps | One place to go, whatever is coming up |
+| 352 | Built: no name on the day of an event | Name the step there too | That day has its own words on the climb |
+| 353 | Built: Morning is the first choice in the reminder question | Evening, as before | The step is for the next day, so the morning is when it helps |
+| 354 | Built: turning names off, or app lock on, also removes a reminder already on the Lock Screen | Only change the next ones | Someone who asks for privacy expects it now |
