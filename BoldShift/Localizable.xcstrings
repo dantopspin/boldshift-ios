@@ -97,6 +97,12 @@
     "%lld" : {
 
     },
+    "%lld as nervous" : {
+
+    },
+    "%lld brave moments logged" : {
+
+    },
     "%lld brave steps" : {
 
     },
@@ -152,6 +158,12 @@
     "%lld just right" : {
 
     },
+    "%lld less nervous" : {
+
+    },
+    "%lld more nervous" : {
+
+    },
     "%lld more small steps." : {
 
     },
@@ -168,12 +180,12 @@
         }
       }
     },
-    "%lld of %lld felt easier than you guessed" : {
+    "%lld of %lld practices left" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "new",
-            "value" : "%1$lld of %2$lld felt easier than you guessed"
+            "value" : "%1$lld of %2$lld practices left"
           }
         }
       }
@@ -205,6 +217,12 @@
       }
     },
     "%lld other" : {
+
+    },
+    "%lld own challenges completed" : {
+
+    },
+    "%lld planned practices" : {
 
     },
     "%lld practice days" : {
@@ -328,10 +346,19 @@
     "%lld/60" : {
 
     },
+    "1 brave moment logged" : {
+
+    },
     "1 completed step" : {
 
     },
     "1 more small step." : {
+
+    },
+    "1 own challenge completed" : {
+
+    },
+    "1 planned practice" : {
 
     },
     "1 practised day" : {
@@ -390,6 +417,9 @@
 
     },
     "A call to who?" : {
+
+    },
+    "A different skill to practise: %@." : {
 
     },
     "A few minutes with Pip" : {
@@ -452,6 +482,9 @@
     "A presentation" : {
 
     },
+    "A private exercise you didn't meet on the climb. The suggestion rotates each day." : {
+
+    },
     "A private rehearsal is always an option." : {
 
     },
@@ -465,9 +498,6 @@
 
     },
     "A room on your own is a good first stage. Recording yourself is optional." : {
-
-    },
-    "A shorter private practice is available. Take it at your own pace." : {
 
     },
     "A skill you have practised less: %@." : {
@@ -623,9 +653,6 @@
     "Apple handles payment. BoldShift learns only whether you have Pro, and never sees your card or Apple Account details." : {
 
     },
-    "As many of your own as you like" : {
-
-    },
     "Ask" : {
 
     },
@@ -674,6 +701,9 @@
     "Back to Practice" : {
 
     },
+    "Back to exercises" : {
+
+    },
     "Back to my challenge" : {
 
     },
@@ -714,6 +744,9 @@
 
     },
     "Better than I thought" : {
+
+    },
+    "Beyond the summit" : {
 
     },
     "Big or small, planned or not. If it took nerve, it counts." : {
@@ -936,16 +969,25 @@
     "Coming up" : {
 
     },
+    "Compared with your guesses: %@" : {
+
+    },
     "Complete" : {
 
     },
     "Completed" : {
 
     },
+    "Completed practices" : {
+
+    },
     "Confidence is a skill.\nTrain it." : {
 
     },
     "Continue" : {
+
+    },
+    "Continue %@" : {
 
     },
     "Continue with Lifetime" : {
@@ -1155,6 +1197,9 @@
     "First, Pip shows you a line to say. It takes a minute." : {
 
     },
+    "Flexible preparation programs and more personal challenges" : {
+
+    },
     "For practice only. Your climb and sparks stay as they are." : {
 
     },
@@ -1164,10 +1209,23 @@
     "For speaking in groups: %@." : {
 
     },
+    "For step %lld, %@. Skill: %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "For step %1$lld, %2$@. Skill: %3$@."
+          }
+        }
+      }
+    },
     "For the conversations you want to practise: %@." : {
 
     },
     "For today's step" : {
+
+    },
+    "For today's step · %@" : {
 
     },
     "For your interviews: %@." : {
@@ -1176,10 +1234,22 @@
     "For your next call: %@." : {
 
     },
+    "For your preparation" : {
+
+    },
+    "For your preparation · %@" : {
+
+    },
+    "For your preparation." : {
+
+    },
     "For your presentations: %@." : {
 
     },
-    "For your upcoming event. Practise privately with Pip." : {
+    "For your upcoming event · %@." : {
+
+    },
+    "For your upcoming event." : {
 
     },
     "Forgetting what to say" : {
@@ -1249,9 +1319,6 @@
 
     },
     "Goes with step %lld, %@." : {
-
-    },
-    "Goes with step %lld, %@. One short part, at your own pace." : {
 
     },
     "Good morning, I'm…" : {
@@ -1392,6 +1459,9 @@
     "In my head, or signed" : {
 
     },
+    "In progress" : {
+
+    },
     "In your iPhone backups, which Apple or your computer keeps for you, and when you send something yourself: a backup file, your journal as text, a picture of your progress, or a message asking a friend to do a step with you. Backup files and journal text aren't encrypted by BoldShift, so keep them somewhere you trust. If you share analytics with app developers in iOS Settings, Apple may send us crash reports without your notes." : {
 
     },
@@ -1495,9 +1565,6 @@
 
     },
     "Keep editing" : {
-
-    },
-    "Keep every one you're putting off" : {
 
     },
     "Keep holding" : {
@@ -1690,10 +1757,19 @@
     "Mood" : {
 
     },
+    "More room for your own challenges" : {
+
+    },
+    "More than one personal challenge at a time" : {
+
+    },
     "More to explore" : {
 
     },
     "More to practise" : {
+
+    },
+    "More ways to practise" : {
 
     },
     "Morning" : {
@@ -1756,6 +1832,9 @@
     "No check-ins yet." : {
 
     },
+    "No completed practices yet." : {
+
+    },
     "No date yet" : {
 
     },
@@ -1763,6 +1842,9 @@
 
     },
     "No entries here yet. Completed steps appear in the journal; notes are always optional." : {
+
+    },
+    "No extra exercises available" : {
 
     },
     "No practised dates in this month." : {
@@ -1903,6 +1985,9 @@
     "One at a time is free. Add more with Pro, or finish this one first." : {
 
     },
+    "One at a time stays free" : {
+
+    },
     "One day, so one small step" : {
 
     },
@@ -1922,6 +2007,9 @@
 
     },
     "One sentence is enough" : {
+
+    },
+    "One short private part, at your own pace." : {
 
     },
     "One small brave step a day" : {
@@ -2021,6 +2109,9 @@
 
     },
     "Other difficult steps" : {
+
+    },
+    "Other private practice" : {
 
     },
     "Out loud" : {
@@ -2123,10 +2214,16 @@
     "Practice" : {
 
     },
+    "Practice %lld" : {
+
+    },
     "Practice version" : {
 
     },
     "Practise" : {
+
+    },
+    "Practise at your own pace" : {
 
     },
     "Practise for free" : {
@@ -2162,6 +2259,9 @@
     "Prepare" : {
 
     },
+    "Prepare at your own pace" : {
+
+    },
     "Preparing for an interview" : {
 
     },
@@ -2187,9 +2287,6 @@
 
     },
     "Private notes, exported %@." : {
-
-    },
-    "Private practice" : {
 
     },
     "Private practice is going well. A small real-life step is here if you want it." : {
@@ -2262,9 +2359,6 @@
 
     },
     "Read this on the web" : {
-
-    },
-    "Ready for the real thing?" : {
 
     },
     "Ready for you" : {
@@ -2438,6 +2532,9 @@
     "Save words" : {
 
     },
+    "Saved" : {
+
+    },
     "Saved with this step" : {
 
     },
@@ -2484,6 +2581,9 @@
 
     },
     "Saying what you want" : {
+
+    },
+    "Search exercises or skills" : {
 
     },
     "See all" : {
@@ -2595,6 +2695,9 @@
 
     },
     "Skill you practised" : {
+
+    },
+    "Skill: %@" : {
 
     },
     "Skills practice, not therapy." : {
@@ -2911,6 +3014,9 @@
     "Take a moment to think of what you might choose today." : {
 
     },
+    "Take breaks and resume whenever you're ready" : {
+
+    },
     "Take it off" : {
 
     },
@@ -3092,6 +3198,9 @@
     "The reminder could not be saved. Please try again." : {
 
     },
+    "The saved exercise details aren't available. Your completed practice count is kept." : {
+
+    },
     "The short version" : {
 
     },
@@ -3129,6 +3238,9 @@
 
     },
     "Things you chose yourself · private" : {
+
+    },
+    "This action requires BoldShift Pro." : {
 
     },
     "This attempt is no longer current. Choose a version and start again." : {
@@ -3177,6 +3289,9 @@
 
     },
     "This plan is unavailable" : {
+
+    },
+    "This practice wasn't saved. Your previous practices are safe. Try again." : {
 
     },
     "This reflection is too long. Shorten it and try again." : {
@@ -3344,10 +3459,10 @@
     "Welcome back. Last time: %@" : {
 
     },
-    "Welcome back. Start gentle; there's nothing to catch up on." : {
+    "Welcome back. One private part, with no need to catch up." : {
 
     },
-    "Welcome back. Try one private part, with no need to catch up." : {
+    "Welcome back. Start gentle; there's nothing to catch up on." : {
 
     },
     "Welcome back. You can keep practising privately. There's nothing to catch up on." : {
@@ -3393,9 +3508,6 @@
 
     },
     "What would you like to practise more?" : {
-
-    },
-    "What you found out" : {
 
     },
     "What you practised" : {
@@ -3509,7 +3621,7 @@
     "You chose this" : {
 
     },
-    "You chose this situation. Practise privately with Pip." : {
+    "You chose this situation." : {
 
     },
     "You did %lld brave steps.\nReady for more?" : {
@@ -3543,9 +3655,6 @@
 
     },
     "You have already completed a step today." : {
-
-    },
-    "You have completed the free journey steps." : {
 
     },
     "You knew what was coming, and you went." : {
@@ -3708,6 +3817,12 @@
     "Your climb is ready" : {
 
     },
+    "Your completed practices stay in Growth" : {
+
+    },
+    "Your completed preparation practices" : {
+
+    },
     "Your completed steps and journal stay unchanged." : {
 
     },
@@ -3817,6 +3932,9 @@
     "Your message" : {
 
     },
+    "Your next step" : {
+
+    },
     "Your note and photo haven't been saved. The step itself is." : {
 
     },
@@ -3827,6 +3945,9 @@
 
     },
     "Your opening line on the day is free" : {
+
+    },
+    "Your own activities · last 7 days: %@" : {
 
     },
     "Your own challenge" : {
@@ -3860,6 +3981,9 @@
 
     },
     "Your previous answers" : {
+
+    },
+    "Your program" : {
 
     },
     "Your progress is part of your iPhone backups, so it moves with you to a new phone. A backup file is an extra copy, for when you don't use iPhone backups or want to delete the app. It holds your progress, reflections and photos, and your name and picture if you added them. It's private and isn't encrypted by BoldShift." : {
@@ -3910,7 +4034,7 @@
     "Your suggestion preference could not be saved. Please try again." : {
 
     },
-    "Your summit stays yours. Explore the exercises you did not meet along the way, without changing your progress." : {
+    "Your summit stays yours. These %lld exercises are available for private practice without changing your progress." : {
 
     },
     "Your two free paths are taken. %@ comes with Pro." : {

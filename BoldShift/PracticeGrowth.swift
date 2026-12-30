@@ -144,7 +144,7 @@ struct PracticeView: View {
                 NavigationLink {
                     ExtraPracticeView(profile: profile, curriculum: curriculum)
                 } label: {
-                    Text("Explore more exercises").typography(.button).underline()
+                    Text("More to explore").typography(.button).underline()
                         .foregroundStyle(Palette.accent(for: practice.exercise.path))
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         .contentShape(Rectangle())
@@ -229,7 +229,7 @@ struct PracticeView: View {
 
     private func suggestedRevisitRow(_ row: RevisitRow) -> some View {
         VStack(alignment: .leading, spacing: Space.tight) {
-            Eyebrow("Worth another try")
+            Eyebrow("Try one again")
             HStack(spacing: Space.close) {
                 Button { cover = .revisit(row) } label: {
                     PracticeRow(icon: .growth, path: row.suggestion.path, title: row.script.title,
