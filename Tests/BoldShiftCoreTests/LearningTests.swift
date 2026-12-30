@@ -503,6 +503,51 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(throws: JourneyError.invalidState) { try c.validateHistory(p) }
 }
 
+@Test func completedPreparationHistoryUsesOnlyEarnedIDsAndCivilDays() throws {
+    let c = try catalog()
+    var p = try profile()
+    try p.startPreparation(situation: .interview, worry: .questions, length: .fourteen,
+                           today: day, entitled: true, curriculum: c)
+    let run = try #require(p.openRepeat(today: day))
+    let preview = c.preparationSteps(of: run)
+    #expect(c.completedPractices(of: run).isEmpty)
+    try p.finishRepeatStep(id: run.id, step: run.stepIDs[0], today: day, entitled: true)
+    try p.finishRepeatStep(id: run.id, step: run.stepIDs[1], today: day + 5, entitled: true)
+    let earned = p
+    // Stale, duplicate, locked and incorrect completions do not change history.
+    #expect(throws: JourneyError.unavailable) {
+        try p.finishRepeatStep(id: run.id, step: run.stepIDs[0], today: day + 6, entitled: true)
+    }
+    #expect(throws: JourneyError.alreadyCompletedToday) {
+        try p.finishRepeatStep(id: run.id, step: run.stepIDs[2], today: day + 5, entitled: true)
+    }
+    #expect(throws: JourneyError.locked) {
+        try p.finishRepeatStep(id: run.id, step: run.stepIDs[2], today: day + 6, entitled: false)
+    }
+    #expect(p == earned)
+    try p.stopRepeat(id: run.id, today: day + 6)
+    let saved = try #require(p.repeatPlans.first)
+    let records = c.completedPractices(of: saved)
+    #expect(records.map(\.number) == [1, 2])
+    #expect(records.map(\.id) == Array(run.stepIDs.prefix(2)))
+    #expect(records.map(\.dayOrdinal) == [day, day + 5])
+    #expect(records.map(\.title) == preview.prefix(2).map(\.title))
+    #expect(records.map(\.skill) == preview.prefix(2).map(\.skill))
+    #expect(p.paths == earned.paths)
+    let roundTrip = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p))
+    let restored = try #require(roundTrip.repeatPlans.first)
+    #expect(c.completedPractices(of: restored) == records)
+
+    // A malformed catalog association must not expose partial or unrelated history.
+    let foreign = RepeatPlan(id: run.id, situation: .presentation, eventDay: nil,
+                             createdDay: day, stepIDs: run.stepIDs, doneDays: [day],
+                             programLength: .fourteen)
+    #expect(c.completedPractices(of: foreign).isEmpty)
+    let legacy = RepeatPlan(id: UUID(), situation: .interview, eventDay: day + 3,
+                            createdDay: day, stepIDs: Array(run.stepIDs.prefix(2)), doneDays: [day])
+    #expect(c.completedPractices(of: legacy).map(\.id) == [run.stepIDs[0]])
+}
+
 @Test func v5ArchiveMigratesAndV6ProgramsRoundTrip() async throws {
     struct V5: Encodable { let version = 5; let profile: Profile }
     let c = try catalog(), p = try climbed(.speaking, 60, c)

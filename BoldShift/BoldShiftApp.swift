@@ -84,6 +84,10 @@ final class AppModel {
     @ObservationIgnored private var savedSetup: Profile?
     @ObservationIgnored private var offersReminderOnClimb = false
     @ObservationIgnored private var opensFirstStep = false
+    #if DEBUG
+    // Seeded UI tests can exercise a rejected completion without modifying real progress.
+    @ObservationIgnored private var repeatSaveFailureInjected = false
+    #endif
 
     /// This is a device display preference, not a rehearsal history or part of
     /// the progress archive. Debug seeds never read or change real preferences.
@@ -660,17 +664,37 @@ final class AppModel {
         return await commit(change, to: store)
     }
 
+    /// Paid off-climb actions use the same operation boundary as journey actions.
+    /// Acquire it before StoreKit can suspend, so a restore, erase, path switch,
+    /// stop, or second tap cannot overtake the action on a different profile.
+    private func applyWithVerifiedAccess(verify: Bool = true,
+                                         _ change: @escaping @Sendable (inout Profile, Bool) throws -> Void) async -> Bool {
+        guard !busy, !Task.isCancelled, case .ready = launch, let store else { return false }
+        busy = true
+        defer { busy = false }
+        // Refresh verifies and publishes current grants, including an expiry or refund.
+        let grants: [ProGrant] = verify ? await purchases.refresh() : []
+        guard !Task.isCancelled else { return false }
+        return await commit({ profile in
+            // Recheck cancellation and the signed grant's expiry at the mutation boundary.
+            try Task.checkCancellation()
+            try change(&profile, grants.contains { $0.allowsAccess(at: .now) })
+        }, to: store)
+    }
+
     private func commit(_ change: @escaping @Sendable (inout Profile) throws -> Void, to store: ProgressStore) async -> Bool {
         do {
             try await store.transaction(change)
             publishProfile(await store.snapshot())
             return true
+        } catch is CancellationError {
+            return false
         } catch JourneyError.alreadyCompletedToday {
             message = String(localized: "You have already completed a step today.")
         } catch JourneyError.invalidCompletion {
             message = String(localized: "This attempt is no longer current. Choose a version and start again.")
         } catch JourneyError.locked {
-            message = String(localized: "You have completed the free journey steps.")
+            message = String(localized: "This action requires BoldShift Pro.")
         } catch JourneyError.checkInTooSoon {
             message = String(localized: "You can check in again seven days after your last check-in.")
         } catch JourneyError.practiceLimit {
@@ -703,9 +727,8 @@ final class AppModel {
     /// Pro is checked again here, against verified purchases, when there's already one waiting.
     func addOwnChallenge(kind: PersonalPractice.Kind, words: String, path: Path) async -> UUID? {
         guard case .ready(let profile) = launch else { return nil }
-        let entitled = profile.openChallenges.isEmpty ? false : await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
         let id = UUID()
-        let added = await apply { profile in
+        let added = await applyWithVerifiedAccess(verify: !profile.openChallenges.isEmpty) { profile, entitled in
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             try profile.addOwnChallenge(kind: kind, words: words, path: path, today: day, entitled: entitled, id: id)
         }
@@ -762,24 +785,27 @@ final class AppModel {
     /// The event's steps once more, off the climb.
     func startRepeat(situation: PracticeSituation, worry: EventWorry?, on day: Int?) async -> Bool {
         guard let curriculum else { return false }
-        let entitled = await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
-        return await apply { profile in
+        return await applyWithVerifiedAccess { profile, entitled in
             let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             try profile.startRepeat(situation: situation, worry: worry, eventDay: day, today: today, entitled: entitled, curriculum: curriculum)
         }
     }
     func startPreparation(situation: PracticeSituation, worry: EventWorry?, length: PreparationLength) async -> Bool {
         guard let curriculum else { return false }
-        let entitled = await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
-        return await apply { profile in
+        return await applyWithVerifiedAccess { profile, entitled in
             let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             try profile.startPreparation(situation: situation, worry: worry, length: length,
                                          today: today, entitled: entitled, curriculum: curriculum)
         }
     }
     func finishRepeatStep(_ plan: RepeatPlan, step: Int) async -> Bool {
-        let entitled = await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
-        return await apply { profile in
+        #if DEBUG
+        if isSeeded, !repeatSaveFailureInjected, ProcessInfo.processInfo.arguments.contains("-failRepeatSaveOnce") {
+            repeatSaveFailureInjected = true
+            return false
+        }
+        #endif
+        return await applyWithVerifiedAccess { profile, entitled in
             let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             try profile.finishRepeatStep(id: plan.id, step: step, today: today, entitled: entitled)
         }

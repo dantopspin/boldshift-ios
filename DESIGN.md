@@ -817,3 +817,8 @@ One feature, three ways in: 7 or 14 practice days, an event's steps once more (s
 - Preview, stopping, "What you've prepared for" and all rehearsals stay free. Starting and continuing need Pro.
 
 V6 stores the explicit optional program length with the existing RepeatPlan records. Earlier manifests and backups migrate without changing dated runs or earned steps; do not downgrade to V5-only readers. Verify Swift core, macOS simulator build, reviewed default/AX3/AX5/Reduce Motion visuals and StoreKit access before release. Program exercises remain draft content requiring qualified editorial review.
+
+### Preparation history and retry
+
+- After a completed preparation practice, Growth links to the same read-only "What you've prepared for" history available in Practice. Active, finished, stopped and expired runs keep their original count; a detail page lists only earned exercise titles, the authored skill and recorded home date. Nothing claims which version was used (older and current runs save days, not variants), an event outcome, or another climb completion.
+- If a practice cannot be saved, keep the exercise and selected version visible, show a plain retry message, and reset the slide so the same durable action can be retried. No success animation before the write. The paid action holds the existing model operation lock across verified StoreKit access and persistence. Free history and stopping remain available.

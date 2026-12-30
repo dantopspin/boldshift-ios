@@ -340,7 +340,30 @@ public struct RepeatPlan: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
+/// A read-only view of one earned preparation day. Its variant was never
+/// recorded, so only expose the exercise, skill and saved civil day.
+public struct PreparedPractice: Equatable, Sendable, Identifiable {
+    public let id: Int
+    public let number: Int
+    public let dayOrdinal: Int
+    public let title: String
+    public let skill: Skill?
+}
+
 extension Curriculum {
+    /// Resolve only the completed prefix, for both current programs and older
+    /// event repeats. No entitlement, progress mutation or history migration.
+    public func completedPractices(of plan: RepeatPlan) -> [PreparedPractice] {
+        guard plan.isValid, let climb = eventClimbs?[plan.situation.rawValue],
+              plan.stepIDs.allSatisfy({ eventsByID[$0]?.situation == plan.situation.rawValue }) else { return [] }
+        let records = zip(plan.stepIDs, plan.doneDays).enumerated().compactMap { index, pair -> PreparedPractice? in
+            let (id, day) = pair
+            guard let step = eventChallenge(id: id, path: climb.path, day: index + 1, line: nil) else { return nil }
+            return PreparedPractice(id: id, number: index + 1, dayOrdinal: day, title: step.title, skill: step.skill)
+        }
+        return records.count == plan.doneDays.count ? records : []
+    }
+
     /// The plan for doing an event's steps again: only once the climb itself has none left to give.
     public func repeatPlan(for profile: Profile, situation: PracticeSituation, worry: EventWorry?, eventDay: Int?,
                            today: Int, id: UUID = UUID()) -> RepeatPlan? {
