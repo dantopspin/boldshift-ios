@@ -402,3 +402,9 @@ The first spark and the widgets (boards 122 to 125):
 | 303 | Built: the summit's "Start another path" button skips a locked path | Show it and open the plans | Nothing for sale in the biggest moment |
 | 304 | Built: message and call steps on the everyday climb | Only in their own challenges | It's where many people already talk, and gives real variety |
 | 305 | Built: steps 1-14 first, the rest later | All 132 look-alike pairs at once | The first two weeks decide who stays, and 28 can be read in one sitting |
+| 306 | Drawn (188): learning with Pip is optional; Slide to start still works at once | The lesson always comes first | No extra screens for people who are ready to go |
+| 307 | Drawn (189): one idea on its own screen | Idea and example together; a longer lesson | One thing per screen |
+| 308 | Drawn (190-191): three ways to hold your place, none marked right or wrong | A quiz with a correct answer | We adapt the exercise and never grade the person |
+| 309 | Drawn (192): the line they chose is on the step page | A tip that's the same for everyone | It's theirs, and ready when they need it |
+| 310 | Drawn (193): the result names the skill in place of "And the step itself?" | Keep both; ask a second question | One less question; difficulty can still come from guess and felt |
+| 311 | Drawn (194): a later step brings the skill back in one line | A review list; a reminder | Repeats without homework or pressure |
