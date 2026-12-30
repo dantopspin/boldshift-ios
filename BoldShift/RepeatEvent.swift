@@ -72,6 +72,10 @@ private struct RepeatStepView: View {
     @State private var asksToStop = false
     @State private var showingPro = false
     @State private var saving = false
+    @State private var saveFailed = false
+    /// The slide latches after a commit. A failed write gets a fresh control,
+    /// not a dismissed page or a permanently disabled slide.
+    @State private var retry = 0
     @State private var finished = 0
     @State private var version: Variant = .alternative
     @Environment(\.dismiss) private var dismiss
@@ -92,6 +96,7 @@ private struct RepeatStepView: View {
             } else if let step = model.curriculum?.nextStep(of: plan) {
                 TaskPage(scene: step.scene ?? .speak, step: step.day, path: path, saving: saving, slide: "Slide when it's done", start: "I did it",
                          onStart: { finish(step) }, onClose: { dismiss() }) { words(step) }
+                    .id(retry)
                     .transition(.opacity)
             } else {
                 AskPage(done: plan.doneDays.count, total: plan.stepIDs.count, path: path,
@@ -137,10 +142,18 @@ private struct RepeatStepView: View {
     private func finish(_ step: Challenge) {
         guard !saving else { return }
         saving = true
+        saveFailed = false
         Task {
             let done = await model.finishRepeatStep(plan, step: step.id)
             saving = false
-            if done { finished += 1 } else { dismiss() }
+            if done {
+                finished += 1
+            } else {
+                saveFailed = true
+                retry += 1
+                // The selected version and the current practice stay on screen.
+                // A later tap is checked against the same saved step ID.
+            }
         }
     }
 
@@ -150,6 +163,11 @@ private struct RepeatStepView: View {
                 Text("Day \(plan.doneDays.count + 1) of \(plan.stepIDs.count) · \(event)")
                     .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                 Text(step.title).typography(.display).accessibilityAddTraits(.isHeader).accessibilityIdentifier("repeat.title")
+                if saveFailed {
+                    Text("This practice wasn't saved. Your previous practices are safe. Try again.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                        .accessibilityIdentifier("repeat.saveFailed")
+                }
                 Menu {
                     ForEach([Variant.alternative, .gentle, .standard], id: \.self) { option in
                         if step.supports(option) {
@@ -167,6 +185,7 @@ private struct RepeatStepView: View {
                 .disabled(saving)
                 Text(step.text(for: version) ?? step.description)
                     .typography(.body).foregroundStyle(Palette.inkSecondary)
+                    .accessibilityIdentifier("repeat.instruction")
             }
             .fixedSize(horizontal: false, vertical: true)
             if let say = step.say { SayCard(text: say) }

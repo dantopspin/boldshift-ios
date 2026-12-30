@@ -280,7 +280,7 @@ private struct MorePracticeView: View {
                             }
                         case .prepared:
                             row(.interview, String(localized: "What you've prepared for"), nil, id: "practice.prepared", last: last) {
-                                PreparedView(model: model, profile: profile, plans: past)
+                                PreparedView(model: model, profile: profile, plans: past, today: day)
                             }
                         case .explore:
                             row(.climb, String(localized: "More to explore"), "Exercises you didn't meet on the way", id: "practice.explore", last: last) {
@@ -541,6 +541,7 @@ struct GrowthView: View {
                         VStack(spacing: Space.peer) {
                             statsCard(now: context.date)
                             skillsCard(now: context.date)
+                            preparationHistory(now: context.date)
                             let checks = progress.nerveChecks
                             if !checks.isEmpty { NervesCard(checks: checks, path: path) }
                             MonthCalendar(model: model, profile: profile, now: context.date)
@@ -560,6 +561,27 @@ struct GrowthView: View {
             .toolbar(.hidden, for: .navigationBar)
             .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target).holdClimbRoute(model) }
             .sheet(isPresented: $addingMoment) { BraveMomentSheet(model: model, path: path).holdClimbRoute(model) }
+        }
+    }
+
+    /// Paid preparation contributes to skill history even while a plan is
+    /// running. The same read-only history is available from Growth and Practice.
+    @ViewBuilder private func preparationHistory(now: Date) -> some View {
+        if model.curriculum != nil, let today = model.day(for: profile, date: now) {
+            let plans = profile.repeatPlans.filter { !$0.doneDays.isEmpty }
+            if !plans.isEmpty {
+                NavigationLink {
+                    PreparedView(model: model, profile: profile, plans: plans, today: today)
+                } label: {
+                    PracticeRow(icon: .interview, path: path,
+                                title: String(localized: "What you've prepared for"),
+                                detail: "Your completed preparation practices")
+                        .padding(Inset.card)
+                        .cardSurface()
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityIdentifier("growth.prepared")
+            }
         }
     }
 
@@ -1712,26 +1734,31 @@ private struct ExtraPracticeView: View {
 }
 
 /// Earned program history stays readable even when Pro ends.
-/// Plans that are finished, stopped or past their day. Read-only, and never behind Pro.
 private struct PreparedView: View {
     let model: AppModel
     let profile: Profile
     let plans: [RepeatPlan]
+    let today: Int
 
     var body: some View {
         List {
             ForEach(plans.reversed()) { plan in
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(plan.situation.title).typography(.label)
-                    Text("\(plan.doneDays.count) of \(plan.stepIDs.count) practices · \(status(plan))")
-                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    if let date = model.formattedDate(for: profile, day: plan.createdDay) {
-                        Text(date).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                NavigationLink {
+                    PreparedDetailView(model: model, profile: profile, plan: plan)
+                } label: {
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text(plan.situation.title).typography(.label)
+                        Text("\(plan.doneDays.count) of \(plan.stepIDs.count) practices · \(status(plan))")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        if let date = model.formattedDate(for: profile, day: plan.createdDay) {
+                            Text(date).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        }
                     }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+                    .accessibilityElement(children: .combine)
                 }
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
-                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("preparation.history.plan.\(plan.id.uuidString)")
                 .listRowBackground(Palette.card)
             }
         }
@@ -1744,7 +1771,52 @@ private struct PreparedView: View {
     private func status(_ plan: RepeatPlan) -> String {
         if plan.stepsLeft == 0 { return String(localized: "Complete") }
         if plan.stoppedDay != nil { return String(localized: "Stopped") }
-        return String(localized: "Ended")
+        if let deadline = plan.eventDay, deadline < today { return String(localized: "Ended") }
+        return plan.isOpen(today: today) ? String(localized: "In progress") : String(localized: "Saved")
+    }
+}
+
+/// The completed exercise titles, skills and dates, derived from the saved run.
+/// Planned days and unsaved rehearsal answers do not appear here.
+private struct PreparedDetailView: View {
+    let model: AppModel
+    let profile: Profile
+    let plan: RepeatPlan
+
+    var body: some View {
+        let records = model.curriculum?.completedPractices(of: plan) ?? []
+        List {
+            Section {
+                if records.isEmpty {
+                    Text(plan.doneDays.isEmpty ? "No completed practices yet."
+                         : "The saved exercise details aren't available. Your completed practice count is kept.")
+                        .typography(.body)
+                        .foregroundStyle(Palette.inkSecondary)
+                } else {
+                    ForEach(records) { item in
+                        VStack(alignment: .leading, spacing: Space.tight) {
+                            Text("Practice \(item.number)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            Text(item.title).typography(.label)
+                            if let skill = item.skill { Text(skill.title).typography(.caption).foregroundStyle(Palette.inkSecondary) }
+                            if let date = model.formattedDate(for: profile, day: item.dayOrdinal) {
+                                Text(date).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            }
+                        }
+                        .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("preparation.history.practice.\(item.id)")
+                    }
+                }
+            } header: {
+                Text("Completed practices")
+            }
+            .listRowBackground(Palette.card)
+        }
+        .navigationTitle(plan.situation.title)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .brandPage()
     }
 }
 

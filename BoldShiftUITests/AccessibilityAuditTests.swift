@@ -1725,10 +1725,38 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "Practice-more")
         try audit(app)
         history.tap()
-        let retained = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "1 of 14 practices")).firstMatch
-        wait(for: retained)
-        XCTAssertTrue(retained.label.contains("Stopped"))
+        let row = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "preparation.history.plan.")).firstMatch
+        reveal(row, in: app)
+        XCTAssertTrue(row.label.contains("1 of 14 practices"))
+        XCTAssertTrue(row.label.contains("Stopped"))
+        try audit(app, types: .sufficientElementDescription)
+        row.tap()
+        let first = element("preparation.history.practice.2101", in: app)
+        reveal(first, in: app)
+        XCTAssertTrue(first.label.contains("Introduce yourself"))
+        XCTAssertFalse(element("preparation.history.practice.2102", in: app).exists)
+        try audit(app, types: .sufficientElementDescription)
+    }
+
+    /// Even a still-running plan is readable from Growth without current Pro.
+    func testPreparationHistoryFromGrowthWithoutPro() throws {
+        continueAfterFailure = false
+        let app = launch("preparation", extraArguments: ["-tab", "growth",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        let link = element("growth.prepared", in: app)
+        reveal(link, in: app)
+        link.tap()
+        let plan = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier BEGINSWITH %@", "preparation.history.plan.")).firstMatch
+        reveal(plan, in: app)
+        XCTAssertTrue(plan.label.contains("In progress"))
+        plan.tap()
+        let first = element("preparation.history.practice.2101", in: app)
+        reveal(first, in: app)
+        XCTAssertTrue(first.label.contains("Introduce yourself"))
+        XCTAssertFalse(element("preparation.history.practice.2102", in: app).exists)
+        capture(app, name: "Preparation-history-AX5")
         try audit(app, types: .sufficientElementDescription)
     }
 
@@ -2548,6 +2576,63 @@ final class StoreKitFlowTests: XCTestCase {
         XCTAssertTrue(row.label.contains("Done for today"), row.label)
         XCTAssertTrue(app.buttons["Practise with Pip"].exists)
         keep(app, "Again-practice-done")
+    }
+
+    /// A rejected completion must leave the same practice and version on screen,
+    /// with a fresh slide for the retry. Only the successful retry earns a day.
+    func testPreparationCompletionCanRetryAfterRejectedSave() async throws {
+        let session = try session()
+        _ = try await session.buyProduct(identifier: Self.lifetime)
+        let app = XCUIApplication()
+        app.launchArguments = ["-seed", "preparation", "-tab", "practice", "-failRepeatSaveOnce",
+                               "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        let row = app.buttons["event.steps"]
+        wait(row)
+        XCTAssertEqual(row.label, "Start day 2")
+        row.tap()
+        let title = app.staticTexts["repeat.title"]
+        wait(title)
+        let originalTitle = title.label
+        let instruction = app.staticTexts["repeat.instruction"]
+        wait(instruction)
+        let originalInstruction = instruction.label
+        let version = app.descendants(matching: .any)["preparation.version"].firstMatch
+        reveal(version, in: app)
+        version.tap()
+        wait(app.buttons["Gentle"])
+        app.buttons["Gentle"].tap()
+        let changed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label != %@", originalInstruction), object: instruction)
+        XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed)
+        let gentleInstruction = instruction.label
+        let slide = app.buttons["Slide when it's done"]
+        func finishSlide() {
+            wait(slide)
+            slide.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+                .press(forDuration: 0.1, thenDragTo: slide.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)))
+        }
+        finishSlide()
+        wait(app.staticTexts["repeat.saveFailed"])
+        XCTAssertEqual(title.label, originalTitle)
+        XCTAssertEqual(instruction.label, gentleInstruction)
+        XCTAssertFalse(app.staticTexts["Done for today"].exists)
+        finishSlide()
+        wait(app.staticTexts["Done for today"])
+        app.buttons["Done"].tap()
+        wait(row)
+        XCTAssertTrue(row.label.contains("Done for today"))
+        app.terminate()
+        app.launchArguments += ["-preserveSeed"]
+        app.launch()
+        wait(row)
+        XCTAssertTrue(row.label.contains("Done for today"))
+        app.tabBars.buttons["Growth"].tap()
+        let history = app.descendants(matching: .any)["growth.prepared"].firstMatch
+        reveal(history, in: app)
+        history.tap()
+        wait(app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "2 of 14 practices")).firstMatch)
     }
 
     /// Bought on the way to a presentation: back to that plan, which is now open, then its first step.

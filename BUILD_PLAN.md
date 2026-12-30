@@ -79,3 +79,9 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 ## Flexible preparation programs
 - Reuse RepeatPlan and the five existing event catalogs to create seven- or fourteen-practice-day programs accessible before the summit. The schedule is flexible with one practice per home civil day, no expiration, no catch-up and no extra journey awards. A dated climb event can coexist; only one off-climb run can be pending. Preview all selected exercises before starting, private variant default, any supported version available. Existing verified Pro checks govern start/completion; stopping and program history remain readable and free.
 - Write V6 envelopes for explicit program length and 14-step off-climb histories; continue to read V1–V5. No downgrade to V5-only builds, no deletion or reinterpretation of old histories. Validate record shape, catalog membership, immutable plan identity and append-only earned days on transactions.
+
+## Preparation reliability and earned history
+
+- Apply the existing busy/store transaction boundary before refreshing verified StoreKit grants for off-climb starts/completions and additional own challenges; check cancellation and grant expiry at the mutation boundary. Keep access decisions and rewards unchanged.
+- Failed preparation completion stays on the selected exercise and version with a reset slide; a seeded Debug regression can reject the first save and prove one successful retry.
+- Reuse the existing preparation history from Growth and Practice, deriving only the completed prefix from saved IDs and dates. Active and past preparation history stays free; no new persisted fields or archive migration, and neither preparation nor history awards climb progress.
