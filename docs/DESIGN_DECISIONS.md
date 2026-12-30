@@ -462,3 +462,8 @@ The first spark and the widgets (boards 122 to 125):
 | 363 | Written: eight of them are messages and three are calls | Face to face only | People already talk this way, and it's a real choice on a busy or shy day |
 | 364 | Written: small everyday words to say, such as "Where was I?" | Describe the technique | Something to say is easier to start than something to understand |
 | 365 | Built: the content check requires two kinds of exercise up to step 30 | Rely on reading them | Look-alike days can't come back unnoticed |
+| 366 | Written: cautions such as "if appropriate" leave the instructions | Keep one in each | "How to do it" always shows the safety line, and one clear action is easier to start |
+| 367 | Written: most instructions include words to say | Describe what to say | Nothing to work out in the moment |
+| 368 | Written: most Public speaking steps are done alone, out loud | Ask for a listener each time | No one to find first; the second exercise is the one with people |
+| 369 | Written: "Say no without a reason" replaces "Repeat your answer once" | Keep both repeat steps | It was the same as step 21, three days earlier |
+| 370 | Written: "Read it like a bedtime story" replaces saying one line flat, then warm | Keep it | The second exercise that day already does that |

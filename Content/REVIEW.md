@@ -23,3 +23,5 @@ Replaced 117 templated canonical tips with exercise-specific guidance and refine
 Rewrote 28 second exercises in steps 1-14 (9 Social confidence, 13 Public speaking, 6 Assertiveness) whose kind matched the first exercise. IDs, days, difficulty, category and base award are unchanged. They may now be a message or a short call. Read and approved by the owner; independent qualified review is still open.
 
 Same day, steps 15-30: rewrote the 37 second exercises that matched the first in kind (13 Social confidence, 15 Public speaking, 9 Assertiveness), and the lessons for exercises 1121 and 1221. The lint now requires two kinds of exercise in every slot up to step 30. 67 matching pairs remain in steps 31-60. Read and approved by the owner; independent qualified review is still open.
+
+Same day, steps 15-30, first exercises: rewrote all 48 instructions with their gentle and private versions and tips, and six titles. IDs, days, skill, kind, difficulty, category and base award are unchanged. General cautions left the instructions because the step's page always shows the safety line. Read and approved by the owner; independent qualified review is still open.
