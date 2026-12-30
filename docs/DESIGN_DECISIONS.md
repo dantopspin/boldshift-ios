@@ -530,3 +530,6 @@ The first spark and the widgets (boards 122 to 125):
 | 431 | "Tell my friend" goes away after they tell them, or when they go back to the climb | Ask again next time | Asked once is kind, twice is nagging |
 | 432 | Combined: where both lines had a share button at the summit, one stays, with the picture | Text and picture side by side | One way to do one thing |
 | 433 | On the result page, "You asked a friend along" comes first, above the nerves | Under the skill, as first built | The button below speaks of it, and it was hidden behind that button |
+| 434 | One name for one thing in Practice: "Try one again" and "More to explore", on the card and on its page | "Worth another try" and "Explore more exercises" on the cards | They lead to the same places |
+| 435 | Plans page: seven small pictures cover every line, also where the page opens from an event, a personal challenge or another path | Only the three drawn on board 250, ticks elsewhere | One page shouldn't mix two styles |
+| 436 | The pictures stay 36 points at every text size | Grow with the text | The words need the room at the largest sizes |

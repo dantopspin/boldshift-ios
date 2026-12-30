@@ -1029,7 +1029,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// Boards 49 and 53: the plans page names the next camp, and the camp guide leads to it.
     func testPlansPageFromCampGuide() throws {
-        let app = launch("campLimit")
+        let app = launch("campLimit", extraArguments: ["-noPrices"])
         wait(for: app.buttons["Keep climbing"])
         app.buttons.matching(NSPredicate(format: "label CONTAINS 'Step 8 of 60'")).firstMatch.tap()
         let plans = app.buttons["guide.plans"]
@@ -1038,7 +1038,7 @@ final class AccessibilityAuditTests: XCTestCase {
         plans.tap()
         wait(for: app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You did 7 brave steps.'")).firstMatch)
         XCTAssertTrue(app.buttons["Restore"].waitForExistence(timeout: 8))
-        // Without a test store there are no prices: the page says so and offers another try.
+        // Without prices the page says so and offers another try.
         XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 20))
         try audit(app)
     }
@@ -1051,6 +1051,8 @@ final class AccessibilityAuditTests: XCTestCase {
         keep.tap()
         wait(for: app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'You did 7 brave steps.'")).firstMatch)
         capture(app, name: "Plans-large")
+        app.swipeUp()
+        capture(app, name: "Plans-large-reasons")
         let restore = app.buttons["Restore"]
         for _ in 0..<8 where !restore.isHittable { app.swipeUp() }
         XCTAssertTrue(restore.isHittable)
@@ -2225,11 +2227,11 @@ final class AccessibilityAuditTests: XCTestCase {
         let practice = app.buttons["Practise it first"]
         reveal(practice, in: app)
         practice.tap()
-        finishRehearsal(app, opening: "Hello, I'm calling to ask about your hours.", reply: "Could you tell me about Saturday?")
+        finishRehearsal(app, opening: "Hello, I'm calling to ask when you're open.", reply: "Saturday, please.")
         app.buttons["Back to my challenge"].tap()
         wait(for: app.staticTexts["own.title"])
         let line = app.descendants(matching: .any)
-            .matching(NSPredicate(format: "label CONTAINS %@", "Hello, I'm calling to ask about your hours.")).firstMatch
+            .matching(NSPredicate(format: "label CONTAINS %@", "Hello, I'm calling to ask when you're open.")).firstMatch
         reveal(line, in: app)
         XCTAssertTrue(app.buttons["Slide to start"].exists)
         XCTAssertFalse(app.staticTexts["How nervous are you?"].exists)
@@ -2515,6 +2517,18 @@ final class AccessibilityAuditTests: XCTestCase {
             capture(app, name: "Night-\(page)")
             try audit(app)
         }
+    }
+
+    func testPlansPageAtNight() throws {
+        let before = XCUIDevice.shared.appearance
+        XCUIDevice.shared.appearance = .dark
+        defer { XCUIDevice.shared.appearance = before }
+        let app = launch("campLimit", extraArguments: ["-noPrices"])
+        wait(for: app.buttons["Keep climbing"])
+        app.buttons["Keep climbing"].tap()
+        wait(for: app.buttons["Try again"])
+        capture(app, name: "Night-plans")
+        try audit(app)
     }
 
     func testWidgetQuestionAtNight() throws {

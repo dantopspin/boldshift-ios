@@ -135,6 +135,10 @@ final class PurchaseManager {
         message = nil
         products = []
         welcome = nil
+        #if DEBUG
+        // Lets a test see the page without prices, whatever store the simulator remembers.
+        if ProcessInfo.processInfo.arguments.contains("-noPrices") { return }
+        #endif
         do {
             let found = try await Product.products(for: ProProduct.allCases.map(\.rawValue))
             products = ProProduct.plans.compactMap { kind in
@@ -396,43 +400,43 @@ struct ProView: View {
         switch reason {
         case .climb: climbReasons
         case .browse:
-            VStack(alignment: .leading, spacing: Space.beside) {
-                self.reason("All 60 steps on every path")
-                self.reason("Flexible preparation programs and more personal challenges")
-                self.reason("Your journal and rehearsals stay free")
+            VStack(alignment: .leading, spacing: Space.close) {
+                self.reason(.summit, "All 60 steps on every path")
+                self.reason(.days, "Flexible preparation programs and more personal challenges")
+                self.reason(.journal, "Your journal and rehearsals stay free")
             }
         case .preparation(_, let length, let remaining):
-            VStack(alignment: .leading, spacing: Space.beside) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 if remaining < length.rawValue {
                     fact("Your program", Text("\(remaining) of \(length.rawValue) practices left"))
                 } else {
                     fact("Your program", Text("\(length.rawValue) practice days"))
                 }
-                self.reason("Take breaks and resume whenever you're ready")
-                self.reason("Your completed practices stay in Growth")
+                self.reason(.days, "Take breaks and resume whenever you're ready")
+                self.reason(.journal, "Your completed practices stay in Growth")
             }
         case .own(let waiting):
-            VStack(alignment: .leading, spacing: Space.beside) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 if let waiting { fact("Still waiting, still free", Text(waiting)) }
-                self.reason("More than one personal challenge at a time")
-                self.reason("One at a time stays free")
+                self.reason(.own, "More than one personal challenge at a time")
+                self.reason(.flag, "One at a time stays free")
             }
         case .path:
-            VStack(alignment: .leading, spacing: Space.beside) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 if let free = profile.freePaths, free.count == 2 {
                     fact("Stays free", Text("\(free[0].title) and \(free[1].title)"))
                 }
-                self.reason("All 60 steps on every path")
-                self.reason("Switch paths any time")
+                self.reason(.summit, "All 60 steps on every path")
+                self.reason(.paths, "Switch paths any time")
             }
         case .event(_, let days, let steps):
-            VStack(alignment: .leading, spacing: Space.beside) {
+            VStack(alignment: .leading, spacing: Space.close) {
                 if days != nil {
                     fact("Ready for you", Text(steps == 1 ? "1 step before the day" : "\(steps) steps before the day"))
-                    self.reason("Counting down the days stays free")
+                    self.reason(.days, "Counting down the days stays free")
                 } else {
                     fact("Ready for you", Text(steps == 1 ? "1 planned practice" : "\(steps) planned practices"))
-                    self.reason("Your completed practices stay in Growth")
+                    self.reason(.journal, "Your completed practices stay in Growth")
                 }
             }
         }
@@ -452,24 +456,19 @@ struct ProView: View {
     }
 
     private var climbReasons: some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            reason(completed < 7 ? "53 more steps on every path"
+        VStack(alignment: .leading, spacing: Space.close) {
+            reason(.summit, completed < 7 ? "53 more steps on every path"
                    : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
             if completed < 60 {
-                if let next = facts.nextCamp { reason("Next camp: \(campName(next))") } else { reason("Next stop: the summit") }
+                if let next = facts.nextCamp { reason(.camp, "Next camp: \(campName(next))") } else { reason(.flag, "Next stop: the summit") }
             }
-            reason("Your journal and rehearsals stay free")
+            reason(.journal, "Your journal and rehearsals stay free")
         }
     }
 
-    private func reason(_ text: LocalizedStringKey) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Space.beside) {
-            Image(systemName: "checkmark").font(.caption2.weight(.black))
-                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
-                .foregroundStyle(Palette.accent(for: path))
-                .frame(width: 22, height: 22)
-                .background(Palette.tint(for: path), in: Circle())
-                .accessibilityHidden(true)
+    private func reason(_ picture: ClimbPicture.Kind, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: Space.beside) {
+            ClimbPicture(kind: picture)
             Text(text).typography(.label).fixedSize(horizontal: false, vertical: true)
         }
         .accessibilityElement(children: .combine)
