@@ -458,3 +458,7 @@ The first spark and the widgets (boards 122 to 125):
 | 359 | Built: a situation always opens its six rehearsals | Start the usual one straight away | One page instead of two ways in, at the cost of one tap |
 | 360 | Built: after the summit, a dated event is added from You only | Keep a second row on Practice | The row on Practice covers what's coming up |
 | 361 | Built: at the largest text size, row titles on Practice stop growing one size early | Let "conversation" split across two lines | A whole word reads better than a slightly bigger one |
+| 362 | Written: only the second exercise changes where a pair matched (37 of 48 days) | Rewrite both exercises | The first ones keep their place in the plan, and 37 can be read in one sitting |
+| 363 | Written: eight of them are messages and three are calls | Face to face only | People already talk this way, and it's a real choice on a busy or shy day |
+| 364 | Written: small everyday words to say, such as "Where was I?" | Describe the technique | Something to say is easier to start than something to understand |
+| 365 | Built: the content check requires two kinds of exercise up to step 30 | Rely on reading them | Look-alike days can't come back unnoticed |
