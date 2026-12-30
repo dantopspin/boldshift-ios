@@ -118,11 +118,12 @@ public enum Encouragement: Equatable, Sendable {
 }
 
 extension Profile {
-    /// Days in a row, up to today or yesterday, with a step on any path, a challenge of their own or a brave moment.
+    /// Days in a row, up to today or yesterday, with a step on any path or of a repeat plan, a challenge of their own or a brave moment.
     /// Zero after a gap. It is only ever shown as a quiet extra, never as something to lose.
     public func daysInARow(today: Int) -> Int {
         guard (-3_000_000...3_000_000).contains(today) else { return 0 }
-        var days = Set(braveMoments.map(\.day) + personalPractices.filter(\.litSpark).compactMap(\.completedDay))
+        var days = Set(braveMoments.map(\.day) + personalPractices.filter(\.litSpark).compactMap(\.completedDay)
+                       + repeatPlans.flatMap(\.doneDays))
         for path in Path.allCases { days.formUnion(progress(for: path).completions.map(\.dayOrdinal)) }
         var day = days.contains(today) ? today : today - 1
         var count = 0

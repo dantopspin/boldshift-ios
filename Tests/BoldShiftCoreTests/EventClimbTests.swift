@@ -423,7 +423,7 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     let store = try ProgressStore(url: url, curriculum: c)
     #expect(await store.snapshot() == profile)
     let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    #expect(json["version"] as? Int == 4)
+    #expect(json["version"] as? Int == 5)
     #expect(try ProgressStore.validateBackup(old, curriculum: c) == profile)
     let archive = try await store.exportBackup()
     #expect(try ProgressStore.validateBackup(archive, curriculum: c) == profile)
@@ -537,14 +537,45 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     try finishNext(&profile, on: day, c)
     try finishNext(&profile, on: day + 1, c)
     try profile.closeEvent(.cancelled)
-    let saved = profile
-    #expect(c.addedEvent(for: profile, situation: .group, worry: nil, eventDay: nil, today: day + 2) == nil)
-    #expect(throws: JourneyError.self) {
-        try profile.addEvent(situation: .group, worry: nil, eventDay: nil, today: day + 2, curriculum: c)
-    }
-    #expect(profile == saved)
-    try c.validateHistory(profile)
+    let saved = profile.progress(for: .speaking)
     #expect(c.addedEvent(for: profile, situation: .interview, worry: nil, eventDay: day + 9, today: day + 2) != nil)
+    // Another kind of event follows; the interview's finished steps keep their place and words.
+    let done = try #require(saved.completions.last)
+    let words = c.resolved(profile: profile, path: .speaking, day: 3)
+    try profile.addEvent(situation: .group, worry: nil, eventDay: nil, today: day + 2, curriculum: c)
+    #expect(profile.progress(for: .speaking) == saved && done.challengeID == 2101)
+    #expect(profile.earlierEvents.map(\.situation) == [.interview] && profile.event?.situation == .group)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 3) == words)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 4)?.id == 2401)
+    try profile.validate(); try c.validateHistory(profile)
+    // And back again: only the interview steps still to do are offered.
+    try finishNext(&profile, on: day + 2, c)
+    try profile.closeEvent(.better)
+    try profile.addEvent(situation: .interview, worry: nil, eventDay: nil, today: day + 3, curriculum: c)
+    #expect(profile.event?.challengeIDs.contains(2101) == false)
+    try finishNext(&profile, on: day + 3, c)
+    try profile.validate(); try c.validateHistory(profile)
+    let back = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile))
+    #expect(back == profile)
+    // An event step nobody planned is still refused.
+    var damaged = profile
+    damaged.earlierEventRecords = nil
+    #expect(throws: JourneyError.self) { try c.validateHistory(damaged) }
+}
+
+@Test func anotherKindKeepsAStepAlreadyBegun() throws {
+    let c = try catalog(), day = try today()
+    var profile = try planned(.judged, daysLeft: 6, c)
+    let begun = try #require(c.resolved(profile: profile, path: .speaking, day: 2))
+    try profile.mutate(.speaking) { try $0.begin(begun, variant: .standard, today: day + 1, entitled: false) }
+    try profile.closeEvent(.cancelled)
+    try profile.addEvent(situation: .interview, worry: nil, eventDay: day + 9, today: day + 1, curriculum: c)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 2) == begun)
+    #expect(c.resolved(profile: profile, path: .speaking, day: 3)?.id == 2101)
+    try c.validateHistory(profile)
+    try finishNext(&profile, on: day + 1, c)
+    try finishNext(&profile, on: day + 2, c)
+    try c.validateHistory(profile)
 }
 
 @Test func eventCapacityKeepsOpeningAndFullRehearsalNearSummit() throws {

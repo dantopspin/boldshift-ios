@@ -5,6 +5,7 @@
         "id": 1,
         "day": 1,
         "title": "Notice one thing around you",
+        "skill": "settling",
         "description": "Take a comfortable breath or notice one detail around you while sitting or standing somewhere safe. No need to change how you feel.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -19,6 +20,7 @@
         "id": 2,
         "day": 2,
         "title": "Greet someone with a nod",
+        "skill": "exchanges",
         "description": "Briefly acknowledge someone in an appropriate setting with a greeting, nod or comfortable glance. Eye contact is not required.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -33,6 +35,7 @@
         "id": 3,
         "day": 3,
         "title": "Say hello to someone",
+        "skill": "exchanges",
         "description": "Say or sign a brief greeting to someone in an appropriate setting, or practise privately.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -47,6 +50,7 @@
         "id": 4,
         "day": 4,
         "title": "Spend two minutes near people",
+        "skill": "settling",
         "description": "Spend up to two minutes in a comfortable shared space. Keep your phone or other aids available if you need them.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -61,6 +65,7 @@
         "id": 5,
         "day": 5,
         "title": "Ask one person a question",
+        "skill": "asking",
         "description": "Ask a willing or familiar person a simple question in your usual communication style.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -75,6 +80,7 @@
         "id": 6,
         "day": 6,
         "title": "Take a pause before you reply",
+        "skill": "time",
         "description": "Take a comfortable pause before replying in a low-stakes conversation, or rehearse a reply privately.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -89,6 +95,7 @@
         "id": 7,
         "day": 7,
         "title": "Say what you’d prefer",
+        "skill": "wanting",
         "description": "State one small preference in a way that feels respectful and natural.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -103,6 +110,7 @@
         "id": 8,
         "day": 8,
         "title": "Say you don’t know",
+        "skill": "answering",
         "description": "If a low-stakes question comes up and you do not know the answer, say so honestly. You can add that you will check.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -117,6 +125,7 @@
         "id": 9,
         "day": 9,
         "title": "Ask someone to explain",
+        "skill": "clearing",
         "description": "If something is unclear, ask the other person to repeat or explain it in an appropriate setting.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -131,6 +140,7 @@
         "id": 10,
         "day": 10,
         "title": "Say one full sentence",
+        "skill": "clearly",
         "description": "Say or sign one complete sentence in a comfortable communication style.",
         "difficulty": "easy",
         "baseXP": 150,
@@ -145,6 +155,7 @@
         "id": 11,
         "day": 11,
         "title": "Look around a shop",
+        "skill": "settling",
         "description": "If it is convenient and accessible, spend up to two minutes browsing a public shop or other suitable place. You do not need to buy anything.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -159,6 +170,7 @@
         "id": 12,
         "day": 12,
         "title": "Ask where something is",
+        "skill": "asking",
         "description": "Ask someone who is available to help a simple practical question, such as where an item is.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -173,6 +185,7 @@
         "id": 13,
         "day": 13,
         "title": "Pick a seat and stay a while",
+        "skill": "settling",
         "description": "Choose an accessible seat in a familiar or suitable public space and stay as long as you feel comfortable, up to five minutes.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -187,6 +200,7 @@
         "id": 14,
         "day": 14,
         "title": "Say a word about the weather",
+        "skill": "exchanges",
         "description": "Share a neutral comment about the weather or surroundings with someone receptive, or practise it privately.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -201,6 +215,7 @@
         "id": 15,
         "day": 15,
         "title": "Thank someone who helped you",
+        "skill": "thanking",
         "description": "Thank someone who has helped you, in your usual communication style.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -215,6 +230,7 @@
         "id": 16,
         "day": 16,
         "title": "Ask one follow-up question",
+        "skill": "keeping",
         "description": "In a welcome conversation, ask one relevant follow-up question if the other person seems interested.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -229,6 +245,7 @@
         "id": 17,
         "day": 17,
         "title": "Greet someone back",
+        "skill": "exchanges",
         "description": "When someone acknowledges you in a welcome setting, respond in your usual way and notice whether they seem open to a further exchange. No extra conversation is required.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -243,6 +260,7 @@
         "id": 18,
         "day": 18,
         "title": "Comment on what you’re doing",
+        "skill": "sharing",
         "description": "During a welcome shared activity, offer a brief, neutral comment about what you are both doing. Leave room for the other person to reply or continue the activity.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -257,6 +275,7 @@
         "id": 19,
         "day": 19,
         "title": "Give someone a compliment",
+        "skill": "thanking",
         "description": "Offer a brief, appropriate compliment to someone you know if you genuinely mean it. Avoid comments on their body.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -271,6 +290,7 @@
         "id": 20,
         "day": 20,
         "title": "End a chat in a friendly way",
+        "skill": "ending",
         "description": "When you need to leave a low-stakes conversation, use a friendly closing phrase and allow a natural goodbye.",
         "difficulty": "medium",
         "baseXP": 150,
@@ -285,6 +305,7 @@
         "id": 21,
         "day": 21,
         "title": "Swap a few words with someone",
+        "skill": "exchanges",
         "description": "When an appropriate opportunity arises, exchange a greeting or practical question with someone who is available. Do not interrupt a busy worker.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -299,6 +320,7 @@
         "id": 22,
         "day": 22,
         "title": "Ask more than a yes or no",
+        "skill": "asking",
         "description": "Ask a receptive person a question that invites more than yes or no. Listen in your usual way.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -313,6 +335,7 @@
         "id": 23,
         "day": 23,
         "title": "Share a small opinion",
+        "skill": "sharing",
         "description": "Share a low-stakes opinion, distinguishing your preference from a fact.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -327,6 +350,7 @@
         "id": 24,
         "day": 24,
         "title": "Answer in your own words",
+        "skill": "sharing",
         "description": "In a comfortable conversation, answer one ordinary question in your own words. Take time if needed.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -341,6 +365,7 @@
         "id": 25,
         "day": 25,
         "title": "Ask to hear it another way",
+        "skill": "clearing",
         "description": "If something is unclear, ask for another explanation in an appropriate setting.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -355,6 +380,7 @@
         "id": 26,
         "day": 26,
         "title": "Let a silence happen",
+        "skill": "time",
         "description": "Let a natural pause happen in a welcome conversation. Resume when it makes sense.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -369,6 +395,7 @@
         "id": 27,
         "day": 27,
         "title": "Ask for a small favor",
+        "skill": "requesting",
         "description": "Ask an available person for a small, appropriate favor. Accept a refusal graciously.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -383,6 +410,7 @@
         "id": 28,
         "day": 28,
         "title": "Explain your answer a little",
+        "skill": "explaining",
         "description": "Answer an ordinary question with a short explanation if it would be useful.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -397,6 +425,7 @@
         "id": 29,
         "day": 29,
         "title": "Tell someone about your day",
+        "skill": "sharing",
         "description": "Tell a receptive person about one ordinary event from your day, if you want.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -411,6 +440,7 @@
         "id": 30,
         "day": 30,
         "title": "Notice a neutral reaction",
+        "skill": "listening",
         "description": "If a conversation receives a neutral response, consider more than one possible interpretation. You do not need to pursue reassurance.",
         "difficulty": "medium",
         "baseXP": 150,
@@ -425,6 +455,7 @@
         "id": 31,
         "day": 31,
         "title": "Pick what you’d like",
+        "skill": "wanting",
         "description": "When invited to choose, express a genuine low-stakes preference while considering others.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -439,6 +470,7 @@
         "id": 32,
         "day": 32,
         "title": "Disagree gently",
+        "skill": "disagreeing",
         "description": "Share a different view in a safe, low-stakes conversation. Offer a reason if useful.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -453,6 +485,7 @@
         "id": 33,
         "day": 33,
         "title": "Share what you’re learning",
+        "skill": "sharing",
         "description": "If comfortable, tell a trusted person about a skill you are learning. Keep sensitive details private.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -467,6 +500,7 @@
         "id": 34,
         "day": 34,
         "title": "Say if it interests you",
+        "skill": "sharing",
         "description": "If asked about an optional activity, explain whether it interests you without criticizing others.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -481,6 +515,7 @@
         "id": 35,
         "day": 35,
         "title": "Say your taste is different",
+        "skill": "disagreeing",
         "description": "Share a harmless difference in taste respectfully. Qualify it if context calls for it.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -495,6 +530,7 @@
         "id": 36,
         "day": 36,
         "title": "Share a hobby or a small goal",
+        "skill": "sharing",
         "description": "Tell a receptive person about a hobby or small goal you are happy to share.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -509,6 +545,7 @@
         "id": 37,
         "day": 37,
         "title": "Tell someone how you feel",
+        "skill": "sharing",
         "description": "If helpful and safe, tell a trusted person how you feel. You can also keep the feeling private or stop.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -523,6 +560,7 @@
         "id": 38,
         "day": 38,
         "title": "Ask for feedback on one thing",
+        "skill": "feedback",
         "description": "Ask a willing, trusted person for feedback on one low-stakes communication choice. Decide what is useful.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -537,6 +575,7 @@
         "id": 39,
         "day": 39,
         "title": "Share an unfinished idea",
+        "skill": "joining",
         "description": "Share an unfinished, low-stakes idea with a willing listener and invite input if useful.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -551,6 +590,7 @@
         "id": 40,
         "day": 40,
         "title": "Talk about something you like",
+        "skill": "sharing",
         "description": "Describe a familiar interest to a receptive person for up to a minute, using notes or pauses as needed.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -565,6 +605,7 @@
         "id": 41,
         "day": 41,
         "title": "Share one detail about you",
+        "skill": "sharing",
         "description": "Choose a non-sensitive personal detail you are comfortable telling a trusted person. Disclosure is optional.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -579,6 +620,7 @@
         "id": 42,
         "day": 42,
         "title": "Ask what someone would do",
+        "skill": "asking",
         "description": "Ask a trusted person for input on a manageable, low-stakes question. The decision remains yours.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -593,6 +635,7 @@
         "id": 43,
         "day": 43,
         "title": "Say something is uncomfortable",
+        "skill": "limits",
         "description": "In a safe setting, explain a minor discomfort if useful. Leave or seek support if the setting feels unsafe.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -607,6 +650,7 @@
         "id": 44,
         "day": 44,
         "title": "Ask if you were clear",
+        "skill": "clearing",
         "description": "Ask a willing person whether one specific communication choice was clear and what one small change might help. Consider the answer without feeling obliged to use it.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -621,6 +665,7 @@
         "id": 45,
         "day": 45,
         "title": "Start a conversation",
+        "skill": "starting",
         "description": "When a receptive person is available in an appropriate shared setting, greet them and, if they welcome it, add one relevant question or comment. Close naturally if they are busy.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -635,6 +680,7 @@
         "id": 46,
         "day": 46,
         "title": "Add one thought in a group",
+        "skill": "joining",
         "description": "Offer a brief thought to a willing group in a suitable setting, or choose one listener.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -649,6 +695,7 @@
         "id": 47,
         "day": 47,
         "title": "Listen to a different view",
+        "skill": "listening",
         "description": "If someone disagrees, listen and decide whether to clarify, revise or end the conversation.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -663,6 +710,7 @@
         "id": 48,
         "day": 48,
         "title": "Ask a thoughtful question",
+        "skill": "asking",
         "description": "Ask a respectful, relevant question when the other person is willing to answer. Avoid private or intrusive topics.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -677,6 +725,7 @@
         "id": 49,
         "day": 49,
         "title": "Say sorry, thanks or let it go",
+        "skill": "clearing",
         "description": "Notice one situation where an apology, thanks or clarification might be appropriate. Use whichever fits.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -691,6 +740,7 @@
         "id": 50,
         "day": 50,
         "title": "Close a chat on a good note",
+        "skill": "ending",
         "description": "When a welcome conversation reaches a natural stopping point, acknowledge one thing discussed and use a courteous closing. Leave room for a reply if appropriate.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -705,6 +755,7 @@
         "id": 51,
         "day": 51,
         "title": "Thank someone and say why",
+        "skill": "thanking",
         "description": "If appropriate, thank someone for a specific action and briefly say how it helped you. Keep appreciation proportionate to what happened.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -719,6 +770,7 @@
         "id": 52,
         "day": 52,
         "title": "Own up to a small mistake",
+        "skill": "clearing",
         "description": "If you made a small mistake, acknowledge it and offer repair or clarification as appropriate.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -733,6 +785,7 @@
         "id": 53,
         "day": 53,
         "title": "Ask someone you trust for help",
+        "skill": "requesting",
         "description": "Ask a trusted, available person for specific help with a manageable issue.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -747,6 +800,7 @@
         "id": 54,
         "day": 54,
         "title": "Share a small worry",
+        "skill": "sharing",
         "description": "If you wish, discuss a mild concern with someone trusted. You do not need to disclose fears or sensitive experiences.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -761,6 +815,7 @@
         "id": 55,
         "day": 55,
         "title": "Clear up a misunderstanding",
+        "skill": "clearing",
         "description": "If safe, discuss a minor recent misunderstanding with a willing person. Serious past harm is outside this exercise.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -775,6 +830,7 @@
         "id": 56,
         "day": 56,
         "title": "Ask for something you want",
+        "skill": "requesting",
         "description": "Ask for a reasonable low-stakes thing you want. Accept refusal and consider any practical costs.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -789,6 +845,7 @@
         "id": 57,
         "day": 57,
         "title": "Let someone see it differently",
+        "skill": "listening",
         "description": "During a safe discussion, let another person express their view. Respond or disengage as appropriate.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -803,6 +860,7 @@
         "id": 58,
         "day": 58,
         "title": "Speak honestly and kindly",
+        "skill": "sharing",
         "description": "Speak honestly about an ordinary topic while respecting the other person's feelings and boundaries.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -817,6 +875,7 @@
         "id": 59,
         "day": 59,
         "title": "Ask a mentor one question",
+        "skill": "asking",
         "description": "Ask a willing mentor or other appropriate person a low-stakes question. Consider power dynamics and alternatives.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -831,6 +890,7 @@
         "id": 60,
         "day": 60,
         "title": "Choose your own next step",
+        "skill": "choosing",
         "description": "Choose a safe, manageable social practice meaningful to you. Repeat a previous exercise if useful.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -847,6 +907,7 @@
         "id": 101,
         "day": 1,
         "title": "Say one simple thought",
+        "skill": "clearly",
         "description": "Speak, sign or write one simple thought at a comfortable pace. Pause if you need to.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -861,6 +922,7 @@
         "id": 102,
         "day": 2,
         "title": "Read a paragraph out loud",
+        "skill": "clearly",
         "description": "Read a short paragraph aloud, sign it or practise silently. If you choose to use your device’s recording feature, keep the recording private and delete it if you prefer.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -875,6 +937,7 @@
         "id": 103,
         "day": 3,
         "title": "Read slowly, on purpose",
+        "skill": "clearly",
         "description": "Read a short paragraph at a comfortable, deliberate pace. Pause when useful.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -889,6 +952,7 @@
         "id": 104,
         "day": 4,
         "title": "Speak with one real pause",
+        "skill": "time",
         "description": "Speak for up to 90 seconds. Try a natural pause once instead of rushing to fill it. Fillers are normal.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -903,6 +967,7 @@
         "id": 105,
         "day": 5,
         "title": "Speak at a comfortable volume",
+        "skill": "clearly",
         "description": "Say a few sentences at a volume that feels comfortable for you. Stop if your voice feels strained.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -917,6 +982,7 @@
         "id": 106,
         "day": 6,
         "title": "Finish each sentence fully",
+        "skill": "clearly",
         "description": "Say a few short sentences, allowing each thought to finish naturally.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -931,6 +997,7 @@
         "id": 107,
         "day": 7,
         "title": "Pause before you answer",
+        "skill": "time",
         "description": "Try a comfortable pause before answering one low-stakes question.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -945,6 +1012,7 @@
         "id": 108,
         "day": 8,
         "title": "Find a position to speak from",
+        "skill": "settling",
         "description": "Speak, sign or write a short explanation from a position that works for you. Notice if a different position or pace helps.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -959,6 +1027,7 @@
         "id": 109,
         "day": 9,
         "title": "Say one phrase in two ways",
+        "skill": "clearly",
         "description": "Deliver a brief phrase in two comfortable ways, such as neutral and more expressive. Notice the difference without judging either.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -973,6 +1042,7 @@
         "id": 110,
         "day": 10,
         "title": "Read it, then notice one thing",
+        "skill": "clearly",
         "description": "Read or deliver a short paragraph. If you want, record it privately and notice one thing that worked; no repeated takes are needed.",
         "difficulty": "medium",
         "baseXP": 150,
@@ -987,6 +1057,7 @@
         "id": 111,
         "day": 11,
         "title": "Make a point in two sentences",
+        "skill": "point",
         "description": "Explain one idea using one or two sentences in your usual communication style. Add qualifications if they are useful.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -1001,6 +1072,7 @@
         "id": 112,
         "day": 12,
         "title": "Sum up a topic in 30 seconds",
+        "skill": "point",
         "description": "Summarize a familiar topic in about 30 seconds, or in a few written sentences. A timer is optional.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1015,6 +1087,7 @@
         "id": 113,
         "day": 13,
         "title": "Explain it in everyday words",
+        "skill": "explaining",
         "description": "Explain a familiar idea in everyday words, imagining a listener who is new to the subject.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -1029,6 +1102,7 @@
         "id": 114,
         "day": 14,
         "title": "Make a point with an example",
+        "skill": "explaining",
         "description": "Make a simple point and give one relevant example, then stop when the explanation feels complete.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -1043,6 +1117,7 @@
         "id": 115,
         "day": 15,
         "title": "Say one idea in two ways",
+        "skill": "explaining",
         "description": "Express one idea, then try a different wording that preserves its meaning. Speak, sign or write.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1057,6 +1132,7 @@
         "id": 116,
         "day": 16,
         "title": "Open, make a point, close",
+        "skill": "opening",
         "description": "Introduce a familiar topic, share one point and finish with a short closing sentence.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -1071,6 +1147,7 @@
         "id": 117,
         "day": 17,
         "title": "Give a reason for your opinion",
+        "skill": "point",
         "description": "Choose a low-stakes opinion and explain one or two reasons. Distinguish evidence from assumptions.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1085,6 +1162,7 @@
         "id": 118,
         "day": 18,
         "title": "Give a talk in three parts",
+        "skill": "point",
         "description": "Prepare a short talk with a beginning, main point and closing. Aim for up to three minutes at a comfortable pace. Notes are welcome.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1099,6 +1177,7 @@
         "id": 119,
         "day": 19,
         "title": "Cut the repeats from your text",
+        "skill": "point",
         "description": "Write a short paragraph, then remove unnecessary repetition while keeping important details.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1113,6 +1192,7 @@
         "id": 120,
         "day": 20,
         "title": "Drift, then find the point",
+        "skill": "recovering",
         "description": "Explain a familiar topic for up to four minutes. If you notice a tangent, return to the main idea when useful.",
         "difficulty": "medium",
         "baseXP": 150,
@@ -1127,6 +1207,7 @@
         "id": 121,
         "day": 21,
         "title": "Explain with or without notes",
+        "skill": "preparing",
         "description": "Give a brief explanation of a familiar topic using notes, prompts or no notes, whichever works best for you.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1141,6 +1222,7 @@
         "id": 122,
         "day": 22,
         "title": "Explain one idea to a listener",
+        "skill": "explaining",
         "description": "Explain one idea to a willing listener using a comfortable gaze, posture and communication style.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1155,6 +1237,7 @@
         "id": 123,
         "day": 23,
         "title": "Stress a point with a gesture",
+        "skill": "clearly",
         "description": "Use an optional gesture, visual cue or verbal signpost to emphasize a point.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1169,6 +1252,7 @@
         "id": 124,
         "day": 24,
         "title": "Slow down for the main point",
+        "skill": "clearly",
         "description": "Explain a familiar idea for up to two minutes. Try changing the pace between an important point and a less important detail, without rushing or straining.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1183,6 +1267,7 @@
         "id": 125,
         "day": 25,
         "title": "Explain, then make it simpler",
+        "skill": "explaining",
         "description": "Deliver a brief explanation with supports you prefer. If one part is unclear, try a different wording or use a note or picture. Pause or stop if needed.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -1197,6 +1282,7 @@
         "id": 126,
         "day": 26,
         "title": "Find one change for your talk",
+        "skill": "feedback",
         "description": "Review a short talk or outline and identify one useful change. Recording is optional and private.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1211,6 +1297,7 @@
         "id": 127,
         "day": 27,
         "title": "Say it plain, then with warmth",
+        "skill": "clearly",
         "description": "Try two comfortable ways of conveying a familiar message. Expression need not be vocal.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1225,6 +1312,7 @@
         "id": 128,
         "day": 28,
         "title": "End with a clear last sentence",
+        "skill": "opening",
         "description": "Finish a short explanation with a sentence that summarizes the point and any necessary qualification.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1239,6 +1327,7 @@
         "id": 129,
         "day": 29,
         "title": "Open with a question or a fact",
+        "skill": "opening",
         "description": "Begin a short talk with a relevant question, accurate fact or clear statement.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -1253,6 +1342,7 @@
         "id": 130,
         "day": 30,
         "title": "Give a short talk at your pace",
+        "skill": "presenting",
         "description": "Deliver a brief talk at your pace and note one thing that went adequately. No recording required.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -1267,6 +1357,7 @@
         "id": 131,
         "day": 31,
         "title": "Talk about a random word",
+        "skill": "unscripted",
         "description": "Choose a harmless word and explain something about it, allowing preparation and pauses.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -1281,6 +1372,7 @@
         "id": 132,
         "day": 32,
         "title": "Answer a practice question",
+        "skill": "answering",
         "description": "Answer a practice question concisely, allowing time to think or ask for clarification.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -1295,6 +1387,7 @@
         "id": 133,
         "day": 33,
         "title": "Explain something new to you",
+        "skill": "explaining",
         "description": "Learn a small concept and explain it accurately in your own words. Check uncertainties.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -1309,6 +1402,7 @@
         "id": 134,
         "day": 34,
         "title": "Talk without planning much",
+        "skill": "unscripted",
         "description": "Choose an ordinary topic and try a brief explanation. Notes and preparation are welcome.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -1323,6 +1417,7 @@
         "id": 135,
         "day": 35,
         "title": "Lose your place and find it",
+        "skill": "recovering",
         "description": "If you lose your place in a practice talk, pause, consult notes or restart if useful.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -1337,6 +1432,7 @@
         "id": 136,
         "day": 36,
         "title": "Pause, then pick up the thread",
+        "skill": "recovering",
         "description": "During a short practice explanation, pause and then reconnect to your previous point in a sentence of your own. Consult notes or stop whenever helpful.",
         "difficulty": "medium",
         "baseXP": 85,
@@ -1351,6 +1447,7 @@
         "id": 137,
         "day": 37,
         "title": "Practise being interrupted",
+        "skill": "joining",
         "description": "With a willing practice partner, rehearse acknowledging an interruption and deciding whether to continue.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -1365,6 +1462,7 @@
         "id": 138,
         "day": 38,
         "title": "Sum up the key points",
+        "skill": "point",
         "description": "Summarize a non-sensitive topic or conversation in a few sentences, preserving important details.",
         "difficulty": "medium",
         "baseXP": 85,
@@ -1379,6 +1477,7 @@
         "id": 139,
         "day": 39,
         "title": "Speak where you feel at ease",
+        "skill": "settling",
         "description": "Try an explanation in a comfortable setting with an ordinary distraction only if helpful. Avoid sensory overload.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -1393,6 +1492,7 @@
         "id": 140,
         "day": 40,
         "title": "Practise saying “I’m not sure”",
+        "skill": "answering",
         "description": "Practice saying when you do not know an answer and offering to check, if appropriate.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -1407,6 +1507,7 @@
         "id": 141,
         "day": 41,
         "title": "Explain an idea to one person",
+        "skill": "explaining",
         "description": "Offer a short explanation to one willing listener and invite feedback if desired.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -1421,6 +1522,7 @@
         "id": 142,
         "day": 42,
         "title": "Try one piece of feedback",
+        "skill": "feedback",
         "description": "Choose one appropriate suggestion from feedback or self-review and try it in a short explanation.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -1435,6 +1537,7 @@
         "id": 143,
         "day": 43,
         "title": "Review a talk your way",
+        "skill": "feedback",
         "description": "Review a talk privately or ask a trusted, willing listener for feedback. Sharing recordings is optional.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -1449,6 +1552,7 @@
         "id": 144,
         "day": 44,
         "title": "Talk with someone watching",
+        "skill": "presenting",
         "description": "If comfortable, practice a short talk with a willing person present. Adjust delivery as needed.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -1463,6 +1567,7 @@
         "id": 145,
         "day": 45,
         "title": "Practise a hard question",
+        "skill": "answering",
         "description": "Rehearse answering a challenging but respectful question. Ask for time or decline if appropriate.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -1477,6 +1582,7 @@
         "id": 146,
         "day": 46,
         "title": "Explain how you got there",
+        "skill": "point",
         "description": "When a point is questioned, explain your reasoning, acknowledge uncertainty and consider other views.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -1491,6 +1597,7 @@
         "id": 147,
         "day": 47,
         "title": "Present to a small group",
+        "skill": "presenting",
         "description": "Present a manageable idea to a willing group, or choose one listener. Gaze and gestures are optional.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1505,6 +1612,7 @@
         "id": 148,
         "day": 48,
         "title": "Take one or two questions",
+        "skill": "answering",
         "description": "Give a brief explanation and invite one or two respectful questions from a willing partner.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1519,6 +1627,7 @@
         "id": 149,
         "day": 49,
         "title": "Correct yourself and carry on",
+        "skill": "recovering",
         "description": "If you notice an error, correct it clearly and continue, pause or restart as appropriate.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -1533,6 +1642,7 @@
         "id": 150,
         "day": 50,
         "title": "Give a short talk, all of it",
+        "skill": "presenting",
         "description": "Give a manageable explanation from beginning to end. Include a main point and one supporting detail, then close with the takeaway. Use breaks or notes when helpful.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -1547,6 +1657,7 @@
         "id": 151,
         "day": 51,
         "title": "Prepare a talk you know well",
+        "skill": "preparing",
         "description": "Prepare a short talk on a topic you know, with a clear structure and accurate details.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1561,6 +1672,7 @@
         "id": 152,
         "day": 52,
         "title": "Offer someone a short talk",
+        "skill": "presenting",
         "description": "Offer a short talk to a willing listener or rehearse privately. Choose a comfortable duration.",
         "difficulty": "hard",
         "baseXP": 130,
@@ -1575,6 +1687,7 @@
         "id": 153,
         "day": 53,
         "title": "Take a few more questions",
+        "skill": "answering",
         "description": "Invite a few relevant questions from a willing partner, with permission to pause or end.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1589,6 +1702,7 @@
         "id": 154,
         "day": 54,
         "title": "Give a talk with your notes",
+        "skill": "presenting",
         "description": "Deliver a short talk using notes, prompts or other communication aids as needed.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1603,6 +1717,7 @@
         "id": 155,
         "day": 55,
         "title": "Notice what helped you speak",
+        "skill": "feedback",
         "description": "Try a brief explanation and note one useful strategy. Stop or adjust if uncomfortable.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1617,6 +1732,7 @@
         "id": 156,
         "day": 56,
         "title": "Add an example to your talk",
+        "skill": "explaining",
         "description": "Add a short non-sensitive example or fictional illustration to explain a familiar idea.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1631,6 +1747,7 @@
         "id": 157,
         "day": 57,
         "title": "Change one thing and try again",
+        "skill": "feedback",
         "description": "Review a short talk or written outline, choose one change and try it again if you want. Recording is optional.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1645,6 +1762,7 @@
         "id": 158,
         "day": 58,
         "title": "Practise somewhere new",
+        "skill": "presenting",
         "description": "If convenient and safe, practice in a different appropriate private or agreed setting. Respect others' space.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1659,6 +1777,7 @@
         "id": 159,
         "day": 59,
         "title": "Ask listeners what worked",
+        "skill": "feedback",
         "description": "Ask willing, trusted listeners for specific feedback if helpful. Keep control over what you share.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -1673,6 +1792,7 @@
         "id": 160,
         "day": 60,
         "title": "Give a talk of your own",
+        "skill": "presenting",
         "description": "Choose a topic, length, audience or private format that works for you. Reflect on what to practise next.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -1689,6 +1809,7 @@
         "id": 201,
         "day": 1,
         "title": "Say a small preference",
+        "skill": "wanting",
         "description": "State a small preference when it is safe and appropriate, or practise it privately.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1703,6 +1824,7 @@
         "id": 202,
         "day": 2,
         "title": "Make a small choice yourself",
+        "skill": "choosing",
         "description": "Make a small personal choice that does not require anyone else's agreement.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1717,6 +1839,7 @@
         "id": 203,
         "day": 3,
         "title": "Say “I’d like…”",
+        "skill": "wanting",
         "description": "Use a respectful phrase such as 'I'd like' to express one small preference.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1731,6 +1854,7 @@
         "id": 204,
         "day": 4,
         "title": "Explain a choice briefly",
+        "skill": "wanting",
         "description": "For a small personal choice, practise giving a brief explanation if you want to.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1745,6 +1869,7 @@
         "id": 205,
         "day": 5,
         "title": "Choose without saying sorry",
+        "skill": "wanting",
         "description": "Make a low-stakes personal choice without apologizing unnecessarily.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1759,6 +1884,7 @@
         "id": 206,
         "day": 6,
         "title": "Say your decision, then pause",
+        "skill": "wanting",
         "description": "Express a small decision respectfully, then give the other person room to respond.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1773,6 +1899,7 @@
         "id": 207,
         "day": 7,
         "title": "Make one small request",
+        "skill": "requesting",
         "description": "Make one small, respectful request in a safe setting, or rehearse it privately.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1787,6 +1914,7 @@
         "id": 208,
         "day": 8,
         "title": "Say it in a few words",
+        "skill": "wanting",
         "description": "Express one small preference in a few words, adding context if needed.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1801,6 +1929,7 @@
         "id": 209,
         "day": 9,
         "title": "Tell the group your pick",
+        "skill": "wanting",
         "description": "When a low-stakes group decision comes up, offer your preference if you feel comfortable, while leaving room for others.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -1815,6 +1944,7 @@
         "id": 210,
         "day": 10,
         "title": "Say “I think” and mean it",
+        "skill": "joining",
         "description": "Share an opinion as your own perspective, using language such as 'I prefer' or 'I think' when appropriate.",
         "difficulty": "easy",
         "baseXP": 150,
@@ -1829,6 +1959,7 @@
         "id": 211,
         "day": 11,
         "title": "Say no to a small request",
+        "skill": "declining",
         "description": "If a low-stakes request is genuinely optional, decline politely when you want to. Choose an explanation if it fits the context.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1843,6 +1974,7 @@
         "id": 212,
         "day": 12,
         "title": "Ask for time to decide",
+        "skill": "time",
         "description": "If a nonurgent request comes up, ask for time to decide when that is appropriate.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -1857,6 +1989,7 @@
         "id": 213,
         "day": 13,
         "title": "Turn down an invitation",
+        "skill": "declining",
         "description": "If there is a safe, genuinely optional invitation you do not want to accept, decline respectfully. No need to seek out an invitation for practice.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1871,6 +2004,7 @@
         "id": 214,
         "day": 14,
         "title": "Set a small mix-up straight",
+        "skill": "clearing",
         "description": "If a harmless misunderstanding arises, clarify it politely. Acknowledge uncertainty or apologize when appropriate.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1885,6 +2019,7 @@
         "id": 215,
         "day": 15,
         "title": "Say “I can’t take that on”",
+        "skill": "declining",
         "description": "In a safe, low-stakes situation, explain a limit honestly, such as 'I can't take that on today.'",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1899,6 +2034,7 @@
         "id": 216,
         "day": 16,
         "title": "Agree when you’ll finish",
+        "skill": "limits",
         "description": "For an optional conversation or meeting, agree on a reasonable time limit if appropriate. Communicate before leaving.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1913,6 +2049,7 @@
         "id": 217,
         "day": 17,
         "title": "Say it doesn’t suit you",
+        "skill": "declining",
         "description": "When a harmless suggestion does not suit you, express a different preference respectfully. Stop if the situation becomes unsafe.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1927,6 +2064,7 @@
         "id": 218,
         "day": 18,
         "title": "Say when you’ll answer",
+        "skill": "time",
         "description": "For a genuinely nonurgent request, ask for time and, if useful, agree on a realistic time to give your answer. You can decline the request later.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -1941,6 +2079,7 @@
         "id": 219,
         "day": 19,
         "title": "Say no and offer another way",
+        "skill": "declining",
         "description": "If a low-stakes proposal does not work for you, say so politely. Offer an alternative only if you want to.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -1955,6 +2094,7 @@
         "id": 220,
         "day": 20,
         "title": "State a limit of yours",
+        "skill": "limits",
         "description": "In an appropriate, safe setting, practise stating a personal boundary. Give context if it is helpful or required.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -1969,6 +2109,7 @@
         "id": 221,
         "day": 21,
         "title": "Say it again, or step away",
+        "skill": "limits",
         "description": "In a safe, low-stakes conversation, restate a preference if it is misunderstood. If pressure escalates, disengage rather than insist on repeating it.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -1983,6 +2124,7 @@
         "id": 222,
         "day": 22,
         "title": "Notice when you feel pushed",
+        "skill": "limits",
         "description": "In a safe, optional decision, notice pressure and consider your needs, context and choices. Disengage if unsafe.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -1997,6 +2139,7 @@
         "id": 223,
         "day": 23,
         "title": "Say you’re done with a topic",
+        "skill": "limits",
         "description": "If a safe, optional discussion has reached a natural end, state that you are ready to stop. Shared obligations may need further discussion.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -2011,6 +2154,7 @@
         "id": 224,
         "day": 24,
         "title": "Repeat your answer once",
+        "skill": "declining",
         "description": "If a harmless optional request is repeated, restate your answer once if safe, or disengage.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -2025,6 +2169,7 @@
         "id": 225,
         "day": 25,
         "title": "Practise a limit in your voice",
+        "skill": "limits",
         "description": "Practice stating a small limit in your usual communication style. No forced posture or tone.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2039,6 +2184,7 @@
         "id": 226,
         "day": 26,
         "title": "Check how a limit feels",
+        "skill": "limits",
         "description": "When considering a small boundary, notice your comfort and safety. You can pause, revise or decline the practice.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -2053,6 +2199,7 @@
         "id": 227,
         "day": 27,
         "title": "Set a limit with a friend",
+        "skill": "limits",
         "description": "Discuss a small optional limit with a trusted friend if safe and appropriate. Listen to their needs too.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -2067,6 +2214,7 @@
         "id": 228,
         "day": 28,
         "title": "Check if you have the capacity",
+        "skill": "limits",
         "description": "Review an optional request and decide whether you have capacity. Consider commitments and mutual needs.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -2081,6 +2229,7 @@
         "id": 229,
         "day": 29,
         "title": "Tell someone what you need",
+        "skill": "requesting",
         "description": "Tell a trusted person about a practical need if useful and safe. Be specific and allow a response.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2095,6 +2244,7 @@
         "id": 230,
         "day": 30,
         "title": "Choose: meet halfway or not",
+        "skill": "middle",
         "description": "Notice one low-stakes situation where you can choose to compromise, negotiate or decline.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -2109,6 +2259,7 @@
         "id": 231,
         "day": 31,
         "title": "Name one thing you’d question",
+        "skill": "disagreeing",
         "description": "In a safe, harmless discussion, identify one specific point you see differently. Acknowledge any shared ground and explain your view if useful.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2123,6 +2274,7 @@
         "id": 232,
         "day": 32,
         "title": "Offer another view",
+        "skill": "disagreeing",
         "description": "Offer another view on a low-stakes topic and remain open to relevant feedback.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2137,6 +2289,7 @@
         "id": 233,
         "day": 33,
         "title": "Suggest a different plan",
+        "skill": "joining",
         "description": "If a shared plan does not work for you, offer a practical alternative and hear other suggestions.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -2151,6 +2304,7 @@
         "id": 234,
         "day": 34,
         "title": "Say again what you meant",
+        "skill": "clearing",
         "description": "Restate a low-stakes preference if misunderstood, provided it is safe. Change your view if useful information emerges.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2165,6 +2319,7 @@
         "id": 235,
         "day": 35,
         "title": "Disagree and stay comfortable",
+        "skill": "disagreeing",
         "description": "Express a harmless disagreement using a comfortable gaze, posture and communication style.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2179,6 +2334,7 @@
         "id": 236,
         "day": 36,
         "title": "Ask to finish your point",
+        "skill": "joining",
         "description": "If a small point is missed, ask whether you can clarify it. Pause or leave if the exchange becomes unsafe.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2193,6 +2349,7 @@
         "id": 237,
         "day": 37,
         "title": "Decide what helps afterwards",
+        "skill": "choosing",
         "description": "After a safe disagreement, consider whether a pause, repair or further discussion would help. No need to force tension.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2207,6 +2364,7 @@
         "id": 238,
         "day": 38,
         "title": "Say your view, hear theirs",
+        "skill": "listening",
         "description": "Share a low-stakes opinion and notice what feedback is useful without making agreement a requirement.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2221,6 +2379,7 @@
         "id": 239,
         "day": 39,
         "title": "Practise “I need more time”",
+        "skill": "time",
         "description": "In a safe rehearsal, practice asking for time when a request feels rushed. Disengage from unsafe pressure.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -2235,6 +2394,7 @@
         "id": 240,
         "day": 40,
         "title": "Back your idea with reasons",
+        "skill": "point",
         "description": "Respond to respectful criticism with relevant reasons and acknowledge any uncertainty.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -2249,6 +2409,7 @@
         "id": 241,
         "day": 41,
         "title": "Ask for exactly what you want",
+        "skill": "requesting",
         "description": "Ask for a specific, reasonable, optional outcome in a suitable setting. Offer enough context for the person to respond freely and accept a refusal.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -2263,6 +2424,7 @@
         "id": 242,
         "day": 42,
         "title": "Ask for one small change",
+        "skill": "requesting",
         "description": "Choose a safe, reasonable change that would help you. Ask without demanding an outcome.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2277,6 +2439,7 @@
         "id": 243,
         "day": 43,
         "title": "Talk about one small habit",
+        "skill": "feedback",
         "description": "If safe, ask a willing person about changing a specific minor behavior, while listening to their perspective.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -2291,6 +2454,7 @@
         "id": 244,
         "day": 44,
         "title": "Ask the person in charge",
+        "skill": "requesting",
         "description": "Raise a low-stakes practical question with an appropriate person, considering power dynamics and formal procedures.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -2305,6 +2469,7 @@
         "id": 245,
         "day": 45,
         "title": "Give one kind, useful note",
+        "skill": "feedback",
         "description": "With consent, give specific, kind feedback on an ordinary task. Focus on observable details.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -2319,6 +2484,7 @@
         "id": 246,
         "day": 46,
         "title": "Talk over a personal limit",
+        "skill": "limits",
         "description": "If safe, discuss a manageable limit with a trusted person. Seek support instead if there is coercion or danger.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2333,6 +2499,7 @@
         "id": 247,
         "day": 47,
         "title": "Ask for help with one task",
+        "skill": "requesting",
         "description": "Ask a willing, appropriate person for help with a specific manageable task. Name the part you can handle and the part where assistance would be useful.",
         "difficulty": "medium",
         "baseXP": 100,
@@ -2347,6 +2514,7 @@
         "id": 248,
         "day": 48,
         "title": "Take no for an answer",
+        "skill": "middle",
         "description": "If a voluntary request is declined, acknowledge the answer and consider another option. Formal rights or obligations may need other channels.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -2361,6 +2529,7 @@
         "id": 249,
         "day": 49,
         "title": "Follow up once, politely",
+        "skill": "requesting",
         "description": "If new information arises, consider one respectful follow-up on a practical request. Respect clear refusals and avoid pressure.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -2375,6 +2544,7 @@
         "id": 250,
         "day": 50,
         "title": "Weigh up some criticism",
+        "skill": "feedback",
         "description": "Listen to respectful criticism of a low-stakes choice, evaluate it and decide whether to revise or clarify.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -2389,6 +2559,7 @@
         "id": 251,
         "day": 51,
         "title": "Tell someone what you’d like",
+        "skill": "wanting",
         "description": "Share a genuine preference with a trusted person, balancing honesty and consideration. Sensitive disclosure is optional.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2403,6 +2574,7 @@
         "id": 252,
         "day": 52,
         "title": "Disagree, or take a break",
+        "skill": "disagreeing",
         "description": "In a low-stakes disagreement, express your view or choose to pause and leave. Disengage if unsafe.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2417,6 +2589,7 @@
         "id": 253,
         "day": 53,
         "title": "Agree on the next step",
+        "skill": "middle",
         "description": "Discuss a small shared task with a willing person and agree on a realistic next step or timing.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2431,6 +2604,7 @@
         "id": 254,
         "day": 54,
         "title": "Practise leaving a group plan",
+        "skill": "declining",
         "description": "Privately rehearse requesting time or leaving an optional group decision. Do not seek out pressure or confrontation.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2445,6 +2619,7 @@
         "id": 255,
         "day": 55,
         "title": "Give clear, caring feedback",
+        "skill": "feedback",
         "description": "If invited, provide clear, specific feedback on a low-stakes task. Include context and listen to the response.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2459,6 +2634,7 @@
         "id": 256,
         "day": 56,
         "title": "Fix a slip, then say your need",
+        "skill": "clearing",
         "description": "Acknowledge a small mistake where appropriate, then clarify a practical need or limit.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2473,6 +2649,7 @@
         "id": 257,
         "day": 57,
         "title": "Ask about a need you share",
+        "skill": "middle",
         "description": "In a safe relationship, discuss one manageable shared need with consent and openness to alternatives.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2487,6 +2664,7 @@
         "id": 258,
         "day": 58,
         "title": "Plan a safe reply",
+        "skill": "preparing",
         "description": "If a small limit is crossed, consider a safe, proportionate response within your control. Do not threaten or escalate.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2501,6 +2679,7 @@
         "id": 259,
         "day": 59,
         "title": "Rehearse a real decision",
+        "skill": "preparing",
         "description": "Rehearse expressing a preference in a realistic, low-stakes scenario. High-pressure decisions are not required.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -2515,6 +2694,7 @@
         "id": 260,
         "day": 60,
         "title": "Make one choice just for you",
+        "skill": "choosing",
         "description": "Make a safe low-stakes choice reflecting your preference, or repeat a useful earlier exercise.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -2568,6 +2748,7 @@
         "id": 1001,
         "day": 1,
         "title": "Send one short hello",
+        "skill": "reaching",
         "description": "Send a short hello to someone you haven’t spoken to this week. A picture or one line is plenty.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2582,6 +2763,7 @@
         "id": 1002,
         "day": 2,
         "title": "Find three friendly faces",
+        "skill": "settling",
         "description": "Somewhere with people around, notice three faces or voices that seem friendly. You don’t need to do anything else.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2596,6 +2778,7 @@
         "id": 1003,
         "day": 3,
         "title": "Try your hello three ways",
+        "skill": "exchanges",
         "description": "On your own, say hello out loud three ways: quiet, cheerful, and like you’ve known them for years.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2610,6 +2793,7 @@
         "id": 1004,
         "day": 4,
         "title": "Thank one person",
+        "skill": "exchanges",
         "description": "Thank someone today for something small, like holding a door, passing the salt or making tea.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2624,6 +2808,7 @@
         "id": 1005,
         "day": 5,
         "title": "Add one detail to your answer",
+        "skill": "keeping",
         "description": "When someone asks how you are, add one real detail, like “Good, I just had lunch”.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2638,6 +2823,7 @@
         "id": 1006,
         "day": 6,
         "title": "Practise “Let me think”",
+        "skill": "time",
         "description": "Rehearse a brief phrase such as 'Let me think' before answering an imagined everyday question.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2652,6 +2838,7 @@
         "id": 1007,
         "day": 7,
         "title": "Suggest a plan by message",
+        "skill": "reaching",
         "description": "Message someone you know with one simple idea, like a walk, a call or a film. Add a day, too.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2666,6 +2853,7 @@
         "id": 1008,
         "day": 8,
         "title": "Ask where to look it up",
+        "skill": "asking",
         "description": "When a low-stakes question is outside your knowledge, ask where the answer could be checked, without promising to find it.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2680,6 +2868,7 @@
         "id": 1009,
         "day": 9,
         "title": "Repeat a plan to check it",
+        "skill": "clearing",
         "description": "If someone gives you a simple plan or instruction, repeat one practical detail and invite correction.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -2694,6 +2883,7 @@
         "id": 1010,
         "day": 10,
         "title": "Add one thing to a chat",
+        "skill": "keeping",
         "description": "In a conversation today, add one thing of your own: a fact, a small story or “same here”.",
         "difficulty": "easy",
         "baseXP": 150,
@@ -2708,6 +2898,7 @@
         "id": 1011,
         "day": 11,
         "title": "Say hello at the counter",
+        "skill": "exchanges",
         "description": "At a shop, a café or a front desk, say hello first and thank you at the end.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -2722,6 +2913,7 @@
         "id": 1012,
         "day": 12,
         "title": "Ask a friend for a tip",
+        "skill": "reaching",
         "description": "Message a friend and ask for one thing they’d recommend: a song, a snack, a film or a place to walk.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -2736,6 +2928,7 @@
         "id": 1013,
         "day": 13,
         "title": "Ask if a seat is free",
+        "skill": "asking",
         "description": "If it's appropriate in a familiar shared setting, ask whether a seat or space is available and accept the answer.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -2750,6 +2943,7 @@
         "id": 1014,
         "day": 14,
         "title": "Spot something you both enjoy",
+        "skill": "starting",
         "description": "During a familiar shared activity, name one neutral thing you both appear to be doing or enjoying, without assuming their feelings.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -2764,6 +2958,7 @@
         "id": 1015,
         "day": 15,
         "title": "Say thanks for one small thing",
+        "skill": "thanking",
         "description": "Thank a willing person for something small they did, without asking anything in return.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -2778,6 +2973,7 @@
         "id": 1016,
         "day": 16,
         "title": "Ask what happened next",
+        "skill": "keeping",
         "description": "If someone is sharing a story, invite them to continue without pressing.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -2792,6 +2988,7 @@
         "id": 1017,
         "day": 17,
         "title": "Try two ways to greet back",
+        "skill": "exchanges",
         "description": "Privately compare two comfortable greeting responses and use one if a suitable chance arises.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -2806,6 +3003,7 @@
         "id": 1018,
         "day": 18,
         "title": "Ask what would help next",
+        "skill": "asking",
         "description": "During a shared everyday task, ask whether a particular next action would be helpful. Leave space for the other person to suggest something else.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -2820,6 +3018,7 @@
         "id": 1019,
         "day": 19,
         "title": "Praise something someone made",
+        "skill": "thanking",
         "description": "Offer a sincere, non-personal compliment about something someone made or did, if welcome.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -2834,6 +3033,7 @@
         "id": 1020,
         "day": 20,
         "title": "Say what’s next, then goodbye",
+        "skill": "ending",
         "description": "When an ordinary exchange naturally ends, name your next activity if you wish, then offer a brief goodbye.",
         "difficulty": "medium",
         "baseXP": 150,
@@ -2848,6 +3048,7 @@
         "id": 1021,
         "day": 21,
         "title": "Plan a hello and a goodbye",
+        "skill": "exchanges",
         "description": "Choose a harmless topic and prepare an opening and a natural closing. Try them with a receptive person if useful.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2862,6 +3063,7 @@
         "id": 1022,
         "day": 22,
         "title": "Ask about someone’s interest",
+        "skill": "asking",
         "description": "Invite someone willing to share a little about an interest, without probing private matters.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2876,6 +3078,7 @@
         "id": 1023,
         "day": 23,
         "title": "Say what you liked about it",
+        "skill": "sharing",
         "description": "When a trusted person asks about an ordinary film, snack or activity, say what appealed to you personally rather than whether it was objectively good.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2890,6 +3093,7 @@
         "id": 1024,
         "day": 24,
         "title": "Answer with one real detail",
+        "skill": "sharing",
         "description": "Respond to a harmless familiar question with one concrete detail that you actually know, rather than planning an ideal answer.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2904,6 +3108,7 @@
         "id": 1025,
         "day": 25,
         "title": "Ask someone to show you",
+        "skill": "clearing",
         "description": "When a low-stakes process is unclear, ask whether someone can show one part of it, or rehearse the question privately.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2918,6 +3123,7 @@
         "id": 1026,
         "day": 26,
         "title": "Notice a quiet moment",
+        "skill": "time",
         "description": "If a safe exchange becomes quiet, take a moment to decide whether to wait, ask a relevant question or end naturally.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2932,6 +3138,7 @@
         "id": 1027,
         "day": 27,
         "title": "Ask for a tiny favor",
+        "skill": "requesting",
         "description": "Make a low-stakes request of a person who can comfortably decline.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2946,6 +3153,7 @@
         "id": 1028,
         "day": 28,
         "title": "Add an example to your answer",
+        "skill": "explaining",
         "description": "When answering a harmless question, add a concrete example if it makes your meaning clearer.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2960,6 +3168,7 @@
         "id": 1029,
         "day": 29,
         "title": "Tell a short story in order",
+        "skill": "sharing",
         "description": "Share an ordinary event using a beginning and an ending; leave private details out.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -2974,6 +3183,7 @@
         "id": 1030,
         "day": 30,
         "title": "Take a flat reply at its word",
+        "skill": "listening",
         "description": "Notice a neutral response without assuming what the other person thinks.",
         "difficulty": "medium",
         "baseXP": 150,
@@ -2988,6 +3198,7 @@
         "id": 1031,
         "day": 31,
         "title": "Say what you like and can flex",
+        "skill": "wanting",
         "description": "In a harmless shared decision, state an option you like and one aspect you can be flexible about.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -3002,6 +3213,7 @@
         "id": 1032,
         "day": 32,
         "title": "Like something they don’t",
+        "skill": "disagreeing",
         "description": "Express a different harmless taste without trying to change anyone's mind.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3016,6 +3228,7 @@
         "id": 1033,
         "day": 33,
         "title": "Ask how to start learning",
+        "skill": "asking",
         "description": "Mention a skill you would like to learn and ask a willing person for one beginner-friendly resource, if appropriate.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3030,6 +3243,7 @@
         "id": 1034,
         "day": 34,
         "title": "Share something you discovered",
+        "skill": "sharing",
         "description": "Tell someone about a small discovery that might interest them, if welcome.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -3044,6 +3258,7 @@
         "id": 1035,
         "day": 35,
         "title": "Ask why they like it",
+        "skill": "asking",
         "description": "In an ordinary choice, ask about one reason for another person's different taste, without needing to change your own.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -3058,6 +3273,7 @@
         "id": 1036,
         "day": 36,
         "title": "Share one hobby detail",
+        "skill": "sharing",
         "description": "Share one detail of a hobby or interest without needing to impress anyone.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -3072,6 +3288,7 @@
         "id": 1037,
         "day": 37,
         "title": "Decide what to keep private",
+        "skill": "limits",
         "description": "Before a safe, ordinary conversation, choose one detail you would be comfortable mentioning and one you prefer to keep private.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3086,6 +3303,7 @@
         "id": 1038,
         "day": 38,
         "title": "Ask for a view on one thing",
+        "skill": "feedback",
         "description": "Invite a willing person to comment on one small piece of work or idea.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3100,6 +3318,7 @@
         "id": 1039,
         "day": 39,
         "title": "Suggest one next step",
+        "skill": "joining",
         "description": "In a suitable low-stakes discussion, suggest one possible next action and make clear it can be amended.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -3114,6 +3333,7 @@
         "id": 1040,
         "day": 40,
         "title": "Say why you enjoy it",
+        "skill": "sharing",
         "description": "Share one reason you enjoy an interest with a receptive listener.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -3128,6 +3348,7 @@
         "id": 1041,
         "day": 41,
         "title": "Share one thing that changed",
+        "skill": "sharing",
         "description": "When a receptive person asks how something is going, give a brief non-sensitive update on one change.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3142,6 +3363,7 @@
         "id": 1042,
         "day": 42,
         "title": "Ask how they see it",
+        "skill": "asking",
         "description": "Ask a willing person how they see a low-stakes issue.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3156,6 +3378,7 @@
         "id": 1043,
         "day": 43,
         "title": "Ask for a little more comfort",
+        "skill": "limits",
         "description": "In a safe setting, say a small change would make you more comfortable.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3170,6 +3393,7 @@
         "id": 1044,
         "day": 44,
         "title": "Ask which part was clear",
+        "skill": "clearing",
         "description": "Ask a willing person which part of an ordinary explanation was clear, and if they wish, which part could use more detail.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3184,6 +3408,7 @@
         "id": 1045,
         "day": 45,
         "title": "Open with something you share",
+        "skill": "starting",
         "description": "Start a suitable conversation using something shared, while respecting signals to disengage.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3198,6 +3423,7 @@
         "id": 1046,
         "day": 46,
         "title": "Build on someone’s idea",
+        "skill": "joining",
         "description": "When a welcoming group discusses a harmless topic, add one relevant example to an idea someone has already shared.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3212,6 +3438,7 @@
         "id": 1047,
         "day": 47,
         "title": "Ask what they meant",
+        "skill": "listening",
         "description": "Ask a neutral clarifying question when a difference in views is manageable.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3226,6 +3453,7 @@
         "id": 1048,
         "day": 48,
         "title": "Ask which one they prefer",
+        "skill": "asking",
         "description": "Ask someone willing which of two ordinary options they prefer.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3240,6 +3468,7 @@
         "id": 1049,
         "day": 49,
         "title": "Repair a small slip",
+        "skill": "clearing",
         "description": "If appropriate, acknowledge a minor misunderstanding without overexplaining.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3254,6 +3483,7 @@
         "id": 1050,
         "day": 50,
         "title": "Pick where you’ll end the chat",
+        "skill": "ending",
         "description": "Before an optional conversation, decide one point at which you could naturally close it. Use that choice if helpful.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -3268,6 +3498,7 @@
         "id": 1051,
         "day": 51,
         "title": "Give a thank-you you owe",
+        "skill": "thanking",
         "description": "If someone did a small helpful thing you did not acknowledge at the time, offer a brief thank-you in a suitable message or the next time you see them.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3282,6 +3513,7 @@
         "id": 1052,
         "day": 52,
         "title": "Go back and add a detail",
+        "skill": "clearing",
         "description": "If you gave an incomplete or unclear answer in an ordinary exchange, add one accurate detail later if appropriate.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3296,6 +3528,7 @@
         "id": 1053,
         "day": 53,
         "title": "Ask if someone can listen",
+        "skill": "requesting",
         "description": "Ask a trusted, willing person whether they have a moment to listen, without disclosing anything on demand.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3310,6 +3543,7 @@
         "id": 1054,
         "day": 54,
         "title": "Bring up a topic you choose",
+        "skill": "sharing",
         "description": "Share an ordinary topic of your choice with a receptive person, keeping private details private.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3324,6 +3558,7 @@
         "id": 1055,
         "day": 55,
         "title": "Ask what they understood",
+        "skill": "clearing",
         "description": "In a safe low-stakes misunderstanding, invite the other person to say what they understood, then clarify your own intended meaning.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3338,6 +3573,7 @@
         "id": 1056,
         "day": 56,
         "title": "Ask for one small adjustment",
+        "skill": "requesting",
         "description": "In a safe shared activity, request a manageable change that others may decline.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3352,6 +3588,7 @@
         "id": 1057,
         "day": 57,
         "title": "Find one thing you agree on",
+        "skill": "listening",
         "description": "If two harmless views differ, identify one point of overlap without requiring agreement on everything.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3366,6 +3603,7 @@
         "id": 1058,
         "day": 58,
         "title": "Invite someone to catch up",
+        "skill": "reaching",
         "description": "Invite a trusted person to a brief check-in at a mutually comfortable time.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3380,6 +3618,7 @@
         "id": 1059,
         "day": 59,
         "title": "Ask for one tip on a skill",
+        "skill": "asking",
         "description": "Ask a willing experienced person for one practical suggestion about a skill you choose.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -3394,6 +3633,7 @@
         "id": 1060,
         "day": 60,
         "title": "Plan your next chance to talk",
+        "skill": "reaching",
         "description": "Choose one safe, optional communication opportunity you could revisit at a comfortable interval, with no requirement to follow a schedule.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -3410,6 +3650,7 @@
         "id": 1101,
         "day": 1,
         "title": "Hear what makes it clear",
+        "skill": "clearly",
         "description": "Listen to someone speak for one minute: a video, a podcast or a friend. Notice one thing that makes them easy to follow.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3424,6 +3665,7 @@
         "id": 1102,
         "day": 2,
         "title": "Find your clearest sentence",
+        "skill": "clearly",
         "description": "Choose a sentence you said or wrote and identify one part that is clear.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3438,6 +3680,7 @@
         "id": 1103,
         "day": 3,
         "title": "Tell one thing that happened",
+        "skill": "clearly",
         "description": "Tell one person one thing that happened today, in two or three sentences. Go a little slower than usual.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3452,6 +3695,7 @@
         "id": 1104,
         "day": 4,
         "title": "Ask, then count to two",
+        "skill": "time",
         "description": "Ask someone a simple question. Then count to two in your head before you say anything else.",
         "difficulty": "medium",
         "baseXP": 60,
@@ -3466,6 +3710,7 @@
         "id": 1105,
         "day": 5,
         "title": "Send a ten-second voice note",
+        "skill": "reaching",
         "description": "Send a short voice message to someone you know. Say one thing about your day.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3480,6 +3725,7 @@
         "id": 1106,
         "day": 6,
         "title": "Notice when you speed up",
+        "skill": "clearly",
         "description": "In one conversation today, notice where you start to talk faster. You don’t have to change it.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3494,6 +3740,7 @@
         "id": 1107,
         "day": 7,
         "title": "Make a one-minute call",
+        "skill": "reaching",
         "description": "Call someone you know instead of texting. Say hello, say why you’re calling, and say bye.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3508,6 +3755,7 @@
         "id": 1108,
         "day": 8,
         "title": "Let your shoulders drop",
+        "skill": "settling",
         "description": "Next time you talk, notice your shoulders, jaw and hands. If something is tight, let it loosen a little.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3522,6 +3770,7 @@
         "id": 1109,
         "day": 9,
         "title": "Read someone a good line",
+        "skill": "clearly",
         "description": "Read a short line out loud to someone: a headline, a joke or a sentence from a book.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -3536,6 +3785,7 @@
         "id": 1110,
         "day": 10,
         "title": "Ask what they heard",
+        "skill": "feedback",
         "description": "Tell someone one thing in two sentences. Then ask, “What did you take from that?”",
         "difficulty": "medium",
         "baseXP": 150,
@@ -3550,6 +3800,7 @@
         "id": 1111,
         "day": 11,
         "title": "Put the point in line one",
+        "skill": "point",
         "description": "Write one message today with the main point in the first line. The details come after.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -3564,6 +3815,7 @@
         "id": 1112,
         "day": 12,
         "title": "Ask for the short version",
+        "skill": "point",
         "description": "Ask someone about a film, a match or a meeting you missed. Notice what they choose to tell you.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -3578,6 +3830,7 @@
         "id": 1113,
         "day": 13,
         "title": "Teach one small thing",
+        "skill": "explaining",
         "description": "Show or tell someone how to do something you find easy, like a recipe, a shortcut or a game.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -3592,6 +3845,7 @@
         "id": 1114,
         "day": 14,
         "title": "Spot a good example",
+        "skill": "explaining",
         "description": "Today, catch one example that makes something clear, in a talk, a video or a chat. Notice why it worked.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -3606,6 +3860,7 @@
         "id": 1115,
         "day": 15,
         "title": "Swap one hard word",
+        "skill": "explaining",
         "description": "Explain an everyday idea using a different word or phrase that feels natural.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -3620,6 +3875,7 @@
         "id": 1116,
         "day": 16,
         "title": "Say what’s coming, then recap",
+        "skill": "opening",
         "description": "Open a short message by telling the listener what to expect, then close by identifying that point again.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -3634,6 +3890,7 @@
         "id": 1117,
         "day": 17,
         "title": "Explain a cause and its effect",
+        "skill": "point",
         "description": "Explain a familiar low-stakes process by linking one cause to one observable effect.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -3648,6 +3905,7 @@
         "id": 1118,
         "day": 18,
         "title": "Put three points in order",
+        "skill": "point",
         "description": "Arrange three points about a familiar topic in a logical order and share them privately.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -3662,6 +3920,7 @@
         "id": 1119,
         "day": 19,
         "title": "Move the background to the end",
+        "skill": "point",
         "description": "Review a short explanation and move one background detail after the main point if it makes the meaning clearer.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -3676,6 +3935,7 @@
         "id": 1120,
         "day": 20,
         "title": "Practise “Back to my point”",
+        "skill": "recovering",
         "description": "Rehearse a short phrase that signals you are returning to your main point after an imagined side question.",
         "difficulty": "medium",
         "baseXP": 150,
@@ -3690,6 +3950,7 @@
         "id": 1121,
         "day": 21,
         "title": "Make a cue that helps you",
+        "skill": "preparing",
         "description": "Choose a small note, gesture or other support that helps you deliver an idea.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3704,6 +3965,7 @@
         "id": 1122,
         "day": 22,
         "title": "Tell a listener what’s coming",
+        "skill": "opening",
         "description": "Introduce a short idea to a willing listener by saying what it is about.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3718,6 +3980,7 @@
         "id": 1123,
         "day": 23,
         "title": "Say “For example” out loud",
+        "skill": "explaining",
         "description": "Try a phrase such as introducing an example or moving to the next point.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3732,6 +3995,7 @@
         "id": 1124,
         "day": 24,
         "title": "Stretch one pause",
+        "skill": "time",
         "description": "Try reading or signing a neutral sentence with an extra pause between its main ideas, if comfortable.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3746,6 +4010,7 @@
         "id": 1125,
         "day": 25,
         "title": "Deliver a message you prepared",
+        "skill": "preparing",
         "description": "Share a prepared message with a willing person or practise privately, at your pace.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -3760,6 +4025,7 @@
         "id": 1126,
         "day": 26,
         "title": "Recall how they followed you",
+        "skill": "feedback",
         "description": "Privately review a communication moment and identify a cue that helped you know whether to clarify or continue.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3774,6 +4040,7 @@
         "id": 1127,
         "day": 27,
         "title": "Highlight one idea your way",
+        "skill": "clearly",
         "description": "Choose a short message and try highlighting one key idea with a comfortable cue, such as emphasis, a sign or a gesture. Compare it with delivery without that cue.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3788,6 +4055,7 @@
         "id": 1128,
         "day": 28,
         "title": "Finish with one next step",
+        "skill": "opening",
         "description": "Finish a brief practical explanation by naming one useful next action or question.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3802,6 +4070,7 @@
         "id": 1129,
         "day": 29,
         "title": "Start with a question",
+        "skill": "opening",
         "description": "Open a short explanation with a relevant, neutral question.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -3816,6 +4085,7 @@
         "id": 1130,
         "day": 30,
         "title": "Explain it to a beginner",
+        "skill": "explaining",
         "description": "Give a short explanation of a familiar idea as if the listener were new to the subject, or rehearse it privately.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -3830,6 +4100,7 @@
         "id": 1131,
         "day": 31,
         "title": "Explain a nearby object",
+        "skill": "unscripted",
         "description": "Pick a nearby object and explain one use without extensive preparation.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3844,6 +4115,7 @@
         "id": 1132,
         "day": 32,
         "title": "Answer with one reason",
+        "skill": "answering",
         "description": "Respond to a low-stakes hypothetical question using one reason.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3858,6 +4130,7 @@
         "id": 1133,
         "day": 33,
         "title": "Tell what you just learned",
+        "skill": "explaining",
         "description": "Describe a useful thing you learned, without revealing private information.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3872,6 +4145,7 @@
         "id": 1134,
         "day": 34,
         "title": "Pick two points, then talk",
+        "skill": "unscripted",
         "description": "Choose a familiar topic and identify two points before speaking or signing.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3886,6 +4160,7 @@
         "id": 1135,
         "day": 35,
         "title": "Keep one word to come back to",
+        "skill": "recovering",
         "description": "Choose a cue word for the main idea before a short explanation. Practise using the cue to resume after a pause.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3900,6 +4175,7 @@
         "id": 1136,
         "day": 36,
         "title": "Pause, sum up, go on",
+        "skill": "recovering",
         "description": "After a comfortable pause in a short explanation, restate its last useful point briefly before continuing.",
         "difficulty": "medium",
         "baseXP": 85,
@@ -3914,6 +4190,7 @@
         "id": 1137,
         "day": 37,
         "title": "Practise “Let me finish”",
+        "skill": "joining",
         "description": "Privately rehearse a calm reply to an imagined, low-stakes interruption.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3928,6 +4205,7 @@
         "id": 1138,
         "day": 38,
         "title": "Find the one takeaway",
+        "skill": "point",
         "description": "Read or consider two ordinary points from a familiar topic and identify the single takeaway that links them.",
         "difficulty": "medium",
         "baseXP": 85,
@@ -3942,6 +4220,7 @@
         "id": 1139,
         "day": 39,
         "title": "Say a sentence where it’s calm",
+        "skill": "settling",
         "description": "Select a safe environment for a short practice and try a single sentence there.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -3956,6 +4235,7 @@
         "id": 1140,
         "day": 40,
         "title": "Say what you know and don’t",
+        "skill": "answering",
         "description": "Practise a short answer to a neutral question that distinguishes a known fact from an uncertain detail.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -3970,6 +4250,7 @@
         "id": 1141,
         "day": 41,
         "title": "Ask a listener if it was clear",
+        "skill": "feedback",
         "description": "Explain a prepared idea to a willing listener, then ask whether one specific point was understandable.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3984,6 +4265,7 @@
         "id": 1142,
         "day": 42,
         "title": "Change one thing in a sentence",
+        "skill": "feedback",
         "description": "Pick a sentence from an earlier practice. Try one suggested change, then compare the two versions for clarity, not performance.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -3998,6 +4280,7 @@
         "id": 1143,
         "day": 43,
         "title": "Check an outline, no recording",
+        "skill": "preparing",
         "description": "Choose one short written outline and check whether each point supports your intended message without recording yourself.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4012,6 +4295,7 @@
         "id": 1144,
         "day": 44,
         "title": "Explain a process step by step",
+        "skill": "explaining",
         "description": "Describe a simple process to a willing person or privately in clear steps.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4026,6 +4310,7 @@
         "id": 1145,
         "day": 45,
         "title": "Practise narrowing a question",
+        "skill": "answering",
         "description": "Privately rehearse asking for clarification before answering a broad but harmless question.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4040,6 +4325,7 @@
         "id": 1146,
         "day": 46,
         "title": "Explain one choice you made",
+        "skill": "point",
         "description": "Explain a small choice with a reason and a supporting example.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4054,6 +4340,7 @@
         "id": 1147,
         "day": 47,
         "title": "Share one point in a group",
+        "skill": "joining",
         "description": "If a welcoming group is discussing a harmless topic, offer one prepared point.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4068,6 +4355,7 @@
         "id": 1148,
         "day": 48,
         "title": "Invite one question",
+        "skill": "answering",
         "description": "Invite a willing person to ask one low-stakes question about an idea you explained.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4082,6 +4370,7 @@
         "id": 1149,
         "day": 49,
         "title": "Fix the order and keep going",
+        "skill": "recovering",
         "description": "Practise correcting the order of two steps in an everyday process without restarting the entire explanation.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4096,6 +4385,7 @@
         "id": 1150,
         "day": 50,
         "title": "Give a short recap",
+        "skill": "point",
         "description": "Give a brief recap of a familiar topic using one opening, one key detail and one takeaway, privately or for a receptive listener.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -4110,6 +4400,7 @@
         "id": 1151,
         "day": 51,
         "title": "Pitch a small idea",
+        "skill": "point",
         "description": "Explain a simple proposal with one benefit and a next step in a safe context.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4124,6 +4415,7 @@
         "id": 1152,
         "day": 52,
         "title": "Ask someone to hear your talk",
+        "skill": "presenting",
         "description": "Ask a willing listener whether they have time for a short talk, then respect their answer.",
         "difficulty": "hard",
         "baseXP": 130,
@@ -4138,6 +4430,7 @@
         "id": 1153,
         "day": 53,
         "title": "Prepare for two questions",
+        "skill": "answering",
         "description": "Prepare answers to two neutral questions about your chosen topic.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4152,6 +4445,7 @@
         "id": 1154,
         "day": 54,
         "title": "Make a sketch or a cue card",
+        "skill": "preparing",
         "description": "Choose a simple sketch, cue card, caption or other accessible support for a short explanation; use it privately if you prefer.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4166,6 +4460,7 @@
         "id": 1155,
         "day": 55,
         "title": "Name one skill worth keeping",
+        "skill": "feedback",
         "description": "Review a recent communication moment and name an approach you found useful.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4180,6 +4475,7 @@
         "id": 1156,
         "day": 56,
         "title": "Show it, don’t just say it",
+        "skill": "explaining",
         "description": "Explain a familiar idea using an optional prop, picture or concrete demonstration. Name what the example shows, then return to the point.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4194,6 +4490,7 @@
         "id": 1157,
         "day": 57,
         "title": "Rewrite an old opening",
+        "skill": "opening",
         "description": "Choose the opening of a past practice and try one alternative that names the topic more directly.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4208,6 +4505,7 @@
         "id": 1158,
         "day": 58,
         "title": "Retell it for someone new",
+        "skill": "explaining",
         "description": "Privately rehearse changing one detail of a familiar explanation for a different imagined listener or setting.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4222,6 +4520,7 @@
         "id": 1159,
         "day": 59,
         "title": "Ask for one note on clarity",
+        "skill": "feedback",
         "description": "Ask a willing listener for one specific observation about clarity, not a personal judgment.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4236,6 +4535,7 @@
         "id": 1160,
         "day": 60,
         "title": "Plan a future talk",
+        "skill": "preparing",
         "description": "Select a topic, an accessible format and a realistic stopping point for a future presentation. You can practise it privately.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -4252,6 +4552,7 @@
         "id": 1201,
         "day": 1,
         "title": "Name your usual choice",
+        "skill": "choosing",
         "description": "Identify a small everyday option that usually suits you, and say or write it as your preference.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4266,6 +4567,7 @@
         "id": 1202,
         "day": 2,
         "title": "Skip “I don’t mind”",
+        "skill": "wanting",
         "description": "Next time someone asks what you’d like, name a real choice instead of saying “I don’t mind”.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4280,6 +4582,7 @@
         "id": 1203,
         "day": 3,
         "title": "Practise asking for an option",
+        "skill": "requesting",
         "description": "Practise asking for a simple option in a situation where each person can decline.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4294,6 +4597,7 @@
         "id": 1204,
         "day": 4,
         "title": "Put your preference first",
+        "skill": "wanting",
         "description": "When rehearsing a harmless choice, put your preference first and decide whether any explanation is actually needed.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4308,6 +4612,7 @@
         "id": 1205,
         "day": 5,
         "title": "Name a time that suits you",
+        "skill": "wanting",
         "description": "Specify a time that suits you for an optional activity if appropriate.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4322,6 +4627,7 @@
         "id": 1206,
         "day": 6,
         "title": "Ask, then wait for the answer",
+        "skill": "requesting",
         "description": "After a small optional request, pause long enough for the other person to choose their response.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4336,6 +4642,7 @@
         "id": 1207,
         "day": 7,
         "title": "Ask for it in a message",
+        "skill": "requesting",
         "description": "Ask for one small thing by message: a lift, a link or a little more time. Say what you need and by when.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4350,6 +4657,7 @@
         "id": 1208,
         "day": 8,
         "title": "Pick a second choice you like",
+        "skill": "choosing",
         "description": "When choosing between harmless alternatives, identify a second option you would also genuinely accept.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4364,6 +4672,7 @@
         "id": 1209,
         "day": 9,
         "title": "Know your pick before you ask",
+        "skill": "choosing",
         "description": "Privately decide your own preference before asking a willing person for theirs in a low-stakes shared choice.",
         "difficulty": "easy",
         "baseXP": 50,
@@ -4378,6 +4687,7 @@
         "id": 1210,
         "day": 10,
         "title": "Catch an opinion you kept",
+        "skill": "joining",
         "description": "Notice one moment today when you have an opinion and keep it to yourself. You don’t have to say it.",
         "difficulty": "easy",
         "baseXP": 150,
@@ -4392,6 +4702,7 @@
         "id": 1211,
         "day": 11,
         "title": "Say no in two lines",
+        "skill": "declining",
         "description": "Think of a small request you’d like to turn down. Reply by message in two short, kind lines.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -4406,6 +4717,7 @@
         "id": 1212,
         "day": 12,
         "title": "Notice a quick yes",
+        "skill": "time",
         "description": "Notice one time today when you say yes before you’ve thought about it. Only notice it.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -4420,6 +4732,7 @@
         "id": 1213,
         "day": 13,
         "title": "Practise “I can’t make it”",
+        "skill": "declining",
         "description": "On your own, say “Thanks, but I can’t make it” three times. Stop there each time, without a reason.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -4434,6 +4747,7 @@
         "id": 1214,
         "day": 14,
         "title": "Ask if a detail is right",
+        "skill": "clearing",
         "description": "If a minor practical detail seems wrong, ask the person to confirm it before suggesting a correction.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -4448,6 +4762,7 @@
         "id": 1215,
         "day": 15,
         "title": "Say when you’d like to stop",
+        "skill": "limits",
         "description": "In an optional shared activity, mention when you would want to stop or leave, if appropriate.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -4462,6 +4777,7 @@
         "id": 1216,
         "day": 16,
         "title": "Offer two times that suit you",
+        "skill": "wanting",
         "description": "For a low-stakes plan with a willing person, offer two times that actually work for you and invite their preference.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -4476,6 +4792,7 @@
         "id": 1217,
         "day": 17,
         "title": "Say you like something else",
+        "skill": "wanting",
         "description": "Share a different harmless opinion without criticizing the other person.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -4490,6 +4807,7 @@
         "id": 1218,
         "day": 18,
         "title": "Name what you’d check first",
+        "skill": "time",
         "description": "When considering a non-urgent request, identify one fact you would like to check before answering.",
         "difficulty": "easy",
         "baseXP": 60,
@@ -4504,6 +4822,7 @@
         "id": 1219,
         "day": 19,
         "title": "Suggest a smaller plan",
+        "skill": "declining",
         "description": "If a harmless shared plan feels too large, propose a smaller version while accepting that others may decline.",
         "difficulty": "medium",
         "baseXP": 70,
@@ -4518,6 +4837,7 @@
         "id": 1220,
         "day": 20,
         "title": "Say no with just enough detail",
+        "skill": "declining",
         "description": "When declining an optional request, choose how much context you want to share.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -4532,6 +4852,7 @@
         "id": 1221,
         "day": 21,
         "title": "Practise a last, clear answer",
+        "skill": "declining",
         "description": "Rehearse closing a harmless repeated request with one clear phrase and the option to leave the topic.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -4546,6 +4867,7 @@
         "id": 1222,
         "day": 22,
         "title": "Recall a time you were rushed",
+        "skill": "limits",
         "description": "Privately notice an example of being rushed and choose a safe way to pause.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -4560,6 +4882,7 @@
         "id": 1223,
         "day": 23,
         "title": "Change the subject",
+        "skill": "limits",
         "description": "If you want to leave a safe optional discussion, suggest a neutral topic change or say you prefer to end it.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -4574,6 +4897,7 @@
         "id": 1224,
         "day": 24,
         "title": "Practise a reply to “Please?”",
+        "skill": "declining",
         "description": "Privately rehearse a reply for a harmless repeated request; disengaging is also valid.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -4588,6 +4912,7 @@
         "id": 1225,
         "day": 25,
         "title": "Prepare one clear request",
+        "skill": "requesting",
         "description": "Write or rehearse one ordinary request that names the action you would like rather than a general complaint.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -4602,6 +4927,7 @@
         "id": 1226,
         "day": 26,
         "title": "Find one thing to adjust",
+        "skill": "limits",
         "description": "Privately identify one manageable situation where an adjustment could help.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -4616,6 +4942,7 @@
         "id": 1227,
         "day": 27,
         "title": "Ask for a little space",
+        "skill": "limits",
         "description": "With a trusted person, request a small amount of space if you want it and it is safe.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -4630,6 +4957,7 @@
         "id": 1228,
         "day": 28,
         "title": "Offer only a small part",
+        "skill": "declining",
         "description": "If an optional request is larger than you can manage, consider whether a bounded smaller part is realistic. Offer only that part if you want to.",
         "difficulty": "hard",
         "baseXP": 90,
@@ -4644,6 +4972,7 @@
         "id": 1229,
         "day": 29,
         "title": "Say one practical need",
+        "skill": "requesting",
         "description": "State one small, practical need in an appropriate setting that respects others.",
         "difficulty": "medium",
         "baseXP": 80,
@@ -4658,6 +4987,7 @@
         "id": 1230,
         "day": 30,
         "title": "Suggest what’s fair for both",
+        "skill": "middle",
         "description": "In a low-stakes shared choice, propose an option that considers both preferences.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -4672,6 +5002,7 @@
         "id": 1231,
         "day": 31,
         "title": "Agree first, then differ",
+        "skill": "disagreeing",
         "description": "In an ordinary safe discussion, begin with a point you genuinely share. Then name one specific detail you see differently.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4686,6 +5017,7 @@
         "id": 1232,
         "day": 32,
         "title": "Hear their point, add yours",
+        "skill": "disagreeing",
         "description": "Recognize another person's point and offer your own view if you wish.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4700,6 +5032,7 @@
         "id": 1233,
         "day": 33,
         "title": "Suggest trying something new",
+        "skill": "joining",
         "description": "Propose a small reversible change to a low-stakes shared task, if the others are comfortable trying it.",
         "difficulty": "medium",
         "baseXP": 90,
@@ -4714,6 +5047,7 @@
         "id": 1234,
         "day": 34,
         "title": "Say which part matters to you",
+        "skill": "wanting",
         "description": "When a harmless preference is misunderstood, explain which part matters to you and which part is flexible.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4728,6 +5062,7 @@
         "id": 1235,
         "day": 35,
         "title": "Say it in your own words",
+        "skill": "disagreeing",
         "description": "Rephrase a difficult sentence using language or supports that feel natural to you.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4742,6 +5077,7 @@
         "id": 1236,
         "day": 36,
         "title": "Ask for a turn to speak",
+        "skill": "joining",
         "description": "In a welcoming discussion, request a chance to finish an idea, or leave it for later.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4756,6 +5092,7 @@
         "id": 1237,
         "day": 37,
         "title": "Decide when to come back to it",
+        "skill": "choosing",
         "description": "After an imagined low-stakes disagreement, decide whether and when you would be willing to revisit the topic.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4770,6 +5107,7 @@
         "id": 1238,
         "day": 38,
         "title": "Keep the feedback that fits",
+        "skill": "feedback",
         "description": "Consider a piece of low-stakes feedback and decide which part, if any, fits your own view.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4784,6 +5122,7 @@
         "id": 1239,
         "day": 39,
         "title": "Ask for what’s missing",
+        "skill": "asking",
         "description": "If a non-urgent choice feels rushed, identify the information you would want before deciding, or choose not to decide.",
         "difficulty": "hard",
         "baseXP": 100,
@@ -4798,6 +5137,7 @@
         "id": 1240,
         "day": 40,
         "title": "Give one reason, briefly",
+        "skill": "point",
         "description": "Explain one reason for a small preference without expecting agreement.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -4812,6 +5152,7 @@
         "id": 1241,
         "day": 41,
         "title": "Ask for one clear result",
+        "skill": "requesting",
         "description": "In a safe, optional request, describe what outcome would help you and let the other person propose how to achieve it.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4826,6 +5167,7 @@
         "id": 1242,
         "day": 42,
         "title": "Suggest a small fix",
+        "skill": "requesting",
         "description": "Propose a small change to a shared, low-stakes task without assigning blame.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4840,6 +5182,7 @@
         "id": 1243,
         "day": 43,
         "title": "Practise a fact, then the ask",
+        "skill": "requesting",
         "description": "Privately rehearse describing one ordinary observable behavior, then a specific optional change, without guessing the person's motives.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4854,6 +5197,7 @@
         "id": 1244,
         "day": 44,
         "title": "Ask the right person",
+        "skill": "requesting",
         "description": "Ask an appropriate person for information on an ordinary process if you're comfortable.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4868,6 +5212,7 @@
         "id": 1245,
         "day": 45,
         "title": "Ask before giving advice",
+        "skill": "feedback",
         "description": "Ask whether a receptive person wants one practical suggestion about an ordinary task; if they decline, leave it there.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4882,6 +5227,7 @@
         "id": 1246,
         "day": 46,
         "title": "Tell someone your limits today",
+        "skill": "limits",
         "description": "With a trusted person in a safe setting, state one ordinary time or availability limit you would like them to know.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4896,6 +5242,7 @@
         "id": 1247,
         "day": 47,
         "title": "Ask for help with one part",
+        "skill": "requesting",
         "description": "Ask a willing person for a clearly bounded part of an ordinary task, such as checking one line of a note. Give them an easy way to decline.",
         "difficulty": "medium",
         "baseXP": 100,
@@ -4910,6 +5257,7 @@
         "id": 1248,
         "day": 48,
         "title": "Plan another way after a no",
+        "skill": "middle",
         "description": "After an ordinary imagined request is declined, consider a different option that does not pressure the person to reconsider.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4924,6 +5272,7 @@
         "id": 1249,
         "day": 49,
         "title": "Practise asking for an update",
+        "skill": "requesting",
         "description": "Rehearse asking when it would be appropriate to follow up on a non-urgent shared matter, rather than repeatedly checking.",
         "difficulty": "hard",
         "baseXP": 110,
@@ -4938,6 +5287,7 @@
         "id": 1250,
         "day": 50,
         "title": "Sort feedback from opinion",
+        "skill": "feedback",
         "description": "Recall one small piece of respectful feedback. Sort it into a useful observation and an opinion you may set aside.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -4952,6 +5302,7 @@
         "id": 1251,
         "day": 51,
         "title": "Share a view that matters",
+        "skill": "joining",
         "description": "Share a small opinion that matters to you in a safe exchange, without demanding agreement.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4966,6 +5317,7 @@
         "id": 1252,
         "day": 52,
         "title": "Practise stepping away",
+        "skill": "limits",
         "description": "Privately rehearse ending a discussion if it becomes uncomfortable, where safe to do so.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4980,6 +5332,7 @@
         "id": 1253,
         "day": 53,
         "title": "Ask who will do what",
+        "skill": "middle",
         "description": "For a harmless cooperative task, clarify one next action and who is comfortable taking it, without assigning it without consent.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -4994,6 +5347,7 @@
         "id": 1254,
         "day": 54,
         "title": "Keep one choice to yourself",
+        "skill": "choosing",
         "description": "In a safe setting, choose your own answer to a harmless group preference, or refrain from answering.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -5008,6 +5362,7 @@
         "id": 1255,
         "day": 55,
         "title": "Give one real example",
+        "skill": "feedback",
         "description": "If someone welcomes feedback on an ordinary task, share a single observable example and ask if it is useful.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -5022,6 +5377,7 @@
         "id": 1256,
         "day": 56,
         "title": "Explain what you meant",
+        "skill": "clearing",
         "description": "If a small misunderstanding occurs, clarify your meaning without blaming the other person.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -5036,6 +5392,7 @@
         "id": 1257,
         "day": 57,
         "title": "Ask what works for you both",
+        "skill": "middle",
         "description": "Ask a willing person what would work for both of you in a minor shared decision.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -5050,6 +5407,7 @@
         "id": 1258,
         "day": 58,
         "title": "Prepare two replies",
+        "skill": "preparing",
         "description": "Privately prepare two responses to a harmless uncomfortable exchange: a brief reply and a way to end it if you prefer.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -5064,6 +5422,7 @@
         "id": 1259,
         "day": 59,
         "title": "Decide what matters more",
+        "skill": "choosing",
         "description": "For an ordinary optional decision, identify which of two practical factors matters more to you today.",
         "difficulty": "hard",
         "baseXP": 120,
@@ -5078,6 +5437,7 @@
         "id": 1260,
         "day": 60,
         "title": "Plan one limit to practise",
+        "skill": "limits",
         "description": "Choose one ordinary boundary skill to revisit and name a safe context or private alternative where you could practise it.",
         "difficulty": "hard",
         "baseXP": 150,
@@ -5097,6 +5457,7 @@
         {
           "id": 2001,
           "title": "Say your opening line",
+          "skill": "opening",
           "minutes": 2,
           "description": "Say the first sentence of your talk out loud, once, sitting or standing somewhere you feel at ease. Just say it.",
           "say": "In five minutes, you’ll know the one thing I’d change, and why.",
@@ -5109,6 +5470,7 @@
         {
           "id": 2002,
           "title": "Say it to one person",
+          "skill": "opening",
           "minutes": 2,
           "description": "Ask someone you feel safe with if they have a moment to listen, in person or on a call. Say the same sentence once.",
           "say": "Can I try one sentence on you? You don’t have to say anything.",
@@ -5121,6 +5483,7 @@
         {
           "id": 2003,
           "title": "Your point in one breath",
+          "skill": "point",
           "minutes": 2,
           "description": "Say what the whole talk is about in one sentence, out loud at your own pace. Pause to breathe whenever you need to.",
           "say": "If you remember one thing, make it this:",
@@ -5133,6 +5496,7 @@
         {
           "id": 2004,
           "title": "The first thirty seconds",
+          "skill": "opening",
           "minutes": 3,
           "description": "Do your start for real: walk in, put your notes down, look at the far wall, breathe out, begin. Stop after thirty seconds.",
           "say": "Hi, I’m … . Today is about one thing.",
@@ -5145,6 +5509,7 @@
         {
           "id": 2005,
           "title": "Say your ending",
+          "skill": "opening",
           "minutes": 2,
           "description": "Say your last sentence out loud, then stay quiet and count to three. Don’t add “so, yeah”.",
           "say": "That’s my point. What would you like to ask?",
@@ -5157,6 +5522,7 @@
         {
           "id": 2006,
           "title": "Two minutes for one person",
+          "skill": "presenting",
           "minutes": 5,
           "description": "Ask someone you trust for two minutes. If they agree, share the first two minutes of your talk.",
           "say": "Can I give you the first two minutes? Just listen, please.",
@@ -5169,6 +5535,7 @@
         {
           "id": 2007,
           "title": "See the room",
+          "skill": "preparing",
           "minutes": 5,
           "description": "If you can access the room with permission, say the first line there. For an online talk, use a private test call or camera preview.",
           "say": "In five minutes, you’ll know the one thing I’d change, and why.",
@@ -5181,6 +5548,7 @@
         {
           "id": 2008,
           "title": "All of it, no stopping",
+          "skill": "presenting",
           "minutes": 15,
           "description": "Give the whole talk out loud, alone, or choose a short section if time or energy is limited. If you lose your place, pause and continue when ready.",
           "say": "Let me carry on.",
@@ -5193,6 +5561,7 @@
         {
           "id": 2009,
           "title": "Do it for two people",
+          "skill": "presenting",
           "minutes": 15,
           "description": "Invite two people you trust to listen to a manageable part of your talk. Look where it feels natural and pause when needed.",
           "say": "Stop me only if you can’t hear me.",
@@ -5208,6 +5577,7 @@
           {
             "id": 2010,
             "title": "Lose your place on purpose",
+            "skill": "recovering",
             "minutes": 3,
             "description": "Start your talk, then stop in the middle of a sentence. Stay quiet for three seconds. Then pick it up again.",
             "say": "Let me pick that up again.",
@@ -5220,6 +5590,7 @@
           {
             "id": 2011,
             "title": "Three words, no script",
+            "skill": "preparing",
             "minutes": 5,
             "description": "Write three words on a card, one for each part of your talk. Speak for two minutes using only the card.",
             "say": "First … . Then … . And finally … .",
@@ -5232,6 +5603,7 @@
           {
             "id": 2012,
             "title": "Start from the middle",
+            "skill": "recovering",
             "minutes": 4,
             "description": "Choose a part of your notes at random. Begin the talk from there, as if you’d just lost your place and found it again.",
             "say": "So, where we are now is this:",
@@ -5246,6 +5618,7 @@
           {
             "id": 2013,
             "title": "Half speed",
+            "skill": "clearly",
             "minutes": 2,
             "description": "Say your first two sentences more slowly than usual, with a comfortable pause between them. Notice which words become clearer.",
             "say": "In five minutes … you’ll know … the one thing I’d change.",
@@ -5258,6 +5631,7 @@
           {
             "id": 2014,
             "title": "Speak with nerves",
+            "skill": "presenting",
             "minutes": 4,
             "description": "If you notice natural nerves before speaking, try your first sentence at a comfortable pace. If you feel calm, use the same sentence; there is no need to bring on physical symptoms.",
             "say": "I can take a moment before I begin.",
@@ -5270,6 +5644,7 @@
           {
             "id": 2015,
             "title": "Let it shake",
+            "skill": "presenting",
             "minutes": 4,
             "description": "Ask a person you trust to listen for a minute. You may mention that your voice might shake, or simply start. Pause if you want to.",
             "say": "My voice might shake a bit. I’ll keep going.",
@@ -5284,6 +5659,7 @@
           {
             "id": 2016,
             "title": "One minute, being watched",
+            "skill": "presenting",
             "minutes": 3,
             "description": "Ask someone you trust to listen quietly for a minute. If they agree, speak and notice one observable detail, without assuming what they think.",
             "say": "Just watch, please. No feedback yet.",
@@ -5296,6 +5672,7 @@
           {
             "id": 2017,
             "title": "What did they keep?",
+            "skill": "feedback",
             "minutes": 5,
             "description": "Guess what your listener will remember. Then give them two minutes and ask. Compare the answer with your guess.",
             "say": "What stayed with you?",
@@ -5308,6 +5685,7 @@
           {
             "id": 2018,
             "title": "One mistake on purpose",
+            "skill": "recovering",
             "minutes": 4,
             "description": "With a trusted person who agrees to a practice round, intentionally mix up one word in a low-consequence made-up example. Correct it, continue and ask what they noticed.",
             "say": "Sorry, I mean … .",
@@ -5322,6 +5700,7 @@
           {
             "id": 2019,
             "title": "Say “I don’t know”",
+            "skill": "answering",
             "minutes": 2,
             "description": "Say the line out loud three times, until it sounds ordinary.",
             "say": "I don’t know yet. I can check and get back to you.",
@@ -5334,6 +5713,7 @@
           {
             "id": 2020,
             "title": "The question you dread",
+            "skill": "answering",
             "minutes": 5,
             "description": "Write down the one question you hope nobody asks. Answer it out loud in two sentences. Then stop talking.",
             "say": "The short answer is … . The reason is … .",
@@ -5346,6 +5726,7 @@
           {
             "id": 2021,
             "title": "Three questions, for real",
+            "skill": "answering",
             "minutes": 6,
             "description": "Ask someone who agrees to help to hear what your talk is about and ask up to three questions. Take your time before each answer.",
             "say": "Good question. Give me a second.",
@@ -5364,6 +5745,7 @@
         {
           "id": 2101,
           "title": "Introduce yourself",
+          "skill": "sharing",
           "minutes": 2,
           "description": "Say a one-sentence introduction about your work or interests, alone.",
           "say": "I'm interested in this role because it combines learning and helping people.",
@@ -5376,6 +5758,7 @@
         {
           "id": 2102,
           "title": "Name a strength",
+          "skill": "sharing",
           "minutes": 2,
           "description": "Choose one strength and connect it to a specific example aloud.",
           "say": "I kept the group organised when we had a tight deadline.",
@@ -5388,6 +5771,7 @@
         {
           "id": 2103,
           "title": "Say why you want the role",
+          "skill": "point",
           "minutes": 2,
           "description": "Pick one real feature of a role and explain why it interests you.",
           "say": "I'd like to build on my experience with this kind of work.",
@@ -5400,6 +5784,7 @@
         {
           "id": 2104,
           "title": "Tell a short work story",
+          "skill": "sharing",
           "minutes": 2,
           "description": "Use three sentences: the situation, what you did, and what changed.",
           "say": "We had a deadline. I made a plan. We finished together.",
@@ -5412,6 +5797,7 @@
         {
           "id": 2105,
           "title": "Close with a question",
+          "skill": "asking",
           "minutes": 2,
           "description": "Say one genuine question you'd like to ask the interviewer.",
           "say": "What would a good first month in this role look like?",
@@ -5424,6 +5810,7 @@
         {
           "id": 2106,
           "title": "Rehearse with a partner",
+          "skill": "answering",
           "minutes": 5,
           "description": "Ask a trusted person to ask you one interview question and listen to your answer.",
           "say": "Could you ask me why I'm interested in the role?",
@@ -5436,6 +5823,7 @@
         {
           "id": 2107,
           "title": "Prepare your setting",
+          "skill": "preparing",
           "minutes": 5,
           "description": "Choose what you'll need: directions or meeting link, one note, and water. Rehearse joining.",
           "say": "Hello, thanks for making time to meet.",
@@ -5448,6 +5836,7 @@
         {
           "id": 2108,
           "title": "Try a mock interview",
+          "skill": "answering",
           "minutes": 8,
           "description": "Rehearse an introduction, one example, one question, and a closing aloud. Take pauses as needed.",
           "say": "Thank you for explaining the role. I appreciate your time.",
@@ -5460,6 +5849,7 @@
         {
           "id": 2109,
           "title": "Ask for one suggestion",
+          "skill": "feedback",
           "minutes": 8,
           "description": "Ask a trusted person to run a short mock interview and request one specific suggestion.",
           "say": "Was my example clear, or would another detail help?",
@@ -5475,6 +5865,7 @@
           {
             "id": 2110,
             "title": "Get back to your example",
+            "skill": "recovering",
             "minutes": 2,
             "description": "Pretend you lost your train of thought. Pause and return to your example.",
             "say": "Let me come back to the main point.",
@@ -5487,6 +5878,7 @@
           {
             "id": 2111,
             "title": "Make three cue cards",
+            "skill": "preparing",
             "minutes": 5,
             "description": "Write three cues for your story, then answer without reading a full script.",
             "say": "The situation, my action, the result.",
@@ -5499,6 +5891,7 @@
           {
             "id": 2112,
             "title": "Restart an answer",
+            "skill": "recovering",
             "minutes": 8,
             "description": "Begin a mock answer, stop, and say it again more simply.",
             "say": "Let me put that another way.",
@@ -5513,6 +5906,7 @@
           {
             "id": 2113,
             "title": "Give yourself a pause",
+            "skill": "time",
             "minutes": 2,
             "description": "Say an interview answer with a short pause before the first sentence.",
             "say": "That's a useful question. Let me think.",
@@ -5525,6 +5919,7 @@
           {
             "id": 2114,
             "title": "Speak at your own pace",
+            "skill": "clearly",
             "minutes": 5,
             "description": "Read your introduction at an unhurried, natural pace, allowing rests.",
             "say": "I'll start with a little about my experience.",
@@ -5537,6 +5932,7 @@
           {
             "id": 2115,
             "title": "Ask for time to think",
+            "skill": "time",
             "minutes": 8,
             "description": "Choose a brief phrase to request a moment during an interview.",
             "say": "Could I take a moment to think about that?",
@@ -5551,6 +5947,7 @@
           {
             "id": 2116,
             "title": "Share an imperfect answer",
+            "skill": "answering",
             "minutes": 2,
             "description": "Tell a trusted person a brief work story without polishing every word first.",
             "say": "This is an example that comes to mind.",
@@ -5563,6 +5960,7 @@
           {
             "id": 2117,
             "title": "Request useful feedback",
+            "skill": "feedback",
             "minutes": 5,
             "description": "Ask a trusted person one concrete question about your example rather than your delivery.",
             "say": "Which part of my story was easiest to follow?",
@@ -5575,6 +5973,7 @@
           {
             "id": 2118,
             "title": "Say what you learned",
+            "skill": "sharing",
             "minutes": 8,
             "description": "Rehearse describing something you learned without criticising yourself.",
             "say": "I learned to ask earlier when I needed clarification.",
@@ -5589,6 +5988,7 @@
           {
             "id": 2119,
             "title": "Say you haven't done it yet",
+            "skill": "answering",
             "minutes": 2,
             "description": "Rehearse admitting that you don't know an answer and offering a next step.",
             "say": "I haven't worked with that yet, but I can explain how I'd learn it.",
@@ -5601,6 +6001,7 @@
           {
             "id": 2120,
             "title": "Clarify a question",
+            "skill": "clearing",
             "minutes": 5,
             "description": "Choose a complex mock question and ask what the interviewer wants to focus on.",
             "say": "Would you like an example from work or from study?",
@@ -5613,6 +6014,7 @@
           {
             "id": 2121,
             "title": "Handle a follow-up",
+            "skill": "answering",
             "minutes": 8,
             "description": "Rehearse one answer and one follow-up asking for more detail with a trusted person.",
             "say": "One detail that might help is what I did next.",
@@ -5631,6 +6033,7 @@
         {
           "id": 2201,
           "title": "Open a conversation",
+          "skill": "starting",
           "minutes": 2,
           "description": "Say a simple greeting and introduction, alone, as if arriving at an event.",
           "say": "Hi, I'm new here. How did you hear about this event?",
@@ -5643,6 +6046,7 @@
         {
           "id": 2202,
           "title": "Choose an easy opener",
+          "skill": "starting",
           "minutes": 2,
           "description": "Think of a real shared setting and say one question about it.",
           "say": "Have you been to this event before?",
@@ -5655,6 +6059,7 @@
         {
           "id": 2203,
           "title": "Share one small detail",
+          "skill": "sharing",
           "minutes": 2,
           "description": "Answer a pretend question about yourself with one small detail you choose to share.",
           "say": "I've been interested in this topic for a while.",
@@ -5667,6 +6072,7 @@
         {
           "id": 2204,
           "title": "Ask about their interest",
+          "skill": "asking",
           "minutes": 2,
           "description": "Imagine someone mentions an interest. Ask a follow-up about what they said.",
           "say": "What got you interested in that?",
@@ -5679,6 +6085,7 @@
         {
           "id": 2205,
           "title": "Leave naturally",
+          "skill": "ending",
           "minutes": 2,
           "description": "Rehearse ending a chat politely without inventing an excuse.",
           "say": "It was nice talking with you. I'm going to look around.",
@@ -5691,6 +6098,7 @@
         {
           "id": 2206,
           "title": "Chat with a familiar person",
+          "skill": "keeping",
           "minutes": 5,
           "description": "Ask someone you trust for a two-minute conversation and try one follow-up question.",
           "say": "What have you been enjoying lately?",
@@ -5703,6 +6111,7 @@
         {
           "id": 2207,
           "title": "Pick a quiet spot",
+          "skill": "preparing",
           "minutes": 5,
           "description": "Picture the event and identify a quiet spot, an arrival time, and a way to leave.",
           "say": "I'll take a short break and come back if I want.",
@@ -5715,6 +6124,7 @@
         {
           "id": 2208,
           "title": "Rehearse a whole chat",
+          "skill": "keeping",
           "minutes": 8,
           "description": "Play both sides of a two-minute chat: greeting, one question, one reply and an ending.",
           "say": "Hi, how are you finding the event so far?",
@@ -5727,6 +6137,7 @@
         {
           "id": 2209,
           "title": "Practise introductions",
+          "skill": "starting",
           "minutes": 8,
           "description": "Ask a trusted person to role-play introducing you to another guest, then greet them.",
           "say": "Nice to meet you. What brings you here?",
@@ -5742,6 +6153,7 @@
           {
             "id": 2210,
             "title": "Find a spare opener",
+            "skill": "starting",
             "minutes": 2,
             "description": "Choose two topics connected to the event so you have a second option if your mind goes blank.",
             "say": "What did you think of the last session?",
@@ -5754,6 +6166,7 @@
           {
             "id": 2211,
             "title": "Recover from silence",
+            "skill": "keeping",
             "minutes": 5,
             "description": "Leave a short silence in a pretend chat, then ask a simple question or end it.",
             "say": "I'm going to get some water. Nice talking with you.",
@@ -5766,6 +6179,7 @@
           {
             "id": 2212,
             "title": "Switch topic gently",
+            "skill": "keeping",
             "minutes": 8,
             "description": "Rehearse changing topics after a conversation naturally slows.",
             "say": "By the way, have you tried the workshop downstairs?",
@@ -5780,6 +6194,7 @@
           {
             "id": 2213,
             "title": "Slow the first greeting",
+            "skill": "exchanges",
             "minutes": 2,
             "description": "Rehearse your greeting at a relaxed pace, allowing yourself a moment between sentences.",
             "say": "Hi, I'm glad I could make it.",
@@ -5792,6 +6207,7 @@
           {
             "id": 2214,
             "title": "Take a break",
+            "skill": "limits",
             "minutes": 5,
             "description": "Rehearse asking for a moment away from a busy setting.",
             "say": "I'm going to take a short break.",
@@ -5804,6 +6220,7 @@
           {
             "id": 2215,
             "title": "Speak with a companion",
+            "skill": "starting",
             "minutes": 8,
             "description": "Ask a trusted person to practise a short introduction together, using whatever pace suits you.",
             "say": "Would you mind introducing me when we arrive?",
@@ -5818,6 +6235,7 @@
           {
             "id": 2216,
             "title": "Share an ordinary interest",
+            "skill": "sharing",
             "minutes": 2,
             "description": "Tell a familiar person one everyday thing you enjoy, without making it impressive.",
             "say": "I like finding new places to walk.",
@@ -5830,6 +6248,7 @@
           {
             "id": 2217,
             "title": "Remember one thing they said",
+            "skill": "listening",
             "minutes": 5,
             "description": "After a mock chat, identify one thing you learned about the other person.",
             "say": "You mentioned you enjoy photography.",
@@ -5842,6 +6261,7 @@
           {
             "id": 2218,
             "title": "Say it again, simpler",
+            "skill": "clearing",
             "minutes": 8,
             "description": "In a private rehearsal, restart a slightly tangled sentence and continue the chat.",
             "say": "Sorry, let me say that more simply.",
@@ -5856,6 +6276,7 @@
           {
             "id": 2219,
             "title": "Keep a topic private",
+            "skill": "limits",
             "minutes": 2,
             "description": "Rehearse declining a personal question you would rather not answer.",
             "say": "I'd rather keep that private, but thanks for asking.",
@@ -5868,6 +6289,7 @@
           {
             "id": 2220,
             "title": "Respond to an invitation",
+            "skill": "wanting",
             "minutes": 5,
             "description": "Practise accepting, declining, or asking for details about a pretend invitation.",
             "say": "Thanks! What time are you thinking?",
@@ -5880,6 +6302,7 @@
           {
             "id": 2221,
             "title": "Ask for clarification",
+            "skill": "clearing",
             "minutes": 8,
             "description": "Pretend you missed a detail in a conversation and ask the person to repeat it.",
             "say": "Sorry, what was the name of that place again?",
@@ -5898,6 +6321,7 @@
         {
           "id": 2301,
           "title": "Say your opening request",
+          "skill": "requesting",
           "minutes": 2,
           "description": "Say one sentence that states what you want to discuss, alone. Choose an ordinary issue.",
           "say": "I'd like to talk about how we share this task.",
@@ -5910,6 +6334,7 @@
         {
           "id": 2302,
           "title": "Name the issue clearly",
+          "skill": "limits",
           "minutes": 2,
           "description": "Describe one observable issue without assigning anyone a motive.",
           "say": "The schedule changed after we agreed on it.",
@@ -5922,6 +6347,7 @@
         {
           "id": 2303,
           "title": "Say what matters",
+          "skill": "wanting",
           "minutes": 2,
           "description": "Choose one need or priority and state it without blaming the other person.",
           "say": "I need more notice so I can plan my week.",
@@ -5934,6 +6360,7 @@
         {
           "id": 2304,
           "title": "Make a specific request",
+          "skill": "requesting",
           "minutes": 2,
           "description": "Turn a concern into one concrete request someone can accept or decline.",
           "say": "Could we agree on the schedule by Thursday?",
@@ -5946,6 +6373,7 @@
         {
           "id": 2305,
           "title": "Choose a stopping point",
+          "skill": "limits",
           "minutes": 2,
           "description": "Rehearse pausing a conversation when you need time to think or feel unsafe.",
           "say": "I'd like to stop here and revisit this later.",
@@ -5958,6 +6386,7 @@
         {
           "id": 2306,
           "title": "Explore two options",
+          "skill": "middle",
           "minutes": 5,
           "description": "For an ordinary negotiation, list two mutually acceptable options and say one aloud.",
           "say": "Would either moving the deadline or sharing the task work?",
@@ -5970,6 +6399,7 @@
         {
           "id": 2307,
           "title": "Prepare a safe setting",
+          "skill": "preparing",
           "minutes": 5,
           "description": "For a non-urgent discussion, choose a time and place where you can pause or leave. Skip any unsafe conversation.",
           "say": "Could we talk when we both have time?",
@@ -5982,6 +6412,7 @@
         {
           "id": 2308,
           "title": "Rehearse the discussion",
+          "skill": "preparing",
           "minutes": 8,
           "description": "Privately rehearse the issue, your request, one response, and a calm exit. No real confrontation required.",
           "say": "I'd like to find an option that works for both of us.",
@@ -5994,6 +6425,7 @@
         {
           "id": 2309,
           "title": "Ask if your request is clear",
+          "skill": "clearing",
           "minutes": 8,
           "description": "For an ordinary issue, ask a trusted person to role-play a response and give feedback on your request.",
           "say": "Was my request specific enough to understand?",
@@ -6009,6 +6441,7 @@
           {
             "id": 2310,
             "title": "Return to the point",
+            "skill": "recovering",
             "minutes": 2,
             "description": "Pretend a discussion moves off topic. Say a phrase that returns to your request.",
             "say": "Can we come back to the schedule for a moment?",
@@ -6021,6 +6454,7 @@
           {
             "id": 2311,
             "title": "Keep a short outline",
+            "skill": "preparing",
             "minutes": 5,
             "description": "Make three cues: the fact, your need, and your request. Rehearse using them.",
             "say": "Here's what happened, and here's what I'd like to change.",
@@ -6033,6 +6467,7 @@
           {
             "id": 2312,
             "title": "Ask for a moment",
+            "skill": "time",
             "minutes": 8,
             "description": "Rehearse asking for a pause rather than answering instantly.",
             "say": "I'd like a moment to think before I answer.",
@@ -6047,6 +6482,7 @@
           {
             "id": 2313,
             "title": "Use a shorter sentence",
+            "skill": "limits",
             "minutes": 2,
             "description": "Choose one request and say it in a single unhurried sentence.",
             "say": "Could we split the tasks differently?",
@@ -6059,6 +6495,7 @@
           {
             "id": 2314,
             "title": "Start slowly",
+            "skill": "time",
             "minutes": 5,
             "description": "Rehearse your opening while sitting or standing where you feel at ease, leaving room for a pause.",
             "say": "I have something I'd like to discuss.",
@@ -6071,6 +6508,7 @@
           {
             "id": 2315,
             "title": "Practise a safe pause",
+            "skill": "time",
             "minutes": 8,
             "description": "Choose a phrase to end a rehearsal whenever you want. Imagine stepping away.",
             "say": "I'm taking a break from this conversation.",
@@ -6085,6 +6523,7 @@
           {
             "id": 2316,
             "title": "State a preference",
+            "skill": "wanting",
             "minutes": 2,
             "description": "Choose an everyday preference and say it without apologising for having it.",
             "say": "I'd prefer to meet earlier in the day.",
@@ -6097,6 +6536,7 @@
           {
             "id": 2317,
             "title": "Ask what they heard",
+            "skill": "clearing",
             "minutes": 5,
             "description": "Ask a trusted person to listen to an ordinary request and respond only to its clarity.",
             "say": "Was it clear what I was asking for?",
@@ -6109,6 +6549,7 @@
           {
             "id": 2318,
             "title": "Hear a no, try another way",
+            "skill": "middle",
             "minutes": 8,
             "description": "Rehearse hearing a neutral refusal to an ordinary request, then name another option.",
             "say": "Okay, I'll think about another arrangement.",
@@ -6123,6 +6564,7 @@
           {
             "id": 2319,
             "title": "Hear their concern",
+            "skill": "listening",
             "minutes": 2,
             "description": "Imagine a neutral objection to your everyday request and reflect it before offering an option.",
             "say": "It sounds like the timing is difficult for you.",
@@ -6135,6 +6577,7 @@
           {
             "id": 2320,
             "title": "Say you'll think it over",
+            "skill": "time",
             "minutes": 5,
             "description": "Practise declining an offer without committing to a decision immediately.",
             "say": "Thanks for the offer. I'll think it over and get back to you.",
@@ -6147,6 +6590,7 @@
           {
             "id": 2321,
             "title": "Check the agreement",
+            "skill": "middle",
             "minutes": 8,
             "description": "Rehearse confirming a specific next step after a mutually agreed discussion.",
             "say": "So we'll both check the schedule on Thursday, right?",
@@ -6165,6 +6609,7 @@
         {
           "id": 2401,
           "title": "Make your first contribution",
+          "skill": "joining",
           "minutes": 2,
           "description": "Say one sentence you could use to contribute in a meeting, alone.",
           "say": "I'd like to add one thought about the plan.",
@@ -6177,6 +6622,7 @@
         {
           "id": 2402,
           "title": "Pick a point to share",
+          "skill": "point",
           "minutes": 2,
           "description": "Choose one relevant point for an upcoming meeting and say it in a sentence.",
           "say": "One thing that might help is starting with the smallest task.",
@@ -6189,6 +6635,7 @@
         {
           "id": 2403,
           "title": "Ask a useful question",
+          "skill": "asking",
           "minutes": 2,
           "description": "Review an agenda or imagine a discussion and choose a question that clarifies the topic.",
           "say": "What is the main decision we need to make today?",
@@ -6201,6 +6648,7 @@
         {
           "id": 2404,
           "title": "Add to someone's idea",
+          "skill": "joining",
           "minutes": 2,
           "description": "Imagine someone proposes an idea you partly agree with. Connect your contribution to theirs.",
           "say": "That makes sense. Another option might be to try it on a smaller scale.",
@@ -6213,6 +6661,7 @@
         {
           "id": 2405,
           "title": "Summarise an action",
+          "skill": "point",
           "minutes": 2,
           "description": "Say a one-sentence summary of an imagined decision and who will do what.",
           "say": "So the next step is to check the dates together.",
@@ -6225,6 +6674,7 @@
         {
           "id": 2406,
           "title": "Rehearse with one person",
+          "skill": "joining",
           "minutes": 5,
           "description": "Ask a trusted person to role-play a short meeting and try one contribution.",
           "say": "Could I share a quick suggestion before we move on?",
@@ -6237,6 +6687,7 @@
         {
           "id": 2407,
           "title": "Prepare your notes",
+          "skill": "preparing",
           "minutes": 5,
           "description": "Choose one point, one question and any materials you need. Practise finding your notes.",
           "say": "I've noted one question about the timeline.",
@@ -6249,6 +6700,7 @@
         {
           "id": 2408,
           "title": "Run a mock meeting",
+          "skill": "joining",
           "minutes": 8,
           "description": "Rehearse joining, asking a question, contributing one idea, and confirming a next action.",
           "say": "Before we finish, can we confirm the next step?",
@@ -6261,6 +6713,7 @@
         {
           "id": 2409,
           "title": "Practise taking turns",
+          "skill": "listening",
           "minutes": 8,
           "description": "Ask a trusted person to role-play a discussion with two turns each, leaving space to listen.",
           "say": "I'd like to add to what you just said.",
@@ -6276,6 +6729,7 @@
           {
             "id": 2410,
             "title": "Find your main point",
+            "skill": "recovering",
             "minutes": 2,
             "description": "Imagine losing your train of thought mid-contribution. Return to the one point on your note.",
             "say": "The main thing I wanted to mention is the timing.",
@@ -6288,6 +6742,7 @@
           {
             "id": 2411,
             "title": "Keep three meeting cues",
+            "skill": "preparing",
             "minutes": 5,
             "description": "Write the topic, question, and action on one small note and rehearse referring to it.",
             "say": "My question is about how we decide the next action.",
@@ -6300,6 +6755,7 @@
           {
             "id": 2412,
             "title": "Rephrase an idea",
+            "skill": "clearing",
             "minutes": 8,
             "description": "Start an imagined meeting contribution and then say the point more simply.",
             "say": "What I'm suggesting is a smaller first step.",
@@ -6314,6 +6770,7 @@
           {
             "id": 2413,
             "title": "Enter at your own pace",
+            "skill": "joining",
             "minutes": 2,
             "description": "Rehearse a short phrase to enter a discussion when there is a pause.",
             "say": "Can I add something to that?",
@@ -6326,6 +6783,7 @@
           {
             "id": 2414,
             "title": "Pause between two sentences",
+            "skill": "time",
             "minutes": 5,
             "description": "Say a two-sentence meeting contribution and leave a natural pause in between.",
             "say": "I have an idea. We could test it first.",
@@ -6338,6 +6796,7 @@
           {
             "id": 2415,
             "title": "Share your idea in writing",
+            "skill": "joining",
             "minutes": 8,
             "description": "Choose a way to contribute if speaking feels difficult: a chat message, written note, or follow-up.",
             "say": "I have one suggestion to share in writing.",
@@ -6352,6 +6811,7 @@
           {
             "id": 2416,
             "title": "Share an unfinished idea",
+            "skill": "joining",
             "minutes": 2,
             "description": "Tell a trusted person a small idea that you have not fully developed and invite their input.",
             "say": "This is an early thought, but we could explore it.",
@@ -6364,6 +6824,7 @@
           {
             "id": 2417,
             "title": "Ask if it was clear",
+            "skill": "clearing",
             "minutes": 5,
             "description": "Practise one contribution with a trusted person and ask whether its main point was clear.",
             "say": "What did you understand as my main suggestion?",
@@ -6376,6 +6837,7 @@
           {
             "id": 2418,
             "title": "Disagree with an idea",
+            "skill": "disagreeing",
             "minutes": 8,
             "description": "Rehearse a respectful alternative to an ordinary suggestion, without criticising the person.",
             "say": "I see it differently. Could we consider another option?",
@@ -6390,6 +6852,7 @@
           {
             "id": 2419,
             "title": "Say you'll check it later",
+            "skill": "answering",
             "minutes": 2,
             "description": "Rehearse acknowledging that a detail needs checking rather than improvising an answer.",
             "say": "I don't have that figure right now. I can check it afterwards.",
@@ -6402,6 +6865,7 @@
           {
             "id": 2420,
             "title": "Clarify a decision",
+            "skill": "clearing",
             "minutes": 5,
             "description": "Imagine a meeting decision that is unclear and ask a short clarifying question.",
             "say": "Are we deciding today, or gathering options first?",
@@ -6414,6 +6878,7 @@
           {
             "id": 2421,
             "title": "Answer a follow-up",
+            "skill": "answering",
             "minutes": 8,
             "description": "Ask a trusted person for one mock follow-up question about your meeting idea. Respond with one detail.",
             "say": "The reason I suggested that is the time it could save.",
@@ -6425,6 +6890,890 @@
           }
         ]
       }
+    }
+  },
+  "lessons": {
+    "1": {
+      "idea": "Give your mind one thing to rest on",
+      "more": "Pick one real thing near you: a colour, a sound, a shape. That’s the whole step.",
+      "prompt": "What could you notice right now?",
+      "choices": [
+        {
+          "text": "A colour near me",
+          "reply": "Nice. I’d have missed that one."
+        },
+        {
+          "text": "A sound",
+          "reply": "Shh, I’m listening too."
+        },
+        {
+          "text": "My feet on the floor",
+          "reply": "Good and steady."
+        }
+      ],
+      "why": "You don’t have to feel calm first",
+      "because": "Noticing one thing is enough, however you feel while you do it."
+    },
+    "2": {
+      "idea": "A nod is a whole hello",
+      "more": "Nothing has to come after it. You can both just carry on.",
+      "prompt": "I’m walking past you. What do you do?",
+      "choices": [
+        {
+          "text": "A small nod",
+          "reply": "A nod back. Nice."
+        },
+        {
+          "text": "A quick smile",
+          "reply": "That was friendly."
+        },
+        {
+          "text": "“Morning.”",
+          "reply": "Morning!"
+        }
+      ],
+      "why": "It just says: I see you",
+      "because": "That’s all a greeting has to do. They might not notice, and it still counts."
+    },
+    "3": {
+      "idea": "Hello can be the whole plan",
+      "more": "You don’t need the next sentence ready. Say hello, and see what happens.",
+      "prompt": "You’ve walked into my shop. I look up.",
+      "choices": [
+        {
+          "text": "“Hi there.”",
+          "reply": "Hi! Come on in."
+        },
+        {
+          "text": "“Good morning.”",
+          "reply": "Good morning to you!"
+        },
+        {
+          "text": "“Hello, busy today?”",
+          "reply": "A little! Thanks for asking."
+        }
+      ],
+      "why": "You’ve done your part",
+      "because": "After hello, they can carry on or not. Either is fine."
+    },
+    "4": {
+      "idea": "Being there is enough",
+      "more": "You don’t have to talk, smile or look busy. You’re allowed to just sit.",
+      "prompt": "Where will you spend your two minutes?",
+      "choices": [
+        {
+          "text": "On a bench",
+          "reply": "Good view from there."
+        },
+        {
+          "text": "In a café",
+          "reply": "Save me a seat."
+        },
+        {
+          "text": "By a window at home",
+          "reply": "That counts. People go by."
+        }
+      ],
+      "why": "Staying is the practice",
+      "because": "You don’t have to enjoy it, and you can leave whenever you like."
+    },
+    "5": {
+      "idea": "Ask something easy to answer",
+      "more": "When, where and which are easier than one big open question.",
+      "prompt": "I’m at the bus stop too. What do you ask?",
+      "choices": [
+        {
+          "text": "“Does this one go to the centre?”",
+          "reply": "It does. Two stops."
+        },
+        {
+          "text": "“Have you been waiting long?”",
+          "reply": "Only five minutes."
+        },
+        {
+          "text": "“Do you know when it’s due?”",
+          "reply": "Any minute now."
+        }
+      ],
+      "why": "Small questions are quick to help with",
+      "because": "They can answer in a few words. Then “thanks” is all you need."
+    },
+    "6": {
+      "idea": "A short pause usually looks like thinking",
+      "more": "You don’t have to fill it. A few words can hold your place while you decide.",
+      "prompt": "So, what are you up to this weekend?",
+      "choices": [
+        {
+          "text": "“Good question. Let me think.”",
+          "reply": "Sure, take your time!"
+        },
+        {
+          "text": "“Hmm, not sure yet…”",
+          "reply": "No rush."
+        },
+        {
+          "text": "Just a breath, then my answer",
+          "reply": "I’m listening."
+        }
+      ],
+      "why": "They know an answer is coming",
+      "because": "So nobody has to rush, and you get a few seconds to choose your words."
+    },
+    "7": {
+      "idea": "A preference isn’t a demand",
+      "more": "You’re telling them what you’d like. They can still say something else.",
+      "prompt": "Shall we sit inside or outside?",
+      "choices": [
+        {
+          "text": "“I’d like outside.”",
+          "reply": "Outside it is!"
+        },
+        {
+          "text": "“Inside, if that’s okay.”",
+          "reply": "Fine by me."
+        },
+        {
+          "text": "“Somewhere in the shade.”",
+          "reply": "Good idea."
+        }
+      ],
+      "why": "Nobody has to guess",
+      "because": "Now they know one thing that matters to you, and choosing is easier for both."
+    },
+    "101": {
+      "idea": "One thought is plenty",
+      "more": "You don’t need a beginning, a middle and an end. One sentence can stand alone.",
+      "prompt": "Tell me one simple thing about today.",
+      "choices": [
+        {
+          "text": "“It’s warmer than yesterday.”",
+          "reply": "It really is."
+        },
+        {
+          "text": "“I like this time of day.”",
+          "reply": "Me too."
+        },
+        {
+          "text": "“I could do with a coffee.”",
+          "reply": "Clear as anything!"
+        }
+      ],
+      "why": "I understood you at once",
+      "because": "There was only one thing to follow, so it was easy to follow."
+    },
+    "102": {
+      "idea": "Read to one person",
+      "more": "Picture somebody you like, sitting across from you. That’s your whole audience.",
+      "prompt": "Who are you reading to?",
+      "choices": [
+        {
+          "text": "A good friend",
+          "reply": "They’re already smiling."
+        },
+        {
+          "text": "You, Pip",
+          "reply": "I’m all ears."
+        },
+        {
+          "text": "Just me",
+          "reply": "Best seat in the house."
+        }
+      ],
+      "why": "It can feel more like a chat",
+      "because": "One listener is easier to talk to than a room, even an imaginary one."
+    },
+    "103": {
+      "idea": "A bit slower than feels normal",
+      "more": "Nerves can speed us up, so a little slow often sounds about right.",
+      "prompt": "Where will you slow down?",
+      "choices": [
+        {
+          "text": "At the full stops",
+          "reply": "Breathe there, too."
+        },
+        {
+          "text": "On the important word",
+          "reply": "I’ll hear that one."
+        },
+        {
+          "text": "On the first line",
+          "reply": "A gentle start. Nice."
+        }
+      ],
+      "why": "Your listener gets a moment",
+      "because": "They need time to picture what you said. Going slower gives them some."
+    },
+    "104": {
+      "idea": "Choose where the pause goes",
+      "more": "Put it right after the thing you want them to remember.",
+      "prompt": "Which sentence will you pause after?",
+      "choices": [
+        {
+          "text": "“I changed my mind.”",
+          "reply": "Oh? Now I want to know why."
+        },
+        {
+          "text": "“This is the part I love.”",
+          "reply": "I’m leaning in."
+        },
+        {
+          "text": "“There’s just one problem.”",
+          "reply": "Go on…"
+        }
+      ],
+      "why": "A pause points at your words",
+      "because": "It gives people a moment to take them in. And an “um” is fine, too."
+    },
+    "105": {
+      "idea": "Aim your voice, don’t push it",
+      "more": "Pick a spot nearby and speak to it. Stop if your voice feels strained.",
+      "prompt": "Where will you aim your voice?",
+      "choices": [
+        {
+          "text": "At the door",
+          "reply": "It got there fine."
+        },
+        {
+          "text": "At a picture on the wall",
+          "reply": "The picture heard you."
+        },
+        {
+          "text": "At a chair near me",
+          "reply": "Just right."
+        }
+      ],
+      "why": "Clear beats loud",
+      "because": "Finishing your words often helps more than turning up the volume."
+    },
+    "106": {
+      "idea": "Land the last word",
+      "more": "Sentences often fade out at the end. Give the last word as much as the first.",
+      "prompt": "Say one to me, right to the end.",
+      "choices": [
+        {
+          "text": "“I walked here today.”",
+          "reply": "Today! I got all of it."
+        },
+        {
+          "text": "“I’d like to go first.”",
+          "reply": "First. Understood."
+        },
+        {
+          "text": "“That’s my idea.”",
+          "reply": "And I heard every word."
+        }
+      ],
+      "why": "The ending often holds the point",
+      "because": "A clear last word also tells people you’ve finished, so they know it’s their turn."
+    },
+    "107": {
+      "idea": "You can breathe first",
+      "more": "A question isn’t a race. One breath gives your first word time to arrive.",
+      "prompt": "What did you have for dinner yesterday?",
+      "choices": [
+        {
+          "text": "One breath, then my answer",
+          "reply": "Take it. I’m here."
+        },
+        {
+          "text": "“Let me think…”",
+          "reply": "Of course."
+        },
+        {
+          "text": "“Yesterday…”",
+          "reply": "Yes, yesterday. Go on."
+        }
+      ],
+      "why": "You start when you’re ready",
+      "because": "A breath, a short line or repeating a word: each one buys you a few seconds."
+    },
+    "201": {
+      "idea": "It doesn’t have to be important",
+      "more": "“I’d like the window seat” is enough. Small preferences are real ones.",
+      "prompt": "Shall I put some music on?",
+      "choices": [
+        {
+          "text": "“Yes, please.”",
+          "reply": "Here we go."
+        },
+        {
+          "text": "“Not right now, thanks.”",
+          "reply": "Quiet it is."
+        },
+        {
+          "text": "“Yes, but quietly.”",
+          "reply": "The perfect middle."
+        }
+      ],
+      "why": "Little ones are good practice",
+      "because": "The more you say the small things, the more familiar it gets."
+    },
+    "202": {
+      "idea": "Some choices are only yours",
+      "more": "The snack, the route, the music. Nobody else has to agree.",
+      "prompt": "Which one will you choose today?",
+      "choices": [
+        {
+          "text": "What I eat next",
+          "reply": "Enjoy it."
+        },
+        {
+          "text": "Which way I walk",
+          "reply": "I’ll follow you."
+        },
+        {
+          "text": "What I listen to",
+          "reply": "Turn it up!"
+        }
+      ],
+      "why": "You didn’t need a reason",
+      "because": "You liked it, so you picked it. That’s a good way to choose small things."
+    },
+    "203": {
+      "idea": "“I’d like” is clear and kind",
+      "more": "It’s softer than “I want”, and clearer than “maybe we could…”.",
+      "prompt": "Ready to order?",
+      "choices": [
+        {
+          "text": "“I’d like the soup, please.”",
+          "reply": "Good choice."
+        },
+        {
+          "text": "“I’d like a few more minutes.”",
+          "reply": "Take your time."
+        },
+        {
+          "text": "“I’d like to hear the specials.”",
+          "reply": "Happily!"
+        }
+      ],
+      "why": "There’s nothing to work out",
+      "because": "They know what you’d like. They can say yes, say no or offer something else."
+    },
+    "204": {
+      "idea": "One reason is enough",
+      "more": "You can give a short one, or none. More reasons don’t make it more true.",
+      "prompt": "Oh, are you heading home?",
+      "choices": [
+        {
+          "text": "“Yes, I’m tired.”",
+          "reply": "Sleep well!"
+        },
+        {
+          "text": "“Yes, I’d like a quiet evening.”",
+          "reply": "Sounds lovely."
+        },
+        {
+          "text": "“Yes, see you tomorrow.”",
+          "reply": "See you!"
+        }
+      ],
+      "why": "You chose how much to share",
+      "because": "A short answer isn’t rude. If it affects them too, you can say a little more."
+    },
+    "205": {
+      "idea": "Keep “sorry” for when you mean it",
+      "more": "Choosing the blue one hasn’t hurt anybody. “Please” is polite enough.",
+      "prompt": "Blue or green?",
+      "choices": [
+        {
+          "text": "“Blue, please.”",
+          "reply": "Blue for you."
+        },
+        {
+          "text": "“I’ll take the green.”",
+          "reply": "Nice pick."
+        },
+        {
+          "text": "“Blue, thanks.”",
+          "reply": "You’re welcome!"
+        }
+      ],
+      "why": "Kind and clear, all at once",
+      "because": "You were polite without saying sorry. You can still say it when you need to."
+    },
+    "206": {
+      "idea": "Say it, then stop",
+      "more": "Wanting to keep explaining is normal. You can let your sentence be finished.",
+      "prompt": "Are you coming tonight?",
+      "choices": [
+        {
+          "text": "“Not tonight.”",
+          "reply": "Okay. Next time!"
+        },
+        {
+          "text": "“Yes, until nine.”",
+          "reply": "Great, see you there."
+        },
+        {
+          "text": "“I’ll stay home, thanks.”",
+          "reply": "No problem."
+        }
+      ],
+      "why": "The pause gives them a turn",
+      "because": "They may want to say something, too. You don’t have to fill the gap for them."
+    },
+    "207": {
+      "idea": "You ask, they choose",
+      "more": "You look after the asking. The answer is up to them, and that takes some weight off.",
+      "prompt": "Is there anything I can do?",
+      "choices": [
+        {
+          "text": "“Could you open the window?”",
+          "reply": "Of course."
+        },
+        {
+          "text": "“Could you say that once more?”",
+          "reply": "Sure, from the start."
+        },
+        {
+          "text": "“Could you wait two minutes?”",
+          "reply": "Two minutes is fine."
+        }
+      ],
+      "why": "Small and clear is easy to answer",
+      "because": "They know exactly what you need, so they can simply say yes or no."
+    },
+    "1001": {
+      "idea": "You don’t need a reason to write",
+      "more": "One line is plenty. It’s often nice to know that somebody thought of you.",
+      "prompt": "I’m an old friend. What do you send me?",
+      "choices": [
+        {
+          "text": "“This made me think of you.”",
+          "reply": "Ha, that made my day!"
+        },
+        {
+          "text": "“Hi! How’s your week going?”",
+          "reply": "Good! So nice to hear from you."
+        },
+        {
+          "text": "“Just saying hello.”",
+          "reply": "Hello back!"
+        }
+      ],
+      "why": "Short is easy to answer",
+      "because": "One line asks very little of them. A slow reply usually means a busy day."
+    },
+    "1002": {
+      "idea": "Nobody has to look back",
+      "more": "People are mostly busy with their own day. You’re only looking for the friendly ones.",
+      "prompt": "Who might look friendly to you?",
+      "choices": [
+        {
+          "text": "Someone laughing with a friend",
+          "reply": "I like that one."
+        },
+        {
+          "text": "Someone with a warm voice",
+          "reply": "Voices count too."
+        },
+        {
+          "text": "Someone saying hi to a dog",
+          "reply": "Easy choice!"
+        }
+      ],
+      "why": "You’re choosing where to look",
+      "because": "It’s easy to spot the serious faces. Today you’re giving the friendly ones a turn."
+    },
+    "1003": {
+      "idea": "There’s no correct hello",
+      "more": "The one that sounds like you is the easiest one to use again.",
+      "prompt": "Which hello shall we try first?",
+      "choices": [
+        {
+          "text": "The quiet one",
+          "reply": "Soft and warm. I heard it."
+        },
+        {
+          "text": "The cheerful one",
+          "reply": "That woke me up!"
+        },
+        {
+          "text": "The old friend one",
+          "reply": "I feel like we’ve met!"
+        }
+      ],
+      "why": "Now it’s a little more familiar",
+      "because": "You’ve already said it out loud today, before anyone else was there to hear it."
+    },
+    "1004": {
+      "idea": "Say what the thank you is for",
+      "more": "“Thanks for waiting” shows you noticed. Two extra words are plenty.",
+      "prompt": "I just held the door for you.",
+      "choices": [
+        {
+          "text": "“Thanks for waiting.”",
+          "reply": "Any time!"
+        },
+        {
+          "text": "“Thanks, that helped.”",
+          "reply": "Happy to."
+        },
+        {
+          "text": "“Thank you!”",
+          "reply": "You’re welcome!"
+        }
+      ],
+      "why": "A thank you can end there",
+      "because": "You don’t have to keep talking. You can smile and walk on."
+    },
+    "1005": {
+      "idea": "Give them one thing to ask about",
+      "more": "“Good” often ends the chat. “Good, I just had lunch” leaves a door open.",
+      "prompt": "Hey! How are you?",
+      "choices": [
+        {
+          "text": "“Good, I just had lunch.”",
+          "reply": "Ooh, what did you have?"
+        },
+        {
+          "text": "“A bit tired, I was up late.”",
+          "reply": "Something fun, I hope?"
+        },
+        {
+          "text": "“Good, the sun’s out.”",
+          "reply": "I know! Finally."
+        }
+      ],
+      "why": "You made the next question easy",
+      "because": "One small detail, and they don’t have to think of a new topic."
+    },
+    "1006": {
+      "idea": "Have your pause ready",
+      "more": "A line you already know is easier to find when your mind goes blank.",
+      "prompt": "What’s your favourite film?",
+      "choices": [
+        {
+          "text": "“Let me think…”",
+          "reply": "Of course."
+        },
+        {
+          "text": "“Ooh, there are a few.”",
+          "reply": "I’ve got time."
+        },
+        {
+          "text": "“Can I come back to that?”",
+          "reply": "Sure, whenever you like."
+        }
+      ],
+      "why": "You can take it anywhere",
+      "because": "It works at work, on a call or with friends. It’s a normal thing to say."
+    },
+    "1007": {
+      "idea": "Name a plan and a day",
+      "more": "“We should meet up” is hard to answer. “Walk on Sunday?” takes one word.",
+      "prompt": "I’d love to do something! What’s the idea?",
+      "choices": [
+        {
+          "text": "“Walk on Sunday?”",
+          "reply": "Yes! Morning or afternoon?"
+        },
+        {
+          "text": "“Film on Friday?”",
+          "reply": "Friday’s full. Saturday?"
+        },
+        {
+          "text": "“A quick call tomorrow?”",
+          "reply": "Tomorrow works."
+        }
+      ],
+      "why": "A no is usually about the day",
+      "because": "If they can’t, you can offer another day, or leave it there."
+    },
+    "1101": {
+      "idea": "Clear speakers often leave gaps",
+      "more": "Listen for the moments when they say nothing at all.",
+      "prompt": "What will you listen for?",
+      "choices": [
+        {
+          "text": "The pauses",
+          "reply": "They’re easy to miss."
+        },
+        {
+          "text": "The short sentences",
+          "reply": "Try to catch three."
+        },
+        {
+          "text": "How they start",
+          "reply": "Good one. Catch the first line."
+        }
+      ],
+      "why": "You can borrow what you hear",
+      "because": "Once you can hear what helps, you can try one small piece of it yourself."
+    },
+    "1102": {
+      "idea": "Look for what worked",
+      "more": "It’s easy to spot the messy bits. Today you’re only looking for the clear one.",
+      "prompt": "What makes a sentence clear to you?",
+      "choices": [
+        {
+          "text": "It’s short",
+          "reply": "Easy to hold on to."
+        },
+        {
+          "text": "It uses everyday words",
+          "reply": "No dictionary needed."
+        },
+        {
+          "text": "It says one thing",
+          "reply": "And then it stops."
+        }
+      ],
+      "why": "That’s one to repeat",
+      "because": "When you know why a sentence worked, it’s easier to make another like it."
+    },
+    "1103": {
+      "idea": "Start with where you were",
+      "more": "“So I was in the queue…” and they’re standing there with you.",
+      "prompt": "How was your day? Did anything happen?",
+      "choices": [
+        {
+          "text": "“So I was in the queue, and…”",
+          "reply": "Oh no. Go on."
+        },
+        {
+          "text": "“I saw a dog in a raincoat.”",
+          "reply": "Stop. Tell me everything."
+        },
+        {
+          "text": "“I finally fixed the door.”",
+          "reply": "At last! How?"
+        }
+      ],
+      "why": "Now they want the next bit",
+      "because": "Two or three sentences is a whole story. You can stop there."
+    },
+    "1104": {
+      "idea": "Two seconds is shorter than it feels",
+      "more": "You may want to add something. Try counting instead: one, two.",
+      "prompt": "Ask me something, then wait.",
+      "choices": [
+        {
+          "text": "“What are you reading?”",
+          "reply": "Hmm… a book about lamps."
+        },
+        {
+          "text": "“How was your weekend?”",
+          "reply": "Well… quiet, actually. I liked it."
+        },
+        {
+          "text": "“What would you do?”",
+          "reply": "Let me think… I’d ask a friend."
+        }
+      ],
+      "why": "I needed those two seconds",
+      "because": "People sometimes say more when there’s room. You gave me that room."
+    },
+    "1105": {
+      "idea": "One take is enough",
+      "more": "Ten seconds, one thing about your day. Small stumbles are how people talk.",
+      "prompt": "What’s your one thing?",
+      "choices": [
+        {
+          "text": "“I just tried that new café.”",
+          "reply": "Ooh, was it good?"
+        },
+        {
+          "text": "“The train was empty today.”",
+          "reply": "Lucky you!"
+        },
+        {
+          "text": "“I heard a song you’d like.”",
+          "reply": "Send it over!"
+        }
+      ],
+      "why": "They’re listening for you",
+      "because": "A friend wants to hear your voice. A stumble won’t matter much to them."
+    },
+    "1106": {
+      "idea": "Speeding up is a clue, not a mistake",
+      "more": "It can mean you care, or that you’d like to be finished. Just notice where.",
+      "prompt": "When do you think you speed up?",
+      "choices": [
+        {
+          "text": "At the end of a sentence",
+          "reply": "Me too, when I’m excited."
+        },
+        {
+          "text": "When people look at me",
+          "reply": "That makes sense."
+        },
+        {
+          "text": "When I love the topic",
+          "reply": "That’s a nice reason."
+        }
+      ],
+      "why": "Noticing is the whole step",
+      "because": "You don’t have to change it today. Once you can hear it, you can choose."
+    },
+    "1107": {
+      "idea": "Know your first sentence",
+      "more": "Say hello and why you’re calling. That’s the only part to prepare.",
+      "prompt": "Hello?",
+      "choices": [
+        {
+          "text": "“Hi, it’s me. Quick question.”",
+          "reply": "Sure, go ahead."
+        },
+        {
+          "text": "“Hi! Is now a good time?”",
+          "reply": "I’ve got a minute."
+        },
+        {
+          "text": "“Hi, I just wanted to say hello.”",
+          "reply": "Aw, hello!"
+        }
+      ],
+      "why": "They know why you called",
+      "because": "That helps them join in. And for many people, the first line is the hardest one."
+    },
+    "1201": {
+      "idea": "Know your usual",
+      "more": "When you’ve decided once, you don’t have to decide every time.",
+      "prompt": "What can I get you?",
+      "choices": [
+        {
+          "text": "“Tea, please.”",
+          "reply": "Coming up."
+        },
+        {
+          "text": "“My usual, please.”",
+          "reply": "You know what you like."
+        },
+        {
+          "text": "“Anything without milk.”",
+          "reply": "Easy."
+        }
+      ],
+      "why": "One less thing to think about",
+      "because": "A usual gives you an answer when you’re put on the spot. You can change it any day."
+    },
+    "1202": {
+      "idea": "“I don’t mind” hands it back",
+      "more": "Then they have to choose for both of you. Picking one can be a small kindness.",
+      "prompt": "Pizza or noodles?",
+      "choices": [
+        {
+          "text": "“Noodles.”",
+          "reply": "Noodles! Done."
+        },
+        {
+          "text": "“Pizza tonight.”",
+          "reply": "Say no more."
+        },
+        {
+          "text": "“Noodles, but I’m easy.”",
+          "reply": "Noodles sounds great."
+        }
+      ],
+      "why": "That was quick for both of us",
+      "because": "If you truly don’t mind, any answer works. So you can just pick one."
+    },
+    "1203": {
+      "idea": "Ask for one exact thing",
+      "more": "“Could we have the corner table?” is easier to answer than “Is there anything else?”",
+      "prompt": "Here’s your table. Is this one okay?",
+      "choices": [
+        {
+          "text": "“Could we have the corner one?”",
+          "reply": "Sure, it’s free."
+        },
+        {
+          "text": "“Is there one by the window?”",
+          "reply": "Not right now, sorry."
+        },
+        {
+          "text": "“Could we sit inside?”",
+          "reply": "Let me check for you."
+        }
+      ],
+      "why": "A no is only about the table",
+      "because": "You asked clearly, and they answered. That’s a good request either way."
+    },
+    "1204": {
+      "idea": "Start with the answer",
+      "more": "Say what you’d like first. Add the reason after, if it needs one.",
+      "prompt": "Train or bus?",
+      "choices": [
+        {
+          "text": "“Train. It’s quicker.”",
+          "reply": "Train it is."
+        },
+        {
+          "text": "“Bus. I like the view.”",
+          "reply": "Window seats, then."
+        },
+        {
+          "text": "“Train, please.”",
+          "reply": "Okay!"
+        }
+      ],
+      "why": "I heard it in the first word",
+      "because": "When the reasons come first, people have to wait to find out what you mean."
+    },
+    "1205": {
+      "idea": "Offer a time that suits you",
+      "more": "“Whenever” is hard to plan with. A real time gives you both a place to start.",
+      "prompt": "When shall we meet?",
+      "choices": [
+        {
+          "text": "“Thursday at five works for me.”",
+          "reply": "Thursday’s good."
+        },
+        {
+          "text": "“I’m free after lunch.”",
+          "reply": "Let’s say two."
+        },
+        {
+          "text": "“Any time but the morning.”",
+          "reply": "Afternoon it is."
+        }
+      ],
+      "why": "Now there’s something to plan with",
+      "because": "They can say yes or suggest another time. It starts from your real day."
+    },
+    "1206": {
+      "idea": "Let them answer",
+      "more": "“…but it’s fine if not!” answers it for them. Ask, then wait.",
+      "prompt": "Yes? What did you want to ask?",
+      "choices": [
+        {
+          "text": "“Could you pass me that?”",
+          "reply": "Hmm… sure, here you go."
+        },
+        {
+          "text": "“Could you help me for a minute?”",
+          "reply": "Let me see… yes, after this."
+        },
+        {
+          "text": "“Could we swap seats?”",
+          "reply": "Hmm… I’d rather stay here."
+        }
+      ],
+      "why": "I got to choose",
+      "because": "Waiting is respectful. It leaves room for a real yes, or a real no."
+    },
+    "1207": {
+      "idea": "Say what, and by when",
+      "more": "Two facts make a message easy to answer. You can leave out “sorry to bother you”.",
+      "prompt": "A new message from you! What does it say?",
+      "choices": [
+        {
+          "text": "“Could you send the link by six?”",
+          "reply": "Sending it now."
+        },
+        {
+          "text": "“Could I have until Friday?”",
+          "reply": "Friday’s fine."
+        },
+        {
+          "text": "“Could you give me a lift at eight?”",
+          "reply": "I can’t today, sorry."
+        }
+      ],
+      "why": "They don’t have to guess",
+      "because": "One word is enough to answer. If it’s a no, you know early and can ask someone else."
     }
   }
 }

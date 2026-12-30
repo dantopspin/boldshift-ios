@@ -113,7 +113,7 @@ private struct Saved {
     let saved = Saved(); defer { saved.clean() }
     try await saved.start().transaction { $0.selectedPath = .speaking }
     var file = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: saved.copy)) as? [String: Any])
-    #expect(file["version"] as? Int == 4)
+    #expect(file["version"] as? Int == 5)
     file["version"] = 3
     try JSONSerialization.data(withJSONObject: file).write(to: saved.copy)
     try Data("not json".utf8).write(to: saved.url)

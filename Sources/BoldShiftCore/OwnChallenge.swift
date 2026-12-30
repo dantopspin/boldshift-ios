@@ -129,6 +129,8 @@ public enum TomorrowReason: Equatable, Sendable {
     /// The last one of this kind felt easier than guessed.
     case easierKind(TaskScene)
     case general(Encouragement)
+    /// Why Pip picked it.
+    case picked(PickReason)
 }
 
 extension Curriculum {
@@ -156,6 +158,7 @@ extension Curriculum {
         if let scene = next.scene, let last, let guess = last.expected, let felt = last.felt, felt < guess {
             return .easierKind(scene)
         }
+        if let reason = pickReason(for: next, profile: profile) { return .picked(reason) }
         return progress.encouragement.map { .general($0) }
     }
 }

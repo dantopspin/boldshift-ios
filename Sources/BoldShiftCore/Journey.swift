@@ -38,6 +38,8 @@ public struct Challenge: Codable, Equatable, Sendable {
     public var minutes: Int? = nil
     /// Which small picture opens the step. Steps for an event have none of their own: they're spoken.
     public var scene: TaskScene? = nil
+    /// Its one main skill.
+    public var skill: Skill? = nil
 
     public func text(for variant: Variant) -> String? {
         switch variant {
@@ -61,6 +63,8 @@ public struct Curriculum: Decodable, Sendable {
     private let alternateChallenges: [String: [Challenge]]
     private let pathWeekNames: [String: [String: String]]?
     let eventClimbs: [String: EventClimb]?
+    /// By exercise id.
+    let lessons: [String: Lesson]?
     private let candidatesByDay: [Path: [Int: [Challenge]]]
     private let exercisesByID: [Path: [Int: Challenge]]
     struct IndexedEvent: Sendable {
@@ -78,7 +82,7 @@ public struct Curriculum: Decodable, Sendable {
         return (1...60).contains(challenge.day) &&
             eventChallenge(id: challenge.id, path: challenge.path, day: challenge.day, line: challenge.say) == challenge
     }
-    private enum CodingKeys: String, CodingKey { case challenges, alternateChallenges, pathWeekNames, eventClimbs }
+    private enum CodingKeys: String, CodingKey { case challenges, alternateChallenges, pathWeekNames, eventClimbs, lessons }
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decoded = try container.decode([String: [Challenge]].self, forKey: .challenges)
@@ -88,6 +92,7 @@ public struct Curriculum: Decodable, Sendable {
         pathWeekNames = try container.decodeIfPresent([String: [String: String]].self, forKey: .pathWeekNames)
         let decodedEvents = try container.decodeIfPresent([String: EventClimb].self, forKey: .eventClimbs)
         eventClimbs = decodedEvents
+        lessons = try container.decodeIfPresent([String: Lesson].self, forKey: .lessons)
         var slots: [Path: [Int: [Challenge]]] = [:]
         var ids: [Path: [Int: Challenge]] = [:]
         for path in Path.allCases {
@@ -129,7 +134,9 @@ public struct Curriculum: Decodable, Sendable {
 
     /// The same, in its place in this person's climb and with their own opening line.
     private func placed(profile: Profile, path: Path, id: Int, day: Int) -> Challenge? {
-        eventChallenge(id: id, path: path, day: day, line: profile.event?.line) ?? exercise(path: path, id: id)
+        let situation = eventsByID[id]?.situation
+        let line = ([profile.event].compactMap(\.self) + profile.earlierEvents.reversed()).first { $0.situation.rawValue == situation }?.line
+        return eventChallenge(id: id, path: path, day: day, line: line) ?? exercise(path: path, id: id)
     }
 
     /// A stable choice from the bounded slot, not Swift's process-randomized hash.
@@ -161,7 +168,7 @@ public struct Curriculum: Decodable, Sendable {
             return placed(profile: profile, path: path, id: id, day: day)
         }
         if let plan = profile.event, plan.outcome == nil, plan.path == path, let step = eventStep(plan, at: day) { return step }
-        let first = offered(path: path, day: day, seed: profile.exerciseSeed)
+        let first = pick(profile: profile, path: path, day: day)?.challenge
         guard profile.swappedDay(for: path) == day else { return first }
         return candidates(path: path, day: day).first { $0.id != first?.id } ?? first
     }
@@ -241,8 +248,10 @@ public struct Curriculum: Decodable, Sendable {
         let plan = profile.event.flatMap { $0.path == path ? $0 : nil }
         if let plan, let planned = plan.challengeID(at: day), plan.outcome == nil { return id == planned }
         if candidates(path: path, day: day).contains(where: { $0.id == id }) { return true }
-        guard let plan, let climb = eventClimbs?[plan.situation.rawValue], climb.all.contains(where: { $0.id == id }) else {
-            return false
+        guard let plan, eventsByID[id]?.situation == plan.situation.rawValue else {
+            // A finished event of another kind keeps its steps, before the current plan begins.
+            return (plan.map { day < $0.firstStep || $0.outcome != nil } ?? true) &&
+                profile.earlierEvents.contains { $0.path == path && $0.situation.rawValue == eventsByID[id]?.situation }
         }
         // Closed plans keep an already-begun event step. Earlier earned event
         // segments can precede the current segment after moving a date.
@@ -275,6 +284,9 @@ public struct Curriculum: Decodable, Sendable {
         for (situation, climb) in result.eventClimbs ?? [:] {
             guard PracticeSituation(rawValue: situation) != nil, climb.isValid,
                   climb.all.allSatisfy({ ids.insert($0.id).inserted }) else { throw JourneyError.invalidState }
+        }
+        guard (result.lessons ?? [:]).allSatisfy({ key, lesson in Int(key).map(ids.contains) == true && lesson.isValid }) else {
+            throw JourneyError.invalidState
         }
         return result
     }
@@ -667,6 +679,13 @@ public struct Profile: Codable, Equatable, Sendable {
     var pickedDays: [String: Int]?
     /// The climb towards a real event. Absent in older files and on the everyday climb.
     public internal(set) var event: EventPlan?
+    /// Earlier events of another kind with steps on a climb. Absent in older files.
+    var earlierEventRecords: [EventPlan]?
+    public var earlierEvents: [EventPlan] { earlierEventRecords ?? [] }
+    /// Events' steps done a second time. Absent in older files.
+    var repeatPlanRecords: [RepeatPlan]?
+    /// The line taken from each lesson, by exercise. Absent in older files.
+    var chosenLines: [String: Int]?
     var personalPracticeRecords: [PersonalPractice]?
     private var skillCheckInRecords: [SkillCheckIn]?
     private var braveMomentRecords: [BraveMoment]?
@@ -815,6 +834,10 @@ public struct Profile: Codable, Equatable, Sendable {
               (swappedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) }),
               (pickedDays ?? [:]).allSatisfy({ Path(rawValue: $0.key) != nil && (1...60).contains($0.value) }),
               event?.isValid ?? true, person.isValid,
+              earlierEvents.count <= 60, earlierEvents.allSatisfy({ $0.isValid && $0.outcome != nil }),
+              repeatPlans.count <= RepeatPlan.maximumCount, repeatPlans.allSatisfy(\.isValid),
+              Set(repeatPlans.map(\.id)).count == repeatPlans.count,
+              (chosenLines ?? [:]).count <= 500, (chosenLines ?? [:]).allSatisfy({ Int($0.key).map { $0 > 0 } == true && (0..<3).contains($0.value) }),
               keptPaths.map({ $0.count == Profile.freePathLimit && Set($0).count == $0.count }) ?? true
         else { throw JourneyError.invalidState }
         guard braveMoments.count <= BraveMoment.maximumCount, braveMoments.allSatisfy(\.isValid),

@@ -1,0 +1,211 @@
+import Foundation
+import Testing
+@testable import BoldShiftCore
+
+private func catalog() throws -> Curriculum {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    return try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+}
+private let day = 20_000
+private func profile(_ path: Path = .social, seed: UInt64 = 7) throws -> Profile {
+    try Profile(timezoneID: "Asia/Shanghai", selectedPath: path, preference: .standard, exerciseSeed: seed)
+}
+private func finish(_ p: inout Profile, _ path: Path = .social, id: Int? = nil, on day: Int, _ c: Curriculum) throws {
+    let next = p.progress(for: path).completedCount + 1
+    if let id { try p.pickNextExercise(path: path, id: id, curriculum: c) }
+    let step = try #require(c.resolved(profile: p, path: path, day: next))
+    try p.mutate(path) {
+        try $0.begin(step, variant: .standard, today: day, entitled: true)
+        try $0.complete(step, today: day, entitled: true)
+    }
+}
+private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Profile {
+    var p = try profile(path)
+    for index in 0..<steps { try finish(&p, path, on: day - steps + index, c) }
+    return p
+}
+
+@Test func everyExerciseHasASkillAndTheFirstWeekHasLessons() throws {
+    let c = try catalog()
+    var used = Set<Skill>()
+    for path in Path.allCases {
+        for step in 1...60 {
+            for item in c.candidates(path: path, day: step) {
+                used.insert(try #require(item.skill))
+                #expect((c.lesson(for: item) != nil) == (step <= 7), "\(item.id)")
+            }
+        }
+    }
+    for climb in try #require(c.eventClimbs).values { for step in climb.all { used.insert(try #require(step.skill)) } }
+    #expect(used == Set(Skill.allCases) && c.lessons?.count == 42)
+}
+
+@Test func theLineComesWithTheStepAndChangesNothingElse() throws {
+    let c = try catalog()
+    var p = try climbed(.social, 5, c)
+    let step = try #require(c.exercise(path: .social, id: 6)), before = p.progress(for: .social)
+    #expect(c.chosenLine(for: step, profile: p) == nil)
+    try p.chooseLine(0, for: step, curriculum: c)
+    try p.chooseLine(1, for: step, curriculum: c)
+    #expect(c.chosenLine(for: step, profile: p) == "“Hmm, not sure yet…”")
+    #expect(p.progress(for: .social) == before)
+    #expect(throws: JourneyError.self) { try p.chooseLine(3, for: step, curriculum: c) }
+    let later = try #require(c.exercise(path: .social, id: 26))
+    #expect(throws: JourneyError.self) { try p.chooseLine(0, for: later, curriculum: c) }
+    try p.validate()
+    #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p)) == p)
+    // It comes back on the same skill, once that step is done.
+    #expect(c.recall(for: later, profile: p) == nil)
+    try finish(&p, id: 6, on: day, c)
+    #expect(c.recall(for: later, profile: p) == LessonRecall(idea: "A short pause usually looks like thinking", step: 6, path: .social))
+    let other = try #require(c.exercise(path: .social, id: 19))
+    #expect(c.recall(for: other, profile: p) == nil)
+}
+
+@Test func damagedLessonLinesAreRefused() throws {
+    var p = try profile()
+    for lines in [["x": 0], ["6": 3], ["6": -1], ["-6": 0]] {
+        p.chosenLines = lines
+        #expect(throws: JourneyError.self) { try p.validate() }
+    }
+}
+
+@Test func pipPicksTheSkillPractisedLeast() throws {
+    let c = try catalog()
+    for seed in UInt64(1)...12 {
+        var p = try profile(seed: seed)
+        // Nothing to go on yet: the seed decides, and no reason is given.
+        let first = try #require(c.resolved(profile: p, path: .social, day: 1))
+        #expect(first == c.offered(path: .social, day: 1, seed: seed) && c.pickReason(for: first, profile: p) == nil)
+        try finish(&p, id: 1, on: day, c)
+        // Settling in was just done; Small exchanges is new.
+        let second = try #require(c.resolved(profile: p, path: .social, day: 2))
+        #expect(second.id == 2 && c.pickReason(for: second, profile: p) == .newSkill(.exchanges))
+        // Looking again, or a rating, never changes the step they've seen.
+        try p.mutate(.social) { try $0.rate(challengeID: 1, rating: .hard) }
+        #expect(c.resolved(profile: p, path: .social, day: 2) == second)
+        // Their own choice wins, without a reason from Pip.
+        try p.pickNextExercise(path: .social, id: 1002, curriculum: c)
+        let chosen = try #require(c.resolved(profile: p, path: .social, day: 2))
+        #expect(chosen.id == 1002 && c.pickReason(for: chosen, profile: p) == nil)
+        try finish(&p, on: day + 1, c)
+        try c.validateHistory(p)
+    }
+    var p = try profile()
+    for (offset, id) in [1, 2, 3, 1004].enumerated() { try finish(&p, id: id, on: day + offset, c) }
+    // Both of step 6 practise the same thing, so there is nothing to explain.
+    try finish(&p, id: 5, on: day + 4, c)
+    #expect(c.pickReason(for: try #require(c.resolved(profile: p, path: .social, day: 6)), profile: p) == nil)
+}
+
+@Test func aSkillNotPractisedForLongerIsNamedWithItsStep() throws {
+    let c = try catalog()
+    var p = try profile()
+    for (offset, id) in [1001, 2, 3, 4, 5, 6, 7, 8, 9, 10].enumerated() { try finish(&p, id: id, on: day + offset, c) }
+    // Step 11: looking around a shop (settling, step 4) or hello at the counter (exchanges, step 3).
+    let next = try #require(c.resolved(profile: p, path: .social, day: 11))
+    #expect(next.id == 1011 && c.pickReason(for: next, profile: p) == .notSince(.exchanges, step: 3))
+}
+
+@Test func skillsAreCountedOnceInTheirOwnDays() throws {
+    let c = try catalog()
+    var p = try profile()
+    for (offset, id) in [1, 2, 3].enumerated() { try finish(&p, id: id, on: day + offset * 20, c) }
+    try finish(&p, .speaking, id: 101, on: day + 40, c)
+    #expect(c.skillsPractised(p, today: day + 40).map(\.skill) == [.exchanges, .clearly, .settling])
+    #expect(c.timesPractised(.exchanges, profile: p) == 2)
+    // Thirty days, today included. A day ahead of the clock isn't counted.
+    #expect(Set(c.skillsPractised(p, today: day + 40, days: 30).map(\.skill)) == [.exchanges, .clearly])
+    #expect(c.skillsPractised(p, today: day + 29, days: 30).map(\.count) == [1, 1])
+    #expect(c.skillsPractised(p, today: day + 30, days: 30).map(\.skill) == [.exchanges])
+    #expect(c.skillsPractised(p, today: day - 1).isEmpty && c.skillsPractised(p, today: .max).isEmpty)
+}
+
+// MARK: - Repeat plans
+
+@Test func anEventCanBePractisedAgainWithoutASecondAward() throws {
+    let c = try catalog()
+    var p = try profile(.speaking)
+    try p.addEvent(situation: .interview, worry: nil, eventDay: nil, today: day, curriculum: c)
+    // While the climb still has steps for it, those come first.
+    #expect(c.repeatPlan(for: p, situation: .interview, worry: nil, eventDay: nil, today: day) == nil)
+    var now = day
+    while p.eventStepsLeft > 0 { try finish(&p, .speaking, on: now, c); now += 1 }
+    try p.closeEvent(.better)
+    let earned = p.paths, sparks = p.sparks(for: .speaking)
+    #expect(throws: JourneyError.locked) {
+        try p.startRepeat(situation: .interview, worry: nil, eventDay: now + 3, today: now, entitled: false, curriculum: c)
+    }
+    try p.startRepeat(situation: .interview, worry: nil, eventDay: now + 3, today: now, entitled: true, curriculum: c)
+    let plan = try #require(p.openRepeat(today: now))
+    #expect(plan.stepIDs.count == 3 && plan.stepIDs.first == 2101)
+    // One at a time.
+    #expect(c.repeatPlan(for: p, situation: .interview, worry: nil, eventDay: nil, today: now) == nil)
+    let step = try #require(c.nextStep(of: plan))
+    #expect(step.id == 2101 && step.day == 1 && step.say?.isEmpty == false)
+    try p.finishRepeatStep(id: plan.id, step: step.id, today: now, entitled: true)
+    // A second tap and a second step on one day are both refused.
+    #expect(throws: JourneyError.self) { try p.finishRepeatStep(id: plan.id, step: step.id, today: now, entitled: true) }
+    #expect(throws: JourneyError.alreadyCompletedToday) { try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[1], today: now, entitled: true) }
+    #expect(throws: JourneyError.locked) { try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[1], today: now + 1, entitled: false) }
+    #expect(p.paths == earned && p.sparks(for: .speaking) == sparks)
+    #expect(p.daysInARow(today: now) >= 1)
+    try p.validate(); try c.validateHistory(p)
+    #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p)) == p)
+    // Past its day it closes by itself; stopping needs no Pro.
+    #expect(p.openRepeat(today: now + 3) != nil && p.openRepeat(today: now + 4) == nil)
+    try p.stopRepeat(id: plan.id, today: now + 1)
+    #expect(p.openRepeat(today: now + 1) == nil && p.repeatPlans.count == 1)
+    #expect(c.repeatPlan(for: p, situation: .interview, worry: .judged, eventDay: nil, today: now + 1)?.stepIDs.count == 9)
+}
+
+@Test func theSummitStillHasPlansToOffer() throws {
+    let c = try catalog()
+    var p = try climbed(.speaking, 60, c)
+    for situation in [PracticeSituation.presentation, .interview, .group] {
+        let plan = try #require(c.repeatPlan(for: p, situation: situation, worry: nil, eventDay: nil, today: day))
+        #expect(plan.stepIDs.count == 9)
+    }
+    #expect(c.repeatPlan(for: p, situation: .conversation, worry: nil, eventDay: nil, today: day) == nil)
+    #expect(c.repeatPlan(for: p, situation: .call, worry: nil, eventDay: nil, today: day) == nil)
+    #expect(c.repeatPlan(for: p, situation: .group, worry: nil, eventDay: day - 1, today: day) == nil)
+    try p.startRepeat(situation: .group, worry: nil, eventDay: day, today: day, entitled: true, curriculum: c)
+    let id = try #require(p.openRepeat(today: day)?.id)
+    try p.finishRepeatStep(id: id, step: 2401, today: day, entitled: true)
+    #expect(p.openRepeat(today: day) == nil && p.progress(for: .speaking).completedCount == 60)
+}
+
+@Test func damagedRepeatPlansAreRefused() throws {
+    let c = try catalog()
+    var p = try climbed(.speaking, 60, c)
+    try p.startRepeat(situation: .group, worry: nil, eventDay: nil, today: day, entitled: true, curriculum: c)
+    let good = p
+    p.repeatPlanRecords?[0].doneDays = [day + 1, day + 1]
+    #expect(throws: JourneyError.self) { try p.validate() }
+    p = good
+    p.repeatPlanRecords?[0].doneDays = [day - 1]
+    #expect(throws: JourneyError.self) { try p.validate() }
+    p = good
+    p.repeatPlanRecords = good.repeatPlans + good.repeatPlans
+    #expect(throws: JourneyError.self) { try p.validate() }
+}
+
+@Test func filesFromBeforeSkillsOpenAndKeepEverything() async throws {
+    struct Old: Encodable { let version = 4; let profile: Profile }
+    let c = try catalog(), p = try climbed(.social, 5, c)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json"), old = try JSONEncoder().encode(Old(profile: p))
+    try old.write(to: url)
+    let store = try ProgressStore(url: url, curriculum: c)
+    #expect(await store.snapshot() == p)
+    #expect(try ProgressStore.validateBackup(old, curriculum: c) == p)
+    let saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    #expect(saved["version"] as? Int == 5)
+    let step = try #require(c.resolved(profile: p, path: .social, day: 6))
+    try await store.transaction { try $0.chooseLine(2, for: step, curriculum: c) }
+    let again = await (try ProgressStore(url: url, curriculum: c)).snapshot()
+    #expect(c.chosenLine(for: step, profile: again) != nil)
+    #expect(try ProgressStore.validateBackup(await store.exportBackup(), curriculum: c) == again)
+}

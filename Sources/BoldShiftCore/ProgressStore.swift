@@ -32,7 +32,7 @@ public actor ProgressStore {
     private static let maximumOriginalPhotoDimension = 6000
     private static let maximumProfileBytes = 8 * 1024 * 1024
     private enum RecoveryError: Error { case healthyPrimary }
-    private static let currentVersion = 4
+    private static let currentVersion = 5
     private struct Header: Decodable { let version: Int }
     private struct Envelope: Codable {
         let version: Int
@@ -98,7 +98,8 @@ public actor ProgressStore {
                 legacyPhotoIssues = migrated.skipped
                 try Self.save(loaded, to: url)
             } else if envelope.version < Self.currentVersion {
-                // V4 protects event plans and personal profile fields from V3 readers
+                // V4 protects event plans and personal profile fields from V3 readers, and V5
+                // earlier events, repeat plans and lesson lines from V4 readers,
                 // that would silently discard the fields.
                 // Everything is already read, so a full disk only delays this to the next save.
                 try? Self.save(loaded, to: url)

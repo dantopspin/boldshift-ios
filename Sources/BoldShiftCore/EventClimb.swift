@@ -70,6 +70,7 @@ struct EventClimb: Decodable, Sendable {
         let alternative: String
         let difficulty: String
         let baseXP: Int
+        let skill: Skill?
 
         var isValid: Bool {
             id > 0 && (1...30).contains(minutes) && (0...1000).contains(baseXP) &&
@@ -115,7 +116,7 @@ extension EventClimb.Step {
         Challenge(id: id, day: day, title: title, description: description, difficulty: difficulty,
                   baseXP: baseXP, category: situation, proTip: "", path: path, gentle: gentle,
                   alternative: alternative, say: opensWithLine ? line ?? say : say, minutes: minutes,
-                  scene: situation == PracticeSituation.presentation.rawValue ? .speak : .talk)
+                  scene: situation == PracticeSituation.presentation.rawValue ? .speak : .talk, skill: skill)
     }
 }
 
@@ -155,14 +156,6 @@ public extension Curriculum {
         guard (-3_000_000...3_000_000).contains(today), profile.eventPhase(today: today) == nil,
               eventDay.map({ (-3_000_000...3_000_000).contains($0) && $0 >= today }) ?? true,
               let climb = eventClimbs?[situation.rawValue], let first = climb.steps.first else { return nil }
-        // History is still stored with one event pack. A different situation is
-        // safe only when the previous pack has no completed or reserved steps.
-        if let previous = profile.event, previous.situation != situation {
-            let progress = profile.progress(for: previous.path)
-            let used = Set(progress.completions.map(\.challengeID)).union(
-                [progress.assignedChallengeID ?? progress.attempt?.challengeID].compactMap { $0 })
-            guard !used.contains(where: { eventsByID[$0]?.situation == previous.situation.rawValue }) else { return nil }
-        }
         let place = min(profile.progress(for: climb.path).completedCount + 1, 60)
         let blank = EventPlan(situation: situation, worry: worry, eventDay: eventDay, path: climb.path,
                               firstStep: place, challengeIDs: [first.id],
@@ -258,6 +251,16 @@ public extension Profile {
         guard let plan = curriculum.addedEvent(for: self, situation: situation, worry: worry, eventDay: eventDay, today: today)
         else { throw JourneyError.unavailable }
         var next = self
+        // One of another kind with steps on a climb is kept, so those steps keep their words and their place.
+        if let previous = event, previous.situation != situation {
+            let progress = progress(for: previous.path)
+            let held = progress.completions.map(\.challengeID) + [progress.assignedChallengeID ?? progress.attempt?.challengeID].compactMap(\.self)
+            if held.contains(where: { curriculum.eventsByID[$0]?.situation == previous.situation.rawValue }) {
+                var past = previous
+                past.outcome = previous.outcome ?? .cancelled
+                next.earlierEventRecords = earlierEvents.filter { $0.situation != previous.situation } + [past]
+            }
+        }
         next.event = plan
         try curriculum.validateHistory(next)
         self = next
