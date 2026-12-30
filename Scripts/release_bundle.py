@@ -42,6 +42,9 @@ def validate(app: Path, curriculum: Path) -> list[str]:
                 f"Unexpected deployment target: {bundle.name}")
         require(info.get("CFBundleSupportedPlatforms") == ["iPhoneOS"],
                 f"Not an iPhoneOS device product: {bundle.name}")
+        # App Store Connect refuses an upload without it, for the widget too.
+        require(info.get("CFBundleDisplayName") == "BoldShift",
+                f"Unexpected display name: {bundle.name}")
         executable = info.get("CFBundleExecutable")
         require(isinstance(executable, str) and Path(executable).name == executable
                 and (bundle / executable).is_file(),

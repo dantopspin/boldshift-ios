@@ -35,6 +35,7 @@ class ReleaseBundleTests(unittest.TestCase):
     @staticmethod
     def info(identifier, executable):
         return {"CFBundleIdentifier": identifier, "CFBundleExecutable": executable,
+                "CFBundleDisplayName": "BoldShift",
                 "MinimumOSVersion": "18.0", "CFBundleSupportedPlatforms": ["iPhoneOS"],
                 "CFBundleVersion": "1", "CFBundleShortVersionString": "0.1.0"}
 
@@ -72,6 +73,11 @@ class ReleaseBundleTests(unittest.TestCase):
         self.widget_info["CFBundleVersion"] = "2"
         self.write_info(self.widget, self.widget_info)
         self.assert_rejected("App/widget version mismatch")
+
+    def test_widget_without_a_name(self):
+        del self.widget_info["CFBundleDisplayName"]
+        self.write_info(self.widget, self.widget_info)
+        self.assert_rejected("Unexpected display name: BoldShiftWidget.appex")
 
     def test_simulator_product(self):
         self.app_info["CFBundleSupportedPlatforms"] = ["iPhoneSimulator"]
