@@ -406,7 +406,12 @@ public struct WeeklyRecap: Equatable, Sendable {
     public private(set) var easyCount = 0
     public private(set) var rightCount = 0
     public private(set) var hardCount = 0
+    public private(set) var lessNervousCount = 0
+    public private(set) var asNervousCount = 0
+    public private(set) var moreNervousCount = 0
 
+    /// Both questions must have been answered on the same completed step.
+    public var pairedNervesCount: Int { lessNervousCount + asNervousCount + moreNervousCount }
     public var completedCount: Int { standardCount + gentleCount + privateCount }
     public var ratedCount: Int { easyCount + rightCount + hardCount }
 
@@ -422,6 +427,11 @@ public struct WeeklyRecap: Equatable, Sendable {
             case .right: rightCount += 1
             case .hard: hardCount += 1
             case nil: break
+            }
+            if let expected = completion.expected, let felt = completion.felt {
+                if felt < expected { lessNervousCount += 1 }
+                else if felt == expected { asNervousCount += 1 }
+                else { moreNervousCount += 1 }
             }
         }
     }

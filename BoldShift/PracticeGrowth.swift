@@ -4,10 +4,12 @@ import UniformTypeIdentifiers
 struct PracticeView: View {
     let model: AppModel
     let preferred: PracticeSituation?
-    /// Opens Climb from the rehearsal done screen.
-    var onClimb: () -> Void = {}
-    /// Today's step, if it is ready, for the hand-off after a rehearsal.
-    private var today: (number: Int, title: String)? { todayStep.map { ($0.day, $0.title) } }
+    /// Only a recommendation actually matched to a step offers the hand-off.
+    private func target(for recommendation: PracticeRecommendation?) -> RehearsalStepTarget? {
+        guard let step = recommendation?.step, case .ready(let profile) = model.launch,
+              let day = model.day(for: profile) else { return nil }
+        return RehearsalStepTarget(challenge: step, today: day)
+    }
     private var todayStep: Challenge? {
         guard case .ready(let profile) = model.launch, let day = model.day(for: profile),
               profile.progress(for: profile.selectedPath).availability(today: day, entitled: model.purchases.hasPro) == .ready,
@@ -106,7 +108,8 @@ struct PracticeView: View {
 
     private func rehearsalRow(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
         RehearsalLink(style: PressableButtonStyle()) {
-            RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script, today: today, onGoToStep: onClimb)
+            RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script,
+                          today: target(for: recommendation), onGoToStep: { model.requestRehearsedStep($0, line: $1) })
         } label: {
             PracticeRow(icon: situation.icon, path: selectedPath, title: recommendation?.script.title ?? situation.title,
                         detail: recommendation?.step == nil ? "Suggested for you" : "A rehearsal for today's step")
@@ -164,7 +167,7 @@ struct PracticeView: View {
                 .fixedSize(horizontal: false, vertical: true)
             RehearsalLink(style: PrimaryFillStyle(path: selectedPath)) {
                 RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script,
-                              today: today, onGoToStep: onClimb)
+                              today: target(for: recommendation), onGoToStep: { model.requestRehearsedStep($0, line: $1) })
             } label: {
                 Text("Practise with Pip")
             }
@@ -689,7 +692,9 @@ struct GrowthView: View {
         let next = min(campsReached + 1, 8)
         let away = (campsReached >= 8 ? 60 : next * 7) - progress.completedCount
         let name = model.curriculum?.campName(path: path, number: next) ?? ""
-        let recap = model.day(for: profile, date: now).map { progress.weeklyRecap(endingAt: $0) }
+        let day = model.day(for: profile, date: now)
+        let recap = day.map { progress.weeklyRecap(endingAt: $0) }
+        let personal = day.map { profile.weeklyPersonalActivity(path: path, endingAt: $0) }
         return VStack(alignment: .leading, spacing: Space.beside) {
             // Three across, or stacked at accessibility sizes so labels never break mid-word.
             let layout = dynamicTypeSize.isAccessibilitySize
@@ -713,9 +718,21 @@ struct GrowthView: View {
                 Text(days).typography(.caption).foregroundStyle(Palette.goldText)
                     .accessibilityIdentifier("growth.days")
             }
-            if let recap, recap.gentleCount + recap.privateCount > 0 || recap.ratedCount > 0 {
+            if let recap, recap.gentleCount + recap.privateCount > 0 || recap.ratedCount > 0 || recap.pairedNervesCount > 0 {
                 Divider()
                 weeklyDetails(recap)
+            }
+            if let personal, personal.moments + personal.challenges > 0 {
+                let activities = [
+                    personal.moments == 1 ? String(localized: "1 brave moment logged")
+                        : personal.moments > 1 ? String(localized: "\(personal.moments) brave moments logged") : nil,
+                    personal.challenges == 1 ? String(localized: "1 own challenge completed")
+                        : personal.challenges > 1 ? String(localized: "\(personal.challenges) own challenges completed") : nil
+                ].compactMap { $0 }.formatted(.list(type: .and))
+                Text("Your own activities · last 7 days: \(activities)")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("growth.recap.personal")
             }
         }
         .padding(Inset.card)
@@ -750,6 +767,17 @@ struct GrowthView: View {
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("growth.recap.ratings")
+            }
+            if recap.pairedNervesCount > 0 {
+                let comparison = [
+                    recap.lessNervousCount > 0 ? String(localized: "\(recap.lessNervousCount) less nervous") : nil,
+                    recap.asNervousCount > 0 ? String(localized: "\(recap.asNervousCount) as nervous") : nil,
+                    recap.moreNervousCount > 0 ? String(localized: "\(recap.moreNervousCount) more nervous") : nil
+                ].compactMap { $0 }.formatted(.list(type: .and))
+                Text("Compared with your guesses: \(comparison)")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("growth.recap.nerves")
             }
         }
     }

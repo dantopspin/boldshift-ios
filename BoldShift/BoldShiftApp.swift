@@ -46,11 +46,17 @@ struct BoldShiftApp: App {
     }
 }
 
+struct RehearsalHandoff: Equatable {
+    let target: RehearsalStepTarget
+    let line: String?
+}
+
 struct ClimbRequest: Equatable {
     /// The step page, or finishing the step that's under way.
     enum Kind { case climb, step, finish }
     let kind: Kind
     var activityKey: String? = nil
+    var rehearsal: RehearsalHandoff? = nil
     var id = UUID()
     var madeAt = Date.now
     var expired: Bool { Date.now.timeIntervalSince(madeAt) > 120 }
@@ -74,6 +80,10 @@ final class AppModel {
     func request(_ kind: ClimbRequest.Kind, activityKey: String? = nil) {
         climbRequest = ClimbRequest(kind: kind, activityKey: activityKey)
     }
+    func requestRehearsedStep(_ target: RehearsalStepTarget, line: String?) {
+        climbRequest = ClimbRequest(kind: .step, rehearsal: RehearsalHandoff(target: target, line: line))
+    }
+
     // Presented editors/rehearsals on other tabs retain their own state until dismissed.
     // A set (rather than a Boolean) handles nested presentations independently.
     private(set) var routeHolds: Set<UUID> = []

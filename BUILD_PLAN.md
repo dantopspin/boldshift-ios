@@ -85,3 +85,8 @@ Old app lost reflection photos, used UTC calendar days, wiped data on checksum m
 - Apply the existing busy/store transaction boundary before refreshing verified StoreKit grants for off-climb starts/completions and additional own challenges; check cancellation and grant expiry at the mutation boundary. Keep access decisions and rewards unchanged.
 - Failed preparation completion stays on the selected exercise and version with a reset slide; a seeded Debug regression can reject the first save and prove one successful retry.
 - Reuse the existing preparation history from Growth and Practice, deriving only the completed prefix from saved IDs and dates. Active and past preparation history stays free; no new persisted fields or archive migration, and neither preparation nor history awards climb progress.
+
+## Rehearsal-to-application and weekly evidence
+
+- A recommendation associated with a specific exercise offers an explicit hand-off through the existing Climb request router. Freeze the exercise identity, path and home civil day when the rehearsal starts; revalidate current access and the resolved exercise before opening its ordinary start/active page. Never auto-start or finish. The chosen authored opening line is an optional in-memory cue, scoped to that exercise/day or the original custom challenge; no record of choices, transcript, or new progress field.
+- Enhance the selected path's rolling seven-day recap with paired, explicitly provided before/after nerves answers, and separate counts of logged brave moments and completed personal challenges. Ignore missing pairs, waiting challenges and outside-window records; neither counts nor comparisons are a diagnosis or confidence score. Earned history stays free and no new archive format is needed.

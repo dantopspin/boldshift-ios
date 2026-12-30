@@ -10,16 +10,17 @@ struct RehearsalView: View {
     /// A specific script (for example a gentle revisit); otherwise the situation's own.
     var script: RehearsalScript?
     /// Today's step, for the hand-off on the done screen.
-    var today: (number: Int, title: String)?
-    var onGoToStep: () -> Void = {}
+    var today: RehearsalStepTarget?
+    var onGoToStep: (RehearsalStepTarget, String?) -> Void = { _, _ in }
     /// The quiet way out at the end: back to wherever the rehearsal was opened from.
     var backTitle: LocalizedStringKey = "Back to Practice"
-    /// Given the opening line you chose, when you go on to today's step. Held in memory by the
-    /// caller, never saved: rehearsals record nothing.
+    /// For a custom challenge's explicit return action. Held in memory by
+    /// the caller, never saved: rehearsals record nothing.
     var onPractisedLine: ((String) -> Void)?
     /// Optional, device-only suggestion cooldown; never saves the rehearsal itself.
     var onRevisitPractised: (() -> Void)?
     @State private var openingLine: String?
+    @State private var activeTarget: RehearsalStepTarget?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -58,6 +59,7 @@ struct RehearsalView: View {
         .task {
             guard session == nil else { return }
             if let script = script ?? (try? RehearsalLibrary.script(for: situation)) {
+                activeTarget = today
                 session = RehearsalSession(script: script)
             } else {
                 unavailable = true
@@ -232,7 +234,8 @@ struct RehearsalView: View {
                             .typography(.body).foregroundStyle(Palette.inkSecondary)
                     }
                     .multilineTextAlignment(.center)
-                    if let today { todayCard(today) } else { practisedCard(session) }
+                    practisedCard(session)
+                    if let activeTarget { todayCard(activeTarget) }
                 }
                 .frame(maxWidth: .infinity)
             }
@@ -241,17 +244,20 @@ struct RehearsalView: View {
             .scrollClipDisabled() // the card's soft shadow reaches past its edges
             .scrollIndicators(.hidden)
             VStack(spacing: Space.beside) {
-                if today != nil {
+                if let activeTarget {
                     Button("Go to today's step") {
-                        if let openingLine { onPractisedLine?(openingLine) }
-                        dismiss(); onGoToStep()
+                        onGoToStep(activeTarget, openingLine)
+                        dismiss()
                     }
                     .buttonStyle(PrimaryFillStyle(path: path))
                     Button(backTitle) { dismiss() }
                         .buttonStyle(SecondaryFillStyle())
                 } else {
-                    Button(backTitle) { dismiss() }
-                        .buttonStyle(PrimaryFillStyle(path: path))
+                    Button(backTitle) {
+                        if let openingLine { onPractisedLine?(openingLine) }
+                        dismiss()
+                    }
+                    .buttonStyle(PrimaryFillStyle(path: path))
                 }
             }
         }
@@ -267,15 +273,16 @@ struct RehearsalView: View {
         return String(localized: "You finished \(count) private practice parts. That counts.")
     }
 
-    private func todayCard(_ today: (number: Int, title: String)) -> some View {
+    private func todayCard(_ today: RehearsalStepTarget) -> some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            Eyebrow("Ready for the real thing?")
+            Eyebrow("Your next step")
             HStack(spacing: Space.beside) {
                 IconTile(kind: .climb, path: path)
                 VStack(alignment: .leading, spacing: Space.tight) {
                     Text("Step \(today.number) · Today").typography(.caption).textCase(.uppercase)
                         .foregroundStyle(Palette.inkSecondary)
                     Text(today.title).typography(.label)
+                        .accessibilityIdentifier("rehearsal.target.title")
                 }
             }
         }

@@ -92,23 +92,23 @@ struct ClimbView: View {
     @State private var cover: ClimbCover?
     @State private var coverAfterSheet: ClimbCover?
     @State private var coverAfterCover: ClimbCover?
-    @State private var stepAfterRehearsal = false
     /// The step began on the page that is closing: Pip runs in once the trail is back.
     @State private var justStarted = false
     @State private var sendOff = 0
     /// The opening line chosen in that rehearsal, shown on the step until it's done. Memory only.
-    @State private var practisedLine: String?
+    @State private var practisedHandoff: RehearsalHandoff?
     @ViewBuilder private func stepFlowView(_ flow: StepFlow) -> some View {
         switch flow {
         case .start:
             if let today = model.day(for: profile), let challenge = model.next(for: profile) {
                 StartStepFlow(model: model, challenge: challenge, progress: progress, preference: profile.preference,
-                              today: today, person: profile.person, practisedLine: practisedLine,
+                              today: today, person: profile.person,
+                              practisedLine: practisedHandoff.flatMap { $0.target.matches(challenge, today: today) ? $0.line : nil },
                               rehearsalTitle: rehearsalRecommendation?.script.title,
                               rehearsalParts: rehearsalRecommendation?.script.steps.count ?? 3,
                               onSwap: model.curriculum?.otherExercise(profile: profile, path: path) == nil ? nil : {
                                   // The line rehearsed for the first exercise belongs to that one.
-                                  practisedLine = nil
+                                  practisedHandoff = nil
                                   Task { await model.swapNextExercise(path: path) }
                               },
                               onRehearse: { coverAfterCover = .rehearsal },
@@ -143,12 +143,11 @@ struct ClimbView: View {
     private var rehearsalCover: some View {
         let recommendation = rehearsalRecommendation
         let next = recommendation?.step
-        let today: (number: Int, title: String)? = next.map { (number: $0.day, title: $0.title) }
+        let target = model.day(for: profile).flatMap { day in next.map { RehearsalStepTarget(challenge: $0, today: day) } }
         return NavigationStack {
-            RehearsalView(situation: recommendation?.script.situation ?? RehearsalLibrary.defaultSituation(for: path), path: path, script: recommendation?.script, today: today,
-                          onGoToStep: { stepAfterRehearsal = true },
-                          backTitle: "Back to Climb",
-                          onPractisedLine: { practisedLine = $0 })
+            RehearsalView(situation: recommendation?.script.situation ?? RehearsalLibrary.defaultSituation(for: path), path: path, script: recommendation?.script, today: target,
+                          onGoToStep: { model.requestRehearsedStep($0, line: $1) },
+                          backTitle: "Back to Climb")
         }
     }
     private var rehearsalRecommendation: PracticeRecommendation? {
@@ -235,6 +234,7 @@ struct ClimbView: View {
             .sheet(item: $sheet, onDismiss: sheetDismissed) { sheetContent($0) }
             .onChange(of: model.climbRequest?.id, initial: true) { _, _ in presentPendingMoment() }
             .onChange(of: isActive) { _, active in if active { presentPendingMoment() } }
+            .onChange(of: path) { _, _ in practisedHandoff = nil }
             .onChange(of: model.purchases.checked) { _, _ in presentPendingMoment() }
             .onChange(of: model.busy) { _, busy in if !busy { presentPendingMoment() } }
             .task(id: scenePhase) {
@@ -276,6 +276,15 @@ struct ClimbView: View {
             return
         }
         model.clearRequest()
+        if let handoff = request.rehearsal {
+            // Never open a substituted, completed, locked or next-day exercise.
+            guard case .ready(let current) = model.launch, current.selectedPath == path,
+                  let currentDay = model.day(for: current),
+                  current.progress(for: path).availability(today: currentDay, entitled: model.purchases.hasPro) == .ready,
+                  handoff.target.matches(model.next(for: current), today: currentDay),
+                  handoff.target.matches(next, today: today) else { return }
+            practisedHandoff = handoff
+        }
         let underWay = progress.attempt?.dayOrdinal == today && progress.attempt?.challengeID == next.id
         // Legacy unkeyed finish links open the ordinary step, never a finishing page.
         if request.kind == .finish, let key = request.activityKey {
@@ -319,7 +328,7 @@ struct ClimbView: View {
     private func completionChanged(_ old: CompletionFeedback, _ new: CompletionFeedback) {
         guard old.path == new.path, new.count == old.count + 1 else { return }
         celebration += 1
-        practisedLine = nil
+        practisedHandoff = nil
         if new.count % 7 == 0 && new.count <= 56 && cover == nil { campCelebration += 1 }
         if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { reviewPending = true }
         if new.count == 60 { summitPending = true }
@@ -351,10 +360,7 @@ struct ClimbView: View {
             justStarted = false
             sendOff += 1
         }
-        if stepAfterRehearsal {
-            stepAfterRehearsal = false
-            openStep()
-        } else if let next = coverAfterCover {
+        if let next = coverAfterCover {
             coverAfterCover = nil
             cover = next
         } else {
