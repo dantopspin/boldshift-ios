@@ -472,3 +472,8 @@ The first spark and the widgets (boards 122 to 125):
 | 373 | Written: noise, interruptions and losing their place are practised alone first | Practise them in front of someone | It's safe to get wrong, and nobody has to help |
 | 374 | Written: "Share an unpopular opinion" is about food or shows, with a laugh | A real disagreement | Steps 32 and 47 already cover different views |
 | 375 | Written: recording is only ever their choice | Ask them to record a minute | Our own rule: no required recording |
+| 376 | Written: humanizer's checklist is used while writing, nothing is added to the app | Run every text through it again, or copy it into the repository | It's a guide for editing prose; most of its patterns don't occur in two-line texts |
+| 377 | Written (steps 46-60): instructions stay within 130 characters, tips within 70 | The longer limits used for steps 15-45 | The owner asked for wording that doesn't get long |
+| 378 | Written: a tip is something to do or say, and 30 earlier tips were changed to that | Keep the short sayings | A saying sounds wise but doesn't help in the moment |
+| 379 | Written: the last step of each path looks back or ahead (a favourite step, a talk of their own, what has changed) | One last hard challenge | It should feel like theirs, and be possible on any day |
+| 380 | Written: a few late steps point to a place in the app (Practice, Growth) | Never mention the app | At the end of a path people need to know where to go on |
