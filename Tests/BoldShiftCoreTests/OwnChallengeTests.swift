@@ -116,7 +116,7 @@ private func catalog() throws -> Curriculum {
         try $0.recordNerves(challengeID: first.id, felt: .calm)
     }
     #expect(c.reason(for: try #require(same), profile: p) == .easierKind(try #require(first.scene)))
-    #expect(c.reason(for: try #require(other), profile: p) == .general(.lastEasier))
+    #expect(c.reason(for: try #require(other), profile: p) == .picked(.newSkill(.exchanges)))
 }
 
 /// The first two weeks decide whether people come back, so their two choices are never alike.

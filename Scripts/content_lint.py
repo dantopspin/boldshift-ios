@@ -21,6 +21,10 @@ RULES = [
      "British spelling: the verb is \"practise\" (the noun stays \"practice\")."),
     ("timing tag", r"\(\d+(?:\s*[–-]\s*\d+)?\s*(s|m|h|sec|min)\)", "Leftover timing note: say the time in the sentence or leave it out."),
 ]
+SKILLS = set(re.findall(r"\w+", " ".join(re.findall(r"^    case (.+)$",  # Skill in the core
+    (ROOT / "Sources/BoldShiftCore/Learning.swift").read_text().split("public enum Skill")[1].split("}")[0], re.MULTILINE))))
+# As much as fits on a lesson's three pages without crowding a small iPhone.
+LESSON_MAX = {"idea": 42, "more": 92, "prompt": 48, "why": 40, "because": 95}
 SCENES = {"notice", "ask", "talk", "speak", "decline", "call", "message"}  # TaskScene in the core
 TITLE_MAX = 30  # the Climb card shows the title on one line
 
@@ -40,6 +44,8 @@ def main() -> int:
                 findings.append(f"{where} · title: {len(item['title'])} characters (\"{item['title']}\") — over {TITLE_MAX}, may shrink on the Climb card.")
             if item.get("scene") not in SCENES:
                 findings.append(f"{where}: scene {item.get('scene')!r} isn't one of {', '.join(sorted(SCENES))}.")
+            if item.get("skill") not in SKILLS:
+                findings.append(f"{where}: skill {item.get('skill')!r} isn't one of the {len(SKILLS)} skills.")
             for variant in ("gentle", "alternative"):
                 if not item.get(variant):
                     findings.append(f"{where}: no {variant} version.")
@@ -91,6 +97,8 @@ def main() -> int:
             if item["id"] in ids:
                 findings.append(f"{where}: duplicate exercise ID.")
             ids.add(item["id"])
+            if item.get("skill") not in SKILLS:
+                findings.append(f"{where}: skill {item.get('skill')!r} isn't one of the {len(SKILLS)} skills.")
             for field in ("title", "description", "say", "gentle", "alternative"):
                 text = item.get(field) or ""
                 if not text.strip():
@@ -108,6 +116,31 @@ def main() -> int:
                 findings.append(f"{where} · title: {len(item['title'])} characters — over {TITLE_MAX}.")
     if len(ids) != 465:
         findings.append(f"Expected 465 unique exercises including events; found {len(ids)}.")
+    # One lesson for each exercise of the first week, none repeated and none that marks an answer.
+    lessons = data.get("lessons", {})
+    first_week = {str(item["id"]) for bank in ("challenges", "alternateChallenges")
+                  for items in data.get(bank, {}).values() for item in items if item["day"] <= 7}
+    for missing in sorted(first_week ^ set(lessons)):
+        findings.append(f"lesson {missing}: the first week and its lessons don't match.")
+    ideas = {}
+    for key, lesson in lessons.items():
+        where = f"lesson {key}"
+        for field, limit in LESSON_MAX.items():
+            text = lesson.get(field) or ""
+            if not text.strip() or len(text) > limit:
+                findings.append(f"{where} · {field}: {len(text)} characters, expected 1 to {limit}.")
+        for field in ("idea", "why"):
+            other = ideas.setdefault((lesson.get(field) or "").casefold(), key)
+            if other != key:
+                findings.append(f"{where} · {field}: repeats lesson {other}.")
+        choices = lesson.get("choices", [])
+        if len(choices) != 3 or len({choice["text"] for choice in choices}) != 3:
+            findings.append(f"{where}: expected three different choices.")
+        texts = [lesson.get(field) or "" for field in LESSON_MAX] + [choice[part] for choice in choices for part in ("text", "reply")]
+        for text in texts:
+            for name, pattern, why in RULES + [("graded", r"\b(wrong|right answer|well done|good answer|good job)\b", "No choice is better than another.")]:
+                for match in re.finditer(pattern, text, re.IGNORECASE):
+                    findings.append(f"{where}: {name} \"{match.group(0)}\" — {why}")
     for path, names in data["pathWeekNames"].items():
         for camp in range(1, 9):
             if not (names.get(str(camp)) or "").strip():

@@ -347,6 +347,9 @@ public struct Completion: Codable, Equatable, Sendable {
     /// How nervous they really were.
     public fileprivate(set) var felt: Nerves? = nil
 
+    /// Their rating, or with none, the answer they gave to "How nervous were you?".
+    var wentFine: Bool { rating.map { $0 != .hard } ?? (felt.map { $0 <= .little } ?? false) }
+
     init(challengeID: Int, dayOrdinal: Int, variant: Variant, xp: Int, rating: DifficultyRating?, expected: Nerves? = nil) {
         self.challengeID = challengeID
         self.dayOrdinal = dayOrdinal
@@ -483,7 +486,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
         // because of a break, anxiety, a hard rating, or the two-minute preference.
         if history.last?.variant == .alternative {
             if returning { return VersionSuggestion(variant: .alternative, reason: .returningPrivate) }
-            if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .alternative && ($0.rating == .right || $0.rating == .easy) }) {
+            if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .alternative && $0.wentFine }) {
                 return VersionSuggestion(variant: .gentle, reason: .privateGoingWell)
             }
             return VersionSuggestion(variant: .alternative, reason: .stayingPrivate)
@@ -502,7 +505,7 @@ public struct PathProgress: Codable, Equatable, Sendable {
         if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant != .alternative && $0.rating == .easy }) {
             return VersionSuggestion(variant: .standard, reason: .feltEasy)
         }
-        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .gentle && ($0.rating == .right || $0.rating == .easy) }) {
+        if lastTwo.count == 2 && lastTwo.allSatisfy({ $0.variant == .gentle && $0.wentFine }) {
             return VersionSuggestion(variant: .standard, reason: .gentleGoingWell)
         }
         if history.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }

@@ -104,8 +104,11 @@ private struct Saved {
         #expect(try isLeftOut(folder))
     }
     _ = try saved.open()
-    #expect(try !isLeftOut(saved.folder))
-    #expect(try !isLeftOut(photos))
+    // macOS can take a few milliseconds to clear the mark on disk after the call returns.
+    for folder in [saved.folder, photos] {
+        for _ in 0..<50 where try isLeftOut(folder) { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(try !isLeftOut(folder))
+    }
 }
 
 /// Progress saved by the version before this one, damaged before it was ever upgraded.
