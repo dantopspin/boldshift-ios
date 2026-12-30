@@ -174,7 +174,7 @@ struct SceneryRipple: View {
         Circle().fill(Palette.pipWhite.opacity(0.25))
             .overlay { Circle().strokeBorder(Palette.pipWhite, lineWidth: Stroke.selected) }
             .frame(width: 88, height: 88)
-            .keyframeAnimator(initialValue: Ring(), trigger: touch.count) { ring, value in
+            .keyframeAnimator(initialValue: Ring(), trigger: touch.count) { [reduceMotion] ring, value in
                 ring.scaleEffect(reduceMotion ? 0.6 : value.scale).opacity(value.opacity)
             } keyframes: { _ in
                 KeyframeTrack(\.scale) {
@@ -214,7 +214,7 @@ struct TrailCloudView: View {
                     .offset(x: (puff.0 - puffs[0].0) * s, y: (puff.1 - puffs[0].1) * s)
             }
         }
-        .keyframeAnimator(initialValue: CGFloat(0), trigger: drifts) { cloud, drift in
+        .keyframeAnimator(initialValue: CGFloat(0), trigger: drifts) { [away] cloud, drift in
             cloud.offset(x: drift * away * 26 * s)
         } keyframes: { _ in
             CubicKeyframe(1, duration: 0.7)
