@@ -29,6 +29,9 @@ struct OnboardingView: View {
     @State private var friendStep: Challenge?
     @State private var showingSupport = false
 
+    /// The answer to "is there a day for it?", picked but not yet acted on.
+    @State private var plan: SetupStep?
+
     private var first: FirstStep? { goal.flatMap { model.curriculum?.firstStep(for: $0) } }
     private var path: Path { first?.step.path ?? .social }
 
@@ -39,6 +42,7 @@ struct OnboardingView: View {
         _goal = State(initialValue: kept?.goal)
         let friendStep = kept?.friendStep.flatMap { model.curriculum?.shared(StepInvite(stepID: $0)) }
         _friendStep = State(initialValue: friendStep)
+        _plan = State(initialValue: kept?.start.map { $0 == .event ? .event : .first })
         _step = State(initialValue: kept.map {
             if friendStep != nil, $0.start == nil { return .friend }
             if $0.goal.dateQuestion == nil { return .first }
@@ -211,27 +215,30 @@ struct OnboardingView: View {
     // MARK: Two questions (boards 206 and 207)
 
     private var goalQuestion: some View {
-        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .happy, pipSize: PipSize.medium, closer: true) {
+        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .happy, pipSize: PipSize.medium, closer: true,
+                next: .init(ready: goal != nil) { goOn() }) {
             AnyView(Text("What would you like to get easier?").typography(.display).accessibilityAddTraits(.isHeader))
         } answers: {
-            AnswerList(options: (model.curriculum?.firstSteps ?? []).map { ($0.situation, $0.situation.goal) }, selected: goal, path: path, onChoose: choose)
+            AnswerList(options: (model.curriculum?.firstSteps ?? []).map { ($0.situation, $0.situation.goal) }, selected: goal, path: path, moves: false) {
+                guard goal != $0 else { return }
+                goal = $0
+                plan = nil
+            }
             // The one that helps with most of the others.
-            QuietButton(title: "I'm not sure yet") { choose(.conversation) }
+            QuietButton(title: "I'm not sure yet") { goal = .conversation; plan = nil; goOn() }
         }
     }
 
-    private func choose(_ answer: PracticeSituation) {
-        goal = answer
-        move(to: answer.dateQuestion == nil ? .first : .dated)
-    }
+    private func goOn() { move(to: goal?.dateQuestion == nil ? .first : .dated) }
 
     private var dateQuestion: some View {
-        AskPage(done: 1, total: 3, path: path, onBack: { move(to: .goal) }, mood: .happy) {
+        AskPage(done: 1, total: 3, path: path, onBack: { move(to: .goal) }, mood: .happy,
+                next: .init(ready: plan != nil) { if let plan { move(to: plan) } }) {
             AnyView(Text(goal?.dateQuestion ?? "").typography(.display).accessibilityAddTraits(.isHeader))
         } answers: {
             AnswerList(options: [(SetupStep.event, String(localized: "Yes, on a certain day")), (.first, String(localized: "No, I just want to practise"))],
                        details: [.event: String(localized: "Pip plans one small step a day up to it"), .first: String(localized: "Start with one line, right now")],
-                       path: path) { move(to: $0) }
+                       selected: plan, path: path, moves: false) { plan = $0 }
         }
     }
 

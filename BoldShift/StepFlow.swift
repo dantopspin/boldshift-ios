@@ -145,6 +145,7 @@ struct TaskLink: View {
     var body: some View {
         Button(action: action) {
             Text(title).typography(.label).underline()
+                .multilineTextAlignment(.center)
                 .foregroundStyle(Palette.accent(for: path))
                 .frame(minHeight: Metrics.minTapTarget)
                 .contentShape(Rectangle())
@@ -686,6 +687,8 @@ struct FinishStepFlow: View {
     /// The first spark says what's theirs now and what comes next.
     @State private var keptLine: String?
     @State private var tomorrow: String?
+    /// On the first day the next step is open right away.
+    @State private var opensToday = false
     /// Day 1 beside today, at the first camp only.
     @State private var lookBack: LookBack?
     @State private var page = Page.felt
@@ -836,6 +839,7 @@ struct FinishStepFlow: View {
                 if first, case .step(let challenge) = subject {
                     keptLine = model.curriculum?.chosenLine(for: challenge, profile: profile)
                     tomorrow = model.curriculum?.resolved(profile: profile, path: path, day: progress.completedCount + 1)?.title
+                    opensToday = model.day(for: profile).map { profile.hasOneMore(on: path, today: $0) } ?? false
                 }
                 if subject.day != nil {
                     choosesNext = model.curriculum?.asksForNext(profile: profile, path: path) ?? false
@@ -916,7 +920,7 @@ struct FinishStepFlow: View {
     }
 
     private var onward: LocalizedStringKey {
-        flagCamp != nil ? "Make your flag" : lookBack != nil ? "See how far you've come" : first && choosesNext ? "Pick tomorrow's" : setup != nil ? "See my climb" : "Back to my climb"
+        flagCamp != nil ? "Make your flag" : lookBack != nil ? "See how far you've come" : first && choosesNext && !opensToday ? "Pick tomorrow's" : setup != nil ? "See my climb" : "Back to my climb"
     }
     /// The flag comes first: what they did is celebrated before anything is offered.
     private func goOn() {
@@ -1067,7 +1071,7 @@ struct FinishStepFlow: View {
                     SkillRow(skill: skill, times: timesPractised)
                     if first {
                         if let keptLine { KeptCard(title: "Yours to use", text: keptLine).accessibilityIdentifier("result.line") }
-                        if let tomorrow, !choosesNext { ahead(tomorrow) }
+                        if let tomorrow, opensToday || !choosesNext { ahead(tomorrow) }
                     } else if felt == .very || outcome == .harder { hardLink(challenge) }
                 }
                 if case .camp = celebration, let earlierNote { echo(earlierNote) }
@@ -1080,7 +1084,11 @@ struct FinishStepFlow: View {
     /// The next step by name: the first reason to come back.
     private func ahead(_ title: String) -> some View {
         VStack(spacing: Space.tight) {
-            Text(firstStep == nil ? "Tomorrow" : "Tomorrow builds on this.").typography(.label)
+            Group {
+                if opensToday { Text(firstStep == nil ? "Next" : "Your next step builds on this.") }
+                else { Text(firstStep == nil ? "Tomorrow" : "Tomorrow builds on this.") }
+            }
+            .typography(.label)
             Text(title).typography(.body).foregroundStyle(Palette.inkSecondary)
         }
         .multilineTextAlignment(.center)

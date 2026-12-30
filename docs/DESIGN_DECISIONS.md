@@ -563,3 +563,17 @@ The first spark and the widgets (boards 122 to 125):
 | 459 | Drawn (262): the first spark says "Your next step builds on this" | Keep "Tomorrow builds on this" | The next step is now open the same day |
 | 460 | Drawn (263): on day one step 2 is open, with "That's enough for today" just below | Open every step; keep one a day from the start | A real first try the same day, and stopping is just as easy |
 | 461 | Drawn (264): with a date, day one offers a private rehearsal instead of the plan's next step | Open the plan's step 2 as well | The plan has one step per day; using two today would leave a day empty |
+| 462 | Built: "Do it today after all" on tomorrow's card, after "That's enough for today" | No way back until tomorrow | One wrong tap shouldn't close the day |
+| 463 | Built: the reminder and widget questions wait until the first day is done | Ask 1.2 seconds after the climb opens, as before | One question at a time |
+| 464 | Built: the quick one-tap questions pause 0.45 seconds, up from 0.18 | A Continue button there too | They come every day; a longer pause is enough to see the answer |
+| 465 | Built: with Reduce Motion the launch picture stays 0.8 seconds and doesn't move | The full 1.2 seconds; no wait | Nothing to watch, but it still shouldn't blink |
+| 466 | Built: Continue also waits when an event is added later | Only in setup | The same questions should work the same way |
+| 467 | Built: step 2 opens only if no other path has begun | On the first day of every path | A second path would otherwise give extra steps |
+| 468 | Built: pages opened from You no longer inherit its side margins | Leave the double margin | Answers and Continue should line up |
+| 469 | Built: the summit flag hides when a tall card lifts it behind the title | Move the title; a shorter card | The title stays readable |
+| 470 | Drawn (265-269): "Launch price" with "$79.99 later", nothing crossed out | A crossed-out $79.99 | Nobody has paid $79.99 yet |
+| 471 | Drawn: the comparison is "$119 less than a year of Monthly" | "About 4 months of Monthly" | True, and easy to picture |
+| 472 | Drawn: "Pay once, keep it" leaves the Lifetime card | Keep a fifth line | The line under the button already says "once" |
+| 473 | Drawn: the welcome sheet says "Launch price $59.99" | "Regular price $79.99" | It has to match what they just saw |
+| 474 | Drawn (270-272): three calmer launch prices; the pick is a tag with two lines per card | One plan per row; prices only with a line below | The owner found four lines in one card too much |
+| 475 | Drawn (273-275): a "Save $20" tag with $79.99 crossed out, or "$79.99 later" | Only one of the two | Crossed out is fair only once it has really been sold at $79.99 |

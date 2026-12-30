@@ -12,7 +12,11 @@ enum Motion {
     /// How long the system takes to fade from one tab to another.
     static let tabFade: Double = 0.16
     /// A tapped answer shows as chosen this long before the next question.
-    static let answerPause: Double = 0.18
+    static let answerPause: Double = 0.45
+    /// The launch picture stays this long on a fresh start: Pip stretches once and is seen doing it.
+    static let launchHold: Double = 1.2
+    /// Nothing moves with Reduce Motion, so it only has to be long enough not to blink.
+    static let stillLaunchHold: Double = 0.8
     /// Pip thinks this long before answering in a lesson.
     static let replyPause: Double = 0.45
     /// Between one fact about the finished climb and the next. The buttons never wait for them.

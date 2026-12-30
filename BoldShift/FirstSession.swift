@@ -79,7 +79,7 @@ struct FirstSessionView: View {
         [ClimbFact(picture: .summit, text: String(localized: "\(path.title), in 60 small steps")),
          ClimbFact(picture: .flag, text: String(localized: "Step 1 is done")),
          model.curriculum?.resolved(profile: profile, path: path, day: 2)
-             .map { ClimbFact(picture: .days, text: String(localized: "Tomorrow: \($0.title)")) },
+             .map { ClimbFact(picture: .days, text: String(localized: "Next: \($0.title)")) },
          friendStep.map { ClimbFact(picture: .paths, text: String(localized: "With your friend: \($0.title)")) }
              ?? ClimbFact(picture: .camp, text: String(localized: "The first camp is seven steps, and free"))].compactMap(\.self)
     }

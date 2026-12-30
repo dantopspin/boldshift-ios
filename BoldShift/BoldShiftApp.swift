@@ -632,7 +632,7 @@ final class AppModel {
             invalidatePhotoCache()
             reminders.disable()
             reminders.namesStep = true
-            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "backup.lastExport", "reminder.cue", ReminderManager.namesStepKey, ReminderManager.offeredKey, Self.widgetAskedKey] + Self.offerKeys {
+            for key in ["hapticsEnabled", "soundsEnabled", "climb.closedCompletion", "climb.seenTips", "climb.firstSparkShown", "climb.arrivedStep", "climb.enoughDay", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "backup.lastExport", "reminder.cue", ReminderManager.namesStepKey, ReminderManager.offeredKey, Self.widgetAskedKey] + Self.offerKeys {
                 UserDefaults.standard.removeObject(forKey: key)
             }
             privacy.resetAfterErase()
@@ -882,7 +882,7 @@ final class AppModel {
     }
 
     private func journeyAction(_ challenge: Challenge,
-                               _ action: @escaping @Sendable (inout PathProgress, Int, Bool) throws -> Void) async -> Bool {
+                               _ action: @escaping @Sendable (inout PathProgress, _ day: Int, _ entitled: Bool, _ oneMore: Bool) throws -> Void) async -> Bool {
         // Acquire the operation boundary BEFORE awaiting StoreKit. A second
         // tap, restore or path switch cannot overtake an in-flight action.
         guard !busy, let store, let curriculum, curriculum.contains(challenge) else { return false }
@@ -895,7 +895,8 @@ final class AppModel {
                   curriculum.resolved(profile: profile, path: challenge.path, day: challenge.day) == challenge else { throw JourneyError.unavailable }
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             let entitled = grants.contains { $0.allowsAccess(at: .now) }
-            try profile.mutate(challenge.path) { progress in try action(&progress, day, entitled) }
+            let oneMore = profile.hasOneMore(on: challenge.path, today: day)
+            try profile.mutate(challenge.path) { progress in try action(&progress, day, entitled, oneMore) }
         }, to: store)
     }
 
@@ -914,8 +915,8 @@ final class AppModel {
         #else
         activityID = UUID()
         #endif
-        return await journeyAction(challenge) { progress, day, entitled in
-            try progress.begin(challenge, variant: variant, today: day, entitled: entitled, expected: expected, activityID: activityID)
+        return await journeyAction(challenge) { progress, day, entitled, oneMore in
+            try progress.begin(challenge, variant: variant, today: day, entitled: entitled, oneMore: oneMore, expected: expected, activityID: activityID)
         }
     }
 
@@ -1197,6 +1198,8 @@ enum DebugSeed: String, CaseIterable {
     case growthRecap
     /// Five steps on Assertiveness, the last two easier than guessed, and a goal on You (board 161).
     case boundary
+    /// The day they arrived, with the first step just done during setup (board 263).
+    case firstDay
     /// An ordinary day with one of their own waiting beside the trail (board 174).
     case own
     /// Both free paths begun, so the third comes with Pro; and all three begun, after Pro ended.
@@ -1213,7 +1216,7 @@ enum DebugSeed: String, CaseIterable {
     static func write(_ seed: DebugSeed, to url: URL, curriculum: Curriculum) throws {
         // Per-day screen flags from earlier runs would hide moments (a closed completion card,
         // a glide already played), so every seeded launch starts from a clean slate.
-        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "climb.firstSparkShown", ReminderManager.offeredKey, AppModel.widgetAskedKey] + AppModel.offerKeys { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["climb.closedCompletion", "climb.arrivedStep", "climb.enoughDay", "climb.limitCardSeen", "climb.eventLineSaid", "climb.eventAsked", "climb.firstSparkShown", ReminderManager.offeredKey, AppModel.widgetAskedKey] + AppModel.offerKeys { UserDefaults.standard.removeObject(forKey: key) }
         let files = FileManager.default
         try? files.removeItem(at: url.deletingLastPathComponent())
         try files.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -1223,7 +1226,7 @@ enum DebugSeed: String, CaseIterable {
             return
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
-        case .fresh, .recovery, .ready, .own, .twoPaths, .threePaths, .event, .interview, .eventDay, .eventAfter: (3, 1)
+        case .fresh, .recovery, .firstDay, .ready, .own, .twoPaths, .threePaths, .event, .interview, .eventDay, .eventAfter: (3, 1)
         case .lessonReview: (2, 1)
         case .preparation: (0, 1)
         case .firstStep: (0, 1)
@@ -1238,6 +1241,14 @@ enum DebugSeed: String, CaseIterable {
         }
         let timezone = TimeZone.current.identifier
         let today = try DayPolicy(timezoneID: timezone).ordinal(at: .now)
+        if seed == .firstDay {
+            let profile = try Profile.startingFirstStep(timezoneID: timezone, exerciseSeed: 7, situation: .conversation, line: 0, variant: .standard,
+                                                        done: true, felt: .little, curriculum: curriculum, now: .now)
+            UserDefaults.standard.set(true, forKey: "climb.firstSparkShown")
+            UserDefaults.standard.set("\(profile.selectedPath.rawValue)-\(today)", forKey: "climb.closedCompletion")
+            _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
+            return
+        }
         if [.event, .interview, .eventDay, .eventAfter].contains(seed) {
             let early = seed == .event || seed == .interview
             let start = today - (early ? 2 : seed == .eventDay ? 5 : 6)

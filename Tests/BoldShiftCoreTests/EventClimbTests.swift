@@ -61,7 +61,9 @@ private func started(_ plan: EventPlan, _ c: Curriculum) throws -> Profile {
     #expect(profile.progress(for: .speaking).step(of: first.challengeID) == 1)
     #expect(c.resolved(profile: profile, path: .speaking, day: 1)?.say == "Good morning.")
     #expect(c.resolved(profile: profile, path: .speaking, day: 2)?.title == "Say it to one person")
-    // One step a day still holds.
+    // A plan has one step for each day, so the first day has no extra one.
+    #expect(!profile.hasOneMore(on: .speaking, today: day))
+    #expect(profile.availability(on: .speaking, today: day, entitled: true) == .completeToday)
     let second = try #require(c.resolved(profile: profile, path: .speaking, day: 2))
     var copy = profile
     #expect(throws: JourneyError.alreadyCompletedToday) {

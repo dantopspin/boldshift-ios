@@ -118,3 +118,47 @@ private func start(_ situation: PracticeSituation, line: Int? = 0, variant: Vari
     #expect(throws: JourneyError.invalidState) { try c.validateHistory(elsewhere) }
     #expect(throws: JourneyError.unavailable) { try start(.boundary, line: 3, c) }
 }
+
+@Test func theSecondStepIsOpenOnTheFirstDayAndTheThirdIsNot() throws {
+    let c = try catalog(), today = try DayPolicy(timezoneID: zone).ordinal(at: now)
+    var p = try start(.conversation, c)
+    let path = p.selectedPath
+    #expect(p.hasOneMore(on: path, today: today))
+    #expect(p.availability(on: path, today: today, entitled: false) == .ready)
+    let second = try #require(c.resolved(profile: p, path: path, day: 2))
+    // It has to be let in; the ordinary rule still refuses it.
+    #expect(throws: JourneyError.alreadyCompletedToday) {
+        try p.mutate(path) { try $0.begin(second, variant: .standard, today: today, entitled: false) }
+    }
+    try p.mutate(path) { try $0.begin(second, variant: .standard, today: today, entitled: false, oneMore: true) }
+    try p.validate()
+    #expect(p.hasOneMore(on: path, today: today))
+    try p.mutate(path) { try $0.complete(second, today: today, entitled: false) }
+    try c.validateHistory(p)
+    try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p)).validate()
+    #expect(p.progress(for: path).completedCount == 2 && p.sparks(for: path) == 2 && p.daysInARow(today: today) == 1)
+    #expect(!p.hasOneMore(on: path, today: today))
+    #expect(p.availability(on: path, today: today, entitled: true) == .completeToday)
+    let third = try #require(c.resolved(profile: p, path: path, day: 3))
+    #expect(throws: JourneyError.alreadyCompletedToday) {
+        try p.mutate(path) { try $0.begin(third, variant: .standard, today: today, entitled: true, oneMore: true) }
+    }
+    #expect(p.availability(on: path, today: today + 1, entitled: false) == .ready)
+}
+
+@Test func theExtraStepIsOnlyForTheFirstDayOfAll() throws {
+    let c = try catalog(), today = try DayPolicy(timezoneID: zone).ordinal(at: now)
+    var p = try start(.conversation, c)
+    let path = p.selectedPath, other = Path.speaking
+    // Not the day after, and not for someone who has already begun another path.
+    #expect(!p.hasOneMore(on: path, today: today + 1))
+    #expect(!p.hasOneMore(on: other, today: today))
+    let first = try #require(c.challenge(path: other, day: 1))
+    try p.mutate(other) {
+        try $0.begin(first, variant: .standard, today: today, entitled: false)
+        try $0.complete(first, today: today, entitled: false)
+    }
+    #expect(!p.hasOneMore(on: path, today: today) && !p.hasOneMore(on: other, today: today))
+    let later = try start(.conversation, done: false, c)
+    #expect(!later.hasOneMore(on: path, today: today))
+}

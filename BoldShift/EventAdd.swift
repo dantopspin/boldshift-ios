@@ -83,26 +83,24 @@ struct AddEventView: View {
     @ViewBuilder private func screen(_ page: Page) -> some View {
         switch page {
         case .situation:
-            AskPage(done: 0, total: total, path: profile.selectedPath, onBack: { dismiss() }, mood: .hiding, pipSize: PipSize.medium) {
+            AskPage(done: 0, total: total, path: profile.selectedPath, onBack: { dismiss() }, mood: .hiding, pipSize: PipSize.medium, closer: true,
+                    // A call has no steps to fit before a day.
+                    next: .init(ready: choice != nil) { move(to: choice.flatMap(ComingUp.init) == nil ? .rehearsal : .when) }) {
                 AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
-                AnswerList(options: Self.options, selected: choice, path: profile.selectedPath) {
+                AnswerList(options: Self.options, selected: choice, path: profile.selectedPath, moves: false) {
+                    guard choice != $0 else { return }
                     choice = $0
                     eventDay = nil
                     worry = nil
-                    // A call has no steps to fit before a day.
-                    move(to: ComingUp($0) == nil ? .rehearsal : .when)
                 }
                 QuietButton(title: "Not now") { dismiss() }
             }
         case .when:
-            AskPage(done: 1, total: total, path: path, onBack: { move(to: .situation) }) {
+            AskPage(done: 1, total: total, path: path, onBack: { move(to: .situation) }, next: .init(ready: eventDay != nil) { move(to: .how) }) {
                 AnyView(Text("When is it?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
-                EventCalendar(today: today, timezoneID: profile.timezoneID, selected: eventDay, path: path) {
-                    eventDay = $0
-                    move(to: .how)
-                }
+                EventCalendar(today: today, timezoneID: profile.timezoneID, selected: eventDay, path: path) { eventDay = $0 }
                 QuietButton(title: "Later, or not sure") { eventDay = nil; move(to: .how) }
             }
         case .how:
@@ -125,13 +123,13 @@ struct AddEventView: View {
                 QuietButton(title: "Not now") { dismiss() }
             }
         case .worry:
-            AskPage(done: way == .daily ? 4 : 3, total: total, path: path, onBack: { move(to: way == .daily ? .length : .how) }, mood: .nervous) {
+            AskPage(done: way == .daily ? 4 : 3, total: total, path: path, onBack: { move(to: way == .daily ? .length : .how) }, mood: .nervous,
+                    next: .init(ready: worry != nil) { move(to: way == .daily ? .review : .plan) }) {
                 AnyView(Text("What worries you most?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
-                AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path) {
+                AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path, moves: false) {
                     worry = $0
                     expanded = false
-                    move(to: way == .daily ? .review : .plan)
                 }
                 QuietButton(title: "Skip") { worry = nil; expanded = false; move(to: way == .daily ? .review : .plan) }
             }
@@ -160,17 +158,14 @@ struct AddEventView: View {
                 NavigationStack { RehearsalView(situation: item.situation, path: path, script: item.script) }
             }
         case .length:
-            AskPage(done: 3, total: total, path: path, onBack: { move(to: .how) }) {
+            AskPage(done: 3, total: total, path: path, onBack: { move(to: .how) }, next: .init(ready: length != nil) { move(to: .worry) }) {
                 AnyView(VStack(spacing: Space.close) {
                     Text("How much practice?").typography(.display).accessibilityAddTraits(.isHeader)
                     Text("One practice per day, whenever you have time. Breaks don't reset the plan.")
                         .typography(.body).foregroundStyle(Palette.inkSecondary)
                 })
             } answers: {
-                AnswerList(options: lengths.map { ($0, String(localized: "\($0.rawValue) practice days")) }, selected: length, path: path) {
-                    length = $0
-                    move(to: .worry)
-                }
+                AnswerList(options: lengths.map { ($0, String(localized: "\($0.rawValue) practice days")) }, selected: length, path: path, moves: false) { length = $0 }
             }
         case .review:
             if let plan = preview, let steps = model.curriculum?.preparationSteps(of: plan), steps.count == plan.stepIDs.count {

@@ -16,9 +16,18 @@ struct AskPage<Answers: View>: View {
     var pipSize = PipSize.large
     /// For a long list, so the last answer is in view without scrolling.
     var closer = false
+    /// A question that waits for its Continue button. Nil when the answers move on by themselves.
+    var next: Next?
     let question: () -> AnyView
     @ViewBuilder let answers: Answers
     @AccessibilityFocusState private var questionFocused: Bool
+    @State private var questionHeight: CGFloat = 0
+    @State private var answersHeight: CGFloat = 0
+    struct Next {
+        /// An answer is picked. Until then the button is there, but grey.
+        let ready: Bool
+        let action: () -> Void
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -31,32 +40,57 @@ struct AskPage<Answers: View>: View {
             .padding(.horizontal, Inset.page)
             GeometryReader { geometry in
                 ScrollView {
-                    VStack(spacing: closer ? Space.beside : Space.section) {
-                        Spacer(minLength: 0)
-                        if let mood {
-                            // On a short screen Pip gives way first, so the answers stay in view.
-                            PipView(size: min(pipSize, max(PipSize.medium, geometry.size.height * 0.28)), mood: mood)
-                        }
-                        question()
-                            .multilineTextAlignment(.center)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity)
-                            .accessibilityFocused($questionFocused)
-                        Spacer(minLength: 0)
-                        VStack(spacing: Space.beside) { answers }
-                    }
-                    .padding(.horizontal, Inset.page)
-                    .padding(.vertical, Space.close)
-                    .frame(minHeight: geometry.size.height)
+                    page(pip: pip(in: geometry.size.height))
+                        .frame(minHeight: geometry.size.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)
+            }
+            if let next {
+                PrimaryButton(title: String(localized: "Continue"), path: path, action: next.action)
+                    .disabled(!next.ready)
+                    .padding(.horizontal, Inset.page)
+                    .padding(.bottom, Space.tight)
             }
         }
         .onAppear { questionFocused = true }
     }
+
+    private var gap: CGFloat { closer ? Space.beside : Space.section }
+    /// Continue stands further from the last answer than the answers do from each other.
+    private var foot: CGFloat { next == nil || closer ? Space.close : Space.peer }
+
+    /// On a short screen Pip gives way first, so the answers stay in view. Beside a Continue button,
+    /// which never scrolls, he shrinks until every answer fits, and leaves if that isn't enough.
+    private func pip(in height: CGFloat) -> CGFloat? {
+        guard next != nil else { return min(pipSize, max(PipSize.medium, height * 0.28)) }
+        let room = height - questionHeight - answersHeight - 4 * gap - Space.close - foot
+        return [pipSize, PipSize.medium, PipSize.small].first { $0 <= min(pipSize, room) }
+    }
+
+    private func page(pip: CGFloat?) -> some View {
+        VStack(spacing: gap) {
+            Spacer(minLength: 0)
+            if let mood, let pip {
+                PipView(size: pip, mood: mood)
+            }
+            question()
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .accessibilityFocused($questionFocused)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
+            Spacer(minLength: 0)
+            VStack(spacing: Space.beside) { answers }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { answersHeight = $0 }
+        }
+        .padding(.horizontal, Inset.page)
+        .padding(.top, Space.close)
+        .padding(.bottom, foot)
+    }
 }
 
 /// A short list of answers. Tapping one shows it chosen for a moment, then moves on.
+/// With `moves` off it only shows the choice, and the page's Continue button goes on.
 struct AnswerList<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
     /// A second, quieter line under an answer.
@@ -67,6 +101,7 @@ struct AnswerList<Value: Hashable>: View {
     let path: Path
     /// "answer.0", "answer.1"… where the words themselves can change.
     var identifier: String?
+    var moves = true
     let onChoose: (Value) -> Void
     @State private var tapped: Value?
 
@@ -75,13 +110,14 @@ struct AnswerList<Value: Hashable>: View {
             let option = options[index]
             ChoiceRow(title: option.title, selected: (tapped ?? selected) == option.value, path: path,
                       note: marked == option.value ? String(localized: "Your guess") : nil, detail: details[option.value]) {
+                guard moves else { onChoose(option.value); return }
                 guard tapped == nil else { return }
                 tapped = option.value
             }
             .accessibilityIdentifier(identifier.map { "\($0).\(index)" } ?? "")
         }
-        .haptic(.choose, trigger: tapped) { _, new in new != nil }
-        .sound(.choose, trigger: tapped) { _, new in new != nil }
+        .haptic(.choose, trigger: moves ? tapped : selected) { _, new in new != nil }
+        .sound(.choose, trigger: moves ? tapped : selected) { _, new in new != nil }
         .task(id: tapped) {
             guard let tapped else { return }
             do { try await Task.sleep(for: .seconds(Motion.answerPause)) } catch { return }
@@ -244,22 +280,18 @@ struct EventSetupView: View {
     @ViewBuilder private var screen: some View {
         switch page {
         case .when:
-            AskPage(done: 1, total: 3, path: path, onBack: onBack) {
+            AskPage(done: 1, total: 3, path: path, onBack: onBack, next: .init(ready: eventDay != nil) { choose(eventDay) }) {
                 AnyView(title("When is it?"))
             } answers: {
-                EventCalendar(today: today, timezoneID: timezoneID, selected: eventDay, path: path) { day in
-                    choose(day)
-                }
+                EventCalendar(today: today, timezoneID: timezoneID, selected: eventDay, path: path) { eventDay = $0 }
                 QuietButton(title: "Later, or not sure") { choose(nil) }
             }
         case .worry:
-            AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }, mood: .nervous) {
+            AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }, mood: .nervous,
+                    next: .init(ready: worry != nil) { move(to: .plan) }) {
                 AnyView(title("What worries you most?"))
             } answers: {
-                AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path) {
-                    worry = $0
-                    move(to: .plan)
-                }
+                AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path, moves: false) { worry = $0 }
                 QuietButton(title: "Skip") { worry = nil; move(to: .plan) }
             }
         case .plan:
@@ -274,7 +306,8 @@ struct EventSetupView: View {
                 }
             }
         case .guess:
-            AskPage(done: 0, total: 3, path: path, onBack: { move(to: .plan) }, mood: nil) {
+            AskPage(done: 0, total: 3, path: path, onBack: { move(to: .plan) }, mood: nil,
+                    next: .init(ready: guess != nil) { move(to: .say) }) {
                 AnyView(VStack(spacing: Space.section) {
                     VStack(spacing: Space.beside) {
                         Text("You're about to say this out loud, just you and Pip.")
@@ -284,7 +317,7 @@ struct EventSetupView: View {
                     Text("How nervous are you?").typography(.display).accessibilityAddTraits(.isHeader)
                 })
             } answers: {
-                AnswerList(options: Nerves.answers, selected: guess, path: path) { guess = $0; move(to: .say) }
+                AnswerList(options: Nerves.answers, selected: guess, path: path, moves: false) { guess = $0 }
                 QuietButton(title: "Skip") { guess = nil; move(to: .say) }
             }
         case .say:
@@ -336,7 +369,7 @@ struct EventSetupView: View {
 
 // MARK: - When
 
-/// This week and the next ones, one tap on the day. At large text sizes the days become a list.
+/// This week and the next ones. A tap picks the day; the page's button goes on. At large text sizes the days become a list.
 struct EventCalendar: View {
     let today: Int
     let timezoneID: String
@@ -345,11 +378,10 @@ struct EventCalendar: View {
     var weeks = 2
     /// The date it had before, outlined.
     var was: Int?
-    /// Setup shows the answer for a moment and moves on; the sheet waits for its button.
-    var moves = true
+    /// A question's calendar has a card of its own; the sheet already is one.
+    var framed = true
     let onChoose: (Int) -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var tapped: Int?
 
     private var calendar: Calendar {
         var calendar = Calendar.current
@@ -364,36 +396,24 @@ struct EventCalendar: View {
         let name = date(day).formatted(.dateTime.weekday(.wide).day().month(.wide))
         return day == today ? String(localized: "Today, \(name)") : name
     }
-    private func isOn(_ day: Int) -> Bool { (tapped ?? selected) == day }
+    private func isOn(_ day: Int) -> Bool { selected == day }
 
     var body: some View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: Space.beside) {
                     ForEach(today..<(firstDay + weeks * 7), id: \.self) { day in
-                        ChoiceRow(title: spoken(day), selected: isOn(day), path: path) { tap(day) }
+                        ChoiceRow(title: spoken(day), selected: isOn(day), path: path) { onChoose(day) }
                     }
                 }
-            } else if !moves {
-                grid
-            } else {
+            } else if framed {
                 grid.padding(.horizontal, Inset.row).padding(.vertical, Inset.card).cardSurface()
+            } else {
+                grid
             }
         }
-        .haptic(.choose, trigger: moves ? tapped : selected) { _, new in new != nil }
-        .sound(.choose, trigger: moves ? tapped : selected) { _, new in new != nil }
-        .task(id: tapped) {
-            guard let tapped else { return }
-            do { try await Task.sleep(for: .seconds(Motion.answerPause)) } catch { return }
-            onChoose(tapped)
-            self.tapped = nil
-        }
-    }
-
-    private func tap(_ day: Int) {
-        guard moves else { onChoose(day); return }
-        guard tapped == nil else { return }
-        tapped = day
+        .haptic(.choose, trigger: selected) { _, new in new != nil }
+        .sound(.choose, trigger: selected) { _, new in new != nil }
     }
 
     private var grid: some View {
@@ -407,7 +427,7 @@ struct EventCalendar: View {
                 if day < today {
                     number(day).foregroundStyle(Palette.disabledMark).accessibilityHidden(true)
                 } else {
-                    Button { tap(day) } label: {
+                    Button { onChoose(day) } label: {
                         number(day)
                             .foregroundStyle(isOn(day) ? Palette.onAction : Palette.ink)
                             .background(isOn(day) ? Palette.action(for: path) : .clear,

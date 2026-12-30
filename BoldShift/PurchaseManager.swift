@@ -560,7 +560,7 @@ struct ProView: View {
 
     private var thanks: some View {
         let next = model.next(for: profile)
-        let ready = model.day(for: profile).map { profile.progress(for: path).availability(today: $0, entitled: true) } == .ready
+        let ready = model.day(for: profile).map { profile.availability(on: path, today: $0, entitled: true) } == .ready
         return VStack(spacing: Space.section) {
             ScrollView {
                 VStack(spacing: Space.close) {

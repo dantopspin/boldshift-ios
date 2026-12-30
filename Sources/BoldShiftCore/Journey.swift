@@ -526,6 +526,11 @@ public struct PathProgress: Codable, Equatable, Sendable {
         }
         return completedCount >= 7 && !entitled ? .locked : .ready
     }
+    /// One step a day, but for the second: it may share the first one's day (`Profile.hasOneMore`).
+    private func follows(_ today: Int) -> Bool {
+        guard let last = completions.last else { return true }
+        return today > last.dayOrdinal || (completedCount == 1 && today == last.dayOrdinal)
+    }
     public func pipState(today: Int) -> PipState {
         if reachedSummit { return .summit }
         guard let last = completions.last else { return .firstStep }
@@ -584,14 +589,14 @@ public struct PathProgress: Codable, Equatable, Sendable {
         if history.last?.variant == .gentle { return VersionSuggestion(variant: .gentle, reason: .stayingGentle) }
         return VersionSuggestion(variant: .standard, reason: .usual)
     }
-    public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool, expected: Nerves? = nil,
+    public mutating func begin(_ challenge: Challenge, variant: Variant, today: Int, entitled: Bool, oneMore: Bool = false, expected: Nerves? = nil,
                                activityID: UUID = UUID()) throws {
         guard completedCount < 60 else { throw JourneyError.finished }
         guard entitled || completedCount < 7 else { throw JourneyError.locked }
         guard (-3_000_000...3_000_000).contains(today), challenge.path == path,
               challenge.id > 0, (0...1000).contains(challenge.baseXP), challenge.day == completedCount + 1,
               !completions.contains(where: { $0.challengeID == challenge.id }) else { throw JourneyError.unavailable }
-        guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
+        guard completions.last?.dayOrdinal != today || oneMore, follows(today) else { throw JourneyError.alreadyCompletedToday }
         guard challenge.supports(variant) else { throw JourneyError.missingVariant }
         guard (assignedChallengeID ?? attempt?.challengeID).map({ $0 == challenge.id }) ?? true else { throw JourneyError.unavailable }
         // A repeated start action cannot replace the original guess or activity
@@ -622,7 +627,8 @@ public struct PathProgress: Codable, Equatable, Sendable {
         guard (-3_000_000...3_000_000).contains(today), completedCount < 60, challenge.day == completedCount + 1,
               let a = attempt, a.challengeID == challenge.id, a.dayOrdinal == today,
               challenge.supports(a.variant) else { throw JourneyError.invalidCompletion }
-        guard completions.last.map({ today > $0.dayOrdinal }) ?? true else { throw JourneyError.alreadyCompletedToday }
+        // An attempt from the first day was only let in by `begin`.
+        guard follows(today) else { throw JourneyError.alreadyCompletedToday }
         completions.append(Completion(challengeID: challenge.id, dayOrdinal: today, variant: a.variant, xp: a.xp, rating: nil, expected: a.expected))
         attempt = nil
         assignedChallengeID = nil
@@ -684,8 +690,10 @@ public struct PathProgress: Codable, Equatable, Sendable {
                   !completions.contains(where: { $0.challengeID == id }) &&
                   (attempt.map { $0.challengeID == id } ?? true) }) ?? true, Set(completions.map(\.challengeID)).count == completions.count,
               completions.allSatisfy({ $0.challengeID > 0 && (0...1000).contains($0.xp) && (-3_000_000...3_000_000).contains($0.dayOrdinal) && ($0.reflection?.utf8.count ?? 0) <= 16_384 }),
-              zip(completions, completions.dropFirst()).allSatisfy({ $0.0.dayOrdinal < $0.1.dayOrdinal }),
-              attempt.map({ a in completions.count < 60 && a.challengeID > 0 && (0...1000).contains(a.xp) && (-3_000_000...3_000_000).contains(a.dayOrdinal) && !completions.contains(where: { $0.challengeID == a.challengeID }) && (completions.last.map { a.dayOrdinal > $0.dayOrdinal } ?? true) }) ?? true
+              zip(completions, completions.dropFirst()).enumerated().allSatisfy({ index, pair in
+                  pair.0.dayOrdinal < pair.1.dayOrdinal || (index == 0 && pair.0.dayOrdinal == pair.1.dayOrdinal)
+              }),
+              attempt.map({ a in completions.count < 60 && a.challengeID > 0 && (0...1000).contains(a.xp) && (-3_000_000...3_000_000).contains(a.dayOrdinal) && !completions.contains(where: { $0.challengeID == a.challengeID }) && follows(a.dayOrdinal) }) ?? true
         else { throw JourneyError.invalidState }
     }
 }
@@ -857,6 +865,21 @@ public struct Profile: Codable, Equatable, Sendable {
         if let line { try profile.chooseLine(line, for: step, curriculum: curriculum) }
         try curriculum.validateHistory(profile)
         return profile
+    }
+
+    /// The first day only: whoever has just done their first step may do the second right away, so
+    /// there's something to try on the day they arrive. A plan for an event keeps its one step a day.
+    /// Once that second step is begun it stays open, whatever else changes that day.
+    public func hasOneMore(on path: Path, today: Int) -> Bool {
+        let progress = progress(for: path)
+        guard progress.completedCount == 1, progress.completions.last?.dayOrdinal == today else { return false }
+        if progress.attempt?.dayOrdinal == today { return true }
+        return Path.allCases.allSatisfy { $0 == path || self.progress(for: $0).completedCount == 0 }
+            && (event?.path != path || eventPhase(today: today) == nil)
+    }
+    /// What the next step on a path is waiting for, with the first day's extra step counted in.
+    public func availability(on path: Path, today: Int, entitled: Bool) -> JourneyAvailability {
+        hasOneMore(on: path, today: today) ? .ready : progress(for: path).availability(today: today, entitled: entitled)
     }
 
     public mutating func enableExerciseVariety(seed: UInt64) {

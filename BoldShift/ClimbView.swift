@@ -146,6 +146,32 @@ struct ClimbView: View {
         return model.curriculum?.asksForNext(profile: profile, path: path) ?? false
     }
 
+    /// The first day isn't over with the first step (boards 263 and 264).
+    private enum OneMore { case step(Challenge), rehearsal }
+    /// "That's enough for today", or the rehearsal was opened: the day it was said.
+    @AppStorage("climb.enoughDay") private var enoughDay = 0
+    private func oneMore(today: Int?) -> OneMore? {
+        guard let today, enoughDay != today, totalSteps == 1, progress.completions.last?.dayOrdinal == today,
+              progress.attempt?.dayOrdinal != today, !celebrationShowing(today: today) else { return nil }
+        if profile.hasOneMore(on: path, today: today) { return model.next(for: profile).map { .step($0) } }
+        // An event's plan has one step for each day, so there it's a rehearsal and not a step.
+        guard profile.event?.path == path, rehearsalRecommendation != nil else { return nil }
+        return switch profile.eventPhase(today: today) {
+        case .counting, .unscheduled: .rehearsal
+        case .today, .after, nil: nil
+        }
+    }
+    /// Today's step is done and nothing more is offered: Pip can rest.
+    private func isDone(today: Int?) -> Bool {
+        guard let today, progress.completions.last?.dayOrdinal == today else { return false }
+        return progress.attempt?.dayOrdinal != today && oneMore(today: today) == nil
+    }
+    /// The second step on the first day is offered or under way. Other questions wait for it.
+    private var dayGoesOn: Bool {
+        let today = model.day(for: profile)
+        return progress.completions.last?.dayOrdinal == today && !isDone(today: today)
+    }
+
     private var rehearsalCover: some View {
         let recommendation = rehearsalRecommendation
         let next = recommendation?.step
@@ -159,7 +185,7 @@ struct ClimbView: View {
     private var rehearsalRecommendation: PracticeRecommendation? {
         let today = model.day(for: profile)
         let next = today.flatMap {
-            progress.availability(today: $0, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
+            profile.availability(on: path, today: $0, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
         }
         return try? RehearsalLibrary.recommendation(for: profile, today: today, step: next, curriculum: model.curriculum)
     }
@@ -276,7 +302,7 @@ struct ClimbView: View {
             return
         }
         guard let today = model.day(for: profile), let next = model.next(for: profile),
-              progress.availability(today: today, entitled: model.purchases.hasPro) == .ready else {
+              profile.availability(on: path, today: today, entitled: model.purchases.hasPro) == .ready else {
             model.clearRequest()
             return
         }
@@ -285,7 +311,7 @@ struct ClimbView: View {
             // Never open a substituted, completed, locked or next-day exercise.
             guard case .ready(let current) = model.launch, current.selectedPath == path,
                   let currentDay = model.day(for: current),
-                  current.progress(for: path).availability(today: currentDay, entitled: model.purchases.hasPro) == .ready,
+                  current.availability(on: path, today: currentDay, entitled: model.purchases.hasPro) == .ready,
                   handoff.target.matches(model.next(for: current), today: currentDay),
                   handoff.target.matches(next, today: today) else { return }
             practisedHandoff = handoff
@@ -496,7 +522,7 @@ struct ClimbView: View {
             sheet = .event(.after)
         } else if reminderOfferPending {
             // One question at a time: which step tomorrow comes first, and is seen before this one.
-            guard !choosingTomorrow else { return }
+            guard !choosingTomorrow, !dayGoesOn else { return }
             reminderOfferPending = false
             Task {
                 do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
@@ -507,7 +533,7 @@ struct ClimbView: View {
             }
         } else if reviewPending {
             askForReview()
-        } else if widgetAskPending, !askedThisVisit, progress.attempt == nil {
+        } else if widgetAskPending, !askedThisVisit, progress.attempt == nil, !dayGoesOn {
             widgetAskPending = false
             guard !widgetAsked, !model.widgetProgressEnabled else { return }
             widgetAsked = true
@@ -617,11 +643,17 @@ struct ClimbView: View {
                           onStepsBehind: { showingSteps = true },
                           stepTitles: stepTitles, celebration: celebration,
                           pipIdle: isActive && sheet == nil && cover == nil && coverAfterSheet == nil && !coachVisible && model.message == nil,
-                          pipResting: today.map { closedCompletion == "\(path.rawValue)-\($0)"
-                              && progress.completions.last?.dayOrdinal == $0 } ?? false,
+                          doneToday: isDone(today: today),
+                          offer: oneMore(today: today).map {
+                              switch $0 {
+                              case .step: String(localized: "Ready for one more?")
+                              case .rehearsal: String(localized: "Want to say it once more?")
+                              }
+                          },
+                          pipResting: isDone(today: today) && !celebrationShowing(today: today),
                           floor: panelTop,
                           eventDay: today.flatMap { openingLine(today: $0) } != nil,
-                          campLimit: today.map { progress.availability(today: $0, entitled: model.purchases.hasPro) == .locked } ?? false,
+                          campLimit: today.map { profile.availability(on: path, today: $0, entitled: model.purchases.hasPro) == .locked } ?? false,
                           plansQuiet: needsPro && plansQuiet(today),
                           sendOff: sendOff,
                           picked: profile.pickedNext(for: path))
@@ -651,13 +683,13 @@ struct ClimbView: View {
         // After the bottom card, so the dimming covers it and the Gentle link can be a target.
         // Tips wait until today's completion card is closed: they never interrupt a celebration.
         .coachMarks(active: progress.completedCount >= 1 && sheet == nil && cover == nil && travel?.isMoving != true
-                    && !celebrationShowing(today: today) && tipsKey == tipsAllowedFor, seen: $seenTips,
+                    && !celebrationShowing(today: today) && oneMore(today: today) == nil && tipsKey == tipsAllowedFor, seen: $seenTips,
                     onVisibilityChange: { coachVisible = $0 })
         .onAppear { tipsAllowedFor = tipsKey }
 
     }
 
-    private func signLeads(today: Int?) -> Bool { today != nil && progress.completions.last?.dayOrdinal == today }
+    private func signLeads(today: Int?) -> Bool { isDone(today: today) }
 
     @ViewBuilder private func bottomPanel(today: Int?) -> some View {
         if let today, let line = openingLine(today: today) {
@@ -681,8 +713,53 @@ struct ClimbView: View {
         }
     }
 
+    /// The first day's second step has a card of its own until it's begun; then it's a step like any other.
+    private func stage(today: Int) -> JourneyAvailability {
+        progress.attempt?.dayOrdinal == today
+            ? profile.availability(on: path, today: today, entitled: model.purchases.hasPro)
+            : progress.availability(today: today, entitled: model.purchases.hasPro)
+    }
+
+    private func oneMoreCard(_ more: OneMore, today: Int) -> some View {
+        momentCard {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Group {
+                    switch more {
+                    case .step(let next): Text("Step \(next.day) · If you like")
+                    case .rehearsal: Text("Private · If you like")
+                    }
+                }
+                .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                Group {
+                    switch more {
+                    case .step(let next): Text(next.title)
+                    case .rehearsal: Text("Rehearse it with Pip")
+                    }
+                }
+                .typography(.cardTitle)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("more.title")
+            }
+            VStack(spacing: Space.tight) {
+                switch more {
+                case .step(let next):
+                    PrimaryButton(title: String(localized: "Start step \(next.day)"), path: path) { openStep() }
+                case .rehearsal:
+                    PrimaryButton(title: String(localized: "Start rehearsal"), path: path) {
+                        enoughDay = today
+                        cover = .rehearsal
+                    }
+                }
+                QuietButton(title: "That's enough for today") {
+                    withAnimation(Motion.change(reduceMotion)) { enoughDay = today }
+                    presentPendingMoment()
+                }
+            }
+        }
+    }
+
     @ViewBuilder private func challengeSection(today: Int) -> some View {
-        switch progress.availability(today: today, entitled: model.purchases.hasPro) {
+        switch stage(today: today) {
         case .summit:
             if progress.completions.last?.dayOrdinal == today && !closedCompletion.hasSuffix("-\(today)") { completionCard } else {
                 momentCard {
@@ -716,6 +793,8 @@ struct ClimbView: View {
             if closedCompletion == "\(path.rawValue)-\(today)", needsPro {
                 // Nothing opens tomorrow without Pro, so don't promise it.
                 limitCard(today: today).transition(.opacity)
+            } else if let more = oneMore(today: today) {
+                oneMoreCard(more, today: today).transition(.opacity)
             } else if closedCompletion == "\(path.rawValue)-\(today)" {
                 tomorrowCard.transition(.opacity)
             } else {
@@ -908,8 +987,12 @@ struct ClimbView: View {
                     TrueLine(text: reason.line).accessibilityIdentifier("tomorrow.reason")
                 }
             }
-            // The first evening is only about tomorrow; what else there is starts the day after.
-            if totalSteps > 1 { tomorrowExtras }
+            // The first evening is only about tomorrow; what else there is starts with the second step.
+            if totalSteps > 1 {
+                tomorrowExtras
+            } else if let today = model.day(for: profile), profile.hasOneMore(on: path, today: today) {
+                TaskLink(title: "Do it today after all", path: path) { openStep() }.frame(maxWidth: .infinity)
+            }
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1030,7 +1113,7 @@ struct ClimbView: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Text(progress.reachedSummit ? "Look how far you've come. Keep practising whenever you like."
-                 : needsPro ? "That took courage. Pip is a little brighter."
+                 : needsPro || dayGoesOn || totalSteps == 1 ? "That took courage. Pip is a little brighter."
                  : "That took courage. Pip is a little brighter, and your next step is ready tomorrow.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
             if let last = progress.completions.last {
@@ -1273,6 +1356,10 @@ private struct JourneyCamera: View {
     var stepTitles: [String] = []
     var celebration = 0
     var pipIdle = false
+    /// Today's step is done and nothing more is offered.
+    var doneToday = false
+    /// Pip's question while the first day has something more to offer.
+    var offer: String?
     var pipResting = false
     var floor: CGFloat = .infinity
     /// The event is today and its opening line is still to be said.
@@ -1297,7 +1384,7 @@ private struct JourneyCamera: View {
     var body: some View {
         ZStack {
             TrailScene(progress: progress, path: path, sparks: sparks, daysInARow: daysInARow, onStepsBehind: onStepsBehind, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
-                       doneToday: today != nil && progress.completions.last?.dayOrdinal == today,
+                       doneToday: doneToday,
                        stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit, sendOff: sendOff)
                 .ignoresSafeArea()
         }
@@ -1313,7 +1400,7 @@ private struct JourneyCamera: View {
     /// A step begun today: the welcome is over once you've started.
     private var startedToday: Bool { today != nil && progress.attempt?.dayOrdinal == today }
 
-    private var underWay: Bool { startedToday && !campLimit && progress.completions.last?.dayOrdinal != today }
+    private var underWay: Bool { startedToday && !campLimit && !doneToday }
 
     /// Just came here from another trail: Pip says where you left off.
     private var arrivalLine: String? {
@@ -1329,6 +1416,7 @@ private struct JourneyCamera: View {
         guard let today else { return "One step at a time." }
         if eventDay { return String(localized: "You've practised this.") }
         if underWay { return String(localized: "Here we go!") }
+        if let offer { return offer }
         if plansQuiet { return String(localized: "I'm here either way.") }
         if let arrivalLine, today != progress.completions.last?.dayOrdinal, !progress.reachedSummit { return arrivalLine }
         switch progress.pipState(today: today) {
@@ -1428,7 +1516,7 @@ struct TrailScene: View {
             let walkedEnd = floor.isFinite ? floor - geometry.frame(in: .global).minY + lift + Space.beside : .infinity
             ZStack(alignment: .topLeading) {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
-                Canvas { context, size in draw(context, size: size, s: s, oy: oy, lift: lift, walkedEnd: walkedEnd) }
+                Canvas { context, size in draw(context, size: size, s: s, oy: oy, lift: lift, walkedEnd: walkedEnd, flagClear: geometry.frame(in: .global).minY + oy + 138 * s - lift >= 112) }
                     .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
                 if ahead {
                     // The path draws itself: from today's platform toward where Pip lands.
@@ -1639,7 +1727,7 @@ struct TrailScene: View {
 
     // MARK: Drawing
 
-    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat, lift: CGFloat, walkedEnd: CGFloat) {
+    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat, lift: CGFloat, walkedEnd: CGFloat, flagClear: Bool) {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: oy + y * s) }
         func svg(_ d: String, dy: CGFloat = 0) -> SwiftUI.Path {
             var shape = SwiftUI.Path()
@@ -1726,11 +1814,13 @@ struct TrailScene: View {
             context.fill(ellipse(x, y, rx, ry), with: .color(Palette.cloud.opacity(0.85)))
         }
 
-        // The summit flag, always there.
-        context.fill(ellipse(200, 156, 18, 18), with: .color(Palette.pipGlow.opacity(0.5)))
-        var pole = SwiftUI.Path(); pole.move(to: pt(200, 168)); pole.addLine(to: pt(200, 144))
-        context.stroke(pole, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
-        context.fill(svg("M200 144 L212 148.5 L200 153Z"), with: .color(Palette.gold))
+        // The summit flag, unless a tall card has lifted it behind the title.
+        if flagClear {
+            context.fill(ellipse(200, 156, 18, 18), with: .color(Palette.pipGlow.opacity(0.5)))
+            var pole = SwiftUI.Path(); pole.move(to: pt(200, 168)); pole.addLine(to: pt(200, 144))
+            context.stroke(pole, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
+            context.fill(svg("M200 144 L212 148.5 L200 153Z"), with: .color(Palette.gold))
+        }
 
         // The road: curb, surface, the walked part and today's warm light.
         let road = "M80 1300 L80 900 C92.5 825.0 142.0 741.7 155 700 C168.0 658.3 163.8 633.3 158 600 C152.2 566.7 125.7 528.3 120 500 C114.3 471.7 117.5 451.7 124 430 C130.5 408.3 148.7 388.3 159 370 C169.3 351.7 180.0 334.2 186 320 C192.0 305.8 193.0 298.3 195 285 C197.0 271.7 197.5 247.5 198 240 L202 240 C202.5 247.5 204.7 271.7 205 285 C205.3 298.3 206.3 305.8 204 320 C201.7 334.2 195.7 351.7 191 370 C186.3 388.3 174.5 408.3 176 430 C177.5 451.7 182.3 471.7 200 500 C217.7 528.3 261.2 566.7 282 600 C302.8 633.3 318.7 658.3 325 700 C331.3 741.7 320.8 825.0 330 900 L330 1300 Z"

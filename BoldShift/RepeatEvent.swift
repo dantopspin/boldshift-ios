@@ -59,6 +59,8 @@ private struct EventCovers: ViewModifier {
                         RepeatStepView(model: model, profile: profile, plan: profile.repeatPlans.first { $0.id == plan.id } ?? plan)
                     }
                 }
+                // The page's own margins would otherwise reach the pages it opens.
+                .contentMargins(.all, 0, for: .scrollContent)
                 .holdClimbRoute(model)
             }
         }

@@ -1102,6 +1102,9 @@
     "Dismiss notification" : {
 
     },
+    "Do it today after all" : {
+
+    },
     "Do it with a friend" : {
 
     },
@@ -1851,6 +1854,9 @@
     "Next, with Pro" : {
 
     },
+    "Next: %@" : {
+
+    },
     "Next: Step %lld" : {
 
     },
@@ -2341,6 +2347,9 @@
     "Private version suggested" : {
 
     },
+    "Private · If you like" : {
+
+    },
     "Private, saved on this iPhone" : {
 
     },
@@ -2392,6 +2401,9 @@
     "Read this on the web" : {
 
     },
+    "Ready for one more?" : {
+
+    },
     "Ready for you" : {
 
     },
@@ -2441,6 +2453,9 @@
 
     },
     "Rehearse it on your own first" : {
+
+    },
+    "Rehearse it with Pip" : {
 
     },
     "Rehearse this with Pip first" : {
@@ -2860,6 +2875,9 @@
     "Start privately" : {
 
     },
+    "Start rehearsal" : {
+
+    },
     "Start somewhere quiet" : {
 
     },
@@ -2867,6 +2885,9 @@
 
     },
     "Start step" : {
+
+    },
+    "Start step %lld" : {
 
     },
     "Start these steps" : {
@@ -2960,6 +2981,9 @@
           }
         }
       }
+    },
+    "Step %lld · If you like" : {
+
     },
     "Step %lld · Today" : {
 
@@ -3146,6 +3170,9 @@
 
     },
     "That's a little too long. Shorten it to keep it." : {
+
+    },
+    "That's enough for today" : {
 
     },
     "That's okay. Pip will be here when you're ready." : {
@@ -3497,6 +3524,9 @@
 
     },
     "Waiting: %@" : {
+
+    },
+    "Want to say it once more?" : {
 
     },
     "Welcome back!" : {
@@ -3985,6 +4015,9 @@
 
     },
     "Your next step" : {
+
+    },
+    "Your next step builds on this." : {
 
     },
     "Your note and photo haven't been saved. The step itself is." : {

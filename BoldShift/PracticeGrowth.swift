@@ -14,7 +14,7 @@ struct PracticeView: View {
     }
     private var todayStep: Challenge? {
         guard case .ready(let profile) = model.launch, let day = model.day(for: profile),
-              profile.progress(for: profile.selectedPath).availability(today: day, entitled: model.purchases.hasPro) == .ready,
+              profile.availability(on: profile.selectedPath, today: day, entitled: model.purchases.hasPro) == .ready,
               let challenge = model.next(for: profile) else { return nil }
         return challenge
     }
@@ -510,7 +510,7 @@ private struct RevisitsView: View {
         ScrollView {
             if case .ready(let profile) = model.launch, let curriculum = model.curriculum, let day = model.day(for: profile) {
                 let progress = profile.progress(for: path)
-                let step = progress.availability(today: day, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
+                let step = profile.availability(on: path, today: day, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
                 let context = try? RehearsalLibrary.recommendation(for: profile, today: day, step: step, curriculum: curriculum)
                 let suggested = progress.suggestedRevisits(today: day, preferences: model.revisitPreferences,
                     preferred: RehearsalLibrary.compatibleSituation(profile.preferredSituation, for: path),

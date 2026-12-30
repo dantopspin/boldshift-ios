@@ -36,22 +36,33 @@ struct RootView: View {
     @Bindable var model: AppModel
     @State private var toasts = ToastCenter()
     @AppStorage("soundsEnabled") private var soundsEnabled = true
-    private var isLoading: Bool { if case .loading = model.launch { true } else { false } }
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Pip's stretch has been seen. Once per start of the app: coming back to it never waits.
+    @State private var launchSeen = false
+    private var showsLaunch: Bool { if case .loading = model.launch { true } else { !launchSeen } }
     var body: some View {
         ZStack {
-            switch model.launch {
-            case .loading:
-                LaunchScene().transition(.opacity)
-            case .onboarding:
-                OnboardingView(model: model)
-            case .ready(let profile):
-                MainView(model: model, profile: profile)
-            case .failed:
-                RecoveryView(model: model)
+            if showsLaunch {
+                // It fades away over the app, which is already whole behind it and takes the first tap.
+                LaunchScene().zIndex(1).transition(.opacity).allowsHitTesting(false)
+            } else {
+                Group {
+                    switch model.launch {
+                    case .loading: EmptyView()
+                    case .onboarding: OnboardingView(model: model)
+                    case .ready(let profile): MainView(model: model, profile: profile)
+                    case .failed: RecoveryView(model: model)
+                    }
+                }
+                .transition(.identity) // design-lint: ignore -- nothing moves
             }
         }
-        // The launch picture fades into the app instead of being swapped for it.
-        .animation(Motion.crossFade, value: isLoading)
+        .animation(Motion.change(reduceMotion), value: showsLaunch)
+        .task {
+            // Loading goes on meanwhile, so this is the whole wait and not added to it.
+            do { try await Task.sleep(for: .seconds(reduceMotion ? Motion.stillLaunchHold : Motion.launchHold)) } catch { return }
+            launchSeen = true
+        }
         .toastHost(toasts)
         .environment(\.soundsEnabled, soundsEnabled)
         .task(id: soundsEnabled) {
@@ -481,6 +492,7 @@ private struct YouView: View {
             if let today = model.day(for: profile), let event = profile.event {
                 EventSheet(model: model, profile: profile, today: today,
                            page: event.eventDay.map { $0 < today } ?? false ? .after : .days, onHeight: { eventSheetHeight = $0 })
+                    .contentMargins(.all, 0, for: .scrollContent)
                     .presentationDetents(dynamicTypeSize.isAccessibilitySize || eventSheetHeight <= 0
                                          ? [.large] : [.height(eventSheetHeight)])
                     .holdClimbRoute(model)

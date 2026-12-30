@@ -265,9 +265,9 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 
 ### Launch
 
-- `LaunchScreen.storyboard` shows the logo's own scene close up: Pip in the corner, looking up at the name, with the sun by day and the moon by night (boards 140-141). `LaunchScene` draws the same picture in the app from the same four images, then Pip stretches up once. Change both together.
+- `LaunchScreen.storyboard` shows the logo's own scene close up: Pip in the corner, looking up at the name, with the sun by day and the moon by night (boards 140-141). `LaunchScene` draws the same picture in the app from the same four images, then Pip stretches up toward the name once and stays up while the picture fades (board 259). Change both together.
 - The sky fills the screen. The hills and Pip are full width and pinned to the bottom, so Pip is never cut on a shorter iPhone.
-- Opening never waits for the stretch. When the app is ready sooner, the picture simply fades into it. Reduce Motion: no stretch.
+- On a fresh start the picture stays for `Motion.launchHold` (1.2 s), so it never blinks. The app loads meanwhile; that time isn't added to it. Coming back from another app never waits. Reduce Motion: no stretch, and 0.8 s.
 - The pictures come from `python3 Scripts/render_launch_art.py` (needs Chrome). Sky and hills are 2x only, to keep them light to unpack.
 - The app icon is finished art from the owner, not drawn by the script: `AppIcon.png` (sun) for light and `AppIcon-Dark.png` (moon) for dark. iOS makes the tinted version.
 
@@ -619,7 +619,7 @@ After "Switch path" the row lights up, then the app goes to that path's trail. T
 
 ## 24. One thing per screen
 
-A screen in a flow asks one question or asks for one action, never both. At most four answers, plus a quiet way out. Tapping an answer moves on, with Back always there. No typing unless the person chooses it. Everything already known is filled in or left out.
+A screen in a flow asks one question or asks for one action, never both. At most four answers, plus a quiet way out. A question that shapes a plan (all of setup, and adding an event) waits for **Continue**: grey until something is picked, and the pick can be changed first (`AskPage.next`, boards 260-261). The quick questions around a step and in a lesson move on by themselves after `Motion.answerPause`. Back is always there. Continue stays put, so Pip shrinks and then leaves until every answer and the quiet way out fit above it. No typing unless the person chooses it. Everything already known is filled in or left out.
 
 ### First launch (boards 203–227)
 
@@ -628,7 +628,7 @@ The person says one line out loud with Pip and lights a spark before the app exp
 | Page | What's on it | What moves on |
 |---|---|---|
 | Welcome | What happens now, and three promises | "Get started" |
-| Goal | "What would you like to get easier?" and six situations | One tap. "I'm not sure yet" starts a conversation |
+| Goal | "What would you like to get easier?" and six situations | Pick one, then "Continue". "I'm not sure yet" goes straight on with a conversation |
 | Date | "Is there a talk coming up?" | Yes: `EventSetupView`. No: the first idea. Calls skip this page: they have no climb of their own |
 | Lesson | The three pages of section 33 | "Take this line with me", or "Skip to the step" |
 | Say it | The scene, the step, their line, "Make it easier" | "I said it", or a quiet "Later" |
@@ -643,7 +643,7 @@ The person says one line out loud with Pip and lights a spark before the app exp
 
 ### First launch with an event
 
-A situation with its own climb in `content.json` (`eventClimbs`) goes to `EventSetupView`: when, what worries you, the climb, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on. `ComingUp` asks the situation when an event is added later.
+A situation with its own climb in `content.json` (`eventClimbs`) goes to `EventSetupView`: when, what worries you, the climb, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. "Continue" goes on once something is picked; "Skip" and "Later, or not sure" go on by themselves. `ComingUp` asks the situation when an event is added later.
 
 The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Its spark lights by itself: the guess and the line already asked enough. Event steps carry the words to say (`SayCard`).
 
@@ -769,6 +769,16 @@ Something they keep putting off, done the way a step is done.
 - The next day Pip says "You picked this one." until the step starts.
 - An event's steps are planned, so there's no choice; the card goes straight to the step.
 - Below it, two quiet links: a brave moment, and one of their own when none is waiting. On the first day none of this shows, nor "Do it with a friend": the card is only about tomorrow.
+
+### The first day goes on (boards 262-264)
+
+The line said in setup is step 1. Someone who has just arrived shouldn't have to wait until tomorrow to try the app, so on that day only:
+
+- **Step 2 is open.** Pip asks "Ready for one more?", with "Start step 2" and "That's enough for today". It's a real step with its spark. After it, or from day two, it's one step a day again.
+- "That's enough for today" brings the card for tomorrow, with a quiet "Do it today after all".
+- **With an event** the plan has one step for each day, so Pip offers a rehearsal instead, once.
+- The questions about reminders and the widget wait until the day is done.
+- The rule is `Profile.hasOneMore`: the first step was today, no other path has begun, and no event is planned on this one. A second step already begun can always be finished. `PathProgress` allows two steps on one day only for the first two.
 
 ## 33. Learning one skill at a time (boards 188-194)
 

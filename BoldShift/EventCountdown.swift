@@ -131,7 +131,7 @@ struct EventSheet: View {
         VStack(spacing: Space.peer) {
             title(days == nil ? String(localized: "When is it?") : String(localized: "When is it now?"))
             EventCalendar(today: today, timezoneID: profile.timezoneID, selected: chosen, path: path,
-                          weeks: 4, was: event?.eventDay, moves: false) { chosen = $0 }
+                          weeks: 4, was: event?.eventDay, framed: false) { chosen = $0 }
             if let change {
                 VStack(spacing: Space.tight) {
                     Text(change.text).typography(.label)
