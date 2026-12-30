@@ -766,7 +766,7 @@ For the next interview, or life after the summit. Only when the climb has no ste
 - Planned from the same row, with the same three questions. The plan says "The steps you know, once more" and that the climb and sparks stay as they are.
 - **Off the climb:** no spark, no camp, no place among the 60. They count for days in a row and for skills. One a day, one plan at a time, and a plan ends by itself after its day.
 - **The page is the task page** with the instruction on it. "Slide when it's done", then "Done for today". Stopping is a quiet link and asks once.
-- The row on You carries them; in Practice they come first while under way, and after a summit the row is there to plan one.
+- They look and work like every other plan for getting ready: the same row, page and list of past ones (section 40).
 - **Pro.** After Pro ends the steps say so, what was done stays, and stopping is always possible.
 - What the row opens hangs on the page, never on the row (`eventCover`): VoiceOver can't reach what's presented from inside a combined element.
 - Debug seed: `again`.
@@ -793,21 +793,27 @@ For the next interview, or life after the summit. Only when the climb has no ste
 
 ## 38. Your lesson ideas
 
-Practice offers a small, optional **Your lesson ideas** card once there is a finished lesson with a valid chosen response. It opens a native list across paths, newest completion first. At most one idea is featured under **Worth another look** after two civil days; prefer the active path when possible and rotate by day. All other earned ideas remain reachable, even on their completion day. No reminders, urgency, score, locked access or new records.
+"More to practise" has an optional **Your lesson ideas** row once there is a finished lesson with a valid chosen response. It opens a native list across paths, newest completion first. At most one idea is featured under **Worth another look** after two civil days; prefer the active path when possible and rotate by day. All other earned ideas remain reachable, even on their completion day. No reminders, urgency, score, locked access or new records.
 
 A review shows the original teaching idea and prompt first, then offers **See my earlier choice** to reveal the previous choice and its explanation. Choices are not answers to a test: choosing differently in real life is fine. Nothing changes XP, camp progress, difficulty, entitlements or history. The UI returns through native navigation. Verify default, AX3, AX5 and VoiceOver on device before release.
 
-## 39. Prepare now: richer rehearsals
+## 39. Richer rehearsals
 
 - The six situation groups keep their existing order, with six scenarios in each group: one familiar default rehearsal and five curated scenarios. Twelve additional scenarios cover closing a conversation, quiet moments, recovering a turn, asking for help, callbacks, written details, a shorter talk, technical problems, time to decide, changed plans and two common interview situations.
 - Every curated scenario has two opening choices, a distinct scripted follow-up after each, two possible replies and a response-specific explanation. The third part remains optional own-words rehearsal. A one-part quick rehearsal uses the same first prompt and choices. Existing default/onboarding scripts, scenario IDs, progression and persistence are unchanged.
 - The done screen says "Responded to a follow-up", not that a conversation continued; leaving, pausing or declining can be appropriate choices. No actual response or outcome is predicted, scored or logged.
 - At accessibility text sizes, feedback is a scrollable panel underneath the existing close/progress header; it includes the selected reply and vertically stacked actions. Normal sizes keep the gold feedback sheet. Test default, AX3/AX5 and Reduce Motion before release. Editorial, localization and device review remain required.
 
-## 40. Preparation programs
+## 40. Practice and getting ready
 
-On Practice, the "Prepare now" card also offers **Practise for 7 or 14 days** while no off-climb plan is active. Choose one of the five existing event situations, 7 or 14 practice days, an optional concern, and review the actual ordered practices before starting. Seven days use the current event planner's priorities; fourteen include nine core event steps and five concern-specific steps, with a balanced mix when no concern is chosen. The plan is not a countdown: practice once per home civil day, continue after breaks, stop whenever you want, and start a new program after finishing or stopping. No new exercise bank or duplicated progression engine. Phone calls remain available as free scripted preparation rather than a multi-day program.
+One feature, three ways in: 7 or 14 practice days, an event's steps once more (section 34), or a single rehearsal. The first two are the same plan (`RepeatPlan`), page and row, called getting ready a little every day.
 
-Starting and continuing these off-climb plans uses existing verified Pro entitlement checks. Preview, stopping, history and free scripted rehearse remain available without purchase. A program can coexist with the existing real-event countdown, but only one off-climb run can be pending. The active run appears first in Practice, even while an event is scheduled. On You it has a row of its own above "Something coming up?", which always stays: a program has no end date and must never stand in the way of a real event. Daily practice defaults to the authored private alternative, with Gentle and Standard freely selectable. Completion records preparation, never proof that the event happened. No extra sparks, camps, step completion or forced escalation. "Program history" appears once a run is finished or stopped. Completed/stopped runs remain in this read-only list and existing Growth summaries.
+- **Practice (boards 199, 200, 202)** has one main card. That's Pip's rehearsal, or today's practice while they're getting ready. Under it: "Your own challenge", then "Something coming up?" (or today's rehearsal as a row), and "More to practise". That page holds the six situations with six rehearsals each, and "From your steps": Try one again, Your lesson ideas, What you've prepared for and, after the summit, More to explore. A row shows only when it has something in it.
+- Once today's practice is done, or without Pro, the plan is a row and Pip's rehearsal is the main card again.
+- **"Something coming up?" on Practice (board 201):** what it is, then "How do you want to get ready?": one rehearsal now (free) or a little every day (Pro). One rehearsal asks which of six is closest and opens it. A phone call has rehearsals only, so it skips the question.
+- **A little every day:** 7 or 14 days, what to practise more, then the actual practices before anything starts. Seven days use the event planner's priorities; fourteen include nine core steps and five for the concern, or a balanced mix. One a day, breaks change nothing, and it can be stopped at any time. No new exercise bank or second progression engine.
+- **On You** the plan has its own row above "Something coming up?", which always stays and adds an event to the climb: a plan has no end date and must never stand in the way of a real event. One plan off the climb at a time.
+- Every practice opens on the private version, with Gentle and Standard to choose from. Completion records preparation, never proof that the event happened. No sparks, camps or steps on the climb.
+- Preview, stopping, "What you've prepared for" and all rehearsals stay free. Starting and continuing need Pro.
 
 V6 stores the explicit optional program length with the existing RepeatPlan records. Earlier manifests and backups migrate without changing dated runs or earned steps; do not downgrade to V5-only readers. Verify Swift core, macOS simulator build, reviewed default/AX3/AX5/Reduce Motion visuals and StoreKit access before release. Program exercises remain draft content requiring qualified editorial review.

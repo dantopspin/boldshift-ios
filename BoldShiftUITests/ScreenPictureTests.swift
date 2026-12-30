@@ -25,8 +25,8 @@ final class ScreenPictureTests: XCTestCase {
         Screen(name: "step-dark", seed: "ready", dark: true) { tap($0, "Start"); return $0.buttons["Slide to start"] },
         Screen(name: "step-largest-text", seed: "ready", arguments: largest) { tap($0, "Start"); return $0.buttons["Start step"] },
         Screen(name: "lesson", seed: "ready") { tap($0, "Start"); tap($0, "start.lesson"); return $0.buttons["Try it with Pip"] },
-        Screen(name: "practice", seed: "ready", arguments: ["-tab", "practice"], height: 0.85) { $0.buttons["Start rehearsal"] },
-        Screen(name: "rehearsal", seed: "ready", arguments: ["-tab", "practice"]) { tap($0, "Start rehearsal"); return $0.buttons["See how it might land"] },
+        Screen(name: "practice", seed: "ready", arguments: ["-tab", "practice"], height: 0.85) { $0.buttons["Practise with Pip"] },
+        Screen(name: "rehearsal", seed: "ready", arguments: ["-tab", "practice"]) { tap($0, "Practise with Pip"); return $0.buttons["See how it might land"] },
         Screen(name: "growth", seed: "growthRecap", arguments: ["-tab", "growth"], height: 0.6) { $0.buttons["All skills"] },
         Screen(name: "again", seed: "again", arguments: ["-tab", "practice"]) { tap($0, "event.steps"); return $0.staticTexts["These steps come with Pro"] }
     ]

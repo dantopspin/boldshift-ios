@@ -27,44 +27,14 @@ struct PracticeView: View {
         if let recommendation { return recommendation.script.situation }
         return RehearsalLibrary.compatibleSituation(preferred, for: selectedPath) ?? RehearsalLibrary.defaultSituation(for: selectedPath)
     }
-    /// The rest, starting with the one chosen in onboarding.
-    private func others(excluding suggestion: PracticeSituation) -> [PracticeSituation] {
-        let rest = PracticeSituation.allCases.filter { $0 != suggestion }
-        return rest.filter { $0 == chosen } + rest.filter { $0 != chosen }
-    }
+    @State private var addingOwn: OwnFlow?
+    @State private var eventCover: EventCover?
+
     private var chosen: PracticeSituation? {
         guard case .ready(let profile) = model.launch else { return preferred }
         return RehearsalLibrary.compatibleSituation(profile.preferredSituation ?? preferred, for: selectedPath)
     }
-    private struct RevisitRow: Identifiable {
-        let suggestion: RevisitSuggestion
-        let step: Int
-        let script: RehearsalScript
-        var id: Int { suggestion.id }
-    }
-    @State private var selectedRevisit: RevisitRow?
-    @State private var allRevisitsExpanded = false
-    @State private var addingOwn: OwnFlow?
-    @State private var eventCover: EventCover?
-
-    private func revisitRows(_ items: [RevisitSuggestion], profile: Profile, curriculum: Curriculum) -> [RevisitRow] {
-        let progress = profile.progress(for: selectedPath)
-        return items.compactMap { item in
-            guard let index = progress.completions.firstIndex(where: { $0.challengeID == item.challengeID }),
-                  let script = try? RehearsalLibrary.revisit(challengeID: item.challengeID, path: item.path,
-                                                             profile: profile, curriculum: curriculum) else { return nil }
-            return RevisitRow(suggestion: item, step: index + 1, script: script)
-        }
-    }
-    private var summitProfile: Profile? {
-        guard case .ready(let profile) = model.launch, profile.progress(for: profile.selectedPath).reachedSummit else { return nil }
-        return profile
-    }
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    /// Two columns, or one at accessibility sizes so titles never break mid-word.
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: Space.beside), count: dynamicTypeSize.isAccessibilitySize ? 1 : 2)
-    }
 
     var body: some View {
         let recommended = recommendation
@@ -72,53 +42,25 @@ struct PracticeView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.peer) {
-                    ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
-                    if let steps { stepsCard(steps) }
-                    suggestedCard(suggested, recommendation: recommended)
-                    if summitProfile != nil { eventCard }
-                    ownCard
-                    prepareCard(preferred: suggested)
-                    TimelineView(.periodic(from: .now, by: 60)) { context in
-                        if case .ready(let profile) = model.launch, let curriculum = model.curriculum,
-                           let day = model.day(for: profile, date: context.date) {
-                            let runs = profile.repeatPlans.filter { $0.programLength != nil }
-                            // The one under way has its own row at the top; this is for the ones before it.
-                            if runs.contains(where: { !$0.isOpen(today: day) }) {
-                                linkCard("Program history") { PreparationHistoryView(model: model, profile: profile, runs: runs) }
-                            }
-                            let lessons = curriculum.earnedLessons(profile: profile, today: day)
-                            if !lessons.isEmpty {
-                                lessonReviewCard(lessons, suggested: curriculum.suggestedLessonReview(profile: profile, today: day))
-                            }
-                            let progress = profile.progress(for: selectedPath)
-                            let hard = progress.hardRevisits(today: day)
-                            if !hard.isEmpty {
-                                let step = progress.availability(today: day, entitled: model.purchases.hasPro) == .ready
-                                    ? model.next(for: profile) : nil
-                                let context = try? RehearsalLibrary.recommendation(for: profile, today: day, step: step)
-                                let suggested = progress.suggestedRevisits(today: day, preferences: model.revisitPreferences,
-                                    preferred: RehearsalLibrary.compatibleSituation(profile.preferredSituation, for: selectedPath),
-                                    context: context?.script.situation, curriculum: curriculum)
-                                tryAgain(suggestions: revisitRows(suggested, profile: profile, curriculum: curriculum),
-                                         all: revisitRows(hard, profile: profile, curriculum: curriculum))
-                                    .padding(.top, Space.beside)
-                            }
-                        }
+                    ScreenTitle("Practice", subtitle: String(localized: "Try it here first. Nothing is recorded."))
+                    // One main card: today's practice for what's coming up, or Pip's suggestion.
+                    if let ready {
+                        readyCard(ready)
+                        ownCard
+                        rehearsalRow(suggested, recommendation: recommended)
+                    } else {
+                        suggestedCard(suggested, recommendation: recommended)
+                        ownCard
+                        comingUpRow
                     }
-                    if let profile = summitProfile, let curriculum = model.curriculum {
-                        linkCard("More to explore") { ExtraPracticeView(profile: profile, curriculum: curriculum) }
+                    NavigationLink { MorePracticeView(model: model, path: selectedPath, chosen: chosen) } label: {
+                        Text("More to practise").typography(.button).underline()
+                            .foregroundStyle(Palette.accent(for: selectedPath))
+                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                            .contentShape(Rectangle())
                     }
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        Eyebrow("Situations")
-                        let others = others(excluding: suggested)
-                        let paired = others.prefix(others.count - others.count % columns.count)
-                        LazyVGrid(columns: columns, spacing: Space.beside) {
-                            ForEach(paired, id: \.self) { situationTile($0) }
-                        }
-                        // An odd one out takes the whole row, not half of an empty one.
-                        ForEach(others.dropFirst(paired.count), id: \.self) { situationTile($0) }
-                    }
-                    .padding(.top, Space.beside)
+                    .buttonStyle(PressableButtonStyle())
+                    .accessibilityIdentifier("practice.more")
                 }
                 .padding(.horizontal, Inset.page)
                 .padding(.top, Space.close)
@@ -129,61 +71,65 @@ struct PracticeView: View {
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
-        .fullScreenCover(item: $selectedRevisit) { item in
-            NavigationStack {
-                RehearsalView(situation: item.script.situation, path: item.suggestion.path, script: item.script,
-                              onRevisitPractised: { model.practisedRevisit(item.suggestion) })
-            }
-            .holdClimbRoute(model)
-        }
         .fullScreenCover(item: $addingOwn) { OwnChallengeFlow(model: model, flow: $0).holdClimbRoute(model) }
-        .eventCover($eventCover, model: model) { path in
-            Task {
-                if path != selectedPath { await model.select(path) }
-                onClimb()
-            }
-        }
-        .onChange(of: selectedPath) { _, _ in allRevisitsExpanded = false }
+        .eventCover($eventCover, model: model)
     }
 
-    /// A program or an event's steps again come first: they're for a day that's coming.
-    private var steps: RepeatPlan? {
+    /// What they're getting ready for, a day at a time.
+    private var openPlan: RepeatPlan? {
         guard case .ready(let profile) = model.launch, let today = model.day(for: profile) else { return nil }
         return profile.openRepeat(today: today)
     }
-
-    @ViewBuilder private func stepsCard(_ plan: RepeatPlan) -> some View {
-        if case .ready(let profile) = model.launch, let today = model.day(for: profile) {
-            EventRow(profile: profile, phase: nil, again: plan, today: today) { eventCover = .steps(plan) }
-                .disabled(model.busy)
-        }
+    /// The same, while today's practice is still to do and open to them.
+    private var ready: RepeatPlan? {
+        guard let openPlan, case .ready(let profile) = model.launch, let today = model.day(for: profile),
+              !openPlan.doneToday(today), !model.purchases.checked || model.purchases.hasPro else { return nil }
+        return openPlan
     }
 
-    /// After the summit there's always a next interview, talk or conversation. The climb shows its own countdown.
-    @ViewBuilder private var eventCard: some View {
-        if case .ready(let profile) = model.launch, let today = model.day(for: profile), profile.eventPhase(today: today) == nil {
-            EventRow(profile: profile, phase: nil, again: nil, today: today) { eventCover = .add }
+    private func readyCard(_ plan: RepeatPlan) -> some View {
+        let day = plan.doneDays.count + 1, count = plan.stepIDs.count
+        return VStack(alignment: .leading, spacing: Space.beside) {
+            pipHeading(Text("\(Text(EventPhase.unscheduled.heading(for: plan.situation).title)) · Day \(day) of \(count)"), title: model.curriculum?.nextStep(of: plan)?.title ?? plan.situation.title, mood: .determined)
+            ProgressView(value: Double(plan.doneDays.count), total: Double(count))
+                .tint(Palette.gold)
+                .accessibilityLabel("\(plan.doneDays.count) of \(count) done")
+            Button("Start day \(day)") { eventCover = .steps(plan) }
+                .buttonStyle(PrimaryFillStyle(path: selectedPath))
                 .disabled(model.busy)
+                .accessibilityIdentifier("event.steps")
         }
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
-    /// One line that opens a page, as wide as the cards around it.
-    private func linkCard(_ title: LocalizedStringKey, @ViewBuilder destination: () -> some View) -> some View {
-        NavigationLink(destination: destination) {
-            RowLabel(kind: .write, path: selectedPath, title: title)
-                .frame(maxWidth: .infinity, alignment: .leading)
+    private func rehearsalRow(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
+        RehearsalLink(style: PressableButtonStyle()) {
+            RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script, today: today, onGoToStep: onClimb)
+        } label: {
+            PracticeRow(icon: situation.icon, path: selectedPath, title: recommendation?.script.title ?? situation.title,
+                        detail: recommendation?.step == nil ? "Suggested for you" : "A rehearsal for today's step")
                 .padding(Inset.card)
-                .contentShape(Rectangle())
                 .cardSurface()
         }
-        .buttonStyle(PressableButtonStyle())
+        .accessibilityIdentifier("practice.rehearsal")
     }
 
-    private func situationTile(_ situation: PracticeSituation) -> some View {
-        RehearsalLink(style: PressableButtonStyle()) {
-            RehearsalView(situation: situation, path: selectedPath, today: today, onGoToStep: onClimb)
-        } label: {
-            tileLabel(situation.title, detail: situation == chosen ? String(localized: "You chose this") : String(localized: "3 short parts"), icon: situation.icon)
+    /// The way into getting ready, or how today went once it's done. One plan at a time.
+    @ViewBuilder private var comingUpRow: some View {
+        if let openPlan, case .ready(let profile) = model.launch, let today = model.day(for: profile) {
+            EventRow(profile: profile, phase: nil, again: openPlan, today: today) { eventCover = .steps(openPlan) }
+                .disabled(model.busy)
+        } else {
+            Button { eventCover = .getReady } label: {
+                PracticeRow(icon: .interview, path: selectedPath, title: String(localized: "Something coming up?"), detail: "A talk, an interview, a call")
+                    .padding(Inset.card)
+                    .cardSurface()
+            }
+            .buttonStyle(PressableButtonStyle())
+            .disabled(model.busy)
+            .accessibilityIdentifier("practice.comingUp")
         }
     }
 
@@ -204,78 +150,252 @@ struct PracticeView: View {
     }
 
     private func ownLabel(_ detail: LocalizedStringKey) -> some View {
-        HStack(spacing: Space.beside) {
-            IconTile(kind: .write, path: selectedPath)
-            VStack(alignment: .leading, spacing: Space.tight) {
-                Text("Your own challenge").typography(.cardTitle)
-                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
-            }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
-                .accessibilityHidden(true)
-        }
-        .padding(Inset.card)
-        .foregroundStyle(Palette.ink)
-        .contentShape(Rectangle())
-        .cardSurface()
-        .accessibilityElement(children: .combine)
-    }
-
-    private func lessonReviewCard(_ lessons: [EarnedLesson], suggested: EarnedLesson?) -> some View {
-        NavigationLink {
-            LessonReviewLibrary(lessons: lessons, suggested: suggested)
-        } label: {
-            HStack(spacing: Space.beside) {
-                IconTile(kind: .write, path: selectedPath)
-                VStack(alignment: .leading, spacing: Space.tight) {
-                    Text("Your lesson ideas").typography(.cardTitle)
-                    Text("Come back to choices from finished lessons.")
-                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
-                    .foregroundStyle(Palette.disabledMark).accessibilityHidden(true)
-            }
-            .multilineTextAlignment(.leading)
+        PracticeRow(icon: .write, path: selectedPath, title: String(localized: "Your own challenge"), detail: detail)
             .padding(Inset.card)
-            .foregroundStyle(Palette.ink)
-            .frame(minHeight: Metrics.minTapTarget)
-            .contentShape(Rectangle())
             .cardSurface()
-        }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityIdentifier("practice.lessonIdeas")
     }
 
-    private func prepareCard(preferred: PracticeSituation) -> some View {
-        VStack(alignment: .leading, spacing: Space.close) {
-            Eyebrow("Something coming up?")
-            Text("Prepare now").typography(.title)
-            Text("Find useful words for a real situation, then practise with Pip.")
+    private func suggestedCard(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            pipHeading(Text(recommendation?.step == nil ? "Suggested for you" : "For today's step"),
+                       title: recommendation?.script.title ?? situation.title, mood: .happy)
+            Text(recommendationDetail(recommendation))
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            NavigationLink("Choose a situation") {
-                PrepareLibraryView(path: selectedPath, preferred: preferred)
-            }
-            .buttonStyle(SecondaryFillStyle())
-            // One program at a time, so there's nothing to offer while one is under way.
-            if steps == nil {
-                QuietButton(title: "Practise for 7 or 14 days") { eventCover = .preparation }
-                    .disabled(model.busy)
-                    .accessibilityIdentifier("practice.programs")
+            RehearsalLink(style: PrimaryFillStyle(path: selectedPath)) {
+                RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script,
+                              today: today, onGoToStep: onClimb)
+            } label: {
+                Text("Practise with Pip")
             }
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
     }
 
-    private func tryAgain(suggestions: [RevisitRow], all: [RevisitRow]) -> some View {
+    /// Pip beside the title, or above it at accessibility sizes.
+    private func pipHeading(_ eyebrow: Text, title: String, mood: PipView.Mood) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.beside)) : AnyLayout(HStackLayout(spacing: Space.beside))
+        return layout {
+            PipView(size: PipSize.small, mood: mood)
+            VStack(alignment: .leading, spacing: Space.tight) {
+                eyebrow.typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                // A long word still fits on one line at the largest size.
+                Text(title).typography(.title).dynamicTypeSize(...DynamicTypeSize.accessibility4)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func recommendationDetail(_ recommendation: PracticeRecommendation?) -> String {
+        if let recommendation, let step = recommendation.step {
+            return recommendation.script.steps.count == 1
+                ? String(localized: "Goes with step \(step.day), \(step.title). One short part, at your own pace.")
+                : String(localized: "Goes with step \(step.day), \(step.title).")
+        }
+        switch recommendation?.reason {
+        case .returning:
+            return String(localized: "Welcome back. Try one private part, with no need to catch up.")
+        case .gentlerPractice:
+            return String(localized: "A shorter private practice is available. Take it at your own pace.")
+        case .upcomingEvent:
+            return String(localized: "For your upcoming event. Practise privately with Pip.")
+        case .preferredSituation:
+            return String(localized: "You chose this situation. Practise privately with Pip.")
+        case .pathDefault, nil:
+            return String(localized: "A rehearsal for your current path.")
+        }
+    }
+
+}
+
+/// Everything else to practise, one page away: every situation, and what their own steps left behind.
+private struct MorePracticeView: View {
+    let model: AppModel
+    let path: Path
+    /// The situation picked in onboarding comes first.
+    let chosen: PracticeSituation?
+
+    var body: some View {
+        ScrollView {
+            // Lessons and hard steps come back after a day or two, so the page follows the day.
+            TimelineView(.periodic(from: .now, by: 60)) { context in
+                VStack(alignment: .leading, spacing: Space.section) {
+                    VStack(alignment: .leading, spacing: Space.beside) {
+                        Eyebrow("Rehearse a situation")
+                        group {
+                            ForEach(situations, id: \.self) { situation in
+                                row(situation.icon, situation.title, situation == chosen ? "You chose this" : nil,
+                                    id: "practice.situation.\(situation.rawValue)", last: situation == situations.last) {
+                                    SituationView(situation: situation, path: path)
+                                }
+                            }
+                        }
+                    }
+                    if case .ready(let profile) = model.launch, let curriculum = model.curriculum,
+                       let day = model.day(for: profile, date: context.date) {
+                        fromSteps(profile: profile, curriculum: curriculum, day: day)
+                    }
+                }
+                .padding(.horizontal, Inset.page)
+                .padding(.vertical, Space.section)
+            }
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+        .navigationTitle("More to practise")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+    }
+
+    private var situations: [PracticeSituation] {
+        PracticeSituation.allCases.filter { $0 == chosen } + PracticeSituation.allCases.filter { $0 != chosen }
+    }
+
+    private enum Own: Hashable { case again, lessons, prepared, explore }
+
+    @ViewBuilder private func fromSteps(profile: Profile, curriculum: Curriculum, day: Int) -> some View {
+        let progress = profile.progress(for: path)
+        let lessons = curriculum.earnedLessons(profile: profile, today: day)
+        let hard = progress.hardRevisits(today: day)
+        let past = profile.repeatPlans.filter { !$0.isOpen(today: day) }
+        let own: [Own] = [hard.isEmpty ? nil : .again, lessons.isEmpty ? nil : .lessons,
+                          past.isEmpty ? nil : .prepared, progress.reachedSummit ? .explore : nil].compactMap(\.self)
+        if !own.isEmpty {
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Eyebrow("From your steps")
+                group {
+                    ForEach(own, id: \.self) { item in
+                        let last = item == own.last
+                        switch item {
+                        case .again:
+                            row(.growth, String(localized: "Try one again"), "Steps that felt too hard, in private", id: "practice.again", last: last) {
+                                RevisitsView(model: model, path: path)
+                            }
+                        case .lessons:
+                            row(.practice, String(localized: "Your lesson ideas"), "Choices from finished lessons", id: "practice.lessonIdeas", last: last) {
+                                LessonReviewLibrary(lessons: lessons, suggested: curriculum.suggestedLessonReview(profile: profile, today: day))
+                            }
+                        case .prepared:
+                            row(.interview, String(localized: "What you've prepared for"), nil, id: "practice.prepared", last: last) {
+                                PreparedView(model: model, profile: profile, plans: past)
+                            }
+                        case .explore:
+                            row(.climb, String(localized: "More to explore"), "Exercises you didn't meet on the way", id: "practice.explore", last: last) {
+                                ExtraPracticeView(profile: profile, curriculum: curriculum)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func group(@ViewBuilder _ rows: () -> some View) -> some View {
+        VStack(spacing: 0, content: rows).padding(.horizontal, Inset.card).cardSurface()
+    }
+
+    private func row(_ icon: BrandIcon.Kind, _ title: String, _ detail: LocalizedStringKey?, id: String, last: Bool,
+                     @ViewBuilder destination: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            NavigationLink(destination: destination) {
+                PracticeRow(icon: icon, path: path, title: title, detail: detail).padding(.vertical, Space.beside)
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityIdentifier(id)
+            if !last { Divider() }
+        }
+    }
+}
+
+/// An icon, what it is and one line about it. The surface around it belongs to the page.
+private struct PracticeRow: View {
+    let icon: BrandIcon.Kind
+    let path: Path
+    let title: String
+    var detail: LocalizedStringKey?
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
+        layout {
+            IconTile(kind: icon, path: path)
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text(title).typography(.cardTitle).dynamicTypeSize(...DynamicTypeSize.accessibility4)
+                if let detail { Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary) }
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+            if !large {
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                    .accessibilityHidden(true)
+            }
+        }
+        .foregroundStyle(Palette.ink)
+        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Steps they rated too hard, to try again in private.
+private struct RevisitsView: View {
+    let model: AppModel
+    let path: Path
+    private struct RevisitRow: Identifiable {
+        let suggestion: RevisitSuggestion
+        let step: Int
+        let script: RehearsalScript
+        var id: Int { suggestion.id }
+    }
+    @State private var selected: RevisitRow?
+    @State private var expanded = false
+
+    var body: some View {
+        ScrollView {
+            if case .ready(let profile) = model.launch, let curriculum = model.curriculum, let day = model.day(for: profile) {
+                let progress = profile.progress(for: path)
+                let step = progress.availability(today: day, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
+                let context = try? RehearsalLibrary.recommendation(for: profile, today: day, step: step)
+                let suggested = progress.suggestedRevisits(today: day, preferences: model.revisitPreferences,
+                    preferred: RehearsalLibrary.compatibleSituation(profile.preferredSituation, for: path),
+                    context: context?.script.situation, curriculum: curriculum)
+                list(suggestions: rows(suggested, profile: profile, curriculum: curriculum),
+                     all: rows(progress.hardRevisits(today: day), profile: profile, curriculum: curriculum))
+                    .padding(.horizontal, Inset.page)
+                    .padding(.vertical, Space.section)
+            }
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+        .navigationTitle("Try one again")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .fullScreenCover(item: $selected) { item in
+            NavigationStack {
+                RehearsalView(situation: item.script.situation, path: item.suggestion.path, script: item.script,
+                              onRevisitPractised: { model.practisedRevisit(item.suggestion) })
+            }
+            .holdClimbRoute(model)
+        }
+    }
+
+    private func rows(_ items: [RevisitSuggestion], profile: Profile, curriculum: Curriculum) -> [RevisitRow] {
+        let progress = profile.progress(for: path)
+        return items.compactMap { item in
+            guard let index = progress.completions.firstIndex(where: { $0.challengeID == item.challengeID }),
+                  let script = try? RehearsalLibrary.revisit(challengeID: item.challengeID, path: item.path,
+                                                             profile: profile, curriculum: curriculum) else { return nil }
+            return RevisitRow(suggestion: item, step: index + 1, script: script)
+        }
+    }
+
+    private func list(suggestions: [RevisitRow], all: [RevisitRow]) -> some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            Eyebrow("Try again, privately")
             ForEach(suggestions) { item in revisitRow(item, suggested: true) }
             if suggestions.isEmpty {
                 Text("No suggested revisits right now. You can revisit a past step whenever you want.")
@@ -284,7 +404,7 @@ struct PracticeView: View {
             }
             let other = all.filter { item in !suggestions.contains { $0.id == item.id } }
             if !other.isEmpty {
-                DisclosureGroup(isExpanded: $allRevisitsExpanded) {
+                DisclosureGroup(isExpanded: $expanded) {
                     VStack(spacing: Space.close) {
                         ForEach(other) { item in revisitRow(item, suggested: false) }
                     }
@@ -295,9 +415,9 @@ struct PracticeView: View {
                 .padding(Inset.card)
                 .cardSurface()
             }
-            if model.revisitPreferences.hasChoices(for: selectedPath) {
-                Button("Reset revisit suggestions") { model.resetRevisits(path: selectedPath) }
-                    .typography(.caption).foregroundStyle(Palette.accent(for: selectedPath))
+            if model.revisitPreferences.hasChoices(for: path) {
+                Button("Reset revisit suggestions") { model.resetRevisits(path: path) }
+                    .typography(.caption).foregroundStyle(Palette.accent(for: path))
                     .frame(minHeight: Metrics.minTapTarget)
                     .disabled(model.busy)
             }
@@ -308,7 +428,7 @@ struct PracticeView: View {
 
     private func revisitRow(_ item: RevisitRow, suggested: Bool) -> some View {
         HStack(spacing: Space.close) {
-            Button { selectedRevisit = item } label: {
+            Button { selected = item } label: {
                 HStack(spacing: Space.beside) {
                     Text("\(item.step)").typography(.label).foregroundStyle(Palette.goldText)
                         .frame(width: Metrics.iconTile, height: Metrics.iconTile)
@@ -345,76 +465,6 @@ struct PracticeView: View {
         .padding(Inset.card)
         .cardSurface()
     }
-
-    private func suggestedCard(_ situation: PracticeSituation, recommendation: PracticeRecommendation?) -> some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            let heading = VStack(alignment: .leading, spacing: Space.tight) {
-                Text(recommendation?.step == nil ? "Suggested for you" : "For today's step")
-                    .typography(.caption).textCase(.uppercase).tracking(0.5)
-                    .foregroundStyle(Palette.goldText)
-                Text(recommendation?.script.title ?? situation.title).typography(.title).fixedSize(horizontal: false, vertical: true)
-            }
-
-            // Pip beside the title, or above it at accessibility sizes.
-            if dynamicTypeSize.isAccessibilitySize {
-                PipView(size: PipSize.small)
-                heading
-            } else {
-                HStack(spacing: Space.beside) {
-                    PipView(size: PipSize.small)
-                    heading
-                }
-            }
-            Text(recommendationDetail(recommendation))
-                .typography(.body).foregroundStyle(Palette.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            RehearsalLink(style: PrimaryFillStyle(path: selectedPath)) {
-                RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script,
-                              today: today, onGoToStep: onClimb)
-            } label: {
-                Text("Start rehearsal")
-            }
-        }
-        .padding(Inset.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-    }
-
-    private func recommendationDetail(_ recommendation: PracticeRecommendation?) -> String {
-        if let recommendation, let step = recommendation.step {
-            return recommendation.script.steps.count == 1
-                ? String(localized: "Goes with step \(step.day), \(step.title). One short part, at your own pace.")
-                : String(localized: "Goes with step \(step.day), \(step.title).")
-        }
-        switch recommendation?.reason {
-        case .returning:
-            return String(localized: "Welcome back. Try one private part, with no need to catch up.")
-        case .gentlerPractice:
-            return String(localized: "A shorter private practice is available. Take it at your own pace.")
-        case .upcomingEvent:
-            return String(localized: "For your upcoming event. Practise privately with Pip.")
-        case .preferredSituation:
-            return String(localized: "You chose this situation. Practise privately with Pip.")
-        case .pathDefault, nil:
-            return String(localized: "A rehearsal for your current path. Nothing is recorded or saved.")
-        }
-    }
-
-    private func tileLabel(_ title: String, detail: String, icon: BrandIcon.Kind) -> some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            IconTile(kind: icon, path: selectedPath)
-            Spacer(minLength: 0)
-            VStack(alignment: .leading, spacing: Space.tight) {
-                Text(title).typography(.label).multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
-            }
-        }
-        .padding(Inset.button)
-        .frame(maxWidth: .infinity, minHeight: 100, alignment: .topLeading)
-        .foregroundStyle(Palette.ink)
-        .cardSurface()
-    }
 }
 
 /// Opens a rehearsal the one way it opens anywhere: full screen, without tabs (DESIGN.md §5.4).
@@ -432,7 +482,7 @@ private struct RehearsalLink<Style: ButtonStyle, Label: View>: View {
     }
 }
 
-private extension PracticeSituation {
+extension PracticeSituation {
     var icon: BrandIcon.Kind {
         switch self {
         case .conversation: .practice
@@ -1662,14 +1712,15 @@ private struct ExtraPracticeView: View {
 }
 
 /// Earned program history stays readable even when Pro ends.
-private struct PreparationHistoryView: View {
+/// Plans that are finished, stopped or past their day. Read-only, and never behind Pro.
+private struct PreparedView: View {
     let model: AppModel
     let profile: Profile
-    let runs: [RepeatPlan]
+    let plans: [RepeatPlan]
 
     var body: some View {
         List {
-            ForEach(runs.reversed()) { plan in
+            ForEach(plans.reversed()) { plan in
                 VStack(alignment: .leading, spacing: Space.tight) {
                     Text(plan.situation.title).typography(.label)
                     Text("\(plan.doneDays.count) of \(plan.stepIDs.count) practices · \(status(plan))")
@@ -1684,7 +1735,7 @@ private struct PreparationHistoryView: View {
                 .listRowBackground(Palette.card)
             }
         }
-        .navigationTitle("Program history")
+        .navigationTitle("What you've prepared for")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
         .brandPage()
@@ -1693,56 +1744,32 @@ private struct PreparationHistoryView: View {
     private func status(_ plan: RepeatPlan) -> String {
         if plan.stepsLeft == 0 { return String(localized: "Complete") }
         if plan.stoppedDay != nil { return String(localized: "Stopped") }
-        return String(localized: "In progress")
+        return String(localized: "Ended")
     }
 }
 
-private struct PrepareLibraryView: View {
+/// One situation's six rehearsals.
+private struct SituationView: View {
+    let situation: PracticeSituation
     let path: Path
-    let preferred: PracticeSituation
-
-    private var ordered: [PracticeSituation] {
-        [preferred] + PracticeSituation.allCases.filter { $0 != preferred }
-    }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.section) {
-                ScreenTitle("Prepare now", subtitle: String(localized: "Choose what's coming up. Practise privately before the real thing."))
-                ForEach(ordered, id: \.self) { situation in
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        HStack(spacing: Space.beside) {
-                            IconTile(kind: situation.icon, path: path)
-                            Text(situation.title).typography(.cardTitle)
-                                .accessibilityAddTraits(.isHeader)
+            VStack(alignment: .leading, spacing: Space.beside) {
+                ScreenTitle(LocalizedStringKey(situation.title), subtitle: String(localized: "Pick the one that's closest."))
+                if let scenarios = try? PrepareLibrary.scenarios(for: situation) {
+                    ForEach(scenarios) { scenario in
+                        NavigationLink { PrepareScenarioView(scenario: scenario, path: path) } label: {
+                            PracticeRow(icon: situation.icon, path: path, title: scenario.title)
+                                .padding(Inset.card)
+                                .cardSurface()
                         }
-                        if let scenarios = try? PrepareLibrary.scenarios(for: situation) {
-                            ForEach(scenarios) { scenario in
-                                NavigationLink {
-                                    PrepareScenarioView(scenario: scenario, path: path)
-                                } label: {
-                                    HStack(spacing: Space.beside) {
-                                        Text(scenario.title).typography(.label)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                        Spacer(minLength: 0)
-                                        Image(systemName: "chevron.right")
-                                            .font(.footnote.weight(.bold))
-                                            .foregroundStyle(Palette.inkSecondary)
-                                            .accessibilityHidden(true)
-                                    }
-                                    .padding(Inset.card)
-                                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget, alignment: .leading)
-                                    .foregroundStyle(Palette.ink)
-                                    .cardSurface()
-                                }
-                                .buttonStyle(PressableButtonStyle())
-                                .accessibilityIdentifier("prepare.scenario.\(scenario.id)")
-                            }
-                        } else {
-                            Text("These rehearsals are unavailable. Choose another situation.")
-                                .typography(.body).foregroundStyle(Palette.inkSecondary)
-                        }
+                        .buttonStyle(PressableButtonStyle())
+                        .accessibilityIdentifier("prepare.scenario.\(scenario.id)")
                     }
+                } else {
+                    Text("These rehearsals are unavailable. Choose another situation.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
                 }
             }
             .padding(.horizontal, Inset.page)
@@ -1750,7 +1777,7 @@ private struct PrepareLibraryView: View {
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
-        .navigationTitle("Prepare now")
+        .navigationTitle("Rehearse")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar(.visible, for: .navigationBar)
     }

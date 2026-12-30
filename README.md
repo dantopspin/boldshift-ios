@@ -13,8 +13,7 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 - **No streak punishment:** there are no deadlines and no missed-day counts. A quiet "3 days in a row" appears from the second day and is simply absent after a gap. Pip stands for accumulated courage, not for a streak. After a break, Pip welcomes you back and suggests the gentle version.
 - **Learning:** every exercise practises one of 30 skills. The first week of each path, and steps 8, 14 and 21, have a one-minute lesson with Pip for both of the day's exercises (60), and what you take from it waits on the step's page. Pip suggests a skill that's new, fits what you want to practise or has had less practice, and says why. Practice keeps the ideas you took with you.
 - **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. You can say it out loud and see your words, on iPhones that recognise speech by themselves. There are no scores and nothing is recorded.
-- **Preparation programs:** 7 or 14 practice days for a talk, an interview, a meeting, a hard conversation or meeting people, at your own pace (Pro).
-- **After the summit:** an event's steps can be done again for the next interview or talk, one a day (Pro), without a second award.
+- **Getting ready:** something coming up? One rehearsal now, free, or a little every day for a talk, an interview, a meeting, a hard conversation or meeting people (Pro): 7 or 14 days at your own pace, or the event's steps once more. It leaves the climb and sparks as they are.
 - **Growth:** the skills you practised in the last 30 days, sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
 - **Pricing:** the first 7 steps of each path are free (to Camp 1), on two paths of your choice. The third path comes with Pro. BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
 - **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`, with an identical second copy (`progress-copy.json`) that opens if the first is damaged or missing. Both, and the photos, are part of the owner's iPhone backups. Backup and restore use a versioned JSON file including attached memory photos. Older backups remain readable. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
@@ -44,9 +43,9 @@ BoldShift/                 App target (SwiftUI)
   PracticeGrowth.swift     Practice, Growth, journal, note editor
   RehearsalView.swift      Rehearsal flow on RehearsalSession
   LessonView.swift         One-minute lessons, skill names
-  RepeatEvent.swift        An event's steps, done again
+  RepeatEvent.swift        Getting ready: one rehearsal, or a little every day
   PurchaseManager.swift    StoreKit 2 and the Pro screen
-  Reminders.swift          Daily reminder and its primer
+  Reminders.swift          Daily reminder and its preview
   PrivacyLock.swift        Face ID / passcode lock
   Intents.swift            App Shortcuts (Open today's step)
   DesignSystem/            Palette, Typography, Metrics, Motion, Pip, components

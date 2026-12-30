@@ -53,7 +53,7 @@ Use made-up progress only. The chart must match the text beside it.
 - **App privacy:** Data Not Collected. The app makes no network requests of its own.
 - **Encryption:** none beyond what iOS provides (`ITSAppUsesNonExemptEncryption` is false in Info.plist).
 - **Category:** Lifestyle.
-- **Notes for review:** No sign-in. Steps 1 to 7 are free on two paths, one a day. The third path and doing an event's steps again and the 7 and 14-day programs come with Pro. The microphone and speech recognition are optional, run on the iPhone only, and are asked for on the first tap (journal and rehearsals). Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
+- **Notes for review:** No sign-in. Steps 1 to 7 are free on two paths, one a day. The third path and getting ready a little every day (Practice › Something coming up?) come with Pro. The microphone and speech recognition are optional, run on the iPhone only, and are asked for on the first tap (journal and rehearsals). Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
 
 ## Only the owner can do
 

@@ -451,3 +451,10 @@ The first spark and the widgets (boards 122 to 125):
 | 352 | Built: no name on the day of an event | Name the step there too | That day has its own words on the climb |
 | 353 | Built: Morning is the first choice in the reminder question | Evening, as before | The step is for the next day, so the morning is when it helps |
 | 354 | Built: turning names off, or app lock on, also removes a reminder already on the Lock Screen | Only change the next ones | Someone who asks for privacy expects it now |
+| 355 | Built: repeated steps open on the private version too, with Gentle and Standard to choose from | Keep Standard for repeated steps | One page that always works the same way |
+| 356 | Built: once today's practice is done, Pip's rehearsal is the main card again | Keep the finished day on the main card | The page always offers something to do |
+| 357 | Built: without Pro, a plan under way is a row, not the main card | A main card that leads to the plans | A free person's main button should always work |
+| 358 | Built: a phone call skips "How do you want to get ready?" | Show the daily choice switched off | There are no daily steps for calls |
+| 359 | Built: a situation always opens its six rehearsals | Start the usual one straight away | One page instead of two ways in, at the cost of one tap |
+| 360 | Built: after the summit, a dated event is added from You only | Keep a second row on Practice | The row on Practice covers what's coming up |
+| 361 | Built: at the largest text size, row titles on Practice stop growing one size early | Let "conversation" split across two lines | A whole word reads better than a slightly bigger one |
