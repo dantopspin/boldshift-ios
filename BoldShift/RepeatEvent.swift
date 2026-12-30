@@ -118,7 +118,8 @@ private struct RepeatStepView: View {
         .haptic(.finish, trigger: finished)
         .traySheet(isPresented: $asksToStop) { stopTray }
         .plansSheet(isPresented: $showingPro, model: model, profile: profile,
-                    reason: .event(plan.situation, days: plan.eventDay.map { $0 - today }, steps: plan.stepsLeft), backTitle: "Back to my steps")
+                    reason: plan.programLength.map { .preparation(plan.situation, length: $0, remaining: plan.stepsLeft) }
+                        ?? .event(plan.situation, days: plan.eventDay.map { $0 - today }, steps: plan.stepsLeft), backTitle: "Back to my steps")
     }
 
     private var stopTray: some View {
@@ -264,7 +265,7 @@ private struct GetReadyView: View {
             .background(Palette.ground.ignoresSafeArea())
             .disabled(model.busy || saving)
             .plansSheet(isPresented: $showingPro, model: model, profile: previewProfile,
-                        reason: .event(situation, days: nil, steps: length?.rawValue ?? 0),
+                        reason: length.map { .preparation(situation, length: $0, remaining: $0.rawValue) } ?? .browse,
                         backTitle: "Back to my plan")
     }
 

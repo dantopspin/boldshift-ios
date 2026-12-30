@@ -358,6 +358,8 @@ struct ProView: View {
         if purchases.hasPro { return Text("BoldShift Pro") }
         switch reason {
         case .own: return Text("BoldShift Pro · Your own challenges")
+        case .browse: return Text("BoldShift Pro")
+        case .preparation(let situation, _, _): return Text("BoldShift Pro · \(situation.title)")
         case .path(let path): return Text("BoldShift Pro · \(path.title)")
         case .event(let situation, let days, _):
             let name = EventPhase.counting(days: days ?? 0).heading(for: situation).title
@@ -369,9 +371,12 @@ struct ProView: View {
     private var heading: String {
         if purchases.hasPro { return String(localized: "You're on BoldShift Pro.") }
         switch reason {
-        case .own: return String(localized: "Keep every one you're putting off")
+        case .browse: return String(localized: "More ways to practise")
+        case .own: return String(localized: "More room for your own challenges")
+        case .preparation: return String(localized: "Prepare at your own pace")
         case .path: return String(localized: "Open all three paths")
-        case .event(let situation, _, _):
+        case .event(let situation, let days, _):
+            if days == nil { return String(localized: "Practise at your own pace") }
             return switch situation {
             case .presentation: String(localized: "A small step a day until your presentation")
             case .interview: String(localized: "A small step a day until your interview")
@@ -386,15 +391,31 @@ struct ProView: View {
         return String(localized: "The first camp is free.\nPro opens the rest.")
     }
 
-    /// Their own results first when there are good ones, then what Pro opens.
+    /// Explain what Pro opens, without using private reflection ratings to sell.
     @ViewBuilder private var reasons: some View {
         switch reason {
         case .climb: climbReasons
+        case .browse:
+            VStack(alignment: .leading, spacing: Space.beside) {
+                self.reason("All 60 steps on every path")
+                self.reason("Flexible preparation programs and more personal challenges")
+                self.reason("Your journal and rehearsals stay free")
+            }
+        case .preparation(_, let length, let remaining):
+            VStack(alignment: .leading, spacing: Space.beside) {
+                if remaining < length.rawValue {
+                    fact("Your program", Text("\(remaining) of \(length.rawValue) practices left"))
+                } else {
+                    fact("Your program", Text("\(length.rawValue) practice days"))
+                }
+                self.reason("Take breaks and resume whenever you're ready")
+                self.reason("Your completed practices stay in Growth")
+            }
         case .own(let waiting):
             VStack(alignment: .leading, spacing: Space.beside) {
                 if let waiting { fact("Still waiting, still free", Text(waiting)) }
-                self.reason("As many of your own as you like")
-                self.reason("53 more steps on every path")
+                self.reason("More than one personal challenge at a time")
+                self.reason("One at a time stays free")
             }
         case .path:
             VStack(alignment: .leading, spacing: Space.beside) {
@@ -404,10 +425,15 @@ struct ProView: View {
                 self.reason("All 60 steps on every path")
                 self.reason("Switch paths any time")
             }
-        case .event(_, _, let steps):
+        case .event(_, let days, let steps):
             VStack(alignment: .leading, spacing: Space.beside) {
-                fact("Ready for you", Text(steps == 1 ? "1 step before the day" : "\(steps) steps before the day"))
-                self.reason("Counting down the days stays free")
+                if days != nil {
+                    fact("Ready for you", Text(steps == 1 ? "1 step before the day" : "\(steps) steps before the day"))
+                    self.reason("Counting down the days stays free")
+                } else {
+                    fact("Ready for you", Text(steps == 1 ? "1 planned practice" : "\(steps) planned practices"))
+                    self.reason("Your completed practices stay in Growth")
+                }
             }
         }
     }
@@ -427,12 +453,8 @@ struct ProView: View {
 
     private var climbReasons: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            if completed >= 7, let better = facts.wentBetter {
-                fact("What you found out", Text("\(better) of \(facts.guesses) felt easier than you guessed"))
-            } else {
-                reason(completed < 7 ? "53 more steps on every path"
-                       : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
-            }
+            reason(completed < 7 ? "53 more steps on every path"
+                   : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
             if completed < 60 {
                 if let next = facts.nextCamp { reason("Next camp: \(campName(next))") } else { reason("Next stop: the summit") }
             }
@@ -635,16 +657,6 @@ struct ProView: View {
     }
 }
 
-/// Why the plans page opened. The plans, prices and button never change; only the first words do.
-enum PlansReason: Equatable {
-    case climb
-    /// A second challenge of their own: the title of the one that's waiting.
-    case own(String?)
-    case event(PracticeSituation, days: Int?, steps: Int)
-    /// A third path.
-    case path(Path)
-}
-
 /// Boards 186 and 187: the welcome price, once the plans have been closed.
 struct WelcomeOfferSheet: View {
     let model: AppModel
@@ -744,21 +756,23 @@ private struct PlansSheets: ViewModifier {
     let holdsRoute: Bool
     let onDismiss: () -> Void
     private enum Stage: Identifiable {
-        case plans, welcome(last: Bool)
+        case plans(PlansReason), welcome(last: Bool)
         var id: String { if case .plans = self { "plans" } else { "welcome" } }
     }
     @State private var stage: Stage?
-    @State private var plansOpen = false
+    @State private var openedReason: PlansReason?
 
     func body(content: Content) -> some View {
         content
             .onChange(of: isPresented, initial: true) { _, shown in
-                if shown { if stage == nil { plansOpen = true; stage = .plans } } else { stage = nil }
+                if shown {
+                    if stage == nil { openedReason = reason; stage = .plans(reason) }
+                } else { stage = nil }
             }
             .sheet(item: $stage, onDismiss: closed) { stage in
                 let sheet = Group {
                     switch stage {
-                    case .plans: ProView(model: model, profile: profile, backTitle: backTitle, reason: reason)
+                    case .plans(let entry): ProView(model: model, profile: profile, backTitle: backTitle, reason: entry)
                     case .welcome(let last): WelcomeOfferSheet(model: model, profile: profile, backTitle: backTitle, isLast: last)
                     }
                 }
@@ -767,9 +781,9 @@ private struct PlansSheets: ViewModifier {
     }
 
     private func closed() {
-        if plansOpen {
-            plansOpen = false
-            if let last = model.plansClosed() { stage = .welcome(last: last); return }
+        if let entry = openedReason {
+            openedReason = nil
+            if let last = model.plansClosed(reason: entry) { stage = .welcome(last: last); return }
         }
         isPresented = false
         onDismiss()
@@ -777,7 +791,7 @@ private struct PlansSheets: ViewModifier {
 }
 
 extension View {
-    func plansSheet(isPresented: Binding<Bool>, model: AppModel, profile: Profile, reason: PlansReason = .climb,
+    func plansSheet(isPresented: Binding<Bool>, model: AppModel, profile: Profile, reason: PlansReason = .browse,
                     backTitle: LocalizedStringKey? = nil, holdsRoute: Bool = false, onDismiss: @escaping () -> Void = {}) -> some View {
         modifier(PlansSheets(isPresented: isPresented, model: model, profile: profile, reason: reason,
                              backTitle: backTitle, holdsRoute: holdsRoute, onDismiss: onDismiss))

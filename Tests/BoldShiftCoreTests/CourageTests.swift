@@ -150,23 +150,11 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     #expect(PlansFacts(progress: try profile(steps: 23).progress(for: .social)).nextCamp == 4)
     #expect(PlansFacts(progress: try profile(steps: 57).progress(for: .social)).nextCamp == nil)
 
-    func facts(_ felt: [Nerves]) throws -> PlansFacts {
-        var value = try profile()
-        for (index, nerves) in felt.enumerated() {
-            try value.mutate(.social) {
-                try $0.begin(step(index + 1), variant: .standard, today: 100 + index, entitled: true, expected: .quite)
-                try $0.complete(step(index + 1), today: 100 + index, entitled: true)
-                try $0.recordNerves(challengeID: 101 + index, felt: nerves)
-            }
-        }
-        return PlansFacts(progress: value.progress(for: .social))
-    }
-    let good = try facts([.calm, .little, .quite])
-    #expect(good.wentBetter == 2 && good.guesses == 3)
-    // One good answer proves nothing, and half isn't most.
-    #expect(try facts([.calm]).wentBetter == nil)
-    #expect(try facts([.calm, .calm, .quite, .very]).wentBetter == nil)
-    #expect(try facts([]).wentBetter == nil)
+    // Emotional answers belong to the learning recap, not the plans page.
+    var earned = try profile(steps: 7)
+    let withoutCheck = PlansFacts(progress: earned.progress(for: .social))
+    try earned.mutate(.social) { try $0.recordNerves(challengeID: 101, felt: .very) }
+    #expect(PlansFacts(progress: earned.progress(for: .social)) == withoutCheck)
 }
 
 @Test func guessAfterStartingIsGivenOnce() throws {
@@ -250,6 +238,33 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
         try $0.recordNerves(challengeID: 101, felt: .little)
     }
     #expect(!WelcomeOffer(shown: 0, lastDay: nil).canShow(to: harder, today: 100))
+}
+
+@Test func welcomePriceRequiresAnEarnedClimbAndAnExplicitContinuation() throws {
+    let offer = WelcomeOffer(shown: 0, lastDay: nil)
+    let early = try profile(steps: 6)
+    let atCamp = try profile(steps: 7)
+    let summit = try profile(steps: 60)
+    #expect(!offer.canFollowPlans(reason: .climb, to: early, today: 110))
+    #expect(offer.canFollowPlans(reason: .climb, to: atCamp, today: 110))
+    #expect(!offer.canFollowPlans(reason: .climb, to: summit, today: 200))
+    let otherReasons: [PlansReason] = [
+        .browse, .own(nil), .own("A challenge"), .path(.speaking),
+        .event(.presentation, days: 3, steps: 3), .event(.conversation, days: nil, steps: 7),
+        .preparation(.interview, length: .fourteen, remaining: 8)
+    ]
+    for reason in otherReasons {
+        #expect(!offer.canFollowPlans(reason: reason, to: atCamp, today: 110))
+    }
+    var otherPath = atCamp
+    otherPath.selectedPath = .speaking
+    #expect(!offer.canFollowPlans(reason: .climb, to: otherPath, today: 110))
+    var hardDay = atCamp
+    try hardDay.mutate(.social) { try $0.rate(challengeID: 107, rating: .hard) }
+    #expect(!offer.canFollowPlans(reason: .climb, to: hardDay, today: 106))
+    #expect(offer.canFollowPlans(reason: .climb, to: hardDay, today: 107))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 110).canFollowPlans(reason: .climb, to: atCamp, today: 110))
+    #expect(!WelcomeOffer(shown: 3, lastDay: 110).canFollowPlans(reason: .climb, to: atCamp, today: 111))
 }
 
 /// Three begun paths can only come from Pro, so the fixture is built with it.
