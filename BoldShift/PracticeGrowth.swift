@@ -45,6 +45,7 @@ struct PracticeView: View {
     @State private var selectedRevisit: RevisitRow?
     @State private var allRevisitsExpanded = false
     @State private var addingOwn: OwnFlow?
+    @State private var eventCover: EventCover?
 
     private func revisitRows(_ items: [RevisitSuggestion], profile: Profile, curriculum: Curriculum) -> [RevisitRow] {
         let progress = profile.progress(for: selectedPath)
@@ -72,7 +73,9 @@ struct PracticeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.peer) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
+                    if hasSteps { eventCard }
                     suggestedCard(suggested, recommendation: recommended)
+                    if summitProfile != nil, !hasSteps { eventCard }
                     ownCard
                     prepareCard(preferred: suggested)
                     TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -132,7 +135,28 @@ struct PracticeView: View {
             .holdClimbRoute(model)
         }
         .fullScreenCover(item: $addingOwn) { OwnChallengeFlow(model: model, flow: $0).holdClimbRoute(model) }
+        .eventCover($eventCover, model: model) { path in
+            Task {
+                if path != selectedPath { await model.select(path) }
+                onClimb()
+            }
+        }
         .onChange(of: selectedPath) { _, _ in allRevisitsExpanded = false }
+    }
+
+    /// An event's steps under way again come first: they're for a day that's coming.
+    private var hasSteps: Bool {
+        guard case .ready(let profile) = model.launch, let today = model.day(for: profile) else { return false }
+        return profile.eventPhase(today: today) == nil && profile.openRepeat(today: today) != nil
+    }
+
+    /// After the summit there's always a next interview, talk or conversation. The climb shows its own countdown.
+    @ViewBuilder private var eventCard: some View {
+        if case .ready(let profile) = model.launch, let today = model.day(for: profile), profile.eventPhase(today: today) == nil {
+            let again = profile.openRepeat(today: today)
+            EventRow(profile: profile, phase: nil, again: again, today: today) { eventCover = EventCover(again: again) }
+                .disabled(model.busy)
+        }
     }
 
     private func situationTile(_ situation: PracticeSituation) -> some View {

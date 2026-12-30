@@ -81,13 +81,14 @@ struct TaskPage<Words: View>: View {
     let step: Int
     let path: Path
     let saving: Bool
+    var slide: LocalizedStringKey = "Slide to start"
     /// The plain button that takes the slide's place at accessibility sizes.
     let start: LocalizedStringKey
     let onStart: () -> Void
     let onClose: () -> Void
     @ViewBuilder let words: Words
     /// 0…1, how far the thumb is along the trail.
-    @State private var slide: CGFloat = 0
+    @State private var slid: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(ToastCenter.self) private var toasts
@@ -98,12 +99,12 @@ struct TaskPage<Words: View>: View {
             VStack(spacing: 0) {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Space.beside) {
-                        TaskSceneView(scene: scene, second: second, step: step, going: slide > 0)
+                        TaskSceneView(scene: scene, second: second, step: step, going: slid > 0)
                             .frame(height: dynamicTypeSize.isAccessibilitySize ? height * 0.28 : min(height * 0.44, geometry.size.width * 0.96))
-                            .animation(Motion.change(reduceMotion), value: slide > 0)
+                            .animation(Motion.change(reduceMotion), value: slid > 0)
                         words
                             .padding(.horizontal, Inset.page)
-                            .opacity(1 - 0.65 * Double(min(1, slide * 3)))
+                            .opacity(1 - 0.65 * Double(min(1, slid * 3)))
                     }
                     .padding(.bottom, Space.peer)
                 }
@@ -113,14 +114,14 @@ struct TaskPage<Words: View>: View {
                     if dynamicTypeSize.isAccessibilitySize {
                         Button(start, action: onStart).buttonStyle(PrimaryFillStyle(path: path))
                     } else {
-                        SlideToCommit(title: "Slide to start", path: path, progress: $slide, onCommit: onStart)
+                        SlideToCommit(title: slide, path: path, progress: $slid, onCommit: onStart)
                     }
                     QuietButton(title: "Not now") {
                         onClose()
                         // End on a kind word, not a closed door.
                         toasts.show(String(localized: "That's okay. Pip will be here when you're ready."))
                     }
-                    .opacity(slide > 0 ? 0 : 1)
+                    .opacity(slid > 0 ? 0 : 1)
                 }
                 .disabled(saving)
                 .padding(.horizontal, Inset.page)

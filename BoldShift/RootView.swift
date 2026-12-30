@@ -221,12 +221,10 @@ private struct YouView: View {
     /// "See plans" on a locked path: the plans open once the tray has closed.
     @State private var wants: Path?
     private func access(_ item: Path) -> PathAccess { profile.access(to: item, entitled: model.purchases.hasPro) }
-    /// Adding a presentation covers the page; its countdown is a small sheet. The row opens one or the other.
-    @State private var addingEvent = false
+    @State private var eventCover: EventCover?
+    /// The countdown of the event on the climb.
     @State private var showingEvent = false
     @State private var eventSheetHeight: CGFloat = 0
-    /// They chose to climb: the trip starts once the page is uncovered.
-    @State private var climbsAfterAdding: Path?
     @State private var picture = PagePicture.Source()
     /// The picture on the profile card, in window space: where Pip hops from to a new trail.
     @State private var pipFrame: CGRect = .zero
@@ -238,6 +236,8 @@ private struct YouView: View {
 
     @Environment(PrivacyLock.self) private var privacy
     private var path: Path { profile.selectedPath }
+    /// Its steps under way again, when nothing is counting down on the climb.
+    private var again: RepeatPlan? { eventPhase == nil ? model.day(for: profile).flatMap { profile.openRepeat(today: $0) } : nil }
     private var eventPhase: EventPhase? { model.day(for: profile).flatMap { profile.eventPhase(today: $0) } }
 
     /// Dot, title, count and a tick on the current one in one row; at accessibility sizes the
@@ -303,8 +303,8 @@ private struct YouView: View {
                         // The list row clips at its edge; the heavy "Y" leans past it.
                         ScreenTitle("You").padding(.leading, Space.tight)
                         ProfileCard(model: model, profile: profile, onAvatar: { pipFrame = $0 }) { sheet = .profile }
-                        EventRow(profile: profile, phase: eventPhase) {
-                            if eventPhase == nil { addingEvent = true } else { showingEvent = true }
+                        EventRow(profile: profile, phase: eventPhase, again: again, today: model.day(for: profile) ?? 0) {
+                            if eventPhase == nil { eventCover = EventCover(again: again) } else { showingEvent = true }
                         }
                         .disabled(model.busy)
                         if !model.purchases.checked {
@@ -466,16 +466,8 @@ private struct YouView: View {
             }
             .holdClimbRoute(model)
         }
-        .fullScreenCover(isPresented: $addingEvent, onDismiss: {
-            guard let destination = climbsAfterAdding else { return }
-            climbsAfterAdding = nil
+        .eventCover($eventCover, model: model) { destination in
             if path == destination { onTravel() } else { go(to: destination) }
-        }) {
-            AddEventView(model: model, profile: profile) { climb in
-                climbsAfterAdding = climb
-                addingEvent = false
-            }
-            .holdClimbRoute(model)
         }
         .sheet(isPresented: $showingEvent) {
             if let today = model.day(for: profile), let event = profile.event {

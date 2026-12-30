@@ -506,6 +506,34 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    /// Without Pro: the steps under way say so and can be stopped, then another event can be planned.
+    func testStepsAgainWithoutPro() throws {
+        continueAfterFailure = false
+        let app = launch("again", extraArguments: ["-tab", "you"])
+        let row = app.buttons["you.event"]
+        wait(for: row)
+        row.tap()
+        wait(for: app.staticTexts["These steps come with Pro"])
+        try audit(app)
+        capture(app, name: "Again-locked")
+        app.buttons["Stop these steps"].tap()
+        wait(for: app.buttons["Stop them"])
+        app.buttons["Stop them"].tap()
+        wait(for: row)
+        XCTAssertTrue(row.label.contains("Something coming up?"), row.label)
+        row.tap()
+        reveal(app.buttons["A job interview"], in: app)
+        XCTAssertTrue(app.buttons["Meeting new people"].exists)
+        app.buttons["A job interview"].tap()
+        wait(for: app.buttons["event.day.9"])
+        app.buttons["event.day.9"].tap()
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.staticTexts["You've done these once. Doing them again comes with Pro."])
+        try audit(app)
+        capture(app, name: "Again-plan")
+    }
+
     func testExistingUserCanPlanNetworkingWithoutResetting() throws {
         continueAfterFailure = false
         let app = launch("ready", extraArguments: ["-tab", "you"])
@@ -2162,6 +2190,32 @@ final class StoreKitFlowTests: XCTestCase {
         for _ in 0..<3 where !element.isHittable { app.swipeUp() }
         for _ in 0..<3 where !element.isHittable { app.swipeDown() }
         XCTAssertTrue(element.isHittable, "Expected reachable control: \(element)")
+    }
+
+    /// The interview's steps once more, after the summit: one a day, from Practice.
+    func testDoingAnEventsStepsAgain() async throws {
+        let session = try session()
+        _ = try await session.buyProduct(identifier: Self.lifetime)
+        let app = XCUIApplication()
+        app.launchArguments = ["-seed", "again", "-tab", "practice", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launch()
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        let row = app.buttons["you.event"]
+        wait(row)
+        XCTAssertTrue(row.label.contains("Step 2 of"), row.label)
+        keep(app, "Again-practice")
+        row.tap()
+        wait(app.staticTexts["repeat.title"])
+        keep(app, "Again-step")
+        let slide = app.buttons["Slide when it's done"]
+        wait(slide)
+        slide.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slide.coordinate(withNormalizedOffset: CGVector(dx: 0.98, dy: 0.5)))
+        wait(app.staticTexts["Done for today"])
+        keep(app, "Again-done")
+        app.buttons["Done"].tap()
+        wait(row)
+        XCTAssertTrue(row.label.contains("Done for today"), row.label)
     }
 
     /// Bought on the way to a presentation: back to that plan, which is now open, then its first step.

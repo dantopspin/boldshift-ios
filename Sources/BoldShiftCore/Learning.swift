@@ -172,7 +172,8 @@ extension Curriculum {
         guard (-3_000_000...3_000_000).contains(today), eventDay.map({ (today...3_000_000).contains($0) }) ?? true,
               profile.openRepeat(today: today) == nil, profile.eventPhase(today: today) == nil,
               let climb = eventClimbs?[situation.rawValue] else { return nil }
-        if let first = addedEvent(for: profile, situation: situation, worry: worry, eventDay: eventDay, today: today),
+        // Asked without the date: a day too close for the climb's own steps doesn't mean they're done.
+        if let first = addedEvent(for: profile, situation: situation, worry: worry, eventDay: nil, today: today),
            profile.stepsLeft(in: first) > 0 { return nil }
         let steps = climb.plan(worry: worry, room: max(eventDay.map { $0 - today } ?? 9, 1), without: [])
         let plan = RepeatPlan(id: id, situation: situation, eventDay: eventDay, createdDay: today, stepIDs: steps.map(\.id))

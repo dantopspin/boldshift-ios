@@ -18,11 +18,6 @@ struct AddEventView: View {
 
     private var situation: PracticeSituation { choice?.situation ?? .presentation }
     private var path: Path { choice?.path ?? profile.selectedPath }
-    private var available: [ComingUp] {
-        ComingUp.allCases.filter {
-            model.curriculum?.addedEvent(for: profile, situation: $0.situation, worry: nil, eventDay: nil, today: today) != nil
-        }
-    }
     private var today: Int { model.day(for: profile) ?? 0 }
     /// The plans page draws the climb these steps are on, not the one they came from. Never saved.
     private var previewProfile: Profile {
@@ -36,6 +31,12 @@ struct AddEventView: View {
         guard choice != nil else { return nil }
         return model.curriculum?.addedEvent(for: profile, situation: situation, worry: worry, eventDay: day, today: today)
     }
+    /// They've done this climb's steps: the same ones, once more.
+    private var again: RepeatPlan? {
+        guard choice != nil else { return nil }
+        return model.curriculum?.repeatPlan(for: profile, situation: situation, worry: worry, eventDay: day, today: today)
+    }
+    private var count: Int { again?.stepIDs.count ?? plan.map(profile.stepsLeft(in:)) ?? 0 }
 
     var body: some View {
         ZStack { screen.id(page).transition(.opacity) }
@@ -43,7 +44,7 @@ struct AddEventView: View {
             .background(Palette.ground.ignoresSafeArea())
             .disabled(model.busy)
             .plansSheet(isPresented: $showingPro, model: model, profile: previewProfile,
-                        reason: .event(situation, days: day.map { $0 - today }, steps: plan.map(profile.stepsLeft(in:)) ?? 0),
+                        reason: .event(situation, days: day.map { $0 - today }, steps: count),
                         backTitle: "Back to my plan")
     }
 
@@ -55,15 +56,11 @@ struct AddEventView: View {
             AskPage(done: 0, total: 3, path: profile.selectedPath, onBack: { dismiss() }, mood: .hiding, pipSize: PipSize.medium) {
                 AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
-                AnswerList(options: available.map { ($0, $0.title) }, selected: choice, path: profile.selectedPath) {
+                AnswerList(options: ComingUp.allCases.map { ($0, $0.title) }, selected: choice, path: profile.selectedPath) {
                     choice = $0
                     eventDay = nil
                     worry = nil
                     move(to: .when)
-                }
-                if available.count < ComingUp.allCases.count {
-                    Text("Some climbs are unavailable because their path is complete or earlier event steps are saved. Private rehearsals remain available in Practice.")
-                        .typography(.label).foregroundStyle(Palette.inkSecondary).multilineTextAlignment(.center)
                 }
                 QuietButton(title: "Not now") { dismiss() }
             }
@@ -88,9 +85,10 @@ struct AddEventView: View {
                 QuietButton(title: "Skip") { worry = nil; move(to: .plan) }
             }
         case .plan:
-            if let plan {
-                AddedPlanPage(profile: profile, plan: plan, days: day.map { $0 - today }, access: access(plan),
-                              onBack: { move(to: .worry) }, onPlans: { showingPro = true },
+            if plan != nil || again != nil {
+                AddedPlanPage(profile: profile, situation: situation, path: path, eventDay: day, days: day.map { $0 - today },
+                              count: count, firstStep: plan?.firstStep ?? 1, isAgain: again != nil, canCount: plan != nil,
+                              access: access, onBack: { move(to: .worry) }, onPlans: { showingPro = true },
                               onAdd: { save(climb: $0) }, onCancel: { dismiss() })
             } else {
                 AskPage(done: 2, total: 3, path: path, onBack: { move(to: .worry) }) {
@@ -103,7 +101,9 @@ struct AddEventView: View {
         }
     }
 
-    private func access(_ plan: EventPlan) -> AddedPlanPage.Access {
+    private var access: AddedPlanPage.Access {
+        if again != nil { return model.purchases.checked && !model.purchases.hasPro ? .locked : .open }
+        guard let plan else { return .open }
         let done = max(profile.progress(for: path).completedCount, plan.firstStep - 1)
         guard profile.stepsLeft(in: plan) > 0, model.purchases.checked, !model.purchases.hasPro else { return .open }
         switch profile.access(to: path, entitled: false) {
@@ -116,6 +116,10 @@ struct AddEventView: View {
 
     private func save(climb: Bool) {
         let day = day, worry = worry, path = path, situation = situation
+        if climb, again != nil {
+            Task { if await model.startRepeat(situation: situation, worry: worry, on: day) { onAdded(nil) } }
+            return
+        }
         Task { if await model.addEvent(situation: situation, worry: worry, on: day) { onAdded(climb ? path : nil) } }
     }
 }
@@ -125,8 +129,16 @@ private struct AddedPlanPage: View {
     enum Access: Equatable { case open, free(Int), secondPath(Int), locked, lockedPath }
     private var isLocked: Bool { access == .locked || access == .lockedPath }
     let profile: Profile
-    let plan: EventPlan
+    let situation: PracticeSituation
+    let path: Path
+    let eventDay: Int?
     let days: Int?
+    let count: Int
+    let firstStep: Int
+    /// The steps they've already climbed, once more. They earn nothing and move nothing.
+    let isAgain: Bool
+    /// The climb can still count down the days, free.
+    let canCount: Bool
     let access: Access
     let onBack: () -> Void
     let onPlans: () -> Void
@@ -134,9 +146,7 @@ private struct AddedPlanPage: View {
     let onCancel: () -> Void
     @AccessibilityFocusState private var titleFocused: Bool
 
-    private var path: Path { plan.path }
-    private var count: Int { profile.stepsLeft(in: plan) }
-    private var switches: Bool { profile.selectedPath != path }
+    private var switches: Bool { !isAgain && profile.selectedPath != path }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -180,8 +190,8 @@ private struct AddedPlanPage: View {
     }
 
     private var heading: LocalizedStringKey {
-        if count == 0 { return EventPhase.unscheduled.heading(for: plan.situation).title }
-        return switch plan.situation {
+        if count == 0 { return EventPhase.unscheduled.heading(for: situation).title }
+        return switch situation {
         case .presentation: count == 1 ? "One step before your presentation" : "\(count) small steps to your presentation"
         case .interview: count == 1 ? "One step before your interview" : "\(count) small steps to your interview"
         case .conversation: count == 1 ? "One step before meeting people" : "\(count) small steps to meeting people"
@@ -191,7 +201,7 @@ private struct AddedPlanPage: View {
         }
     }
     private var when: String {
-        guard let day = plan.eventDay, let days else {
+        guard let day = eventDay, let days else {
             return count > 0 ? String(localized: "One a day. Add the date when you know it.") : String(localized: "Add the date when you know it.")
         }
         var format = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide)
@@ -205,11 +215,14 @@ private struct AddedPlanPage: View {
             if isLocked {
                 FactRow(symbol: "lock.fill", color: Palette.goldText, tile: Palette.goldTint,
                         title: String(localized: "These steps come with Pro"),
-                        detail: String(localized: "Your opening line on the day is free"))
+                        detail: isAgain ? String(localized: "Private rehearsals in Practice stay free") : String(localized: "Your opening line on the day is free"))
+            } else if isAgain {
+                FactRow(symbol: "arrow.counterclockwise", path: path, title: String(localized: "The steps you know, once more"),
+                        detail: String(localized: "For practice only. Your climb and sparks stay as they are."))
             } else if count > 0 {
                 FactRow(symbol: "play.fill", path: path, title: String(localized: "On \(path.title)"),
-                        detail: plan.firstStep == 1 ? String(localized: "You start at step 1")
-                            : String(localized: "You carry on at step \(max(plan.firstStep, profile.progress(for: path).completedCount + 1))"))
+                        detail: firstStep == 1 ? String(localized: "You start at step 1")
+                            : String(localized: "You carry on at step \(max(firstStep, profile.progress(for: path).completedCount + 1))"))
             } else {
                 FactRow(symbol: "flag.fill", path: path, title: String(localized: "On the day, your opening line"),
                         detail: String(localized: "Once, out loud, before you go in"))
@@ -218,7 +231,7 @@ private struct AddedPlanPage: View {
                 Divider()
                 FactRow(symbol: "checkmark", path: profile.selectedPath,
                         title: String(localized: "\(profile.selectedPath.title) stays saved"), detail: profile.keptText)
-            } else if profile.progress(for: path).completedCount > 0 {
+            } else if !isAgain, profile.progress(for: path).completedCount > 0 {
                 Divider()
                 FactRow(symbol: "checkmark", path: path, title: String(localized: "Your sparks and steps stay"), detail: profile.keptText)
             }
@@ -233,9 +246,10 @@ private struct AddedPlanPage: View {
             VStack(spacing: Space.close) {
                 if isLocked {
                     PrimaryButton(title: String(localized: "See plans"), path: path, action: onPlans)
-                    QuietButton(title: "Just count down the days") { onAdd(false) }
+                    if canCount { QuietButton(title: "Just count down the days") { onAdd(false) } }
+                    else { QuietButton(title: "Not now", action: onCancel) }
                 } else {
-                    PrimaryButton(title: count > 0 ? String(localized: "Start climbing") : String(localized: "Count down the days"),
+                    PrimaryButton(title: isAgain ? String(localized: "Start these steps") : count > 0 ? String(localized: "Start climbing") : String(localized: "Count down the days"),
                                   path: path) { onAdd(count > 0) }
                     QuietButton(title: "Not now", action: onCancel)
                 }
@@ -244,7 +258,8 @@ private struct AddedPlanPage: View {
     }
 
     private var price: LocalizedStringKey? {
-        switch access {
+        if isAgain { return isLocked ? "You've done these once. Doing them again comes with Pro." : nil }
+        return switch access {
         case .open: nil
         case .lockedPath: "Your two free paths are taken. \(path.title) comes with Pro."
         case .secondPath(let left): count <= left ? (count == 1 ? "It's free. This is your free second path." : "They're free. This is your free second path.") : "The first \(left) are free. This is your free second path."
@@ -260,10 +275,17 @@ private struct AddedPlanPage: View {
 struct EventRow: View {
     let profile: Profile
     let phase: EventPhase?
+    /// Its steps under way again, off the climb.
+    let again: RepeatPlan?
+    let today: Int
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var detail: String {
+        if let again {
+            return again.doneToday(today) ? String(localized: "Done for today. The next one is ready tomorrow.")
+                : String(localized: "Step \(again.doneDays.count + 1) of \(again.stepIDs.count) is ready")
+        }
         guard let phase, let event = profile.event else { return String(localized: "Plan a climb for an upcoming event") }
         guard case .counting = phase, let day = profile.event?.eventDay else { return phase == .today ? String(localized: "It's today") : phase.heading(for: event.situation).line }
         var format = Date.FormatStyle.dateTime.weekday(.abbreviated).day().month(.wide)
@@ -275,7 +297,7 @@ struct EventRow: View {
     var body: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
-        let path = profile.event?.path ?? profile.selectedPath
+        let path = again.flatMap { ComingUp($0.situation)?.path } ?? (phase == nil ? nil : profile.event?.path) ?? profile.selectedPath
         Button(action: action) {
             layout {
                 Image(systemName: "flag.fill").font(.subheadline.weight(.heavy))
@@ -285,7 +307,7 @@ struct EventRow: View {
                     .background(Palette.tint(for: path), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(phase == nil ? "Something coming up?" : EventPhase.unscheduled.heading(for: profile.event?.situation ?? .presentation).title).typography(.cardTitle)
+                    Text(again.map { EventPhase.unscheduled.heading(for: $0.situation).title } ?? (phase == nil ? "Something coming up?" : EventPhase.unscheduled.heading(for: profile.event?.situation ?? .presentation).title)).typography(.cardTitle)
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
                 .multilineTextAlignment(.leading)

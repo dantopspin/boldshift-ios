@@ -754,6 +754,28 @@ final class AppModel {
             try profile.addEvent(situation: situation, worry: worry, eventDay: day, today: today, curriculum: curriculum)
         }
     }
+    /// The event's steps once more, off the climb.
+    func startRepeat(situation: PracticeSituation, worry: EventWorry?, on day: Int?) async -> Bool {
+        guard let curriculum else { return false }
+        let entitled = await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
+        return await apply { profile in
+            let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.startRepeat(situation: situation, worry: worry, eventDay: day, today: today, entitled: entitled, curriculum: curriculum)
+        }
+    }
+    func finishRepeatStep(_ plan: RepeatPlan, step: Int) async -> Bool {
+        let entitled = await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
+        return await apply { profile in
+            let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.finishRepeatStep(id: plan.id, step: step, today: today, entitled: entitled)
+        }
+    }
+    func stopRepeat(_ plan: RepeatPlan) async -> Bool {
+        await apply { profile in
+            let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.stopRepeat(id: plan.id, today: today)
+        }
+    }
     /// A new day for the event, or none yet. The steps still to do are chosen again.
     func moveEvent(to day: Int?) async -> Bool {
         guard let curriculum else { return false }
@@ -1079,6 +1101,8 @@ enum DebugSeed: String, CaseIterable {
     case speakingLimit
     /// All sixty steps done: the summit (mockup 36).
     case summit
+    /// The summit of Public speaking, one step into the interview steps again. Doing them needs Pro.
+    case again
     /// Six earned steps, one older than a month and five in the current week.
     case growthRecap
     /// Five steps on Assertiveness, the last two easier than guessed, and a goal on You (board 161).
@@ -1116,7 +1140,7 @@ enum DebugSeed: String, CaseIterable {
         case .welcomeBack: (4, 10)
         case .forest: (24, 1)
         case .snow: (45, 1)
-        case .summit: (60, 1)
+        case .summit, .again: (60, 1)
         case .growthRecap: (6, 0)
         case .boundary: (5, 1)
         }
@@ -1140,8 +1164,8 @@ enum DebugSeed: String, CaseIterable {
             return
         }
         let extra: [Path] = seed == .twoPaths ? [.speaking] : seed == .threePaths ? [.speaking, .assertiveness] : []
-        let path: Path = seed == .speakingLimit ? .speaking : seed == .boundary ? .assertiveness : .social
-        var profile = try Profile(timezoneID: timezone, selectedPath: seed == .boundary ? path : .social, preference: .standard)
+        let path: Path = seed == .speakingLimit || seed == .again ? .speaking : seed == .boundary ? .assertiveness : .social
+        var profile = try Profile(timezoneID: timezone, selectedPath: seed == .boundary || seed == .again ? path : .social, preference: .standard)
         for other in extra {
             guard let first = curriculum.challenge(path: other, day: 1) else { throw JourneyError.invalidState }
             try profile.mutate(other) {
@@ -1174,6 +1198,12 @@ enum DebugSeed: String, CaseIterable {
                 if seed == .campEve && day == 2 {
                     try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)
                 }
+            }
+        }
+        if seed == .again {
+            try profile.startRepeat(situation: .interview, worry: .questions, eventDay: today + 6, today: today - 1, entitled: true, curriculum: curriculum)
+            if let plan = profile.repeatPlans.last {
+                try profile.finishRepeatStep(id: plan.id, step: plan.stepIDs[0], today: today - 1, entitled: true)
             }
         }
         if seed == .own {
