@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 struct PracticeView: View {
     let model: AppModel
     let preferred: PracticeSituation?
+    /// The steps up to an event were added here: the climb is where they are.
+    let onClimb: (Path) -> Void
     /// Only a recommendation actually matched to a step offers the hand-off.
     private func target(for recommendation: PracticeRecommendation?) -> RehearsalStepTarget? {
         guard let step = recommendation?.step, case .ready(let profile) = model.launch,
@@ -82,7 +84,7 @@ struct PracticeView: View {
             }
             .holdClimbRoute(model)
         }
-        .eventCover($eventCover, model: model)
+        .eventCover($eventCover, model: model, onClimb: onClimb)
     }
 
     private func practiceContent(now: Date) -> some View {
@@ -134,24 +136,12 @@ struct PracticeView: View {
             if let skill = practice.exercise.skill {
                 Text("Skill: \(skill.title)").typography(.label).foregroundStyle(Palette.ink)
             }
-            Text("A private exercise you didn't meet on the climb. The suggestion rotates each day.")
+            Text("A private exercise you didn't meet on the climb. There's another one tomorrow.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button("Practise with Pip") { cover = .summit(practice) }
                 .buttonStyle(PrimaryFillStyle(path: practice.exercise.path))
                 .accessibilityIdentifier("practice.summit.start")
-            if case .ready(let profile) = model.launch, let curriculum = model.curriculum {
-                NavigationLink {
-                    ExtraPracticeView(profile: profile, curriculum: curriculum)
-                } label: {
-                    Text("More to explore").typography(.button).underline()
-                        .foregroundStyle(Palette.accent(for: practice.exercise.path))
-                        .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityIdentifier("practice.summit.library")
-            }
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -244,14 +234,24 @@ struct PracticeView: View {
         .cardSurface()
     }
 
+    private var waitingEvent: EventPlan? {
+        guard case .ready(let profile) = model.launch, let today = model.day(for: profile), profile.eventPhase(today: today) != nil,
+              let event = profile.event, event.eventDay.map({ $0 >= today }) ?? true else { return nil }
+        return event
+    }
+
     /// The way into getting ready, or how today went once it's done. One plan at a time.
     @ViewBuilder private var comingUpRow: some View {
         if let openPlan, case .ready(let profile) = model.launch, let today = model.day(for: profile) {
             EventRow(profile: profile, phase: nil, again: openPlan, today: today) { eventCover = .steps(openPlan) }
                 .disabled(model.busy)
         } else {
-            Button { eventCover = .getReady } label: {
-                PracticeRow(icon: .interview, path: selectedPath, title: String(localized: "Something coming up?"), detail: "A talk, an interview, a call")
+            // The climb is for it already: what's left is another way to get ready, not the same question.
+            let event = waitingEvent
+            Button { eventCover = event.map(EventCover.practise) ?? .add } label: {
+                PracticeRow(icon: .interview, path: selectedPath,
+                            title: event.map { EventPhase.today.heading(for: $0.situation).line } ?? String(localized: "Something coming up?"),
+                            detail: event == nil ? "A talk, an interview, a call" : "More ways to get ready")
                     .padding(Inset.card)
                     .cardSurface()
             }
@@ -270,7 +270,7 @@ struct PracticeView: View {
             } else {
                 let open = profile.openChallenges.first
                 NavigationLink { OwnChallengesView(model: model) } label: {
-                    ownLabel(open.map { $0.isUnderWay ? "Doing it now: \($0.fullTitle)" : "Waiting: \($0.fullTitle)" } ?? "Add another one")
+                    ownLabel(open.map { $0.isUnderWay ? "Doing it now: \($0.fullTitle)" : $0.isFromFriend ? "With your friend: \($0.fullTitle)" : "Waiting: \($0.fullTitle)" } ?? "Add another one")
                 }
                 .buttonStyle(PressableButtonStyle())
             }
@@ -342,8 +342,9 @@ struct PracticeView: View {
             switch recommendation.focus {
             case .eventConcern(let concern):
                 first = String(localized: "For your upcoming event · \(concern.title(for: recommendation.script.situation)).")
-            case .practiceVariety(let skill):
-                first = String(localized: "A different skill to practise: \(skill.title).")
+            case .practiceVariety:
+                // The title above names it already.
+                first = String(localized: "A skill you haven't practised much lately.")
             case .stepSkill, nil:
                 switch recommendation.reason {
                 case .upcomingEvent: first = String(localized: "For your upcoming event.")
@@ -872,7 +873,8 @@ struct GrowthView: View {
             layout {
                 stat("\(progress.completedCount)", of: "/ 60", label: "steps done", id: "steps")
                 stat("\(campsReached)", of: "/ 8", label: "camps reached", id: "camps")
-                if let recap {
+                // An empty week says nothing they need to hear.
+                if let recap, recap.completedCount > 0 {
                     stat("\(recap.completedCount)", of: nil, label: "steps · last 7 days", id: "week")
                 }
             }
@@ -883,8 +885,10 @@ struct GrowthView: View {
                  : away == 1 ? String(localized: "1 step to Camp \(next) · \(name)")
                  : String(localized: "\(away) steps to Camp \(next) · \(name)"))
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if let days = daysInARowText(model.daysInARow(for: profile, date: now)) {
-                Text(days).typography(.caption).foregroundStyle(Palette.goldText)
+            let row = model.daysInARow(for: profile, date: now)
+            if let days = daysInARowText(row) {
+                // Brave moments and their own challenges count as days, but not as steps.
+                Text(min(row, 7) > (recap?.completedCount ?? 0) ? String(localized: "\(days), with what you did off the climb") : days).typography(.caption).foregroundStyle(Palette.goldText)
                     .accessibilityIdentifier("growth.days")
             }
             if let recap, recap.gentleCount + recap.privateCount > 0 || recap.ratedCount > 0 || recap.pairedNervesCount > 0 {

@@ -77,6 +77,8 @@ extension PersonalPractice.Kind {
 }
 
 extension PersonalPractice {
+    /// Where it came from: one name for it on every page.
+    var origin: LocalizedStringKey { isFromFriend ? "With your friend" : "Your own challenge" }
     var fullTitle: String {
         switch kind ?? .other {
         case .call: String(localized: "Call \(title)")
@@ -301,13 +303,19 @@ struct OwnChallengeFlow: View {
     // MARK: The challenge
 
     private func task(_ item: PersonalPractice) -> some View {
-        TaskPage(scene: item.scene, step: (profile?.progress(for: path).completedCount ?? 0) + 1, path: path, saving: saving, start: "Start",
+        let shared = item.friendStepID.flatMap { model.curriculum?.shared(StepInvite(stepID: $0)) }
+        return TaskPage(scene: shared?.scene ?? item.scene, second: shared.flatMap { model.curriculum?.isSecond($0) } ?? false,
+                 step: (profile?.progress(for: path).completedCount ?? 0) + 1, path: path, saving: saving, start: "Start",
                  onStart: { start(item) }, onClose: { dismiss() }) {
             VStack(alignment: .leading, spacing: Space.peer) {
                 VStack(alignment: .leading, spacing: Space.close) {
-                    Text("Your own challenge").typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                    Text(item.origin).typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                     Text(item.fullTitle).typography(.display).accessibilityAddTraits(.isHeader)
                         .accessibilityIdentifier("own.title")
+                    if let shared {
+                        Text(shared.description).typography(.body).foregroundStyle(Palette.inkSecondary)
+                            .accessibilityIdentifier("own.instruction")
+                    }
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: Space.peer) { links(item) }
                         VStack(alignment: .leading, spacing: 0) { links(item) }
@@ -316,7 +324,9 @@ struct OwnChallengeFlow: View {
                 .fixedSize(horizontal: false, vertical: true)
                 if let practisedLine, practisedLine.id == item.id {
                     SayCard(title: "The line you practised", text: practisedLine.text)
-                } else {
+                } else if let say = shared?.say {
+                    SayCard(text: say)
+                } else if !item.isFromFriend {
                     TrueLine(text: "This one is yours, beside your 60 steps.")
                 }
                 Text("Only practise in a safe, appropriate setting. You can stop at any time.")
@@ -372,7 +382,7 @@ struct OwnChallengeTray: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.section) {
             VStack(alignment: .leading, spacing: Space.close) {
-                Text("Your own challenge").typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                Text(item.origin).typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                 Text(item.fullTitle).typography(.display).accessibilityAddTraits(.isHeader)
                 Text("Stop whenever you need to.").typography(.body).foregroundStyle(Palette.inkSecondary)
             }
@@ -400,7 +410,7 @@ struct OwnSign: View {
         Button(action: action) {
             VStack(spacing: 0) {
                 VStack(spacing: 0) {
-                    Text(item.isUnderWay ? "Doing it" : "Yours").typography(.caption).textCase(.uppercase)
+                    Text(item.isUnderWay ? "Doing it" : item.isFromFriend ? "Together" : "Yours").typography(.caption).textCase(.uppercase)
                         .foregroundStyle(Palette.signInk)
                     Text(item.fullTitle).typography(.caption).foregroundStyle(Palette.signInk)
                         .lineLimit(2).minimumScaleFactor(0.8)
@@ -417,7 +427,7 @@ struct OwnSign: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(PressableButtonStyle())
-        .accessibilityLabel(item.isUnderWay ? "Doing it now: \(item.fullTitle)" : "Your own challenge: \(item.fullTitle)")
+        .accessibilityLabel(item.isUnderWay ? "Doing it now: \(item.fullTitle)" : item.isFromFriend ? "With your friend: \(item.fullTitle)" : "Your own challenge: \(item.fullTitle)")
         .accessibilityIdentifier("own.sign")
     }
 }
@@ -492,7 +502,7 @@ struct OwnChallengesView: View {
                 }
             case .pro:
                 if let profile { ProView(model: model, profile: profile, backTitle: "Back to my challenges",
-                                               reason: .own(profile.openChallenges.first?.fullTitle)).holdClimbRoute(model) }
+                                               reason: .own(profile.openChallenges.first { !$0.isFromFriend }?.fullTitle)).holdClimbRoute(model) }
             }
         }
         .alert("Remove this one?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { item in
@@ -516,7 +526,7 @@ struct OwnChallengesView: View {
         Button { if item.isUnderWay { sheet = .underWay(item) } else { cover = .open(item.id) } } label: {
             HStack(spacing: Space.beside) {
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(item.isUnderWay ? "Doing it now" : "Waiting for you").typography(.caption).textCase(.uppercase)
+                    Text(item.isUnderWay ? "Doing it now" : item.isFromFriend ? "With your friend" : "Waiting for you").typography(.caption).textCase(.uppercase)
                         .foregroundStyle(Palette.inkSecondary)
                     Text(item.fullTitle).typography(.cardTitle).multilineTextAlignment(.leading)
                 }

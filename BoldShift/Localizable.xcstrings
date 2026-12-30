@@ -84,6 +84,9 @@
     "%@, in 60 small steps" : {
 
     },
+    "%@, with what you did off the climb" : {
+
+    },
     "%@. %@" : {
       "localizations" : {
         "en" : {
@@ -144,6 +147,9 @@
 
     },
     "%lld for people judging you" : {
+
+    },
+    "%lld free" : {
 
     },
     "%lld gentle" : {
@@ -407,19 +413,10 @@
     "60 steps of courage" : {
 
     },
-    "7 or 14 days, one small step each" : {
-
-    },
     "?" : {
 
     },
-    "A bit of everything" : {
-
-    },
     "A call to who?" : {
-
-    },
-    "A different skill to practise: %@." : {
 
     },
     "A few minutes with Pip" : {
@@ -482,7 +479,7 @@
     "A presentation" : {
 
     },
-    "A private exercise you didn't meet on the climb. The suggestion rotates each day." : {
+    "A private exercise you didn't meet on the climb. There's another one tomorrow." : {
 
     },
     "A private rehearsal is always an option." : {
@@ -501,6 +498,9 @@
 
     },
     "A skill you have practised less: %@." : {
+
+    },
+    "A skill you haven't practised much lately." : {
 
     },
     "A small step a day until you're ready" : {
@@ -924,7 +924,7 @@
     "Choose a setting that feels safe and ordinary, like a shop or a queue." : {
 
     },
-    "Choose another date" : {
+    "Choose another way" : {
 
     },
     "Choose backup file" : {
@@ -955,6 +955,9 @@
 
     },
     "Climb" : {
+
+    },
+    "Climb up to it" : {
 
     },
     "Close" : {
@@ -1709,6 +1712,9 @@
     "Make this camp's flag" : {
 
     },
+    "Make your flag" : {
+
+    },
     "Make your line a little shorter." : {
 
     },
@@ -1767,6 +1773,9 @@
 
     },
     "More to practise" : {
+
+    },
+    "More ways to get ready" : {
 
     },
     "More ways to practise" : {
@@ -1997,9 +2006,6 @@
     "One minute, just the two of you" : {
 
     },
-    "One of your own is still waiting. Finish that one first." : {
-
-    },
     "One practice per day, whenever you have time. Breaks don't reset the plan." : {
 
     },
@@ -2112,6 +2118,9 @@
 
     },
     "Other private practice" : {
+
+    },
+    "Other versions" : {
 
     },
     "Out loud" : {
@@ -2296,6 +2305,9 @@
 
     },
     "Private practice · Part %lld" : {
+
+    },
+    "Private practice, beside your climb" : {
 
     },
     "Private reflection" : {
@@ -2733,6 +2745,9 @@
     "Small exchanges" : {
 
     },
+    "Small steps on %@, one a day" : {
+
+    },
     "Social confidence" : {
 
     },
@@ -3156,6 +3171,9 @@
     "The idea" : {
 
     },
+    "The last one with a friend is still waiting. Finish that one first." : {
+
+    },
     "The last step felt too hard, so Pip suggests the gentle version. You can pick any." : {
 
     },
@@ -3342,6 +3360,9 @@
     "Today: %@." : {
 
     },
+    "Together" : {
+
+    },
     "Tomorrow" : {
 
     },
@@ -3507,9 +3528,6 @@
     "What would you like to get easier?" : {
 
     },
-    "What would you like to practise more?" : {
-
-    },
     "What you practised" : {
 
     },
@@ -3556,6 +3574,12 @@
 
     },
     "With a step I did" : {
+
+    },
+    "With your friend" : {
+
+    },
+    "With your friend, done" : {
 
     },
     "With your friend: %@" : {
@@ -3721,6 +3745,9 @@
     "You said the last step felt very nerve-racking. A gentle version is here if you want it." : {
 
     },
+    "You said yes, and you did it." : {
+
+    },
     "You said your first line." : {
 
     },
@@ -3835,9 +3862,6 @@
     "Your data" : {
 
     },
-    "Your existing practice stays saved. You can return to Practice." : {
-
-    },
     "Your experience" : {
 
     },
@@ -3866,6 +3890,9 @@
 
     },
     "Your free steps still work." : {
+
+    },
+    "Your friend asked you along" : {
 
     },
     "Your guess" : {
@@ -3942,6 +3969,9 @@
 
     },
     "Your notes, feelings and photos are never on it." : {
+
+    },
+    "Your opening line on the day" : {
 
     },
     "Your opening line on the day is free" : {

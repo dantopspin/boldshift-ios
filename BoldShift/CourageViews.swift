@@ -472,6 +472,8 @@ struct CampFlagView: View {
     let model: AppModel
     let path: Path
     let camp: Int
+    /// What comes next when the camp was just reached; otherwise the page closes.
+    var onDone: (() -> Void)?
     @State private var words = ""
     @State private var choosing = false
     @State private var confirmingRemoval = false
@@ -488,9 +490,12 @@ struct CampFlagView: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if onDone != nil, !writing {
+                ShowFriendButton(moment: ShareMoment(count: camp * 7, step: profile.flatMap { model.stepTitle(camp * 7, profile: $0) }), path: path)
+            }
             ScrollView {
                 VStack(spacing: Space.peer) {
-                    flag.padding(.top, Space.hero)
+                    flag.padding(.top, onDone == nil ? Space.hero : Space.peer)
                     VStack(spacing: Space.close) {
                         Text("Your Camp \(camp) flag").typography(.display).accessibilityAddTraits(.isHeader)
                         Text(suggestions.contains(clean) ? "Made from your own words. It stays with this camp."
@@ -521,7 +526,7 @@ struct CampFlagView: View {
                             Button("Choose other words") { withAnimation(Motion.change(reduceMotion)) { choosing = true } }
                                 .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         }
-                        Button("Not now") { dismiss() }
+                        Button("Not now", action: leave)
                             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                     }
                     .typography(.button).foregroundStyle(Palette.inkSecondary).disabled(saving)
@@ -608,7 +613,9 @@ struct CampFlagView: View {
             saving = false
             guard planted else { return }
             toasts.show(String(localized: "Your flag is up at Camp \(camp)."))
-            dismiss()
+            leave()
         }
     }
+
+    private func leave() { if let onDone { onDone() } else { dismiss() } }
 }

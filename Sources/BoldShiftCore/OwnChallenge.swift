@@ -24,7 +24,10 @@ public struct PersonalPractice: Codable, Equatable, Identifiable, Sendable {
     public internal(set) var felt: Nerves?
     /// True once it was finished here. Exercises ticked off in older versions have no spark.
     var sparked: Bool?
+    /// The exercise a friend asked them to do too; nil when they chose it themselves.
+    public internal(set) var friendStepID: Int?
 
+    public var isFromFriend: Bool { friendStepID != nil }
     public var isOpen: Bool { completedDay == nil }
     public var isUnderWay: Bool { isOpen && startedDay != nil }
     public var litSpark: Bool { sparked == true && !isOpen }
@@ -46,7 +49,7 @@ public struct PersonalPractice: Codable, Equatable, Identifiable, Sendable {
     var isValid: Bool {
         let days = -3_000_000...3_000_000
         return !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && title.utf8.count <= 512 &&
-            days.contains(createdDay) &&
+            days.contains(createdDay) && (friendStepID.map { $0 > 0 } ?? true) &&
             (startedDay.map { $0 >= createdDay && days.contains($0) } ?? true) &&
             (completedDay.map { $0 >= (startedDay ?? createdDay) && days.contains($0) } ?? true)
     }
@@ -59,8 +62,11 @@ extension Profile {
         return open.filter(\.isUnderWay) + open.filter { !$0.isUnderWay }
     }
 
-    /// One at a time is free. What's already here stays open to them either way.
-    public func canAddChallenge(entitled: Bool) -> Bool { entitled || openChallenges.isEmpty }
+    /// One of their own at a time is free. A friend's step never takes its place, and
+    /// what's already here stays open to them either way.
+    public func canAddChallenge(entitled: Bool) -> Bool { entitled || openChallenges.allSatisfy(\.isFromFriend) }
+    /// One friend's step at a time is free, beside one of their own.
+    public func canJoinFriend(entitled: Bool) -> Bool { entitled || !openChallenges.contains(where: \.isFromFriend) }
 
     public mutating func addOwnChallenge(kind: PersonalPractice.Kind, words: String, path: Path, today: Int,
                                          entitled: Bool, id: UUID = UUID()) throws {
@@ -68,6 +74,20 @@ extension Profile {
                                     createdDay: today, kind: kind)
         guard item.isValid, !personalPractices.contains(where: { $0.id == id }) else { throw JourneyError.invalidPractice }
         guard canAddChallenge(entitled: entitled) else { throw JourneyError.locked }
+        try add(item)
+    }
+
+    /// A step a friend asked them along for, beside the climb. It moves nothing on it.
+    public mutating func joinFriend(_ step: Challenge, path: Path, today: Int, entitled: Bool, id: UUID = UUID()) throws {
+        var item = PersonalPractice(id: id, path: path, title: step.title, createdDay: today, kind: .other)
+        item.friendStepID = step.id
+        guard item.isValid, !personalPractices.contains(where: { $0.id == id }),
+              !openChallenges.contains(where: { $0.friendStepID == step.id }) else { throw JourneyError.invalidPractice }
+        guard canJoinFriend(entitled: entitled) else { throw JourneyError.locked }
+        try add(item)
+    }
+
+    private mutating func add(_ item: PersonalPractice) throws {
         guard personalPractices.count < PersonalPractice.maximumCount else { throw JourneyError.practiceLimit }
         personalPracticeRecords = personalPractices + [item]
     }

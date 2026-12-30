@@ -75,10 +75,13 @@ struct FirstSessionView: View {
         withAnimation(Motion.change(reduceMotion)) { page = next }
     }
 
-    private func facts(_ profile: Profile) -> [String] {
-        [String(localized: "\(path.title), in 60 small steps"), String(localized: "Step 1 is done"),
-         model.curriculum?.resolved(profile: profile, path: path, day: 2).map { String(localized: "Tomorrow: \($0.title)") },
-         friendStep.map { String(localized: "With your friend: \($0.title)") } ?? String(localized: "The first camp is seven steps, and free")].compactMap(\.self)
+    private func facts(_ profile: Profile) -> [ClimbFact] {
+        [ClimbFact(picture: .summit, text: String(localized: "\(path.title), in 60 small steps")),
+         ClimbFact(picture: .flag, text: String(localized: "Step 1 is done")),
+         model.curriculum?.resolved(profile: profile, path: path, day: 2)
+             .map { ClimbFact(picture: .days, text: String(localized: "Tomorrow: \($0.title)")) },
+         friendStep.map { ClimbFact(picture: .paths, text: String(localized: "With your friend: \($0.title)")) }
+             ?? ClimbFact(picture: .camp, text: String(localized: "The first camp is seven steps, and free"))].compactMap(\.self)
     }
 
     // MARK: Right here, with Pip

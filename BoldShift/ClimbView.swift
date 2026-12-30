@@ -73,12 +73,10 @@ struct ClimbView: View {
         guard let today, plansClosedDay > 0 else { return false }
         return (plansClosedDay..<plansClosedDay + 7).contains(today)
     }
-    /// A camp was just reached and there are words of theirs to put on its flag.
-    @State private var flagPending: Int?
     /// "Rehearse it with Pip first": the step sheet closes, then the rehearsal opens full screen;
     /// "Go to today's step" at its end reopens the step.
     private enum ClimbCover: Identifiable {
-        case step(StepFlow), own(OwnFlow), rehearsal, summit, flag(Int), openingLine(String), share(ShareMoment), ask(Challenge), friend(Challenge)
+        case step(StepFlow), own(OwnFlow), rehearsal, summit, openingLine(String), share(ShareMoment), ask(Challenge), friend(Challenge)
         var id: String {
             switch self {
             case .step(let flow): flow.id
@@ -86,7 +84,6 @@ struct ClimbView: View {
             case .rehearsal: "rehearsal"
             case .openingLine: "openingLine"
             case .summit: "summit"
-            case .flag(let number): "flag-\(number)"
             case .share: "share"
             case .ask(let step): "ask-\(step.id)"
             case .friend(let step): "friend-\(step.id)"
@@ -340,8 +337,6 @@ struct ClimbView: View {
         if new.count % 7 == 0 && new.count <= 56 && cover == nil { campCelebration += 1 }
         if new.count >= 14 && (new.count % 7 == 0 || new.count == 60) { reviewPending = true }
         if new.count == 60 { summitPending = true }
-        if new.count % 7 == 0, new.count <= 56,
-           !CampFlag.suggestions(from: profile.campNotes(path: path, camp: new.count / 7)).isEmpty { flagPending = new.count / 7 }
         if totalSteps == 1 && !firstSparkShown {
             // Lit on the finishing page itself; what's left is the question about tomorrow.
             firstSparkShown = true
@@ -400,25 +395,24 @@ struct ClimbView: View {
             }
         case .friend(let step): friendStepPage(step)
         case .summit: SummitView(model: model, profile: profile, onPractice: onPractice)
-        case .flag(let number): CampFlagView(model: model, path: path, camp: number)
         }
     }
 
-    /// A friend's step is done beside the climb, as one of their own; or it's today's step already.
+    /// A friend's step is done beside the climb; or it's today's step already.
     private func friendStepPage(_ step: Challenge) -> some View {
         let isNext = model.next(for: profile)?.id == step.id
-        let same = profile.openChallenges.first { $0.title == step.title }
-        let waiting = same ?? (profile.canAddChallenge(entitled: model.purchases.hasPro) ? nil : profile.openChallenges.first)
+        let same = profile.openChallenges.first { $0.friendStepID == step.id }
+        let waiting = same ?? (profile.canJoinFriend(entitled: model.purchases.hasPro) ? nil : profile.openChallenges.first(where: \.isFromFriend))
         let blocked = !isNext && same == nil && waiting != nil
         return FriendStepView(step: step, second: model.curriculum?.isSecond(step) ?? false, path: path,
-                              note: isNext ? "It's your next step too." : blocked ? "One of your own is still waiting. Finish that one first."
+                              note: isNext ? "It's your next step too." : blocked ? "The last one with a friend is still waiting. Finish that one first."
                                   : "It waits beside your climb, for when you're ready.",
                               action: blocked ? String(localized: "See what's waiting") : String(localized: "I'm in"),
                               onAction: {
                                   if isNext { coverAfterCover = .step(.start); cover = nil; return }
                                   Task {
                                       let id = if let waiting { Optional(waiting.id) } else {
-                                          await model.addOwnChallenge(kind: .other, words: step.title, path: path)
+                                          await model.joinFriend(step, path: path)
                                       }
                                       guard let id else { return }
                                       coverAfterCover = .own(.open(id))
@@ -494,9 +488,6 @@ struct ClimbView: View {
         } else if summitPending {
             summitPending = false
             if progress.reachedSummit { cover = .summit }
-        } else if let camp = flagPending {
-            flagPending = nil
-            if profile.campFlag(path: path, camp: camp) == nil { cover = .flag(camp) }
         } else if let day = profile.event?.eventDay, eventAsked != day,
                   case .after(let days) = eventPhase(model.day(for: profile)), days <= 7 {
             // Once by itself; the line under the title keeps the question for a week.
@@ -699,10 +690,23 @@ struct ClimbView: View {
                         Text("All 8 camps · Step 60").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
                         Text("60 steps of courage").typography(.cardTitle)
                     }
-                    momentButtons {
-                        Button("Celebrate") { cover = .summit }.buttonStyle(SecondaryFillStyle())
-                    } primary: {
-                        Button("Keep practising", action: onPractice).buttonStyle(PrimaryFillStyle(path: path))
+                    // Reaching the top isn't the end: the next climb is named here, not a page away.
+                    if let nextPath = profile.nextPath(entitled: model.purchases.hasPro) {
+                        Button(profile.startTitle(nextPath)) { Task { await model.select(nextPath) } }
+                            .buttonStyle(PrimaryFillStyle(path: nextPath))
+                            .disabled(model.busy)
+                            .accessibilityIdentifier("summit.next")
+                        momentButtons {
+                            Button("Celebrate") { cover = .summit }.buttonStyle(SecondaryFillStyle())
+                        } primary: {
+                            Button("Keep practising", action: onPractice).buttonStyle(SecondaryFillStyle())
+                        }
+                    } else {
+                        momentButtons {
+                            Button("Celebrate") { cover = .summit }.buttonStyle(SecondaryFillStyle())
+                        } primary: {
+                            Button("Keep practising", action: onPractice).buttonStyle(PrimaryFillStyle(path: path))
+                        }
                     }
                 }
             }
@@ -904,6 +908,16 @@ struct ClimbView: View {
                     TrueLine(text: reason.line).accessibilityIdentifier("tomorrow.reason")
                 }
             }
+            // The first evening is only about tomorrow; what else there is starts the day after.
+            if totalSteps > 1 { tomorrowExtras }
+        }
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface(.floating)
+    }
+
+    private var tomorrowExtras: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
             if let next = model.next(for: profile), model.curriculum?.canInvite(to: next) == true {
                 Button { cover = .ask(next) } label: {
                     Label(model.place.askedStep == next.id ? "Ask someone else" : "Do it with a friend", systemImage: "person.2")
@@ -915,7 +929,7 @@ struct ClimbView: View {
                 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Space.peer))
             links {
                 TaskLink(title: "Did something brave?", path: path) { sheet = .moment }
-                // On the first spark and at a camp there's something to show.
+                // At a camp there's something to show.
                 if shareMoment.isMilestone {
                     TaskLink(title: "Show a friend", path: path) { cover = .share(shareMoment) }
                 } else if ownChallenge == nil {
@@ -924,9 +938,6 @@ struct ClimbView: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .padding(Inset.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface(.floating)
     }
 
     /// What the rating changes, in plain words. Mirrors `PathProgress.recommendation`.
@@ -2221,6 +2232,18 @@ private struct WidgetSparksOffer: View {
 
 /// Mockup 36: the biggest celebration. Pip on the peak at sunrise, the climb in numbers,
 /// then share it, start another path or keep practising.
+private extension Profile {
+    /// The climb to go to from the top of this one: open to them, and not finished.
+    func nextPath(entitled: Bool) -> Path? {
+        Path.allCases.first {
+            $0 != selectedPath && progress(for: $0).completedCount < 60 && access(to: $0, entitled: entitled) != .locked
+        }
+    }
+    func startTitle(_ path: Path) -> String {
+        progress(for: path).completedCount == 0 ? String(localized: "Start \(path.title)") : String(localized: "Continue \(path.title)")
+    }
+}
+
 private struct SummitView: View {
     let model: AppModel
     let profile: Profile
@@ -2232,12 +2255,7 @@ private struct SummitView: View {
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }
     private var days: Int { Set(progress.completions.map(\.dayOrdinal)).count }
-    private var nextPath: Path? { 
-        Path.allCases.first {
-            $0 != path && profile.progress(for: $0).completedCount < 60
-                && profile.access(to: $0, entitled: model.purchases.hasPro) != .locked
-        }
-    }
+    private var nextPath: Path? { profile.nextPath(entitled: model.purchases.hasPro) }
 
     var body: some View {
         Group {
@@ -2312,8 +2330,7 @@ private struct SummitView: View {
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(model.busy)
             if let nextPath {
-                Button(profile.progress(for: nextPath).completedCount == 0
-                       ? String(localized: "Start \(nextPath.title)") : String(localized: "Continue \(nextPath.title)")) {
+                Button(profile.startTitle(nextPath)) {
                     Task { if await model.select(nextPath) { dismiss() } }
                 }
                 .buttonStyle(SecondaryFillStyle())

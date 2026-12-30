@@ -2,10 +2,15 @@ import SwiftUI
 
 /// "Your climb is ready" (DESIGN.md 24): the trail, and a few facts about this climb. Each is something
 /// the app really did with an answer. They settle in one after another, and nothing waits for them.
+struct ClimbFact {
+    let picture: ClimbPicture.Kind
+    let text: String
+}
+
 struct ClimbReadyView: View {
     let progress: PathProgress
     let path: Path
-    let facts: [String]
+    let facts: [ClimbFact]
     var mood: PipView.Mood = .happy
     /// Nil once it's saved: there's nothing to go back to.
     var onBack: (() -> Void)?
@@ -13,7 +18,6 @@ struct ClimbReadyView: View {
     let onAction: () -> Void
     var onLater: (() -> Void)?
 
-    @ScaledMetric(relativeTo: .body) private var mark: CGFloat = 24
     @State private var shown = 0
     @State private var hops = 0
     @State private var panelTop: CGFloat = .infinity
@@ -97,13 +101,9 @@ struct ClimbReadyView: View {
         VStack(alignment: .leading, spacing: Space.beside) {
             ForEach(facts.indices, id: \.self) { index in
                 let on = index < shown || untimed
-                HStack(alignment: .firstTextBaseline, spacing: Space.beside) {
-                    Image(systemName: "checkmark.circle.fill").font(.title3.weight(.bold))
-                        .foregroundStyle(Palette.onAction, Palette.action(for: path))
-                        .frame(width: mark)
-                        .scaleEffect(on ? 1 : 0.6)
-                        .accessibilityHidden(true)
-                    Text(facts[index]).typography(.label).fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: dynamicTypeSize.isAccessibilitySize ? .top : .center, spacing: Space.beside) {
+                    ClimbPicture(kind: facts[index].picture).scaleEffect(on ? 1 : 0.6)
+                    Text(facts[index].text).typography(.label).fixedSize(horizontal: false, vertical: true)
                 }
                 // The room is there from the start, so the card and its buttons never move.
                 .opacity(on ? 1 : 0)
@@ -123,9 +123,9 @@ struct ClimbReadyView: View {
 
 extension EventPlan {
     /// What the answers changed, and what's free.
-    func facts(today: Int, curriculum: Curriculum) -> [String] {
+    func facts(today: Int, curriculum: Curriculum) -> [ClimbFact] {
         let count = challengeIDs.count
-        var facts: [String] = []
+        var facts: [ClimbFact] = []
         if let eventDay {
             let days = eventDay - today
             let pace = if count == 1 {
@@ -135,9 +135,9 @@ extension EventPlan {
             } else {
                 String(localized: "\(count) small steps, with days to spare")
             }
-            facts.append(pace)
+            facts.append(ClimbFact(picture: .days, text: pace))
         } else {
-            facts.append(String(localized: "\(count) small steps, one a day"))
+            facts.append(ClimbFact(picture: .days, text: String(localized: "\(count) small steps, one a day")))
         }
         let picked = curriculum.worrySteps(in: self)
         if let worry, picked > 0 {
@@ -147,14 +147,14 @@ extension EventPlan {
             case .judged: situation == .boundary ? String(localized: "\(picked) for handling their reaction") : String(localized: "\(picked) for people judging you")
             case .questions: situation == .boundary ? String(localized: "\(picked) for handling responses") : String(localized: "\(picked) for hard questions")
             }
-            facts.append(help)
+            facts.append(ClimbFact(picture: .own, text: help))
         }
-        facts.append(String(localized: "Easiest first: one line, alone"))
+        facts.append(ClimbFact(picture: .paths, text: String(localized: "Easiest first: one line, alone")))
         if let last = curriculum.endsWithRunThrough(self) {
-            facts.append(last ? String(localized: "The full run-through comes last") : String(localized: "A full run-through near the end"))
+            facts.append(ClimbFact(picture: .summit, text: last ? String(localized: "The full run-through comes last") : String(localized: "A full run-through near the end")))
         }
-        facts.append(count == 1 ? String(localized: "Two minutes, and it's free")
-                     : count <= 7 ? String(localized: "All of them are free") : String(localized: "The first 7 are free"))
+        facts.append(ClimbFact(picture: .camp, text: count == 1 ? String(localized: "Two minutes, and it's free")
+                               : count <= 7 ? String(localized: "All of them are free") : String(localized: "The first 7 are free")))
         return facts
     }
 }

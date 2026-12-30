@@ -1,24 +1,39 @@
 import SwiftUI
 
-/// Adding an event after setup, from You (DESIGN.md 29, boards 150–154): when, what
-/// worries you, then the plan. Nothing is saved or switched before the last button.
+/// Getting ready for something real, from You or Practice (DESIGN.md 29 and 40): what, when, then
+/// how: climb up to it, one rehearsal now, or a little every day. Nothing is saved or switched
+/// before the last button.
 struct AddEventView: View {
     let model: AppModel
     let profile: Profile
-    /// The event is saved. A path when they chose to climb now; nil for countdown only.
+    /// What the climb is for already: only the other ways to get ready are left to ask about.
+    var onClimbAlready: EventPlan?
+    /// It's saved. A path when they chose to climb now; nil for a countdown or daily practice.
     let onAdded: (_ climb: Path?) -> Void
-    private enum Page { case situation, when, worry, plan }
-    @State private var page = Page.situation
-    @State private var choice: ComingUp?
+    private enum Page { case situation, when, how, worry, plan, rehearsal, length, review }
+    private enum Way { case climb, daily }
+    @State private var page: Page?
+    @State private var choice: PracticeSituation?
     @State private var eventDay: Int?
+    @State private var way = Way.climb
     @State private var worry: EventWorry?
+    @State private var length: PreparationLength?
+    @State private var scenario: PrepareScenario?
+    @State private var expanded = false
+    @State private var saving = false
+    /// The plans page speaks of the daily practice, not of the climb.
+    @State private var buysDaily = false
     @State private var showingPro = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var situation: PracticeSituation { choice?.situation ?? .presentation }
-    private var path: Path { choice?.path ?? profile.selectedPath }
+    /// The five events, and a call, which has rehearsals but no steps of its own.
+    private static let options = ComingUp.allCases.map { ($0.situation, $0.title) } + [(PracticeSituation.call, String(localized: "A phone call"))]
+    private var situation: PracticeSituation { choice ?? onClimbAlready?.situation ?? .presentation }
+    private var path: Path { ComingUp(situation)?.path ?? profile.selectedPath }
     private var today: Int { model.day(for: profile) ?? 0 }
+    private let total = 5
     /// The plans page draws the climb these steps are on, not the one they came from. Never saved.
     private var previewProfile: Profile {
         var copy = profile
@@ -26,79 +41,247 @@ struct AddEventView: View {
         return copy
     }
     /// Past midnight on these pages, a day that has gone by counts as "not sure".
-    private var day: Int? { eventDay.flatMap { $0 >= today ? $0 : nil } }
+    private var day: Int? { (eventDay ?? onClimbAlready?.eventDay).flatMap { $0 >= today ? $0 : nil } }
     private var plan: EventPlan? {
-        guard choice != nil else { return nil }
+        guard let choice, ComingUp(choice) != nil else { return nil }
         return model.curriculum?.addedEvent(for: profile, situation: situation, worry: worry, eventDay: day, today: today)
     }
     /// They've done this climb's steps: the same ones, once more.
     private var again: RepeatPlan? {
-        guard choice != nil else { return nil }
+        guard let choice, ComingUp(choice) != nil else { return nil }
         return model.curriculum?.repeatPlan(for: profile, situation: situation, worry: worry, eventDay: day, today: today)
+    }
+    /// The lengths that fit before the day; none while another daily plan is open.
+    private var lengths: [PreparationLength] {
+        PreparationLength.allCases.filter { length in
+            (day.map { $0 - today >= length.rawValue } ?? true)
+                && model.curriculum?.preparationPlan(for: profile, situation: situation, worry: nil, length: length, today: today) != nil
+        }
+    }
+    private var preview: RepeatPlan? {
+        guard let length else { return nil }
+        return model.curriculum?.preparationPlan(for: profile, situation: situation, worry: worry, length: length, today: today)
     }
     private var count: Int { again?.stepIDs.count ?? plan.map(profile.stepsLeft(in:)) ?? 0 }
 
     var body: some View {
-        ZStack { screen.id(page).transition(.opacity) }
+        ZStack { screen(page ?? first).id(page ?? first).transition(.opacity) }
             .foregroundStyle(Palette.ink)
             .background(Palette.ground.ignoresSafeArea())
-            .disabled(model.busy)
+            .disabled(model.busy || saving)
             .plansSheet(isPresented: $showingPro, model: model, profile: previewProfile,
-                        reason: .event(situation, days: day.map { $0 - today }, steps: count),
+                        reason: buysDaily ? length.map { .preparation(situation, length: $0, remaining: $0.rawValue) } ?? .browse
+                            : .event(situation, days: day.map { $0 - today }, steps: count),
                         backTitle: "Back to my plan")
     }
 
     private func move(to next: Page) { withAnimation(Motion.change(reduceMotion)) { page = next } }
 
-    @ViewBuilder private var screen: some View {
+    /// One way left is no question: too close to the day for daily practice, it's the rehearsal.
+    private var first: Page { onClimbAlready == nil ? .situation : lengths.isEmpty ? .rehearsal : .how }
+
+    @ViewBuilder private func screen(_ page: Page) -> some View {
         switch page {
         case .situation:
-            AskPage(done: 0, total: 3, path: profile.selectedPath, onBack: { dismiss() }, mood: .hiding, pipSize: PipSize.medium) {
+            AskPage(done: 0, total: total, path: profile.selectedPath, onBack: { dismiss() }, mood: .hiding, pipSize: PipSize.medium) {
                 AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
-                AnswerList(options: ComingUp.allCases.map { ($0, $0.title) }, selected: choice, path: profile.selectedPath) {
+                AnswerList(options: Self.options, selected: choice, path: profile.selectedPath) {
                     choice = $0
                     eventDay = nil
                     worry = nil
-                    move(to: .when)
+                    // A call has no steps to fit before a day.
+                    move(to: ComingUp($0) == nil ? .rehearsal : .when)
                 }
                 QuietButton(title: "Not now") { dismiss() }
             }
         case .when:
-            AskPage(done: 1, total: 3, path: path, onBack: { move(to: .situation) }) {
+            AskPage(done: 1, total: total, path: path, onBack: { move(to: .situation) }) {
                 AnyView(Text("When is it?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
                 EventCalendar(today: today, timezoneID: profile.timezoneID, selected: eventDay, path: path) {
                     eventDay = $0
-                    move(to: .worry)
+                    move(to: .how)
                 }
-                QuietButton(title: "Later, or not sure") { eventDay = nil; move(to: .worry) }
+                QuietButton(title: "Later, or not sure") { eventDay = nil; move(to: .how) }
+            }
+        case .how:
+            AskPage(done: 2, total: total, path: path, onBack: { if onClimbAlready == nil { move(to: .when) } else { dismiss() } }, mood: .determined) {
+                AnyView(VStack(spacing: Space.close) {
+                    Text("How do you want to get ready?").typography(.display).accessibilityAddTraits(.isHeader)
+                    Text([ComingUp(situation)?.title ?? situation.title, day.map { EventPhase.daysToGo($0 - today) }].compactMap(\.self).joined(separator: " · "))
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                })
+            } answers: {
+                if plan != nil || again != nil {
+                    wayButton(.climb, count == 0 ? "Count down the days" : "Climb up to it",
+                              detail: count == 0 ? "Your opening line on the day" : again != nil ? "The steps you know, once more" : "Small steps on \(path.title), one a day",
+                              tag: climbTag, id: "ready.climb") { way = .climb; move(to: .worry) }
+                }
+                wayButton(.practice, "One rehearsal now", detail: "A few minutes with Pip", tag: "Free", id: "ready.once") { move(to: .rehearsal) }
+                if !lengths.isEmpty {
+                    wayButton(.clock, "A little every day", detail: "Private practice, beside your climb", tag: "Pro", id: "ready.daily") { way = .daily; move(to: .length) }
+                }
+                QuietButton(title: "Not now") { dismiss() }
             }
         case .worry:
-            AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }, mood: .nervous) {
+            AskPage(done: way == .daily ? 4 : 3, total: total, path: path, onBack: { move(to: way == .daily ? .length : .how) }, mood: .nervous) {
                 AnyView(Text("What worries you most?").typography(.display).accessibilityAddTraits(.isHeader))
             } answers: {
                 AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path) {
                     worry = $0
-                    move(to: .plan)
+                    expanded = false
+                    move(to: way == .daily ? .review : .plan)
                 }
-                QuietButton(title: "Skip") { worry = nil; move(to: .plan) }
+                QuietButton(title: "Skip") { worry = nil; expanded = false; move(to: way == .daily ? .review : .plan) }
             }
         case .plan:
             if plan != nil || again != nil {
                 AddedPlanPage(profile: profile, situation: situation, path: path, eventDay: day, days: day.map { $0 - today },
                               count: count, firstStep: plan?.firstStep ?? 1, isAgain: again != nil, canCount: plan != nil,
-                              access: access, onBack: { move(to: .worry) }, onPlans: { showingPro = true },
+                              access: access, onBack: { move(to: .worry) }, onPlans: { buysDaily = false; showingPro = true },
                               onAdd: { save(climb: $0) }, onCancel: { dismiss() })
             } else {
-                AskPage(done: 2, total: 3, path: path, onBack: { move(to: .worry) }) {
-                    AnyView(Text("This plan is unavailable").typography(.display).accessibilityAddTraits(.isHeader))
-                } answers: {
-                    PrimaryButton(title: String(localized: "Choose another date"), path: path) { move(to: .when) }
-                    QuietButton(title: "Not now") { dismiss() }
+                unavailable
+            }
+        case .rehearsal:
+            AskPage(done: 3, total: total, path: path, onBack: {
+                if first == .rehearsal { dismiss() } else { move(to: ComingUp(situation) == nil ? .situation : .how) }
+            }) {
+                AnyView(Text("Which one is closest?").typography(.display).accessibilityAddTraits(.isHeader))
+            } answers: {
+                let scenarios = (try? PrepareLibrary.scenarios(for: situation)) ?? []
+                AnswerList(options: scenarios.map { ($0.id, $0.title) }, path: path) { id in
+                    scenario = scenarios.first { $0.id == id }
+                }
+                QuietButton(title: "Not now") { dismiss() }
+            }
+            .fullScreenCover(item: $scenario, onDismiss: { dismiss() }) { item in
+                NavigationStack { RehearsalView(situation: item.situation, path: path, script: item.script) }
+            }
+        case .length:
+            AskPage(done: 3, total: total, path: path, onBack: { move(to: .how) }) {
+                AnyView(VStack(spacing: Space.close) {
+                    Text("How much practice?").typography(.display).accessibilityAddTraits(.isHeader)
+                    Text("One practice per day, whenever you have time. Breaks don't reset the plan.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                })
+            } answers: {
+                AnswerList(options: lengths.map { ($0, String(localized: "\($0.rawValue) practice days")) }, selected: length, path: path) {
+                    length = $0
+                    move(to: .worry)
                 }
             }
+        case .review:
+            if let plan = preview, let steps = model.curriculum?.preparationSteps(of: plan), steps.count == plan.stepIDs.count {
+                review(steps: steps)
+            } else {
+                unavailable
+            }
         }
+    }
+
+    private var unavailable: some View {
+        AskPage(done: 3, total: total, path: path, onBack: { move(to: .how) }) {
+            AnyView(Text("This plan is unavailable").typography(.display).accessibilityAddTraits(.isHeader))
+        } answers: {
+            PrimaryButton(title: String(localized: "Choose another way"), path: path) { move(to: .how) }
+            QuietButton(title: "Not now") { dismiss() }
+        }
+    }
+
+    private var climbTag: LocalizedStringKey {
+        switch access {
+        case .locked, .lockedPath: count == 0 ? "Free" : "Pro"
+        case .free(let left), .secondPath(let left): count <= left ? "Free" : "\(left) free"
+        case .open: "Free"
+        }
+    }
+
+    private func review(steps: [Challenge]) -> some View {
+        AskPage(done: total, total: total, path: path, onBack: { move(to: .worry) }, mood: nil) {
+            AnyView(VStack(spacing: Space.close) {
+                Text("\(steps.count) practice days").typography(.display).accessibilityAddTraits(.isHeader)
+                Text(situation.title).typography(.cardTitle)
+                Text("At your pace. Private practice is the default; your climb and sparks stay as they are.")
+                    .typography(.body).foregroundStyle(Palette.inkSecondary)
+            })
+        } answers: {
+            VStack(alignment: .leading, spacing: Space.beside) {
+                Eyebrow("Your plan")
+                ForEach(steps.prefix(3), id: \.id) { step in previewRow(step) }
+                if steps.count > 3 {
+                    DisclosureGroup(isExpanded: $expanded) {
+                        VStack(alignment: .leading, spacing: Space.beside) {
+                            ForEach(steps.dropFirst(3), id: \.id) { step in previewRow(step) }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, Space.close)
+                    } label: { Text("See all \(steps.count) practices").typography(.label) }
+                    .frame(minHeight: Metrics.minTapTarget)
+                }
+            }
+            .padding(Inset.card)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .cardSurface()
+            if !model.purchases.checked {
+                ProgressView()
+            } else if model.purchases.hasPro {
+                PrimaryButton(title: String(localized: "Start day 1"), path: path) {
+                    guard !saving, let length else { return }
+                    saving = true
+                    Task {
+                        let started = await model.startPreparation(situation: situation, worry: worry, length: length)
+                        saving = false
+                        if started { onAdded(nil) }
+                    }
+                }
+            } else {
+                Text("A little every day comes with Pro. Private rehearsals stay free.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                PrimaryButton(title: String(localized: "See plans"), path: path) { buysDaily = true; showingPro = true }
+            }
+            QuietButton(title: "Not now") { dismiss() }
+        }
+    }
+
+    private func wayButton(_ icon: BrandIcon.Kind, _ title: LocalizedStringKey, detail: LocalizedStringKey, tag: LocalizedStringKey,
+                     id: String, action: @escaping () -> Void) -> some View {
+        let large = dynamicTypeSize.isAccessibilitySize
+        let layout = large ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
+        return Button(action: action) {
+            layout {
+                IconTile(kind: icon, path: path)
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    Text(title).typography(.cardTitle)
+                    Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                if !large { Spacer(minLength: 0) }
+                // Once they have Pro, both are simply theirs.
+                if model.purchases.checked, !model.purchases.hasPro {
+                    Text(tag).typography(.caption).foregroundStyle(Palette.goldText)
+                }
+            }
+            .padding(Inset.card)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .cardSurface()
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier(id)
+    }
+
+    private func previewRow(_ step: Challenge) -> some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Text("Day \(step.day)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            Text(step.title).typography(.label)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("program.preview.\(step.day)")
     }
 
     private var access: AddedPlanPage.Access {

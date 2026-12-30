@@ -533,3 +533,21 @@ The first spark and the widgets (boards 122 to 125):
 | 434 | One name for one thing in Practice: "Try one again" and "More to explore", on the card and on its page | "Worth another try" and "Explore more exercises" on the cards | They lead to the same places |
 | 435 | Plans page: seven small pictures cover every line, also where the page opens from an event, a personal challenge or another path | Only the three drawn on board 250, ticks elsewhere | One page shouldn't mix two styles |
 | 436 | The pictures stay 36 points at every text size | Grow with the text | The words need the room at the largest sizes |
+
+## Fixes from the five-person walkthrough (2026-12-30)
+
+| # | Decision | Other options | Why |
+|---|---|---|---|
+| 437 | The flag and the look back come before the plans, as one flow | Plans first, as before; no plans page that evening | The celebration ends before anything is offered |
+| 438 | "Show a friend" sits in the corner of the flag page and the look back | A second big button; only in Growth | It is there on their proudest day and never competes with the flag |
+| 439 | A friend's step is "With your friend" on pages and "Together" on the trail sign | "With a friend" on the sign; the friend's name | The sign has room for one short word, and the app never knows the friend's name |
+| 440 | One friend's step at a time is free, beside one of their own | No limit; counting it as their own | It keeps the free limit honest without blocking an invitation |
+| 441 | A friend's step shows what to do, and its words to say | Only the title, as before | They never saw this step on their own climb |
+| 442 | "Something coming up?" asks how to get ready after the day | Ask it first; put the choice on the plan page | The day decides which daily plans still fit |
+| 443 | Practice names the event and offers "More ways to get ready" while the climb is for it | Hide the row; ask the same question again | The question is answered already, the other ways are still useful |
+| 444 | The first evening's card shows only tomorrow's step | Keep one of the three extra buttons | One thing per screen matters most two minutes in |
+| 445 | At the summit the next climb is the main button, in its own colour | Keep practising as the main button | It is the clearest reason to come back |
+| 446 | The gentle or private version is a small gold label above the title | Only the link; a coloured page | Seen first, and it stays quiet |
+| 447 | Growth hides "last 7 days" when it is zero | Show "0"; a kind sentence instead | An empty week needs no words |
+| 448 | Growth adds "with what you did off the climb" when days and steps differ | Remove days in a row from Growth; count steps only | Both numbers are true, and now they agree |
+| 449 | "Something coming up?" skips the question when only one way is left | Show one answer | One answer is no question |

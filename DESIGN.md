@@ -342,7 +342,7 @@ Each component exists once in code and is reused everywhere. No one-off copies.
 | Component | Spec |
 |---|---|
 | **Header** | Wordmark (Bricolage 22/800) on the left; nothing else lives in the header. XP appears when it is earned (completion) and on the profile, never as a permanent counter. |
-| **Days in a row** | Quiet caption beside the sparks chip, under the sparks on the success page and in Growth's stats: "3 days in a row". See 21.4 |
+| **Days in a row** | Quiet caption beside the sparks chip, under the sparks on the success page and in Growth's stats: "3 days in a row". When some of those days had no step, Growth adds "with what you did off the climb". See 21.4 |
 | **View toggle** | Pill, 3 pt inner padding, segments 40 × 32 (hit area 44), radius full. Glass on iOS 26+. |
 | **Today bar** | `card`, radius 24, padding 12. Contents: progress ring (52); eyebrow + `cardTitle` + the "Gentle version · 30 s" text button (path Action colour, 12/800, underlined, 44 pt hit area); primary button. On Map the middle column shows overall progress and the button reads "Go to Day N". |
 | **Progress ring** | 52 pt, path-colour arc on `#E6ECF4`, numeral + "of N" in the centre |
@@ -398,7 +398,7 @@ Suggestions come only from what the user said or did, always say why in one line
 
 ### 10.3 Show a friend (boards 242–244)
 
-- Offered at three moments: after the first spark, at each camp and at the summit. A quiet "Show a friend" on Climb's card, never on the win itself (10.9). At the summit it's the quiet button under "Keep practising". Also in You, "Show a friend", at any time.
+- Offered at each camp and at the summit: in the corner of the flag page and of the look back, and quietly on Climb's card. Never on the win itself (10.9), and not on the first day, which is only about tomorrow. At the summit it's the quiet button under "Keep practising". Also in You, "Show a friend", at any time.
 - `ShareMomentView`: the picture, one choice ("Just the number" or "With a step I did"), "Your notes, feelings and photos are never on it.", and Share. The number is chosen from the start.
 - `ShareMoment` holds a count and a step's title. The page is never given the profile, so nothing private can reach the picture.
 - The picture is an export: always light, always the same text size, 9:16. It goes with one line of text and, once `ShareLinks.appStore` is filled in, the app's address.
@@ -419,9 +419,9 @@ Section 24: one goal, whether there's a date, then the first step itself. The cl
 
 - On the card for tomorrow, once the step is picked: "Do it with a friend". `AskFriendView` writes the message, they can change it, and Apple's share sheet sends it. "Nothing else is sent."
 - An invitation (`StepInvite`) is a link with the exercise's number in it: no name, no progress. Until `ShareLinks.site` is filled in, only the words are sent. A step from an event's climb can't be shared: it belongs to that person's day.
-- **A friend who's new** starts on the step itself (`FriendStepView`), before any question. "I'm in" goes to the first session of the same kind; the shared step then waits on their climb as one of their own (§31). "Show me something easier" is the normal setup. iOS doesn't pass a link through the App Store, so after installing they tap the message again.
-- **A friend who already climbs** gets the same page. The step goes beside their climb, or is simply today's step when it's the same one. If one of their own is still waiting on the free plan, the page says so and opens that one.
-- **Afterwards:** the result page of that step says "You asked a friend along", and "Tell my friend" is the main button. Only for the step they asked about, and only until they've told them or gone back to the climb. The app remembers one step's number, in the file of §41.
+- **A friend who's new** starts on the step itself (`FriendStepView`), before any question. "I'm in" goes to the first session of the same kind; the shared step then waits beside their climb as "With your friend" (§31). "Show me something easier" is the normal setup. iOS doesn't pass a link through the App Store, so after installing they tap the message again.
+- **A friend who already climbs** gets the same page. The step goes beside their climb, or is simply today's step when it's the same one. It never uses up their own free challenge. One friend's step at a time is free; while one waits, the page says so and opens that one.
+- **Afterwards:** the result page of that step says "You asked a friend along", and "Tell my friend" is the main button. A friend's step ends the same way for the one who was invited: "Your friend asked you along", and "Tell my friend". For the one who asked, only for the step they asked about, and only until they've told them or gone back to the climb. The app remembers one step's number, in the file of §41.
 - Never: rankings, a friend's step count, a reward for inviting, a reminder to invite, or the contacts list. Climbing together, with each other's sparks in view, needs a server and a new privacy promise; it's left until after launch.
 
 ### 10.7 Rehearse with Pip
@@ -647,7 +647,7 @@ A situation with its own climb in `content.json` (`eventClimbs`) goes to `EventS
 
 The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Its spark lights by itself: the guess and the line already asked enough. Event steps carry the words to say (`SayCard`).
 
-**Your climb is ready** (`ClimbReadyView`) is the same page with and without an event: the trail, and one card with the title, the facts and the button.
+**Your climb is ready** (`ClimbReadyView`) is the same page with and without an event: the trail, and one card with the title, the facts and the button. Each fact has a small picture from the climb (`ClimbPicture`), never a tick: most of them haven't happened yet.
 
 - Each fact is something the app really did with an answer, or what's free. One with nothing true to say is left out.
 - Facts settle in 0.28 s apart (`Motion.factPause`). The buttons work from the start, and the card never changes size.
@@ -701,7 +701,7 @@ Until a real event is over it names the Climb on its own path: "Your presentatio
 - **On the day** the card asks for the opening line, once, out loud (`OpeningLineView`). It isn't a step: nothing is counted or saved, and it's free. Afterwards the ordinary step is there for whoever wants it.
 - **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back when no preparation remains. If steps are still pending, keep the quiet question so the user can move or close the event; never auto-present it after the first week. "It was moved" goes to the calendar.
 - At the two largest text sizes the title stops growing, because "presentation" would break in the middle.
-- **Added later, from You** (`AddEventView`, boards 150-154): one row, "Something coming up?", then what it is, when, what worries you, and the plan. All five kinds are always there; one whose steps are done offers them again (section 34). Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
+- **Added later, from You or Practice** (`AddEventView`, boards 150-154): one row, "Something coming up?", and one flow behind it: what it is, when, how to get ready (section 40), what worries you, and the plan. All five kinds are always there; one whose steps are done offers them again (section 34). Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
 - **Without free steps** the same plan says its steps come with Pro. "Just count down the days" is free and keeps them on the path they're on; the day itself and the question after it then show on any path.
 - Buying from that plan leads back to it (`ProView.backTitle`), now open, instead of on to another step.
 - A second presentation offers only the steps they haven't done. With none left, the same steps can be done again (section 34); the days and the opening line stay free.
@@ -736,10 +736,12 @@ One question or one action a page. Every step, every day.
 - **Starting is saved at the end of the slide, finishing at the answer.** Closing the app on any later page loses nothing. The guess, the rating and a memory are added to what's already saved.
 - **The spark** is lit by holding, with taps that get firmer. A second short touch lights it too, and so does VoiceOver's activate. On the first step ever the words are about the first spark.
 - **The first spark says what's theirs** (board 216): "Your first spark is lit", what they did, the skill with "First time", their line under "Yours to use", and tomorrow's step by name. The same when the first step is done later from the climb. Very nervous: "You did it anyway".
-- **The look back (board 181).** After step 7, "See how far you've come" shows day 1 beside today. How nervous each one felt shows only when today was calmer (`LookBack.calmer`); otherwise the two titles stand alone. No price on it: "See what's next" opens the plans, "Back to my climb" doesn't. The camp flag is still offered afterwards.
+- **The look back (board 181).** After step 7, "See how far you've come" shows day 1 beside today. How nervous each one felt shows only when today was calmer (`LookBack.calmer`); otherwise the two titles stand alone. No price on it: "See what's next" opens the plans, "Back to my climb" doesn't. **The order is the result, the flag, the look back, then the plans:** nothing is for sale before the celebration is over, and nothing waits behind the plans.
 - **Not every result is a party.** Harder than guessed, or very nervous: nothing flies, Pip is relieved and the glow is warm. Confetti is for camps only.
 - "Add a photo or note" opens from the result and has its own Save. Leaving with something unsaved asks first.
 - Reduce Motion: pages fade, Pip doesn't run or grow, the spark appears at the result, and nothing flies.
+
+- **A gentle or private version says so** above the title, with its own instruction under it, so nobody has to open a tray to see what they're about to do. "Other versions" changes it.
 
 ## 31. Their own challenges (boards 170-174)
 
@@ -748,6 +750,7 @@ Something they keep putting off, done the way a step is done.
 - **Adding one:** "What do you keep putting off?" has four kinds and "Something else". The kind gives the verb and the scene; they type only the end of the sentence, up to 40 characters.
 - **Doing one:** the task page, slide, guess, spark and result of section 30, from the same views (`TaskPage`, `NervesQuestion`, `FinishStepFlow`). There are no versions, no rating and no photo. A call, a question and a no can be rehearsed first.
 - **The headline is what they did:** "You called the landlord". For "Something else" it's "You did it".
+- **A friend's step** (`friendStepID`) is kept in the same place but never called theirs: "With your friend" on its page, tray and list, "Together" on the sign. Its page says what to do, as a step's page does.
 - **One spark, on the climb they're on when it's done.** It counts for days in a row. It never moves the 60 steps, their dates or their awards.
 - **Waiting:** a small wooden sign beside the trail (`OwnSign`), with no date, count or reminder. The one under way shows first, otherwise the oldest. It stands on the right under Pip's bubble, and on the left once the day's step is done. At accessibility sizes it's a card under today's step.
 - **One waiting at a time is free, any number with Pro** (`Profile.canAddChallenge`). What's already there can always be opened, done or removed, also after Pro ends.
@@ -762,7 +765,7 @@ Something they keep putting off, done the way a step is done.
 - Then the card shows that step and **one true reason** from their own answers (`Curriculum.reason`): first about the same kind of step, then the skill Pip picked it for ("Something new to practise: Asking a question."), otherwise the line the task page would show. Each choice names its skill in one small line. With nothing true to say there's no reason.
 - The next day Pip says "You picked this one." until the step starts.
 - An event's steps are planned, so there's no choice; the card goes straight to the step.
-- Below it, two quiet links: a brave moment, and one of their own when none is waiting.
+- Below it, two quiet links: a brave moment, and one of their own when none is waiting. On the first day none of this shows, nor "Do it with a friend": the card is only about tomorrow.
 
 ## 33. Learning one skill at a time (boards 188-194)
 
@@ -827,9 +830,10 @@ One feature, three ways in: 7 or 14 practice days, an event's steps once more (s
 
 - **Practice (boards 199, 200, 202)** has one main card. That's Pip's rehearsal, or today's practice while they're getting ready. Under it: "Your own challenge", then "Something coming up?" (or today's rehearsal as a row), and "More to practise". That page holds the six situations with six rehearsals each, and "From your steps": Try one again, Your lesson ideas, What you've prepared for and, after the summit, More to explore. A row shows only when it has something in it.
 - Once today's practice is done, or without Pro, the plan is a row and Pip's rehearsal is the main card again.
-- **Beyond the summit:** after completing a path, the settled Climb card makes Keep practising primary and retains Celebrate. The summit celebration also leads directly to Practice, retains sharing and offers another available path without resetting the finished one. With no pending preparation or upcoming event on the selected path, Practice features one optional exercise from the unused bank, rotating by saved home civil day and existing seed. Show the actual skill and allow immediate private practice or one-tap access to the same searchable, skill-grouped More to explore library.
+- **Beyond the summit:** after completing a path, the settled Climb card names the next climb open to them as its main button ("Start Public speaking"), with Celebrate and Keep practising beside it; Keep practising is primary when no climb is left. The summit celebration also leads directly to Practice, retains sharing and offers another available path without resetting the finished one. With no pending preparation or upcoming event on the selected path, Practice features one optional exercise from the unused bank, rotating by saved home civil day and existing seed. Show the actual skill and allow immediate private practice. The searchable, skill-grouped More to explore library is one row in More to practise, and nowhere else.
 - A later visit may suggest a different exercise without tracking private rehearsal responses or claiming it has never been practised. Active preparation and relevant upcoming events always take precedence. The ordinary personalized rehearsal, personal challenges, event programs and earned reviews remain accessible. Rehearsal completion stays at 60 climb steps; no extra XP, countdown, streak, mandatory session, new paid gate, or progress reset. At accessibility sizes the summit celebration scrolls and the stats stack.
-- **"Something coming up?" on Practice (board 201):** what it is, then "How do you want to get ready?": one rehearsal now (free) or a little every day (Pro). One rehearsal asks which of six is closest and opens it. A phone call has rehearsals only, so it skips the question.
+- **"Something coming up?" is one flow, from Practice and from You:** what it is, when, then "How do you want to get ready?": climb up to it, one rehearsal now (free), or a little every day (Pro). The daily plans on offer are the ones that fit before the day. One rehearsal asks which of six is closest and opens it. A phone call has rehearsals only, so it skips both questions.
+- **While the climb is for an event,** Practice doesn't ask again: its row names the event and opens the other two ways.
 - **A little every day:** 7 or 14 days, what to practise more, then the actual practices before anything starts. Seven days use the event planner's priorities; fourteen include nine core steps and five for the concern, or a balanced mix. One a day, breaks change nothing, and it can be stopped at any time. No new exercise bank or second progression engine.
 - **On You** the plan has its own row above "Something coming up?", which always stays and adds an event to the climb: a plan has no end date and must never stand in the way of a real event. One plan off the climb at a time.
 - Every practice opens on the private version, with Gentle and Standard to choose from. Completion records preparation, never proof that the event happened. No sparks, camps or steps on the climb.

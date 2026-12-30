@@ -197,3 +197,17 @@ private struct ShareScene: View {
         .background(Palette.skyTop)
     }
 }
+
+/// In the corner of the pages that celebrate a camp: there when they want it, never in the way.
+struct ShowFriendButton: View {
+    let moment: ShareMoment
+    let path: Path
+    @State private var sharing = false
+
+    var body: some View {
+        TaskLink(title: "Show a friend", path: path) { sharing = true }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .padding(.horizontal, Inset.page)
+            .fullScreenCover(isPresented: $sharing) { ShareMomentView(moment: moment, path: path) }
+    }
+}

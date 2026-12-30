@@ -282,22 +282,37 @@ struct StartStepFlow: View {
                  onStart: commitStart, onClose: { dismiss() }) { words }
     }
 
+    /// Said above the title, so nobody has to open a tray to see which one they're about to do.
+    private var versionName: LocalizedStringKey? {
+        switch selection {
+        case .standard: nil
+        case .gentle: "Gentle version"
+        case .alternative: "Private version"
+        }
+    }
+
     private var words: some View {
         VStack(alignment: .leading, spacing: Space.peer) {
             VStack(alignment: .leading, spacing: Space.close) {
+                if let versionName {
+                    Text(versionName).typography(.caption).foregroundStyle(Palette.goldText)
+                        .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
+                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.labelRadius))
+                        .accessibilityIdentifier("start.version")
+                }
                 eyebrow.typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
                 Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
                     .accessibilityIdentifier("start.title")
+                if versionName != nil, let text = challenge.text(for: selection) {
+                    Text(text).typography(.body).foregroundStyle(Palette.inkSecondary)
+                        .accessibilityIdentifier("start.instruction")
+                }
                 let links = dynamicTypeSize.isAccessibilitySize
                     ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Space.peer))
                 links {
                     link("How to do it") { sheet = .how }
                     if available.count > 1 {
-                        switch selection {
-                        case .standard: link("Make it easier") { sheet = .easier }
-                        case .gentle: link("Gentle version") { sheet = .easier }
-                        case .alternative: link("Private version") { sheet = .easier }
-                        }
+                        link(selection == .standard ? "Make it easier" : "Other versions") { sheet = .easier }
                     }
                 }
             }
@@ -618,6 +633,13 @@ enum FinishSubject {
         case .own(let item): item.scene
         }
     }
+    var title: String {
+        switch self {
+        case .step(let challenge): challenge.title
+        case .own(let item): item.fullTitle
+        }
+    }
+    var isFromFriend: Bool { if case .own(let item) = self { item.isFromFriend } else { false } }
     /// Nil for their own: it isn't one of the sixty.
     var day: Int? { if case .step(let challenge) = self { challenge.day } else { nil } }
 }
@@ -658,7 +680,7 @@ struct FinishStepFlow: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private enum Page { case felt, hold, result, lookBack }
+    private enum Page { case felt, hold, result, flag(Int), lookBack }
     /// Tomorrow has two exercises to choose from, back on the trail.
     @State private var choosesNext = false
     /// The first spark says what's theirs now and what comes next.
@@ -707,8 +729,10 @@ struct FinishStepFlow: View {
                     .transition(.opacity)
             case .hold, .result:
                 spark.transition(.opacity)
+            case .flag(let camp):
+                CampFlagView(model: model, path: path, camp: camp, onDone: afterFlag).transition(.opacity)
             case .lookBack:
-                if let lookBack { LookBackPage(model: model, look: lookBack, path: path, onPlans: onPlans.map { open in { onFinished(); open(); dismiss() } }) { leave() } .transition(.opacity) }
+                if let lookBack { LookBackPage(model: model, look: lookBack, path: path, moment: shareMoment, onPlans: onPlans.map { open in { onFinished(); open(); dismiss() } }) { leave() } .transition(.opacity) }
             }
             if !reduceMotion, case .camp = celebration {
                 ConfettiBurst(trigger: burst, colors: [Palette.gold, Palette.fill(for: path), Palette.pipGlow, Palette.accent(for: path)])
@@ -734,15 +758,13 @@ struct FinishStepFlow: View {
         }
         .haptic(.finishSoftly, trigger: burst) { _, new in new > 0 && celebration == .steady }
         .sheet(isPresented: $telling) {
-            if case .step(let challenge) = subject {
-                ShareSheet(items: [String(localized: "I did it: “\(challenge.title)”. How did yours go?")]) { sent in
-                    telling = false
-                    guard sent else { return }
-                    model.place.asked(nil)
-                    withAnimation(Motion.change(reduceMotion)) { tellsFriend = false }
-                }
-                .presentationDetents([.medium, .large])
+            ShareSheet(items: [String(localized: "I did it: “\(subject.title)”. How did yours go?")]) { sent in
+                telling = false
+                guard sent else { return }
+                friendTold()
+                withAnimation(Motion.change(reduceMotion)) { tellsFriend = false }
             }
+            .presentationDetents([.medium, .large])
         }
         .sheet(isPresented: $addingMemory) {
             if case .step(let challenge) = subject {
@@ -820,7 +842,10 @@ struct FinishStepFlow: View {
                     lookBack = progress.completedCount == 7 ? progress.lookBack : nil
                 }
             }
-            if case .step(let challenge) = subject { tellsFriend = model.place.askedStep == challenge.id }
+            tellsFriend = switch subject {
+            case .step(let challenge): model.place.askedStep == challenge.id
+            case .own(let item): item.isFromFriend
+            }
             saving = false
             if setup?.lightsAtOnce == true {
                 page = .hold
@@ -832,7 +857,7 @@ struct FinishStepFlow: View {
     }
 
     private func light() {
-        guard page == .hold else { return }
+        guard case .hold = page else { return }
         withAnimation(Motion.finish(reduceMotion)) { page = .result; lighting = false }
         burst += 1
         withAnimation(Motion.change(reduceMotion)) { sparks = (opened?.sparks ?? sparksBefore) + 1 }
@@ -846,8 +871,8 @@ struct FinishStepFlow: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(spacing: Space.beside) {
-                    if page == .hold {
-                        Text(subject.day.map { "Step \($0), done" } ?? "Your own challenge, done")
+                    if !isLit {
+                        Text(subject.day.map { "Step \($0), done" } ?? (subject.isFromFriend ? "With your friend, done" : "Your own challenge, done"))
                             .typography(.caption).textCase(.uppercase).tracking(0.5)
                             .foregroundStyle(Palette.goldText)
                         Text(first ? "Light your first spark" : "Light today's spark").typography(.display)
@@ -855,7 +880,7 @@ struct FinishStepFlow: View {
                             .accessibilityAddTraits(.isHeader)
                     }
                     ring
-                    if page == .hold {
+                    if !isLit {
                         Text(shortHolds > 0 ? "Keep your finger on the button a little longer." : courageLine)
                             .typography(.cardTitle).multilineTextAlignment(.center)
                             .fixedSize(horizontal: false, vertical: true)
@@ -865,17 +890,17 @@ struct FinishStepFlow: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, Inset.page)
-                .padding(.top, page == .hold ? Space.section : Space.beside)
+                .padding(.top, !isLit ? Space.section : Space.beside)
                 .padding(.bottom, Space.beside)
             }
             .scrollBounceBehavior(.basedOnSize)
             VStack(spacing: Space.close) {
-                if page == .hold {
+                if !isLit {
                     holdButton
                 } else {
                     if tellsFriend {
                         PrimaryButton(title: String(localized: "Tell my friend"), path: path) { telling = true }
-                        QuietButton(title: onward) { model.place.asked(nil); goOn() }
+                        QuietButton(title: onward) { friendTold(); goOn() }
                     } else {
                         Button(onward, action: goOn).buttonStyle(PrimaryFillStyle(path: path))
                         if setup == nil { memoryLink }
@@ -891,18 +916,37 @@ struct FinishStepFlow: View {
     }
 
     private var onward: LocalizedStringKey {
-        lookBack != nil ? "See how far you've come" : first && choosesNext ? "Pick tomorrow's" : setup != nil ? "See my climb" : "Back to my climb"
+        flagCamp != nil ? "Make your flag" : lookBack != nil ? "See how far you've come" : first && choosesNext ? "Pick tomorrow's" : setup != nil ? "See my climb" : "Back to my climb"
     }
+    /// The flag comes first: what they did is celebrated before anything is offered.
     private func goOn() {
+        if let flagCamp { withAnimation(Motion.crossFade) { page = .flag(flagCamp) } } else { afterFlag() }
+    }
+    private func afterFlag() {
         if lookBack != nil { withAnimation(Motion.crossFade) { page = .lookBack } } else { leave() }
     }
 
+    /// The camp just reached, when there are words of theirs to put on its flag and it has none yet.
+    private var flagCamp: Int? {
+        guard case .camp(let camp) = celebration, let profile = model.savedProfile,
+              profile.campFlag(path: path, camp: camp) == nil,
+              !CampFlag.suggestions(from: profile.campNotes(path: path, camp: camp)).isEmpty else { return nil }
+        return camp
+    }
+    private var shareMoment: ShareMoment {
+        let count = (opened?.count ?? completedBefore) + 1
+        return ShareMoment(count: count, step: subject.title)
+    }
+    private var isLit: Bool { if case .hold = page { false } else { true } }
+    /// The step they asked a friend to do is settled. A friend's step has nothing waiting.
+    private func friendTold() { if case .step = subject { model.place.asked(nil) } }
+
     /// Smaller once lit: the result underneath is what's new.
-    private var ringSize: CGFloat { page == .hold ? 220 : 172 }
+    private var ringSize: CGFloat { isLit ? 172 : 220 }
     private static let ringWidth: CGFloat = 7
 
     private var ring: some View {
-        let lit = page == .result
+        let lit = isLit
         return ZStack {
             Circle().fill(RadialGradient(colors: [Palette.pipGlow.opacity(0.6), Palette.pipGlow.opacity(0)],
                                          center: .center, startRadius: 10, endRadius: ringSize * 0.68))
@@ -919,7 +963,7 @@ struct FinishStepFlow: View {
                 .scaleEffect(lit && !reduceMotion && celebration != .steady ? 1.08 : 1)
         }
         .frame(width: ringSize, height: ringSize)
-        .padding(.vertical, page == .hold ? Space.section : Space.tight)
+        .padding(.vertical, isLit ? Space.tight : Space.section)
         .haptic(.commit, trigger: lighting) { _, new in new }
         .haptic(.rising(pulse), trigger: pulse) { _, new in new > 0 }
         .task(id: lighting) {
@@ -966,7 +1010,7 @@ struct FinishStepFlow: View {
             .onLongPressGesture(minimumDuration: Motion.lightDuration, maximumDistance: 80) {
                 light()
             } onPressingChanged: { pressing in
-                guard page == .hold else { return }
+                guard !isLit else { return }
                 withAnimation(pressing ? Motion.light : Motion.release) { lighting = pressing }
                 guard !pressing else { return }
                 // Nobody gets stuck here: a second short touch counts.
@@ -1009,7 +1053,7 @@ struct FinishStepFlow: View {
             VStack(spacing: first ? Space.beside : Space.peer) {
                 if tellsFriend {
                     VStack(alignment: .leading, spacing: Space.tight) {
-                        Text("You asked a friend along").typography(.cardTitle)
+                        Text(subject.isFromFriend ? "Your friend asked you along" : "You asked a friend along").typography(.cardTitle)
                         Text("Tell them you did it, and ask how theirs went.").typography(.body).foregroundStyle(Palette.inkSecondary)
                     }
                     .fixedSize(horizontal: false, vertical: true)
@@ -1075,7 +1119,7 @@ struct FinishStepFlow: View {
             case .better: "Easier than you guessed."
             case .harder: "Harder than you guessed, and you did it anyway."
             case .asGuessed: "Just as you guessed. You knew, and you did it."
-            case nil: "You picked it, and you did it."
+            case nil: subject.isFromFriend ? "You said yes, and you did it." : "You picked it, and you did it."
             }
         }
         if subject.day == 60 { return "You reached the end of this climb. Every step counts." }
@@ -1528,12 +1572,14 @@ private struct LookBackPage: View {
     let model: AppModel
     let look: LookBack
     let path: Path
+    let moment: ShareMoment
     let onPlans: (() -> Void)?
     let onClose: () -> Void
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         VStack(spacing: 0) {
+            ShowFriendButton(moment: moment, path: path)
             ScrollView {
                 VStack(spacing: Space.peer) {
                     VStack(spacing: Space.close) {

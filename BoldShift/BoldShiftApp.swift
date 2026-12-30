@@ -525,7 +525,7 @@ final class AppModel {
     }
 
     /// Setup without a date: the line, and the first step done or left for later.
-    /// With a friend, the step they were asked along for waits beside the climb as one of their own.
+    /// With a friend, the step they were asked along for waits beside the climb.
     func finishFirstSession(situation: PracticeSituation, exerciseSeed: UInt64?, line: Int?, variant: Variant,
                             done: Bool, felt: Nerves? = nil, friendStep: Challenge? = nil) async -> Bool {
         await saveSetup { curriculum in
@@ -533,7 +533,7 @@ final class AppModel {
                                           line: line, variant: variant, done: done, felt: felt, curriculum: curriculum, now: .now)
             if let friendStep {
                 let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
-                try profile.addOwnChallenge(kind: .other, words: friendStep.title, path: profile.selectedPath, today: today, entitled: false)
+                try profile.joinFriend(friendStep, path: profile.selectedPath, today: today, entitled: false)
             }
             return profile
         }
@@ -762,10 +762,19 @@ final class AppModel {
         day(for: profile, date: date).map { profile.daysInARow(today: $0) } ?? 0
     }
     /// Pro is checked again here, against verified purchases, when there's already one waiting.
+    func joinFriend(_ step: Challenge, path: Path) async -> UUID? {
+        guard case .ready(let profile) = launch else { return nil }
+        let id = UUID()
+        let added = await applyWithVerifiedAccess(verify: !profile.canJoinFriend(entitled: false)) { profile, entitled in
+            let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.joinFriend(step, path: path, today: day, entitled: entitled, id: id)
+        }
+        return added ? id : nil
+    }
     func addOwnChallenge(kind: PersonalPractice.Kind, words: String, path: Path) async -> UUID? {
         guard case .ready(let profile) = launch else { return nil }
         let id = UUID()
-        let added = await applyWithVerifiedAccess(verify: !profile.openChallenges.isEmpty) { profile, entitled in
+        let added = await applyWithVerifiedAccess(verify: !profile.canAddChallenge(entitled: false)) { profile, entitled in
             let day = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
             try profile.addOwnChallenge(kind: kind, words: words, path: path, today: day, entitled: entitled, id: id)
         }
