@@ -65,6 +65,8 @@ public struct Curriculum: Decodable, Sendable {
     let eventClimbs: [String: EventClimb]?
     /// By exercise id.
     let lessons: [String: Lesson]?
+    /// Authored context for each version, independent of its difficulty. Older catalogs omit this.
+    let practiceContexts: [String: PracticeContexts]?
     private let candidatesByDay: [Path: [Int: [Challenge]]]
     private let exercisesByID: [Path: [Int: Challenge]]
     struct IndexedEvent: Sendable {
@@ -82,7 +84,7 @@ public struct Curriculum: Decodable, Sendable {
         return (1...60).contains(challenge.day) &&
             eventChallenge(id: challenge.id, path: challenge.path, day: challenge.day, line: challenge.say) == challenge
     }
-    private enum CodingKeys: String, CodingKey { case challenges, alternateChallenges, pathWeekNames, eventClimbs, lessons }
+    private enum CodingKeys: String, CodingKey { case challenges, alternateChallenges, pathWeekNames, eventClimbs, lessons, practiceContexts }
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decoded = try container.decode([String: [Challenge]].self, forKey: .challenges)
@@ -93,6 +95,7 @@ public struct Curriculum: Decodable, Sendable {
         let decodedEvents = try container.decodeIfPresent([String: EventClimb].self, forKey: .eventClimbs)
         eventClimbs = decodedEvents
         lessons = try container.decodeIfPresent([String: Lesson].self, forKey: .lessons)
+        practiceContexts = try container.decodeIfPresent([String: PracticeContexts].self, forKey: .practiceContexts)
         var slots: [Path: [Int: [Challenge]]] = [:]
         var ids: [Path: [Int: Challenge]] = [:]
         for path in Path.allCases {
@@ -168,9 +171,14 @@ public struct Curriculum: Decodable, Sendable {
             return placed(profile: profile, path: path, id: id, day: day)
         }
         if let plan = profile.event, plan.outcome == nil, plan.path == path, let step = eventStep(plan, at: day) { return step }
-        let first = pick(profile: profile, path: path, day: day)?.challenge
-        guard profile.swappedDay(for: path) == day else { return first }
-        return candidates(path: path, day: day).first { $0.id != first?.id } ?? first
+        // An explicit V5 choice was encoded relative to the original ranker, not the seed alone.
+        // Keep using that base for remembered choices so a ranking upgrade cannot reverse them.
+        if day == progress.completedCount + 1, profile.pickedNext(for: path) || profile.swappedDay(for: path) == day {
+            let first = legacyPick(profile: profile, path: path, day: day)?.challenge
+            guard profile.swappedDay(for: path) == day else { return first }
+            return candidates(path: path, day: day).first { $0.id != first?.id } ?? first
+        }
+        return pick(profile: profile, path: path, day: day)?.challenge
     }
 
     /// The slot's second exercise, while the next step can still be changed: starting it settles the choice.
@@ -197,6 +205,23 @@ public struct Curriculum: Decodable, Sendable {
 
     /// Validate historical identity, not current award values or difficulty copy.
     public func validateHistory(_ profile: Profile) throws {
+        // A format-valid backup must also refer to the authored catalog. Never load a plan
+        // that can open a blank step, or a chosen line that belongs to no lesson.
+        for plan in profile.repeatPlans {
+            guard let climb = eventClimbs?[plan.situation.rawValue],
+                  Set(plan.stepIDs).isSubset(of: Set(climb.all.map(\.id))) else { throw JourneyError.invalidState }
+        }
+        for plan in profile.earlierEvents {
+            guard let climb = eventClimbs?[plan.situation.rawValue], climb.path == plan.path,
+                  Set(plan.challengeIDs).isSubset(of: Set(climb.all.map(\.id))) else { throw JourneyError.invalidState }
+        }
+        for (key, index) in profile.chosenLines ?? [:] {
+            guard let lesson = lessons?[key], lesson.choices.indices.contains(index) else { throw JourneyError.invalidState }
+        }
+        if let version = profile.plannedVersion {
+            guard Path.allCases.contains(where: { exercise(path: $0, id: version.challengeID)?.supports(version.variant) == true })
+            else { throw JourneyError.invalidState }
+        }
         if let plan = profile.event {
             guard plan.isValid, let climb = eventClimbs?[plan.situation.rawValue], climb.path == plan.path else {
                 throw JourneyError.invalidState
@@ -287,6 +312,9 @@ public struct Curriculum: Decodable, Sendable {
         }
         guard (result.lessons ?? [:]).allSatisfy({ key, lesson in Int(key).map(ids.contains) == true && lesson.isValid }) else {
             throw JourneyError.invalidState
+        }
+        if let contexts = result.practiceContexts {
+            guard Set(contexts.keys) == Set(ids.map { String($0) }) else { throw JourneyError.invalidState }
         }
         return result
     }
@@ -799,11 +827,23 @@ public struct Profile: Codable, Equatable, Sendable {
     public func swappedDay(for path: Path) -> Int? { swappedDays?[path.rawValue] }
     /// Switches the next step to its other exercise, or back. Refused once the step has been started.
     public mutating func swapNextExercise(path: Path, curriculum: Curriculum) throws {
-        guard curriculum.otherExercise(profile: self, path: path) != nil else { throw JourneyError.unavailable }
+        guard let other = curriculum.otherExercise(profile: self, path: path) else { throw JourneyError.unavailable }
+        try rememberNextExercise(path: path, id: other.id, curriculum: curriculum)
+    }
+
+    /// Encode a choice against the frozen V5 ordering, even if the new ranker suggested something else.
+    /// This retains the existing save fields and works after a preference change or relaunch.
+    mutating func rememberNextExercise(path: Path, id: Int, curriculum: Curriculum) throws {
         let day = progress(for: path).completedCount + 1
+        guard curriculum.nextChoices(profile: self, path: path).contains(where: { $0.id == id }),
+              let original = curriculum.legacyPick(profile: self, path: path, day: day)?.challenge
+        else { throw JourneyError.unavailable }
         var days = swappedDays ?? [:]
-        days[path.rawValue] = days[path.rawValue] == day ? nil : day
+        days[path.rawValue] = original.id == id ? nil : day
         swappedDays = days.isEmpty ? nil : days
+        var picked = pickedDays ?? [:]
+        picked[path.rawValue] = day
+        pickedDays = picked
     }
     public func progress(for path: Path) -> PathProgress { paths[path] ?? PathProgress(path: path) }
     public mutating func mutate(_ path: Path, _ action: (inout PathProgress) throws -> Void) throws {

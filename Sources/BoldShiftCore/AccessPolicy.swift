@@ -26,7 +26,8 @@ public struct WelcomeOffer: Equatable, Sendable {
     /// Never twice a day, on the day of their event, or on a day something felt hard.
     public func canShow(to profile: Profile, today: Int) -> Bool {
         guard shown < Self.limit, lastDay.map({ $0 < today }) ?? true else { return false }
-        return profile.eventPhase(today: today) != .today && !profile.feltHard(on: today)
+        let repeatEventToday = profile.repeatPlans.contains { $0.eventDay == today && $0.stoppedDay == nil }
+        return profile.eventPhase(today: today) != .today && !repeatEventToday && !profile.feltHard(on: today)
     }
 }
 
@@ -34,7 +35,7 @@ extension Profile {
     /// Something done that day was very nerve-racking, or harder than they guessed.
     func feltHard(on day: Int) -> Bool {
         let steps = Path.allCases.flatMap { progress(for: $0).completions }
-            .contains { $0.dayOrdinal == day && Self.hard(felt: $0.felt, guess: $0.expected) }
+            .contains { $0.dayOrdinal == day && ($0.rating == .hard || Self.hard(felt: $0.felt, guess: $0.expected)) }
         return steps || personalPractices.contains { $0.completedDay == day && Self.hard(felt: $0.felt, guess: $0.expected) }
     }
     private static func hard(felt: Nerves?, guess: Nerves?) -> Bool {

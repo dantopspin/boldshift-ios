@@ -7774,6 +7774,851 @@
       ],
       "why": "They don’t have to guess",
       "because": "One word is enough to answer. If it’s a no, you know early and can ask someone else."
+    },
+    "8": {
+      "idea": "You can leave a question unanswered",
+      "more": "A brief honest answer is useful even without a solution.",
+      "prompt": "I ask you a fact you do not know.",
+      "choices": [
+        {
+          "text": "“I’m not sure.”",
+          "reply": "Thanks for being clear."
+        },
+        {
+          "text": "“I don’t know yet.”",
+          "reply": "That makes sense."
+        },
+        {
+          "text": "“I’d need to check.”",
+          "reply": "Fair enough."
+        }
+      ],
+      "why": "Honesty leaves room for a next step",
+      "because": "You share what you know without guessing or having to promise anything."
+    },
+    "14": {
+      "idea": "A comment is not a demand",
+      "more": "Notice something ordinary and leave the other person room to respond or not.",
+      "prompt": "We’re waiting somewhere familiar.",
+      "choices": [
+        {
+          "text": "“It’s cooler today.”",
+          "reply": "It is a bit cooler."
+        },
+        {
+          "text": "“There’s a nice breeze.”",
+          "reply": "I noticed that too."
+        },
+        {
+          "text": "“It’s quieter here today.”",
+          "reply": "Seems that way."
+        }
+      ],
+      "why": "Small talk can stay small",
+      "because": "A neutral observation is enough. Silence afterward does not erase it."
+    },
+    "21": {
+      "idea": "Leave room for a short exchange",
+      "more": "One greeting and one reply can be a complete interaction when someone is available.",
+      "prompt": "A familiar person has a moment.",
+      "choices": [
+        {
+          "text": "“Hi, how’s your day?”",
+          "reply": "Pretty steady, thanks."
+        },
+        {
+          "text": "“Good to see you.”",
+          "reply": "You too."
+        },
+        {
+          "text": "“Is this seat free?”",
+          "reply": "Yes, it is."
+        }
+      ],
+      "why": "A brief exchange has its own value",
+      "because": "You can stop naturally rather than stretching the conversation to meet a target."
+    },
+    "108": {
+      "idea": "Use a position that suits you",
+      "more": "Try an explanation while seated, standing or using another comfortable position.",
+      "prompt": "How would you like to explain one idea?",
+      "choices": [
+        {
+          "text": "Stay seated",
+          "reply": "We can start here."
+        },
+        {
+          "text": "Use my usual position",
+          "reply": "That works for this practice."
+        },
+        {
+          "text": "Change position if it helps",
+          "reply": "Take the time you need."
+        }
+      ],
+      "why": "Comfort supports communication",
+      "because": "There is no required posture. Choose the position that makes the task workable."
+    },
+    "114": {
+      "idea": "An example gives an idea shape",
+      "more": "One ordinary example can make a point easier to follow.",
+      "prompt": "Explain why a checklist helps.",
+      "choices": [
+        {
+          "text": "“It helps me pack without forgetting.”",
+          "reply": "I can picture that."
+        },
+        {
+          "text": "“I use one before a meeting.”",
+          "reply": "That tells me when it helps."
+        },
+        {
+          "text": "“I check off each small task.”",
+          "reply": "Now I see how it works."
+        }
+      ],
+      "why": "Connect the point to something familiar",
+      "because": "A relevant example shows what the idea means without a long explanation."
+    },
+    "121": {
+      "idea": "Notes can be part of speaking",
+      "more": "A prompt, a written outline or no notes can all work for a short explanation.",
+      "prompt": "You have a short idea to explain.",
+      "choices": [
+        {
+          "text": "Use three key words",
+          "reply": "Keep them where you can see them."
+        },
+        {
+          "text": "Read a short line",
+          "reply": "Start with the words that suit you."
+        },
+        {
+          "text": "Speak without notes",
+          "reply": "You can add a prompt if needed."
+        }
+      ],
+      "why": "Support is a choice, not a test",
+      "because": "Choose whatever helps you share the point. Memory is not being scored."
+    },
+    "208": {
+      "idea": "A short preference can be enough",
+      "more": "Name what you want and add context only when it helps the other person understand.",
+      "prompt": "I ask what you’d like to drink.",
+      "choices": [
+        {
+          "text": "“Tea, please.”",
+          "reply": "Tea it is."
+        },
+        {
+          "text": "“Water would be nice.”",
+          "reply": "Sure, water."
+        },
+        {
+          "text": "“I’d prefer juice.”",
+          "reply": "Thanks for telling me."
+        }
+      ],
+      "why": "Clarity does not need a long defence",
+      "because": "A small preference can be understood without explaining every reason behind it."
+    },
+    "214": {
+      "idea": "Clarify the detail, not the person",
+      "more": "A calm correction can identify what happened without guessing anyone’s intentions.",
+      "prompt": "I say we agreed on Tuesday.",
+      "choices": [
+        {
+          "text": "“I thought it was Thursday.”",
+          "reply": "Let’s check what we agreed."
+        },
+        {
+          "text": "“I may have heard that differently.”",
+          "reply": "Thanks for saying so."
+        },
+        {
+          "text": "“Can we check the message?”",
+          "reply": "Yes, let’s check."
+        }
+      ],
+      "why": "One detail gives you a shared focus",
+      "because": "Naming the mismatch makes room to correct it without blaming either person."
+    },
+    "221": {
+      "idea": "Repeating is only one option",
+      "more": "In a safe exchange, clarify once if useful. You can also end the discussion.",
+      "prompt": "I ask again for a small favour.",
+      "choices": [
+        {
+          "text": "“I’m not available today.”",
+          "reply": "I hear your answer."
+        },
+        {
+          "text": "“My answer is still no.”",
+          "reply": "Okay, thanks for being clear."
+        },
+        {
+          "text": "“I’ll leave it there.”",
+          "reply": "We can stop."
+        }
+      ],
+      "why": "You can choose how to respond",
+      "because": "There is no need to repeat yourself if the conversation becomes uncomfortable or unsafe."
+    },
+    "1008": {
+      "idea": "Find a source, not a guess",
+      "more": "A useful question can point toward where to check.",
+      "prompt": "I ask about a detail you cannot verify.",
+      "choices": [
+        {
+          "text": "“Where could we check?”",
+          "reply": "Let’s look at the information we have."
+        },
+        {
+          "text": "“Is there a reliable source?”",
+          "reply": "There may be one."
+        },
+        {
+          "text": "“Who knows more about this?”",
+          "reply": "We can ask if someone is available."
+        }
+      ],
+      "why": "A question can move things forward",
+      "because": "Finding a source is different from volunteering to solve the whole problem."
+    },
+    "1014": {
+      "idea": "Start with something you share",
+      "more": "Use what you can observe rather than guessing what someone else is feeling.",
+      "prompt": "We’re both at a shared activity.",
+      "choices": [
+        {
+          "text": "“We’re working on the same thing.”",
+          "reply": "Looks like it."
+        },
+        {
+          "text": "“This part is new to me.”",
+          "reply": "There’s a lot to notice."
+        },
+        {
+          "text": "“We both chose this table.”",
+          "reply": "We did."
+        }
+      ],
+      "why": "Shared details give you a starting point",
+      "because": "Observations create an opening without deciding how the other person feels."
+    },
+    "1021": {
+      "idea": "Plan an opening and an exit",
+      "more": "Choose words you can use if a conversation fits. You can leave the plan unused.",
+      "prompt": "We have a moment to chat.",
+      "choices": [
+        {
+          "text": "“Hi. I’ll catch you later.”",
+          "reply": "Good to see you."
+        },
+        {
+          "text": "“How’s it going? Take care.”",
+          "reply": "Going fine. See you."
+        },
+        {
+          "text": "“Hello. Enjoy the rest of your day.”",
+          "reply": "Thanks, you too."
+        }
+      ],
+      "why": "An ending can make starting easier",
+      "because": "Knowing a way to finish leaves you free to keep the exchange brief."
+    },
+    "1108": {
+      "idea": "Notice tension without chasing calm",
+      "more": "If you notice tension, you can make one comfortable adjustment or leave it alone.",
+      "prompt": "What could you check before speaking?",
+      "choices": [
+        {
+          "text": "Notice my shoulders",
+          "reply": "Just notice how they feel."
+        },
+        {
+          "text": "Relax my hands if I want",
+          "reply": "No need to force it."
+        },
+        {
+          "text": "Let my jaw rest",
+          "reply": "Take that at your pace."
+        }
+      ],
+      "why": "You can speak while tension is present",
+      "because": "Noticing is enough. You do not have to change your body to begin."
+    },
+    "1114": {
+      "idea": "Notice what makes an example clear",
+      "more": "Look for a detail that connects an abstract idea with something familiar.",
+      "prompt": "I explain a budget using a shopping list.",
+      "choices": [
+        {
+          "text": "Notice the familiar object",
+          "reply": "A shopping list is easy to picture."
+        },
+        {
+          "text": "Notice the connection",
+          "reply": "The list shows how you plan."
+        },
+        {
+          "text": "Notice the simple wording",
+          "reply": "That keeps the explanation short."
+        }
+      ],
+      "why": "Recognise a useful pattern",
+      "because": "You can adapt the pattern to your own topic without copying someone’s words."
+    },
+    "1121": {
+      "idea": "Choose one useful cue",
+      "more": "A small cue can remind you of one point without adding much to remember.",
+      "prompt": "How might you find your next idea?",
+      "choices": [
+        {
+          "text": "Write a key word",
+          "reply": "Keep it simple."
+        },
+        {
+          "text": "Mark a pause",
+          "reply": "Use it when it suits you."
+        },
+        {
+          "text": "Use a familiar gesture",
+          "reply": "That can be your reminder."
+        }
+      ],
+      "why": "A cue gives you a place to return",
+      "because": "If your thought wanders, a prompt may help you find the next part."
+    },
+    "1208": {
+      "idea": "Choose a fallback you actually like",
+      "more": "A second choice is useful only when it is acceptable to you.",
+      "prompt": "Your usual drink is unavailable.",
+      "choices": [
+        {
+          "text": "“Water is fine, too.”",
+          "reply": "We have water."
+        },
+        {
+          "text": "“I’d also like tea.”",
+          "reply": "Tea is available."
+        },
+        {
+          "text": "“I’ll choose something later.”",
+          "reply": "No rush."
+        }
+      ],
+      "why": "Flexibility can include waiting",
+      "because": "You can offer another option or keep your original boundary without apologising."
+    },
+    "1214": {
+      "idea": "Check before you correct",
+      "more": "A neutral confirmation question leaves room for either answer.",
+      "prompt": "I say the meeting is at three.",
+      "choices": [
+        {
+          "text": "“Did you mean three?”",
+          "reply": "Yes, that’s what I meant."
+        },
+        {
+          "text": "“Can we confirm the time?”",
+          "reply": "Let’s look at the invite."
+        },
+        {
+          "text": "“Is that still the plan?”",
+          "reply": "Good question; we can check."
+        }
+      ],
+      "why": "Uncertainty is allowed in a question",
+      "because": "Checking the fact first separates what you know from what you suspect."
+    },
+    "1221": {
+      "idea": "Close without opening another round",
+      "more": "Choose a brief final reply for a harmless repeated request. Leaving is also an option.",
+      "prompt": "I ask once more about a small favour.",
+      "choices": [
+        {
+          "text": "“I can’t do that today.”",
+          "reply": "Thanks for telling me."
+        },
+        {
+          "text": "“I’m staying with my answer.”",
+          "reply": "Understood."
+        },
+        {
+          "text": "“Let’s leave this here.”",
+          "reply": "We can move on."
+        }
+      ],
+      "why": "A final reply can be respectful",
+      "because": "You can keep a decision without inventing more reasons or inviting another debate."
     }
+  },
+  "practiceContexts": {
+    "1": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "2": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "3": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "4": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "5": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "6": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "7": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "8": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "9": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "10": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "11": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "12": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "13": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "14": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "15": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "16": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "17": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "18": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "19": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "20": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "21": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "22": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "23": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "24": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "25": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "26": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "27": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "28": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "29": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "30": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "31": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "32": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "33": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "34": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "35": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "36": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "37": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "38": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "39": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "40": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "41": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "42": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "43": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "44": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "45": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "46": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "47": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "48": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "49": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "50": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "51": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "52": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "53": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "54": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "55": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "56": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "57": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "58": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "59": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "60": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "101": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "102": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "103": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "104": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "105": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "106": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "107": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "108": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "109": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "110": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "111": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "112": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "113": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "114": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "115": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "116": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "117": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "118": {"standard": "preparation", "gentle": "general", "alternative": "privatePractice"},
+    "119": {"standard": "preparation", "gentle": "preparation", "alternative": "privatePractice"},
+    "120": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "121": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "122": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "123": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "124": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "125": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "126": {"standard": "preparation", "gentle": "preparation", "alternative": "privatePractice"},
+    "127": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "128": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "129": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "130": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "131": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "132": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "133": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "134": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "135": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "136": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "137": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "138": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "139": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "140": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "141": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "142": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "143": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "144": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "145": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "146": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "147": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "148": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "149": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "150": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "151": {"standard": "preparation", "gentle": "general", "alternative": "privatePractice"},
+    "152": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "153": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "154": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "155": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "156": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "157": {"standard": "preparation", "gentle": "preparation", "alternative": "privatePractice"},
+    "158": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "159": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "160": {"standard": "preparation", "gentle": "general", "alternative": "privatePractice"},
+    "201": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "202": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "203": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "204": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "205": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "206": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "207": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "208": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "209": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "210": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "211": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "212": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "213": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "214": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "215": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "216": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "217": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "218": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "219": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "220": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "221": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "222": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "223": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "224": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "225": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "226": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "227": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "228": {"standard": "preparation", "gentle": "general", "alternative": "privatePractice"},
+    "229": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "230": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "231": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "232": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "233": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "234": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "235": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "236": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "237": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "238": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "239": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "240": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "241": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "242": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "243": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "244": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "245": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "246": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "247": {"standard": "general", "gentle": "interaction", "alternative": "privatePractice"},
+    "248": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "249": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "250": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "251": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "252": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "253": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "254": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "255": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "256": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "257": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "258": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "259": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "260": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1001": {"standard": "interaction", "gentle": "preparation", "alternative": "privatePractice"},
+    "1002": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1003": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1004": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "1005": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "1006": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1007": {"standard": "interaction", "gentle": "preparation", "alternative": "privatePractice"},
+    "1008": {"standard": "general", "gentle": "preparation", "alternative": "privatePractice"},
+    "1009": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1010": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1011": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "1012": {"standard": "interaction", "gentle": "preparation", "alternative": "privatePractice"},
+    "1013": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1014": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1015": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1016": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1017": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1018": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1019": {"standard": "interaction", "gentle": "preparation", "alternative": "privatePractice"},
+    "1020": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1021": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1022": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1023": {"standard": "interaction", "gentle": "preparation", "alternative": "privatePractice"},
+    "1024": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1025": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1026": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1027": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1028": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1029": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1030": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1031": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1032": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1033": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1034": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1035": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1036": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1037": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1038": {"standard": "interaction", "gentle": "preparation", "alternative": "privatePractice"},
+    "1039": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1040": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1041": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1042": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1043": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1044": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1045": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1046": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1047": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1048": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1049": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1050": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1051": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1052": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1053": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1054": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1055": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1056": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1057": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1058": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1059": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1060": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1101": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1102": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1103": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1104": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "1105": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1106": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1107": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1108": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1109": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "1110": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "1111": {"standard": "preparation", "gentle": "general", "alternative": "privatePractice"},
+    "1112": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
+    "1113": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1114": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1115": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1116": {"standard": "general", "gentle": "preparation", "alternative": "privatePractice"},
+    "1117": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1118": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1119": {"standard": "preparation", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1120": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1121": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1122": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1123": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1124": {"standard": "general", "gentle": "preparation", "alternative": "privatePractice"},
+    "1125": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1126": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1127": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1128": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1129": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1130": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1131": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1132": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1133": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1134": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1135": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1136": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1137": {"standard": "privatePractice", "gentle": "preparation", "alternative": "privatePractice"},
+    "1138": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1139": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1140": {"standard": "general", "gentle": "preparation", "alternative": "privatePractice"},
+    "1141": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1142": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1143": {"standard": "general", "gentle": "preparation", "alternative": "privatePractice"},
+    "1144": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1145": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1146": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1147": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1148": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1149": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1150": {"standard": "privatePractice", "gentle": "preparation", "alternative": "privatePractice"},
+    "1151": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1152": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1153": {"standard": "preparation", "gentle": "preparation", "alternative": "privatePractice"},
+    "1154": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1155": {"standard": "preparation", "gentle": "general", "alternative": "privatePractice"},
+    "1156": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1157": {"standard": "general", "gentle": "preparation", "alternative": "privatePractice"},
+    "1158": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1159": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1160": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1201": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1202": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1203": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1204": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1205": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1206": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1207": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1208": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1209": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1210": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1211": {"standard": "preparation", "gentle": "preparation", "alternative": "privatePractice"},
+    "1212": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1213": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1214": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1215": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1216": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1217": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1218": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1219": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1220": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1221": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1222": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1223": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1224": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1225": {"standard": "preparation", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1226": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1227": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1228": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1229": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1230": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1231": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1232": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1233": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1234": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1235": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1236": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1237": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1238": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1239": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1240": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1241": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1242": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1243": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1244": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1245": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1246": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1247": {"standard": "interaction", "gentle": "general", "alternative": "privatePractice"},
+    "1248": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1249": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1250": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
+    "1251": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1252": {"standard": "privatePractice", "gentle": "general", "alternative": "privatePractice"},
+    "1253": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1254": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1255": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1256": {"standard": "interaction", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1257": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1258": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1259": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "1260": {"standard": "general", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "2001": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2002": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2003": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2004": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2005": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2006": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2007": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2008": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2009": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2010": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2011": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2012": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2013": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2014": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2015": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2016": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2017": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2018": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2019": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2020": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2021": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2101": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2102": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2103": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2104": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2105": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2106": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2107": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2108": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2109": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2110": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2111": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2112": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2113": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2114": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2115": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2116": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2117": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2118": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2119": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2120": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2121": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2201": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2202": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2203": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2204": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2205": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2206": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2207": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2208": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2209": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2210": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2211": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2212": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2213": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2214": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2215": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2216": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2217": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2218": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2219": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2220": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2221": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2301": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2302": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2303": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2304": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2305": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2306": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2307": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2308": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2309": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2310": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2311": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2312": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2313": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2314": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2315": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2316": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2317": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2318": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2319": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2320": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2321": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2401": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2402": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2403": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2404": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2405": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2406": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2407": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2408": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2409": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2410": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2411": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2412": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2413": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2414": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2415": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2416": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2417": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2418": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2419": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2420": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "2421": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"}
   }
 }

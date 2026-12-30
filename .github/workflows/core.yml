@@ -41,11 +41,20 @@ jobs:
           runtimes = json.load(sys.stdin)["devices"]
           def version(key):
               return tuple(map(int, re.findall(r"\d+", key)))
+          # Prefer the reviewed snapshot runtime/device when installed. If unavailable, run all
+          # other regressions on the newest iOS simulator and report that pictures could not be compared.
+          reviewed = next((d["udid"] for runtime, devices in runtimes.items()
+                           if ".iOS-" in runtime and version(runtime) == (26, 2)
+                           for d in devices if d["name"] == "iPhone 16" and d.get("isAvailable", True)), None)
+          if reviewed:
+              print(reviewed)
+              sys.exit(0)
           for runtime in sorted(runtimes, key=version, reverse=True):
               if ".iOS-" not in runtime or version(runtime) < (18,):
                   continue
               phones = [d for d in runtimes[runtime] if d["name"].startswith("iPhone") and d.get("isAvailable", True)]
               if phones:
+                  print("Reviewed iOS 26.2 / iPhone 16 unavailable; snapshot gate may skip.", file=sys.stderr)
                   print(next((d["udid"] for d in phones if d["name"] == "iPhone 16"), phones[0]["udid"]))
                   break
           else:

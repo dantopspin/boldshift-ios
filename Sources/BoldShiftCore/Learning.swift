@@ -8,6 +8,26 @@ public enum Skill: String, CaseIterable, Codable, Sendable {
     case joining, choosing, wanting, requesting, declining, limits, disagreeing, clearing, middle, feedback
 }
 
+/// The exercise's authored setting, not a claim about what the person did or how confident they felt.
+/// General covers flexible or ambiguous instructions; never infer an interaction from a difficulty label.
+public enum PracticeContext: String, CaseIterable, Codable, Sendable {
+    case interaction, privatePractice, preparation, general
+}
+
+struct PracticeContexts: Codable, Equatable, Sendable {
+    let standard: PracticeContext
+    let gentle: PracticeContext
+    let alternative: PracticeContext
+
+    func context(for variant: Variant) -> PracticeContext {
+        switch variant {
+        case .standard: standard
+        case .gentle: gentle
+        case .alternative: alternative
+        }
+    }
+}
+
 /// One minute with Pip before a step: an idea, three ways to try it, and why it works.
 /// No choice is better than another, and nothing about it is scored.
 public struct Lesson: Codable, Equatable, Sendable {
@@ -38,6 +58,9 @@ public struct LessonRecall: Equatable, Sendable {
 /// Why Pip picked this one of a step's two exercises. Said only when it really decided.
 public enum PickReason: Equatable, Sendable {
     case newSkill(Skill)
+    /// Matches the situation explicitly chosen in setup or settings.
+    case goal(Skill, PracticeSituation)
+    case lessPractised(Skill, count: Int)
     /// The step it was last practised on.
     case notSince(Skill, step: Int)
 }
@@ -52,6 +75,10 @@ public struct SkillPractice: Equatable, Sendable, Identifiable {
 
 extension Curriculum {
     public func lesson(for challenge: Challenge) -> Lesson? { lessons?[String(challenge.id)] }
+
+    public func practiceContext(for challengeID: Int, variant: Variant) -> PracticeContext {
+        practiceContexts?[String(challengeID)]?.context(for: variant) ?? .general
+    }
 
     /// The line they took from this step's lesson.
     public func chosenLine(for challenge: Challenge, profile: Profile) -> String? {
@@ -74,10 +101,8 @@ extension Curriculum {
         return found?.recall
     }
 
-    /// The next step when nobody has chosen: the exercise whose skill is new on this path, or was
-    /// practised longest ago. A tie keeps the seeded order. It uses only finished steps, which never
-    /// change, so the step someone has seen can't turn into another one.
-    func pick(profile: Profile, path: Path, day: Int) -> (challenge: Challenge, reason: PickReason?)? {
+    /// The original V5 ordering. Retained solely to recover the exact ID of older explicit swaps.
+    func legacyPick(profile: Profile, path: Path, day: Int) -> (challenge: Challenge, reason: PickReason?)? {
         guard let seeded = offered(path: path, day: day, seed: profile.exerciseSeed) else { return nil }
         let options = candidates(path: path, day: day), completions = profile.progress(for: path).completions
         guard profile.exerciseSeed != nil, options.count == 2, day == completions.count + 1,
@@ -91,9 +116,63 @@ extension Curriculum {
         return (options[index], steps[index] == 0 ? .newSkill(skill) : .notSince(skill, step: steps[index]))
     }
 
+    /// Rank the two exercises at the next slot, not the whole climb. Never change the difficulty,
+    /// infer failure from absence, or use an incomplete attempt as evidence.
+    func pick(profile: Profile, path: Path, day: Int) -> (challenge: Challenge, reason: PickReason?)? {
+        guard let seeded = offered(path: path, day: day, seed: profile.exerciseSeed) else { return nil }
+        let progress = profile.progress(for: path), options = candidates(path: path, day: day)
+        // Setup previews the seeded first exercise. The first win is not conditional on a ranking model.
+        guard day > 1, profile.exerciseSeed != nil, day == progress.completedCount + 1,
+              options.count == 2, let a = options[0].skill, let b = options[1].skill else { return (seeded, nil) }
+        let skills = [a, b]
+        let history = progress.completions.compactMap { exercise(path: path, id: $0.challengeID)?.skill }
+        let count = skills.map { skill in history.filter { $0 == skill }.count }
+        let last = skills.map { skill in
+            (progress.completions.lastIndex { exercise(path: path, id: $0.challengeID)?.skill == skill } ?? -1) + 1
+        }
+        // First diversify into a new skill, then respect the user's stated situation, balance coverage
+        // and finally space the less recent skill. A genuine tie keeps the seeded choice.
+        if (count[0] == 0) != (count[1] == 0) {
+            let i = count[0] == 0 ? 0 : 1
+            return (options[i], .newSkill(skills[i]))
+        }
+        if let goal = profile.preferredSituation {
+            let matches = skills.map { Self.fits($0, situation: goal) }
+            if matches[0] != matches[1] {
+                let i = matches[0] ? 0 : 1
+                return (options[i], .goal(skills[i], goal))
+            }
+        }
+        if count[0] != count[1] {
+            let i = count[0] < count[1] ? 0 : 1
+            return (options[i], .lessPractised(skills[i], count: count[i]))
+        }
+        if last[0] != last[1] {
+            let i = last[0] < last[1] ? 0 : 1
+            return (options[i], .notSince(skills[i], step: last[i]))
+        }
+        return (seeded, nil)
+    }
+
+    private static func fits(_ skill: Skill, situation: PracticeSituation) -> Bool {
+        let relevant: Set<Skill>
+        switch situation {
+        case .conversation: relevant = [.starting, .exchanges, .asking, .keeping, .listening, .sharing, .ending, .reaching]
+        case .group: relevant = [.joining, .point, .clearly, .listening, .disagreeing, .feedback]
+        case .call: relevant = [.opening, .starting, .requesting, .asking, .clearly, .ending, .time]
+        case .presentation: relevant = [.opening, .point, .presenting, .explaining, .recovering, .preparing, .clearly, .answering]
+        case .boundary: relevant = [.wanting, .choosing, .requesting, .declining, .limits, .disagreeing, .clearing, .middle]
+        case .interview: relevant = [.answering, .sharing, .explaining, .opening, .preparing, .recovering, .point]
+        }
+        return relevant.contains(skill)
+    }
+
     /// Why the step ahead is the one it is; nil when they chose it, or when chance did.
     public func pickReason(for next: Challenge, profile: Profile) -> PickReason? {
-        guard !profile.pickedNext(for: next.path), let pick = pick(profile: profile, path: next.path, day: next.day),
+        let progress = profile.progress(for: next.path)
+        guard !profile.pickedNext(for: next.path), profile.swappedDay(for: next.path) != next.day,
+              progress.assignedChallengeID == nil, progress.attempt == nil,
+              let pick = pick(profile: profile, path: next.path, day: next.day),
               pick.challenge.id == next.id else { return nil }
         return pick.reason
     }
@@ -101,6 +180,7 @@ extension Curriculum {
     /// Skills practised in the last `days` days, today included; all of them without a limit. Most practised first.
     public func skillsPractised(_ profile: Profile, today: Int, days: Int? = nil) -> [SkillPractice] {
         guard (-3_000_000...3_000_000).contains(today) else { return [] }
+        guard days.map({ (1...6_000_001).contains($0) }) ?? true else { return [] }
         let range = (days.map { today - $0 + 1 } ?? .min)...today
         var found: [Skill: (count: Int, last: Int)] = [:]
         func add(_ id: Int, _ path: Path, _ day: Int) {
@@ -119,19 +199,29 @@ extension Curriculum {
             .sorted { ($0.count, $0.lastDay, $1.skill.rawValue) > ($1.count, $1.lastDay, $0.skill.rawValue) }
     }
 
-    /// The last 30 days across every path. Counts only: no trend, no score, nothing about days without a step.
+    /// The last 30 days across every path, grouped by authored exercise context.
+    /// Repeat event steps are preparation, not proof that the actual event took place.
     public func practiceMonth(_ profile: Profile, today: Int) -> PracticeMonth {
-        guard (-3_000_000...3_000_000).contains(today) else { return PracticeMonth(skills: [], forReal: 0, inPrivate: 0, before: nil) }
+        guard (-3_000_000...3_000_000).contains(today) else { return PracticeMonth(skills: [], interaction: 0, inPrivate: 0, preparation: 0, general: 0, before: nil) }
         let days = PracticeMonth.days
         let done = Path.allCases.flatMap { profile.progress(for: $0).completions }
         let again = profile.repeatPlans.flatMap(\.doneDays)
         let all = done.map(\.dayOrdinal) + again
         let now = (today - days + 1)...today, before = (today - 2 * days + 1)...(today - days)
-        let inPrivate = done.filter { now.contains($0.dayOrdinal) && $0.variant == .alternative }.count
+        var counts: [PracticeContext: Int] = [:]
+        for item in done where now.contains(item.dayOrdinal) {
+            counts[practiceContext(for: item.challengeID, variant: item.variant), default: 0] += 1
+        }
+        for run in profile.repeatPlans {
+            for (id, day) in zip(run.stepIDs, run.doneDays) where now.contains(day) {
+                counts[practiceContext(for: id, variant: .standard), default: 0] += 1
+            }
+        }
         // The 30 days before are only comparable once they were there for all of them.
         let comparable = all.min().map { $0 <= before.lowerBound } ?? false
         return PracticeMonth(skills: skillsPractised(profile, today: today, days: days),
-                             forReal: all.filter(now.contains).count - inPrivate, inPrivate: inPrivate,
+                             interaction: counts[.interaction, default: 0], inPrivate: counts[.privatePractice, default: 0],
+                             preparation: counts[.preparation, default: 0], general: counts[.general, default: 0],
                              before: comparable ? all.filter(before.contains).count : nil)
     }
 
@@ -144,12 +234,14 @@ extension Curriculum {
 public struct PracticeMonth: Equatable, Sendable {
     public static let days = 30
     public let skills: [SkillPractice]
-    /// Steps done with people, and ones done in their private version.
-    public let forReal: Int
+    /// Counts by authored context; no assertion about how the person actually performed a step.
+    public let interaction: Int
     public let inPrivate: Int
+    public let preparation: Int
+    public let general: Int
     /// Steps in the 30 days before; nil until they have been here for 60.
     public let before: Int?
-    public var steps: Int { forReal + inPrivate }
+    public var steps: Int { interaction + inPrivate + preparation + general }
 }
 
 extension Profile {
@@ -179,7 +271,7 @@ public struct RepeatPlan: Codable, Equatable, Identifiable, Sendable {
     public var stepsLeft: Int { stepIDs.count - doneDays.count }
     /// Finished, stopped, or past its day.
     public func isOpen(today: Int) -> Bool {
-        stoppedDay == nil && stepsLeft > 0 && (eventDay.map { today <= $0 } ?? true)
+        today >= createdDay && stoppedDay == nil && stepsLeft > 0 && (eventDay.map { today <= $0 } ?? true)
     }
     public func doneToday(_ today: Int) -> Bool { doneDays.last.map { $0 >= today } ?? false }
 
@@ -188,6 +280,8 @@ public struct RepeatPlan: Codable, Equatable, Identifiable, Sendable {
         return (1...EventClimb.maximumSteps).contains(stepIDs.count) && Set(stepIDs).count == stepIDs.count &&
             stepIDs.allSatisfy { $0 > 0 } && doneDays.count <= stepIDs.count &&
             ([createdDay] + doneDays + [eventDay, stoppedDay].compactMap(\.self)).allSatisfy(days.contains) &&
+            (eventDay.map { deadline in deadline >= createdDay && (doneDays.last.map { $0 <= deadline } ?? true) } ?? true) &&
+            (stoppedDay.map { stopped in stopped >= createdDay && stopped >= (doneDays.last ?? createdDay) && (eventDay.map { stopped <= $0 } ?? true) } ?? true) &&
             (doneDays.first.map { $0 >= createdDay } ?? true) && zip(doneDays, doneDays.dropFirst()).allSatisfy { $0 < $1 }
     }
 }

@@ -783,3 +783,10 @@ For the next interview, or life after the summit. Only when the climb has no ste
 - Speech runs on the iPhone only, and the microphone is asked for on the first tap. The words are in memory until the part, the rehearsal or the app is left.
 - Without on-device speech the card isn't there. "I tried it" never depends on it.
 - The page checks for speech (`Dictation.checkAvailable`), not the card: a view that starts out empty never runs its own `.task`. Debug argument for looking at it on a simulator: `-speechCard`.
+
+## 35. Honest skill practice and later learning checkpoints
+
+- Growth's recent skill breakdown counts **interaction steps**, **private practice**, **preparation** and **general practice** according to authored exercise context. Never say that a person actually spoke to someone based solely on a selected difficulty version. Event preparation (including repeat plans) is not evidence that the event happened.
+- When Pip suggests a step: explain whether it introduces a new skill, fits their chosen situation, balances practice coverage or returns to a skill from an earlier step. The choice remains theirs. An explicit pick, a started or deferred step, and the first exercise preview never change under a new ranking rule.
+- The same three-page lesson and optional Skip action return at steps 8, 14 and 21. No new navigation or rewards, no extra gate, and no duplicate teaching engine. Lessons are drafts until the content release review.
+- If a repeat step becomes unavailable, offer a plain exit and a way to stop the plan without losing earlier work; never present a blank full-screen page.

@@ -293,6 +293,16 @@ extension PickReason {
     var line: LocalizedStringKey {
         switch self {
         case .newSkill(let skill): "Something new to practise: \(skill.title)."
+        case .goal(let skill, let situation):
+            switch situation {
+            case .conversation: "For the conversations you want to practise: \(skill.title)."
+            case .group: "For speaking in groups: \(skill.title)."
+            case .call: "For your next call: \(skill.title)."
+            case .presentation: "For your presentations: \(skill.title)."
+            case .boundary: "For setting boundaries: \(skill.title)."
+            case .interview: "For your interviews: \(skill.title)."
+            }
+        case .lessPractised(let skill, _): "A skill you have practised less: \(skill.title)."
         case .notSince(let skill, let step): "You last practised this on step \(step): \(skill.title)."
         }
     }

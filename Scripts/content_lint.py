@@ -116,12 +116,20 @@ def main() -> int:
                 findings.append(f"{where} · title: {len(item['title'])} characters — over {TITLE_MAX}.")
     if len(ids) != 465:
         findings.append(f"Expected 465 unique exercises including events; found {len(ids)}.")
-    # One lesson for each exercise of the first week, none repeated and none that marks an answer.
+    # Context describes the exercise, not a difficulty rating or a claim about the person.
+    contexts = data.get("practiceContexts", {})
+    if set(contexts) != {str(id) for id in ids}:
+        findings.append("Expected a practice context for every exercise ID, with no extras.")
+    for key, values in contexts.items():
+        if not isinstance(values, dict) or set(values) != {"standard", "gentle", "alternative"} or any(value not in {"interaction", "privatePractice", "preparation", "general"} for value in values.values()):
+            findings.append(f"Exercise {key}: expected a valid context for each version.")
+    # Teach the first week and return for three later checkpoints. Both options in each slot have a lesson.
     lessons = data.get("lessons", {})
-    first_week = {str(item["id"]) for bank in ("challenges", "alternateChallenges")
-                  for items in data.get(bank, {}).values() for item in items if item["day"] <= 7}
-    for missing in sorted(first_week ^ set(lessons)):
-        findings.append(f"lesson {missing}: the first week and its lessons don't match.")
+    lesson_days = set(range(1, 8)) | {8, 14, 21}
+    planned = {str(item["id"]) for bank in ("challenges", "alternateChallenges")
+               for items in data.get(bank, {}).values() for item in items if item["day"] in lesson_days}
+    for missing in sorted(planned ^ set(lessons)):
+        findings.append(f"lesson {missing}: the teaching checkpoints and their lessons don't match.")
     ideas = {}
     for key, lesson in lessons.items():
         where = f"lesson {key}"

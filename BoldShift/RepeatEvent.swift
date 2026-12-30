@@ -89,6 +89,18 @@ private struct RepeatStepView: View {
                 TaskPage(scene: step.scene ?? .speak, step: step.day, path: path, saving: saving, slide: "Slide when it's done", start: "I did it",
                          onStart: { finish(step) }, onClose: { dismiss() }) { words(step) }
                     .transition(.opacity)
+            } else {
+                AskPage(done: plan.doneDays.count, total: plan.stepIDs.count, path: path,
+                        onBack: { dismiss() }, mood: .resting) {
+                    AnyView(VStack(spacing: Space.close) {
+                        Text("This step isn't available").typography(.display).accessibilityAddTraits(.isHeader)
+                        Text("Your completed steps are kept. You can return to Practice.")
+                            .typography(.body).foregroundStyle(Palette.inkSecondary)
+                    })
+                } answers: {
+                    PrimaryButton(title: String(localized: "Back to Practice"), path: path) { dismiss() }
+                    QuietButton(title: "Stop these steps") { asksToStop = true }
+                }
             }
         }
         .animation(Motion.change(reduceMotion), value: isDone)

@@ -491,8 +491,10 @@ struct GrowthView: View {
     }
 
     private func monthLine(_ month: PracticeMonth) -> String {
-        [month.forReal > 0 ? String(localized: "\(month.forReal) for real") : nil,
-         month.inPrivate > 0 ? String(localized: "\(month.inPrivate) in private") : nil,
+        [month.interaction > 0 ? String(localized: "\(month.interaction) interaction steps") : nil,
+         month.inPrivate > 0 ? String(localized: "\(month.inPrivate) private practice") : nil,
+         month.preparation > 0 ? String(localized: "\(month.preparation) preparation") : nil,
+         month.general > 0 ? String(localized: "\(month.general) general practice") : nil,
          month.before.map { String(localized: "\($0) in the 30 days before") }]
             .compactMap(\.self).joined(separator: " · ")
     }

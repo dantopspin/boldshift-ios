@@ -42,8 +42,15 @@ final class ScreenPictureTests: XCTestCase {
         let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage), version = ProcessInfo.processInfo.operatingSystemVersion
         let folder = "\(version.majorVersion)-\(version.minorVersion)-\(screen.width)x\(screen.height)"
         let pictures = Bundle(for: Self.self).url(forResource: "ScreenPictures", withExtension: nil)?.appendingPathComponent(folder)
-        guard records || pictures.map({ FileManager.default.fileExists(atPath: $0.path) }) == true else {
-            throw XCTSkip("No reviewed pictures for \(folder).")
+        let documented = "26-2-1178x2556"
+        if !records {
+            let present = pictures.map { FileManager.default.fileExists(atPath: $0.path) } == true
+            if folder == documented {
+                XCTAssertTrue(present, "Missing required reviewed pictures for \(folder)")
+                guard present else { return }
+            } else if !present {
+                throw XCTSkip("No reviewed pictures for \(folder); run the documented simulator snapshot gate separately.")
+            }
         }
         if records {
             let place = XCTAttachment(string: folder)
@@ -66,6 +73,11 @@ final class ScreenPictureTests: XCTestCase {
             guard !records else { continue }
             let file = try XCTUnwrap(pictures).appendingPathComponent("\(screen.name).png")
             let reviewed = try XCTUnwrap(UIImage(contentsOfFile: file.path).flatMap { Pixels($0, height: 1) }, "No picture for \(screen.name)")
+            // Prove the same decoded reference used by the comparison detects a deliberately changed image.
+            // This guards against a comparator that silently returns zero, without modifying a golden file.
+            XCTAssertGreaterThan(reviewed.difference(from: reviewed.deliberatelyChanged()), Self.allowed,
+                                 "\(screen.name): changed reference was not detected")
+            XCTAssertEqual(reviewed.difference(from: reviewed), 0)
             let share = now.difference(from: reviewed)
             print("PICTURE \(screen.name) \(share)")
             XCTAssertLessThanOrEqual(share, Self.allowed, "\(screen.name) changed")
@@ -116,6 +128,17 @@ final class ScreenPictureTests: XCTestCase {
                 CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
                           space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage().map(UIImage.init(cgImage:))
             }
+        }
+
+        /// Change at least 2% of the pixels by far more than the comparison's colour tolerance.
+        func deliberatelyChanged() -> Pixels {
+            var result = self
+            let count = (width * height + 49) / 50
+            for index in 0..<count {
+                let offset = index * 4
+                result.bytes[offset] = bytes[offset] < 128 ? 255 : 0
+            }
+            return result
         }
 
         /// The share of pixels that look different; antialiasing doesn't count.

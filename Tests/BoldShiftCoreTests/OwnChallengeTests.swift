@@ -115,7 +115,8 @@ private func catalog() throws -> Curriculum {
         _ = try $0.complete(first, today: 5, entitled: false)
         try $0.recordNerves(challengeID: first.id, felt: .calm)
     }
-    #expect(c.reason(for: try #require(same), profile: p) == .easierKind(try #require(first.scene)))
+    // A quiet step is not evidence that a real conversation felt easier.
+    if case .easierKind(_)? = c.reason(for: try #require(same), profile: p) { Issue.record("General or solo practice cannot be called interaction evidence") }
     #expect(c.reason(for: try #require(other), profile: p) == .picked(.newSkill(.exchanges)))
 }
 
@@ -158,4 +159,31 @@ private func catalog() throws -> Curriculum {
     }
     let talk = try #require(c.ordered(.social).first { $0.scene == .talk })
     #expect(c.reason(for: talk, profile: p) == .general(.lastEasier))
+}
+
+@Test func privateVersionsNeverBecomeEvidenceOfRealChats() throws {
+    let c = try catalog()
+    for variant in [Variant.standard, .alternative] {
+        var p = try profile()
+        let first = try #require(c.exercise(path: .social, id: 1))
+        try p.pickNextExercise(path: .social, id: first.id, curriculum: c)
+        try p.mutate(.social) {
+            try $0.begin(first, variant: .standard, today: 1, entitled: true)
+            try $0.complete(first, today: 1, entitled: true)
+        }
+        let greeting = try #require(c.exercise(path: .social, id: 2))
+        try p.pickNextExercise(path: .social, id: greeting.id, curriculum: c)
+        try p.mutate(.social) {
+            try $0.begin(greeting, variant: variant, today: 2, entitled: true, expected: .very)
+            try $0.complete(greeting, today: 2, entitled: true)
+            try $0.recordNerves(challengeID: greeting.id, felt: .calm)
+        }
+        let thank = try #require(c.exercise(path: .social, id: 1004))
+        let reason = c.reason(for: thank, profile: p)
+        if variant == .standard {
+            #expect(reason == .easierKind(.talk))
+        } else if case .easierKind(_)? = reason {
+            Issue.record("Private rehearsal was used as real interaction evidence")
+        }
+    }
 }

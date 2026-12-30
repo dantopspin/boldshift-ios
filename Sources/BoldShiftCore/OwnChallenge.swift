@@ -152,8 +152,12 @@ extension Curriculum {
     public func reason(for next: Challenge, profile: Profile) -> TomorrowReason? {
         let progress = profile.progress(for: next.path)
         let last = progress.completions.last { item in
-            // Most event steps are rehearsals, so they say nothing about real chats or questions.
-            item.expected != nil && item.felt != nil && eventsByID[item.challengeID] == nil && eventsByID[next.id] == nil && exercise(path: next.path, id: item.challengeID)?.scene == next.scene
+            // Only an explicitly interaction-oriented exercise is comparable to another interaction.
+            // Private and preparatory variants never imply that a real chat or question took place.
+            item.expected != nil && item.felt != nil &&
+                practiceContext(for: item.challengeID, variant: item.variant) == .interaction &&
+                practiceContext(for: next.id, variant: .standard) == .interaction &&
+                exercise(path: next.path, id: item.challengeID)?.scene == next.scene
         }
         if let scene = next.scene, let last, let guess = last.expected, let felt = last.felt, felt < guess {
             return .easierKind(scene)
@@ -171,13 +175,6 @@ extension Profile {
 
     /// Settles which of the next step's two exercises it will be.
     public mutating func pickNextExercise(path: Path, id: Int, curriculum: Curriculum) throws {
-        let day = progress(for: path).completedCount + 1
-        guard curriculum.nextChoices(profile: self, path: path).contains(where: { $0.id == id }) else { throw JourneyError.unavailable }
-        if curriculum.resolved(profile: self, path: path, day: day)?.id != id {
-            try swapNextExercise(path: path, curriculum: curriculum)
-        }
-        var days = pickedDays ?? [:]
-        days[path.rawValue] = day
-        pickedDays = days
+        try rememberNextExercise(path: path, id: id, curriculum: curriculum)
     }
 }
