@@ -596,3 +596,8 @@ The first spark and the widgets (boards 122 to 125):
 | 492 | Only large Pips answer | Every Pip in the app | The small ones sit beside words or inside buttons, where a touch means something else |
 | 493 | On other pages Pip's line appears beside its head | Under Pip; above its head | Nothing on the page has to move |
 | 494 | One step before a camp, its label stands on the left, where "Next" usually is | Beside its platform, as before | It was hidden behind Pip there |
+| 495 | A camp's stone or tent opens the camp | It rocks and says its number like the others | There's something useful behind it |
+| 496 | A passed platform opens its step only at Camp 1's limit and the summit; otherwise the sparks label does | Lift the scene further so it shows, or draw an extra stone | The steps behind are covered by the card on every iPhone |
+| 497 | Labels on the trail go after 2.5 seconds | Stay until the next touch | They'd cover the climb |
+| 498 | The sun and hills only ripple | Give each its own movement | Board 280 shows one ripple; more would be noise |
+| 499 | The welcome page's trail stays a picture | Make it touchable too | The first page should lead to one button |

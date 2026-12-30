@@ -318,6 +318,9 @@
     "%lld steps to the summit" : {
 
     },
+    "%lld steps to the top" : {
+
+    },
     "%lld times" : {
 
     },
@@ -397,6 +400,9 @@
       }
     },
     "1 step to the summit" : {
+
+    },
+    "1 step to the top" : {
 
     },
     "2 minutes" : {
@@ -3801,6 +3807,9 @@
       }
     },
     "You made it to Camp 1." : {
+
+    },
+    "You made it." : {
 
     },
     "You made the call. That took courage." : {

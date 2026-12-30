@@ -2865,6 +2865,73 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    /// A stone ahead says its number, the flag how far it is, the hills only ripple, and the tent opens
+    /// its camp (board 280). None of it counts as progress.
+    func testTouchingTheMountain() throws {
+        continueAfterFailure = false
+        let app = launch("ready")
+        let trail = element("trailScene", in: app)
+        wait(for: app.buttons["Start"])
+        closeTips(app)
+        let before = trail.value as? String
+        trailPoint(150, 430, in: app).tap()
+        wait(for: app.staticTexts["Step 6"])
+        capture(app, name: "Touch-stone")
+        trailPoint(200, 156, in: app).tap()
+        wait(for: app.staticTexts["57 steps to the top"])
+        capture(app, name: "Touch-flag")
+        XCTAssertTrue(app.staticTexts["57 steps to the top"].waitForNonExistence(timeout: 6))
+        trailPoint(322, 318, in: app).tap()
+        capture(app, name: "Touch-cloud")
+        XCTAssertEqual(trail.value as? String, before, "Touching the mountain must not change the climb")
+        XCTAssertTrue(app.buttons["Start"].isHittable)
+        trailPoint(175, 368, in: app).tap()
+        wait(for: app.buttons["Camp 1"])
+        XCTAssertTrue(app.buttons["Camp 1"].isSelected)
+    }
+
+    /// At the end of the free steps and at the summit, the platform opens what was kept from that step (board 279).
+    func testTouchingADonePlatform() throws {
+        continueAfterFailure = false
+        for (seed, step) in [("campLimit", 7), ("summit", 60)] {
+            let app = launch(seed)
+            wait(for: app.tabBars.buttons["Climb"])
+            closeTips(app)
+            RunLoop.current.run(until: .now + 2)
+            capture(app, name: "Touch-done-\(seed)")
+            let platform = element("trail.done", in: app)
+            wait(for: platform)
+            XCTAssertTrue(platform.isHittable, "Something covers the platform")
+            // Its front edge: Pip stands on the rest.
+            platform.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.65)).tap()
+            wait(for: app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Step \(step) ·")).firstMatch)
+            RunLoop.current.run(until: .now + 0.6)
+            capture(app, name: "Touch-kept-\(seed)")
+            app.terminate()
+        }
+    }
+
+    /// A step's page is as tall as what was kept from it: a short one leaves no gap, a full one hides no button.
+    func testAKeptStepFitsItsPage() throws {
+        let app = launch("campEve")
+        wait(for: app.buttons["Start"])
+        closeTips(app)
+        app.buttons["6 sparks, 6 days in a row"].tap()
+        wait(for: app.navigationBars["All steps"])
+        for step in [1, 2, 5] {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(step). ")).firstMatch.tap()
+            let last = app.buttons.matching(NSPredicate(format: "label IN {'Add a note', 'Edit note'}")).firstMatch
+            wait(for: last)
+            RunLoop.current.run(until: .now + 1.5)
+            capture(app, name: "Kept-\(step)")
+            let gap = app.windows.firstMatch.frame.maxY - last.frame.maxY
+            XCTAssertTrue(last.isHittable)
+            XCTAssertLessThan(gap, 80, "Step \(step) leaves a gap")
+            app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last?.tap()
+            XCTAssertTrue(last.waitForNonExistence(timeout: 3))
+        }
+    }
+
     /// Asleep once the day is done, Pip still answers, and quietly.
     func testTouchingPipAsleep() throws {
         let app = launch("growthRecap")

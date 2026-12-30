@@ -398,7 +398,8 @@ struct StepMemoryView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.card.ignoresSafeArea())
         .floatingSheetStyle()
-        .presentationDetents(dynamicTypeSize.isAccessibilitySize || height <= 0 ? [.large] : [.height(height)])
+        // Opens at half height, not full, until its own height is known: from full it didn't shrink.
+        .presentationDetents(dynamicTypeSize.isAccessibilitySize ? [.large] : [height > 0 ? .height(height) : .medium])
         .presentationDragIndicator(.visible)
         .sheet(item: $editing) { ReflectionEditor(model: model, target: $0).holdClimbRoute(model) }
     }

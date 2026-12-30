@@ -23,6 +23,8 @@ enum Motion {
     static let factPause: Double = 0.28
     /// Pip's answer to a touch stays long enough to read, then the usual face and line return.
     static let pipAnswer: Double = 4
+    /// What a stone or the flag says stays this long.
+    static let trailLabel: Double = 2.5
     /// One slow breath, after something hard.
     static let breath: Double = 1.8
     static let hop = Animation.timingCurve(0.3, 0.1, 0.6, 1, duration: hopDuration)

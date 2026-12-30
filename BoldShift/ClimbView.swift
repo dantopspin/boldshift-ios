@@ -19,12 +19,13 @@ struct ClimbView: View {
 
     /// Climb shows one sheet at a time, held as one value (several `.sheet`s on one view drop presentations).
     private enum ClimbSheet: Identifiable {
-        case step, next, steps, pro, welcome(last: Bool), moment, own(PersonalPractice), reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
+        case step, next, steps, pro, welcome(last: Bool), moment, own(PersonalPractice), memory(Int), reminder, widget, event(EventSheet.Page), note(ReflectionTarget), camp(Int), flag(Int)
         var id: String {
             switch self {
             case .camp(let number): "camp-\(number)"
             case .step: "step"
             case .next: "next"
+            case .memory(let step): "memory-\(step)"
             case .steps: "steps"
             case .pro: "pro"
             case .welcome: "welcome"
@@ -461,6 +462,7 @@ struct ClimbView: View {
                 sheet = .steps
             }
         case .step: stepSheet
+        case .memory(let step): StepMemoryView(model: model, path: path, step: step)
         case .next:
             if let step = model.curriculum?.resolved(profile: profile, path: path, day: progress.completedCount + 2) {
                 TrayContainer {
@@ -649,7 +651,7 @@ struct ClimbView: View {
             // Full-bleed trail behind the title and the bars, as in the mockup.
             JourneyCamera(progress: progress, path: path, today: today,
                           sparks: profile.sparks(for: path), daysInARow: today.map { profile.daysInARow(today: $0) } ?? 0,
-                          onStepsBehind: { showingSteps = true }, onNext: { sheet = .next }, onCamp: { sheet = .camp($0) },
+                          onStepsBehind: { showingSteps = true }, onNext: { sheet = .next }, onCamp: { sheet = .camp($0) }, onPassed: { sheet = .memory($0) },
                           stepTitles: stepTitles, celebration: celebration,
                           pipIdle: isActive && sheet == nil && cover == nil && coverAfterSheet == nil && !coachVisible && model.message == nil,
                           doneToday: isDone(today: today),
@@ -1364,6 +1366,7 @@ private struct JourneyCamera: View {
     let onStepsBehind: () -> Void
     let onNext: () -> Void
     let onCamp: (Int) -> Void
+    let onPassed: (Int) -> Void
     var stepTitles: [String] = []
     var celebration = 0
     var pipIdle = false
@@ -1394,7 +1397,7 @@ private struct JourneyCamera: View {
 
     var body: some View {
         ZStack {
-            TrailScene(progress: progress, path: path, sparks: sparks, daysInARow: daysInARow, onStepsBehind: onStepsBehind, onNext: onNext, onCamp: onCamp, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
+            TrailScene(progress: progress, path: path, sparks: sparks, daysInARow: daysInARow, onStepsBehind: onStepsBehind, onNext: onNext, onCamp: onCamp, onPassed: onPassed, celebration: celebration, pipIdle: pipIdle, pipResting: pipResting, floor: floor,
                        doneToday: doneToday,
                        stepTitles: stepTitles, pipLine: pipMessage, pipMood: pipMood, campLimit: campLimit, sendOff: sendOff)
                 .ignoresSafeArea()
@@ -1460,6 +1463,8 @@ struct TrailScene: View {
     /// The two chips on the trail: the step after today's, and a camp close by.
     var onNext: () -> Void = {}
     var onCamp: (Int) -> Void = { _ in }
+    /// The front platform, at Camp 1's limit and at the summit.
+    var onPassed: (Int) -> Void = { _ in }
     var celebration = 0
     var pipIdle = false
     /// Pip sleeps on the next stop until tomorrow (mockup 17).
@@ -1478,6 +1483,11 @@ struct TrailScene: View {
     var sendOff = 0
     /// Pip's answer to a touch, in place of its usual line.
     @State private var said: String?
+    /// What was touched on the trail and is saying its number.
+    private enum Touched: Equatable { case stop(Int), flag }
+    @State private var touched: Touched?
+    @State private var touches = 0
+    @State private var scenery = SceneryTouch()
     @Environment(TrailTravel.self) private var travel: TrailTravel?
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// At accessibility sizes the header and card take the room the trail's chips and bubble
@@ -1534,6 +1544,64 @@ struct TrailScene: View {
         }
     }
 
+    /// The stops ahead, far to near: the next camp's tent when it's further off, then two numbered ones.
+    private var stops: [TrailStop] {
+        var stops: [TrailStop] = []
+        if campSlot == .far, let camp = nextCamp { stops.append(TrailStop(place: .far, number: camp * 7, tent: true)) }
+        else { stops.append(TrailStop(place: .far, number: front + 3)) }
+        stops.append(TrailStop(place: .middle, number: front + 2))
+        stops.append(TrailStop(place: .near, number: front + 1))
+        return stops.filter { $0.number <= 60 }
+    }
+
+    private func say(_ what: Touched) {
+        touches += 1
+        withAnimation(Motion.crossFade) { touched = what }
+    }
+
+    private var distanceToTop: String {
+        switch 60 - progress.completedCount {
+        case ...0: String(localized: "You made it.")
+        case 1: String(localized: "1 step to the top")
+        case let left: String(localized: "\(left) steps to the top")
+        }
+    }
+
+    /// Beside whatever was touched, for a moment.
+    private func trailLabel(_ text: String) -> some View {
+        Text(text).typography(.caption).foregroundStyle(Palette.ink)
+            .fixedSize()
+            .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
+            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
+            .elevation(.raised)
+            .dynamicTypeSize(.large)
+            .allowsHitTesting(false)
+            .transition(.opacity)
+    }
+
+    /// Clouds, stops and the flag: drawn apart, so each can answer a touch by itself.
+    @ViewBuilder private func pieces(s: CGFloat, oy: CGFloat, flagClear: Bool) -> some View {
+        TrailCloudView(puffs: [(70, 300, 38, 8), (90, 292, 18, 8)], s: s, oy: oy, touch: scenery)
+        TrailCloudView(puffs: [(338, 320, 30, 7), (352, 314, 14, 6)], s: s, oy: oy, touch: scenery)
+        if flagClear {
+            TrailFlagView(s: s, lit: touched == .flag) { say(.flag) }
+                .position(x: 200 * s, y: oy + 156 * s)
+        }
+        ForEach(stops, id: \.place) { stop in
+            TrailStopView(stop: stop, s: s, lit: touched == .stop(stop.number)) {
+                if stop.isCamp { onCamp(stop.number / 7) } else { say(.stop(stop.number)) }
+            }
+            .position(x: stop.centre.x * s, y: oy + stop.centre.y * s)
+        }
+        // On an ordinary day Pip has moved on, and the card covers this platform.
+        if campLimit || progress.reachedSummit {
+            Button { onPassed(front) } label: { Color.clear.frame(width: 128 * s, height: max(Metrics.minTapTarget, 46 * s)) }
+                .buttonStyle(DonePlatformStyle())
+                .accessibilityIdentifier("trail.done")
+                .position(x: 220 * s, y: oy + 606 * s)
+        }
+    }
+
     var body: some View {
         GeometryReader { geometry in
             let s = geometry.size.width / 390
@@ -1542,11 +1610,17 @@ struct TrailScene: View {
             let feet = geometry.frame(in: .global).minY + oy + (ahead ? (pipResting ? 504 : 472) : 612) * s
             let lift = floor.isFinite ? max(0, feet + Space.beside - floor) : 0
             // The walked line stops under the bottom card, so it never shines through the tab bar.
+            let flagClear = geometry.frame(in: .global).minY + oy + 138 * s - lift >= 112
             let walkedEnd = floor.isFinite ? floor - geometry.frame(in: .global).minY + lift + Space.beside : .infinity
             ZStack(alignment: .topLeading) {
                 // Drawn taller than the screen so a lifted scene never shows an edge.
-                Canvas { context, size in draw(context, size: size, s: s, oy: oy, lift: lift, walkedEnd: walkedEnd, flagClear: geometry.frame(in: .global).minY + oy + 138 * s - lift >= 112) }
+                Canvas { context, size in draw(context, size: size, s: s, oy: oy, lift: lift, walkedEnd: walkedEnd) }
                     .frame(width: geometry.size.width, height: geometry.size.height + 400 * s)
+                    .contentShape(Rectangle())
+                    // A Button can't say where it was touched, and the ripple is only play.
+                    .gesture(SpatialTapGesture().onEnded { scenery = SceneryTouch(point: $0.location, count: scenery.count + 1) }) // design-lint: ignore -- needs the touch's place
+                pieces(s: s, oy: oy, flagClear: flagClear)
+                SceneryRipple(touch: scenery)
                 if ahead {
                     // The path draws itself: from today's platform toward where Pip lands.
                     WalkedSegment(progress: walk, s: s, oy: oy)
@@ -1675,7 +1749,24 @@ struct TrailScene: View {
                             .allowsHitTesting(false)
                     }
                 }
+                if !largeText {
+                    if case .stop(let number) = touched, let stop = stops.first(where: { $0.number == number }) {
+                        trailLabel(String(localized: "Step \(number)"))
+                            .offset(x: (stop.centre.x + (stop.place == .near ? 38 : 28)) * s, y: oy + (stop.centre.y - 13) * s)
+                    } else if touched == .flag {
+                        trailLabel(distanceToTop).offset(x: 224 * s, y: oy + 143 * s)
+                    }
+                }
             }
+            // Without Pip (the welcome page) the trail is only a picture.
+            .allowsHitTesting(showsPip)
+            .haptic(.press, trigger: scenery.count)
+            .task(id: touches) {
+                guard touched != nil else { return }
+                do { try await Task.sleep(for: .seconds(Motion.trailLabel)) } catch { return }
+                withAnimation(Motion.crossFade) { touched = nil }
+            }
+            .onChange(of: front) { _, _ in touched = nil }
             .offset(y: -lift - glide * s)
             .scaleEffect(1 - glide / 1400, anchor: .bottom)
             .animation(reduceMotion ? nil : Motion.camera, value: lift)
@@ -1740,7 +1831,7 @@ struct TrailScene: View {
 
     // MARK: Drawing
 
-    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat, lift: CGFloat, walkedEnd: CGFloat, flagClear: Bool) {
+    private func draw(_ context: GraphicsContext, size: CGSize, s: CGFloat, oy: CGFloat, lift: CGFloat, walkedEnd: CGFloat) {
         func pt(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x * s, y: oy + y * s) }
         func svg(_ d: String, dy: CGFloat = 0) -> SwiftUI.Path {
             var shape = SwiftUI.Path()
@@ -1823,18 +1914,6 @@ struct TrailScene: View {
                 startPoint: CGPoint(x: 0, y: lift), endPoint: CGPoint(x: 0, y: end)))
         }
         drawBiome(context, ellipse: ellipse, svg: { svg($0) }, pt: pt, s: s)
-        for (x, y, rx, ry) in [(70, 300, 38, 8), (90, 292, 18, 8), (338, 320, 30, 7), (352, 314, 14, 6)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-            context.fill(ellipse(x, y, rx, ry), with: .color(Palette.cloud.opacity(0.85)))
-        }
-
-        // The summit flag, unless a tall card has lifted it behind the title.
-        if flagClear {
-            context.fill(ellipse(200, 156, 18, 18), with: .color(Palette.pipGlow.opacity(0.5)))
-            var pole = SwiftUI.Path(); pole.move(to: pt(200, 168)); pole.addLine(to: pt(200, 144))
-            context.stroke(pole, with: .color(Palette.goldText), style: StrokeStyle(lineWidth: 2 * s, lineCap: .round))
-            context.fill(svg("M200 144 L212 148.5 L200 153Z"), with: .color(Palette.gold))
-        }
-
         // The road: curb, surface, the walked part and today's warm light.
         let road = "M80 1300 L80 900 C92.5 825.0 142.0 741.7 155 700 C168.0 658.3 163.8 633.3 158 600 C152.2 566.7 125.7 528.3 120 500 C114.3 471.7 117.5 451.7 124 430 C130.5 408.3 148.7 388.3 159 370 C169.3 351.7 180.0 334.2 186 320 C192.0 305.8 193.0 298.3 195 285 C197.0 271.7 197.5 247.5 198 240 L202 240 C202.5 247.5 204.7 271.7 205 285 C205.3 298.3 206.3 305.8 204 320 C201.7 334.2 195.7 351.7 191 370 C186.3 388.3 174.5 408.3 176 430 C177.5 451.7 182.3 471.7 200 500 C217.7 528.3 261.2 566.7 282 600 C302.8 633.3 318.7 658.3 325 700 C331.3 741.7 320.8 825.0 330 900 L330 1300 Z"
         context.fill(svg(road, dy: 7), with: .color(Palette.roadCurb))
@@ -1893,32 +1972,6 @@ struct TrailScene: View {
             context.fill(svg("M196 285 L200 277 L204 285Z"), with: .color(Palette.gold))
             context.fill(ellipse(195, 320, 6, 2), with: .color(Palette.stopSide))
         }
-
-        // Stops ahead, far to near: the next camp's tent, then two numbered stops.
-        func stop(_ x: CGFloat, _ y: CGFloat, rx: CGFloat, ry: CGFloat, side: CGFloat, number: Int, font: CGFloat) {
-            guard number <= 60 else { return }
-            let camp = number % 7 == 0 && number <= 56
-            context.fill(rect(x - rx, y, rx * 2, side), with: .color(camp ? Palette.tentSide : Palette.stopSide))
-            context.fill(ellipse(x, y + side, rx, ry), with: .color(camp ? Palette.tentSide : Palette.stopSide))
-            let top = ellipse(x, y, rx, ry)
-            context.fill(top, with: .color(camp ? Palette.goldTint : Palette.stone))
-            context.stroke(top, with: .color(Palette.hairline), lineWidth: s)
-            context.draw(Text("\(number)").font(Typography.font(.cardTitle, size: font * s))
-                            .foregroundStyle(camp ? Palette.goldText : night ? Palette.onAction : Palette.inkSecondary), at: pt(x, y + 0.5))
-        }
-        if campSlot == .far {
-            context.fill(rect(165, 370, 20, 3), with: .color(Palette.tentSide))
-            context.fill(ellipse(175, 373, 10, 3.5), with: .color(Palette.tentSide))
-            context.fill(ellipse(175, 370, 10, 3.5), with: .color(Palette.goldTint))
-            let tent = svg("M169 370 L175 359 L181 370Z")
-            context.fill(tent, with: .color(Palette.gold))
-            context.stroke(tent, with: .color(Palette.tentLine), style: StrokeStyle(lineWidth: 1.2 * s, lineJoin: .round))
-            context.fill(ellipse(186, 367, 2.4, 2.4), with: .color(Palette.ember.opacity(0.9)))
-        } else if front + 3 <= 60 {
-            stop(175, 370, rx: 10, ry: 3.5, side: 3, number: front + 3, font: 5)
-        }
-        stop(150, 430, rx: 19, ry: 5.5, side: 4, number: front + 2, font: 8)
-        stop(160, 500, rx: 30, ry: 8, side: 6, number: front + 1, font: 11)
 
         // Today's platform: gold and glowing, or in the path colour with a check once done.
         if frontDone {

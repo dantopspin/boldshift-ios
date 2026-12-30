@@ -119,7 +119,7 @@ struct TouchPip: View {
 }
 
 /// Pip gives under the finger, more than a button does. Only Pip takes the touch, not the empty
-/// corners of its box, which can lie over a label.
+/// corners of its box, which can lie over a label, or what's under its feet.
 private struct PipPressStyle: ButtonStyle {
     let size: CGFloat
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -127,7 +127,7 @@ private struct PipPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         configuration.label
-            .contentShape(Rectangle().size(width: size * 0.8, height: size * 0.8).offset(x: size * 0.1, y: size * 0.2))
+            .contentShape(Rectangle().size(width: size * 0.8, height: size * 0.66).offset(x: size * 0.1, y: size * 0.2))
             .animation(reduceMotion ? nil : pressed ? Motion.touchDown : Motion.release) { pip in
                 pip.scaleEffect(x: pressed && !reduceMotion ? 1.12 : 1, y: pressed && !reduceMotion ? 0.86 : 1, anchor: .bottom)
             }

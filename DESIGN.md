@@ -891,4 +891,7 @@ If something looks touchable, it answers. If there's something useful behind it,
 - **Touching is never progress.** No sparks, no counting, nothing saved, no sound; only the soft tap of a button.
 - **Reduce Motion:** Pip lights up instead of moving. **VoiceOver** gets "Look at the next step" as an action on the trail. Pip's play stays hidden, because there is nothing in it to miss.
 - **Very large text:** the trail gives way to a page with its own buttons. Elsewhere Pip moves without its bubble.
-- Stones, the flag and the scenery (boards 279 and 280) aren't built yet.
+- **A stone ahead** rocks and says "Step 6". It doesn't open. **A camp's stone or tent** opens that camp, like its chip.
+- **The flag** waves and says how many steps are left, the real number. A label on the trail goes after 2.5 seconds.
+- **The platform Pip stands on at the end of the free steps and at the summit** opens what was kept from that step. On other days the steps behind are under the card, and the sparks chip opens them.
+- **Hills, sky and sun** give one soft ring under the finger; a cloud close by drifts aside and comes back. These pieces are drawn apart from the scene (`TrailTouch.swift`), so a touch never redraws the whole mountain every frame.
