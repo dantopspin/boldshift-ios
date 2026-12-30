@@ -212,7 +212,7 @@ struct StartStepFlow: View {
     private var available: [Variant] { [Variant.gentle, .standard, .alternative].filter { challenge.supports($0) } }
     private var suggestion: VersionSuggestion { progress.suggestion(today: today, preference: preference) }
     private var recommended: Variant { challenge.supports(suggestion.variant) ? suggestion.variant : .standard }
-    private var selection: Variant { chosen.flatMap { available.contains($0) ? $0 : nil } ?? recommended }
+    private var selection: Variant { chosen.flatMap { available.contains($0) ? $0 : nil } ?? profile?.plannedVariant(for: challenge) ?? recommended }
 
     var body: some View {
         ZStack {

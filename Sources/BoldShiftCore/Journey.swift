@@ -689,6 +689,12 @@ public struct Profile: Codable, Equatable, Sendable {
     var repeatPlanRecords: [RepeatPlan]?
     /// The line taken from each lesson, by exercise. Absent in older files.
     var chosenLines: [String: Int]?
+    /// The version chosen before "Start later". It's shown first when they come back to that step.
+    var plannedVersion: PlannedVersion?
+    struct PlannedVersion: Codable, Equatable, Sendable { let challengeID: Int; let variant: Variant }
+    public func plannedVariant(for challenge: Challenge) -> Variant? {
+        plannedVersion.flatMap { $0.challengeID == challenge.id && challenge.supports($0.variant) ? $0.variant : nil }
+    }
     var personalPracticeRecords: [PersonalPractice]?
     private var skillCheckInRecords: [SkillCheckIn]?
     private var braveMomentRecords: [BraveMoment]?
@@ -765,7 +771,7 @@ public struct Profile: Codable, Equatable, Sendable {
     /// without starting an attempt; beginning never grants an award.
     public static func startingJourney(timezoneID: String, selectedPath: Path,
                                        preference: StartingPreference, preferredSituation: PracticeSituation?,
-                                       exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil,
+                                       exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, plannedVariant: Variant? = nil, expected: Nerves? = nil,
                                        useOtherExercise: Bool = false, curriculum: Curriculum, now: Date) throws -> Profile {
         var profile = try Profile(timezoneID: timezoneID, selectedPath: selectedPath,
                                   preference: preference, preferredSituation: preferredSituation,
@@ -779,6 +785,9 @@ public struct Profile: Codable, Equatable, Sendable {
             try profile.mutate(selectedPath) {
                 try $0.begin(preview, variant: variant, today: today, entitled: false, expected: expected)
             }
+        } else if let plannedVariant {
+            guard preview.supports(plannedVariant) else { throw JourneyError.unavailable }
+            profile.plannedVersion = PlannedVersion(challengeID: preview.id, variant: plannedVariant)
         }
         try curriculum.validateHistory(profile)
         return profile
@@ -840,6 +849,7 @@ public struct Profile: Codable, Equatable, Sendable {
               earlierEvents.count <= 60, earlierEvents.allSatisfy({ $0.isValid && $0.outcome != nil }),
               repeatPlans.count <= RepeatPlan.maximumCount, repeatPlans.allSatisfy(\.isValid),
               Set(repeatPlans.map(\.id)).count == repeatPlans.count,
+              plannedVersion.map({ $0.challengeID > 0 }) ?? true,
               (chosenLines ?? [:]).count <= 500, (chosenLines ?? [:]).allSatisfy({ Int($0.key).map { $0 > 0 } == true && (0..<3).contains($0.value) }),
               keptPaths.map({ $0.count == Profile.freePathLimit && Set($0).count == $0.count }) ?? true
         else { throw JourneyError.invalidState }

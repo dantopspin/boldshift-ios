@@ -487,7 +487,7 @@ final class AppModel {
     }
 
     func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference,
-                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, expected: Nerves? = nil,
+                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant, startNow: Bool, expected: Nerves? = nil,
                           useOtherExercise: Bool = false) async {
         guard !busy, case .onboarding = launch, let curriculum else { return }
         busy = true
@@ -495,14 +495,15 @@ final class AppModel {
         do {
             let profile = try Profile.startingJourney(timezoneID: TimeZone.current.identifier,
                 selectedPath: path, preference: preference, preferredSituation: situation,
-                exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: expected,
+                exerciseSeed: exerciseSeed, preview: preview, variant: startNow ? variant : nil,
+                plannedVariant: startNow ? nil : variant, expected: expected,
                 useOtherExercise: useOtherExercise, curriculum: curriculum, now: .now)
             // One initial write includes the optional attempt. Never publish an
             // intermediate ready profile and race a second begin operation.
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
             clearRevisitPreferences()
-            opensFirstStep = variant != nil
+            opensFirstStep = startNow
             publishProfile(await opened.snapshot())
         } catch {
             message = String(localized: "Your setup could not be saved. Please try again.")

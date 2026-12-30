@@ -23,7 +23,8 @@ import AVFoundation
     /// Seconds before it stops by itself.
     let limit: Int
     init(limit: Int = 30) { self.limit = limit }
-    /// Only offered where recognition can run on the device itself. Checked off the main thread.
+    /// Only offered where recognition can run on the device itself. Checked off the main thread, by the page:
+    /// a control that starts out empty never runs its own `.task`.
     static func checkAvailable() async -> Bool {
         #if DEBUG
         // The simulator can't recognise speech, so screen tests ask for the card by name.
@@ -138,12 +139,11 @@ import AVFoundation
     }
 }
 
-/// Hold the mic to speak; slide left to cancel; release to add the words to the note.
+/// Shown only once `Dictation.checkAvailable()` says so. Hold the mic to speak; slide left to cancel; release to add the words to the note.
 struct DictationButton: View {
     let path: Path
     let onText: (String) -> Void
     @State private var dictation = Dictation()
-    @State private var available = false
     @State private var slide: CGFloat = 0
     @State private var pressed = false
     @State private var holding = false
@@ -154,11 +154,7 @@ struct DictationButton: View {
     private var cancelling: Bool { slide < -80 }
 
     var body: some View {
-        Group { if available { control } }
-            .task {
-                let supported = await Dictation.checkAvailable()
-                if !Task.isCancelled { available = supported }
-            }
+        control
             .onDisappear { end(keep: false); holding = false }
             .onChange(of: scenePhase) { _, phase in
                 if phase == .background { end(keep: false); holding = false }
@@ -200,55 +196,53 @@ struct DictationButton: View {
         slide = 0
     }
 
-    @ViewBuilder private var control: some View {
-        if available {
-            VStack(alignment: .leading, spacing: Space.close) {
-                HStack(spacing: Space.beside) {
-                    Image(systemName: "mic.fill")
-                        .font(.title3.weight(.bold))
-                        .foregroundStyle(Palette.onAction)
-                        .frame(width: 56, height: 56)
-                        .background(cancelling ? Palette.disabledMark : Palette.action(for: path), in: Circle())
-                        .scaleEffect(pressed && !reduceMotion ? 1.12 : 1)
-                        .offset(x: max(slide, -100))
-                        .gesture(DragGesture(minimumDistance: 0)
-                            .onChanged { value in
-                                if !holding {
-                                    holding = true
-                                    begin()
-                                }
-                                slide = min(0, value.translation.width)
+    private var control: some View {
+        VStack(alignment: .leading, spacing: Space.close) {
+            HStack(spacing: Space.beside) {
+                Image(systemName: "mic.fill")
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(Palette.onAction)
+                    .frame(width: 56, height: 56)
+                    .background(cancelling ? Palette.disabledMark : Palette.action(for: path), in: Circle())
+                    .scaleEffect(pressed && !reduceMotion ? 1.12 : 1)
+                    .offset(x: max(slide, -100))
+                    .gesture(DragGesture(minimumDistance: 0)
+                        .onChanged { value in
+                            if !holding {
+                                holding = true
+                                begin()
                             }
-                            .onEnded { _ in
-                                end(keep: !cancelling)
-                                holding = false
-                            })
-                        .animation(reduceMotion ? nil : Motion.snappy, value: pressed)
-                        .accessibilityLabel("Dictate")
-                        .accessibilityHint("Double-tap to start or stop dictating. You can also touch and hold to speak.")
-                        .accessibilityAddTraits(.isButton)
-                        .accessibilityAction { if pressed { end(keep: true) } else { begin() } }
-                    VStack(alignment: .leading, spacing: Space.tight) {
-                        if dictation.status == .listening {
-                            Text(cancelling ? "Release to cancel" : "Listening · \(dictation.seconds) s of \(dictation.limit)")
-                                .typography(.label)
-                                .foregroundStyle(cancelling ? Palette.inkSecondary : Palette.accent(for: path))
-                            Text(dictation.transcript.isEmpty ? String(localized: "‹ Slide to cancel") : dictation.transcript)
-                                .typography(.caption).foregroundStyle(Palette.inkSecondary).lineLimit(2)
-                        } else if dictation.status == .requesting {
-                            Text("Waiting for permission").typography(.label)
-                        } else {
-                            Text("Hold to speak").typography(.label)
-                            Text(dictation.status == .denied
-                                 ? String(localized: "Microphone or speech access is off. You can turn it on in Settings.")
-                                 : String(localized: "Turned into text on this iPhone. Nothing is recorded or saved."))
-                                .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            slide = min(0, value.translation.width)
                         }
+                        .onEnded { _ in
+                            end(keep: !cancelling)
+                            holding = false
+                        })
+                    .animation(reduceMotion ? nil : Motion.snappy, value: pressed)
+                    .accessibilityLabel("Dictate")
+                    .accessibilityHint("Double-tap to start or stop dictating. You can also touch and hold to speak.")
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { if pressed { end(keep: true) } else { begin() } }
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    if dictation.status == .listening {
+                        Text(cancelling ? "Release to cancel" : "Listening · \(dictation.seconds) s of \(dictation.limit)")
+                            .typography(.label)
+                            .foregroundStyle(cancelling ? Palette.inkSecondary : Palette.accent(for: path))
+                        Text(dictation.transcript.isEmpty ? String(localized: "‹ Slide to cancel") : dictation.transcript)
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary).lineLimit(2)
+                    } else if dictation.status == .requesting {
+                        Text("Waiting for permission").typography(.label)
+                    } else {
+                        Text("Hold to speak").typography(.label)
+                        Text(dictation.status == .denied
+                             ? String(localized: "Microphone or speech access is off. You can turn it on in Settings.")
+                             : String(localized: "Turned into text on this iPhone. Nothing is recorded or saved."))
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     }
                 }
             }
-            .haptic(.press, trigger: pressed) { _, new in new }
         }
+        .haptic(.press, trigger: pressed) { _, new in new }
     }
 }
 
@@ -258,7 +252,6 @@ struct DictationButton: View {
 struct SpeakAloudCard: View {
     let path: Path
     @State private var dictation = Dictation(limit: 60)
-    @State private var available = false
     @State private var heard: String?
     /// Stopped with nothing understood: said once, without blame.
     @State private var missed = false
@@ -267,11 +260,7 @@ struct SpeakAloudCard: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        Group { if available { card } }
-            .task {
-                let supported = await Dictation.checkAvailable()
-                if !Task.isCancelled { available = supported }
-            }
+        card
             .onDisappear(perform: clear)
             .onChange(of: scenePhase) { _, phase in if phase == .background { clear() } }
             .onReceive(NotificationCenter.default.publisher(for: AVAudioSession.interruptionNotification)) { notification in

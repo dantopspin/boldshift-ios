@@ -534,6 +534,18 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "Again-plan")
     }
 
+    /// The microphone is really there once the iPhone can listen by itself.
+    func testJournalOffersDictation() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "growth", "-speechCard"])
+        let entry = app.buttons["growth.latestJournal"]
+        reveal(entry, in: app)
+        entry.tap()
+        wait(for: app.buttons["Dictate"])
+        capture(app, name: "Journal-dictate")
+        try audit(app)
+    }
+
     /// The month by skill, and every skill since the start.
     func testSkillsOnGrowth() throws {
         continueAfterFailure = false
@@ -642,9 +654,15 @@ final class AccessibilityAuditTests: XCTestCase {
     func testOnboardingCanSkipPrivatePractice() throws {
         let app = launch("fresh")
         reachFirstExercise(app)
+        // The version chosen here is the one waiting on the step's page.
+        reveal(app.buttons["Gentle"], in: app)
+        app.buttons["Gentle"].tap()
+        reveal(app.buttons["Start later"], in: app)
         app.buttons["Start later"].tap()
         wait(for: app.buttons["Start"])
         XCTAssertFalse(app.buttons["I did it"].exists)
+        app.buttons["Start"].tap()
+        wait(for: app.buttons["Gentle version"])
     }
 
     func testOnboardingSwapsExerciseAndKeepsItWhenStartingLater() throws {

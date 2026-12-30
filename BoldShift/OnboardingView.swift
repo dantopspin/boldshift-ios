@@ -637,13 +637,12 @@ struct OnboardingView: View {
     /// The previewed version and setup are persisted together, or nothing is saved.
     private func finish(startNow: Bool) {
         guard step == .reveal, !saving, !model.busy, let preview = firstStep,
-              !startNow || preview.supports(firstVariant) else { return }
+              preview.supports(firstVariant) else { return }
         saving = true
-        let variant: Variant? = startNow ? firstVariant : nil
-        let useOther = useOtherFirstExercise
+        let variant = firstVariant, useOther = useOtherFirstExercise
         Task {
             await model.finishOnboarding(path: path, situation: situation, preference: preference,
-                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: startNow ? firstGuess : nil, useOtherExercise: useOther)
+                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, startNow: startNow, expected: startNow ? firstGuess : nil, useOtherExercise: useOther)
             saving = false
         }
     }

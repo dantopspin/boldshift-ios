@@ -25,6 +25,7 @@ struct RehearsalView: View {
     @State private var session: RehearsalSession?
     @State private var leaving = false
     @State private var unavailable = false
+    @State private var canSpeak = false
     /// Parts passed with "Skip this part", so the done screen only lists what was practised.
     @State private var skippedParts: Set<Int> = []
 
@@ -61,6 +62,7 @@ struct RehearsalView: View {
                 unavailable = true
             }
         }
+        .task { canSpeak = await Dictation.checkAvailable() }
         .traySheet(isPresented: $leaving) { leaveTray }
         .onChange(of: session?.phase) { _, phase in
             if phase == .ended { dismiss() }
@@ -134,7 +136,7 @@ struct RehearsalView: View {
         case .guidedPractice:
             Label { Text(onRevisitPractised == nil ? "Nothing is recorded or saved." : "Nothing you say is recorded. Trying it pauses this suggestion for a week.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if !locked { SpeakAloudCard(path: path).id(session.completedParts) }
+            if canSpeak, !locked { SpeakAloudCard(path: path).id(session.completedParts) }
         }
     }
 

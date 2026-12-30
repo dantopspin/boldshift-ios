@@ -1189,6 +1189,7 @@ struct ReflectionEditor: View {
     @State private var mood: ReflectionMood?
     @State private var saving = false
     @State private var discarding = false
+    @State private var canDictate = false
     private var hasChanges: Bool { note != (target.completion.reflection ?? "") || mood != target.completion.mood }
     init(model: AppModel, target: ReflectionTarget) {
         self.model = model
@@ -1213,10 +1214,12 @@ struct ReflectionEditor: View {
                             .frame(minHeight: Metrics.primaryHeight * 3)
                             .accessibilityLabel("Private reflection")
                             .accessibilityIdentifier("reflection.note")
-                        DictationButton(path: target.path) { words in
-                            note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
+                        if canDictate {
+                            DictationButton(path: target.path) { words in
+                                note = note.isEmpty ? words : note + (note.hasSuffix(" ") ? "" : " ") + words
+                            }
+                            .padding(.vertical, Space.tight)
                         }
-                        .padding(.vertical, Space.tight)
                         Text("Optional. Saved on this device. Leave blank to remove the reflection.")
                             .typography(.caption)
                     }
@@ -1224,6 +1227,7 @@ struct ReflectionEditor: View {
                 .listRowBackground(Palette.card)
             }
             .disabled(saving)
+            .task { canDictate = await Dictation.checkAvailable() }
             .navigationTitle("Reflection")
             .brandPage()
             .toolbar {

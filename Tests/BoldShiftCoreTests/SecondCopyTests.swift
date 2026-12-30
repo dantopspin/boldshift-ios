@@ -93,22 +93,20 @@ private struct Saved {
     _ = try saved.start()
     let photos = saved.folder.appendingPathComponent("photos", isDirectory: true)
     try FileManager.default.createDirectory(at: photos, withIntermediateDirectories: true)
-    func isLeftOut(_ url: URL) throws -> Bool {
-        // A new URL each time: resource values are cached on the old one.
-        try URL(fileURLWithPath: url.path).resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true
+    // The mark on disk itself. The system's own answer about it is cached, and can lag behind a change.
+    func isLeftOut(_ url: URL) -> Bool { getxattr(url.path, "com.apple.metadata:com_apple_backup_excludeItem", nil, 0, 0, 0) > 0 }
+    func settles(_ url: URL, leftOut: Bool) async throws -> Bool {
+        for _ in 0..<100 where isLeftOut(url) != leftOut { try await Task.sleep(for: .milliseconds(20)) }
+        return isLeftOut(url) == leftOut
     }
     for folder in [saved.folder, photos] {
         var folder = URL(fileURLWithPath: folder.path), values = URLResourceValues()
         values.isExcludedFromBackup = true
         try folder.setResourceValues(values)
-        #expect(try isLeftOut(folder))
+        #expect(try await settles(folder, leftOut: true))
     }
     _ = try saved.open()
-    // macOS can take a few milliseconds to clear the mark on disk after the call returns.
-    for folder in [saved.folder, photos] {
-        for _ in 0..<50 where try isLeftOut(folder) { try await Task.sleep(for: .milliseconds(20)) }
-        #expect(try !isLeftOut(folder))
-    }
+    for folder in [saved.folder, photos] { #expect(try await settles(folder, leftOut: false)) }
 }
 
 /// Progress saved by the version before this one, damaged before it was ever upgraded.
