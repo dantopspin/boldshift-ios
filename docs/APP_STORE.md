@@ -1,6 +1,6 @@
 # App Store page and release checklist
 
-Drafts for App Store Connect. Nothing here has been submitted.
+The texts, category (Lifestyle), free price, all countries, manual release and the four products are entered in App Store Connect as drafts (30 December 2026). Nothing has been submitted.
 
 ## Text
 
@@ -53,14 +53,16 @@ Use made-up progress only. The chart must match the text beside it.
 - **App privacy:** Data Not Collected. The app makes no network requests of its own.
 - **Encryption:** none beyond what iOS provides (`ITSAppUsesNonExemptEncryption` is false in Info.plist).
 - **Category:** Lifestyle.
-- **Notes for review:** No sign-in. Steps 1 to 7 are free on two paths, one a day. The third path and getting ready a little every day (Practice › Something coming up?) come with Pro. The microphone and speech recognition are optional, run on the iPhone only, and are asked for on the first tap (journal and rehearsals). Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
+- **Notes for review:** No sign-in. Steps 1 to 7 are free on two paths, one a day. The third path and getting ready a little every day (Practice › Something coming up?) come with Pro. The microphone and speech recognition are optional, run on the iPhone only, and are asked for on the first tap (journal and rehearsals). Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Lifetime is sold at its launch price. A lower welcome price can appear after the plans page is closed once the first 7 steps are done. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
 
 ## Only the owner can do
 
 - [ ] Put `docs/PRIVACY_POLICY.md` on a public web page, with a date and support address, then set `ProLinks.privacy` and the same address in App Store Connect.
 - [ ] A support page address.
-- [ ] Paid Apps agreement, tax and banking.
-- [ ] Create the three products (Monthly, Lifetime, and Lifetime at the welcome price) (`docs/storekit-setup.md`) with prices, and submit them with the first version.
+- [x] Paid Apps agreement.
+- [x] Create the four products (`docs/storekit-setup.md`) with prices.
+- [ ] Add a review screenshot to each product, and submit them with the first version.
+- [ ] App privacy answers, content rights, copyright and a contact for App Review.
 - [ ] Age rating questionnaire, and whether to offer the app to children.
 - [ ] Have a person read the 465 exercises, 60 lessons and 36 rehearsals.
 - [ ] Try it on a real iPhone (`docs/device-verification.md`): purchase and restore in the sandbox, Face ID, camera, dictation, reminder buttons, Lock Screen widgets, Live Activity.
