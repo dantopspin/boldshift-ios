@@ -16,14 +16,6 @@ private enum SetupStep: Int, Comparable {
         case .making, .reveal: (3, 3)
         }
     }
-    var question: Int? {
-        switch self {
-        case .path: 1
-        case .situation: 2
-        case .time: 3
-        default: nil
-        }
-    }
 }
 
 struct OnboardingView: View {

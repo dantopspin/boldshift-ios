@@ -14,26 +14,14 @@ public struct RehearsalChoice: Equatable, Sendable, Identifiable {
     }
 }
 
-/// Each part has independently valid alternatives. There is no preferred answer
-/// or linguistic grading; the user builds a message and explores its effects.
-public struct CompositionPart: Equatable, Sendable, Identifiable {
-    public let id: String
-    public let label: String
-    public let options: [RehearsalChoice]
-    public init(id: String, label: String, options: [RehearsalChoice]) {
-        self.id = id; self.label = label; self.options = options
-    }
-}
-
 public enum RehearsalFormat: Equatable, Sendable {
     case responseSelection([RehearsalChoice])
     case dialogue([RehearsalChoice])
     case guidedPractice
-    case composition([CompositionPart])
     public var choices: [RehearsalChoice] {
         switch self {
         case .responseSelection(let choices), .dialogue(let choices): choices
-        case .guidedPractice, .composition: []
+        case .guidedPractice: []
         }
     }
 }
@@ -85,13 +73,6 @@ public struct RehearsalScript: Equatable, Sendable, Identifiable {
             }
             switch step.format {
             case .guidedPractice: break
-            case .composition(let parts):
-                guard (2...4).contains(parts.count), Set(parts.map(\.id)).count == parts.count,
-                      parts.allSatisfy({ part in
-                          valid(part.id, max: 128) && valid(part.label) && (2...4).contains(part.options.count) &&
-                          Set(part.options.map(\.id)).count == part.options.count &&
-                          part.options.allSatisfy { valid($0.id, max: 128) && valid($0.text) && valid($0.perspective) }
-                      }) else { throw RehearsalError.invalidScript }
             case .responseSelection(let choices), .dialogue(let choices):
                 guard (2...4).contains(choices.count), Set(choices.map(\.id)).count == choices.count,
                       choices.allSatisfy({ valid($0.id, max: 128) && valid($0.text) && valid($0.perspective) })
@@ -106,24 +87,12 @@ public enum PipExpression: Equatable, Sendable {
     case welcoming, curious, listening, encouraging, celebrating, resting
 }
 
-public extension PipState {
-    var expression: PipExpression {
-        switch self {
-        case .firstStep, .returning: .welcoming
-        case .ready: .encouraging
-        case .completed, .summit: .celebrating
-        }
-    }
-}
-
 /// A transient value state machine. It has no persistence, score, XP,
 /// entitlement, networking, microphone, or Profile mutation capability.
 public struct RehearsalSession: Equatable, Sendable {
     public enum Phase: Equatable, Sendable {
         case responding(index: Int, selectedID: String?)
         case feedback(index: Int, choiceID: String)
-        case composing(index: Int, selections: [String?])
-        case compositionFeedback(index: Int, selections: [String])
         case completed
         case ended
     }
@@ -138,18 +107,12 @@ public struct RehearsalSession: Equatable, Sendable {
     private var previousChoiceID: String?
     public init(script: RehearsalScript, id: UUID = UUID()) {
         self.id = id; self.script = script
-        phase = Self.initialPhase(script: script, index: 0)
-    }
-    private static func initialPhase(script: RehearsalScript, index: Int) -> Phase {
-        if case .composition(let parts) = script.steps[index].format {
-            return .composing(index: index, selections: Array(repeating: nil, count: parts.count))
-        }
-        return .responding(index: index, selectedID: nil)
+        phase = .responding(index: 0, selectedID: nil)
     }
     public var token: Token { Token(sessionID: id, revision: revision) }
     public var currentStep: RehearsalStep? {
         switch phase {
-        case .responding(let index, _), .feedback(let index, _), .composing(let index, _), .compositionFeedback(let index, _): resolvedStep(index)
+        case .responding(let index, _), .feedback(let index, _): resolvedStep(index)
         case .completed, .ended: nil
         }
     }
@@ -162,7 +125,7 @@ public struct RehearsalSession: Equatable, Sendable {
     }
     public var completedParts: Int {
         switch phase {
-        case .responding(let index, _), .feedback(let index, _), .composing(let index, _), .compositionFeedback(let index, _): index
+        case .responding(let index, _), .feedback(let index, _): index
         case .completed: script.steps.count
         case .ended: 0
         }
@@ -181,33 +144,10 @@ public struct RehearsalSession: Equatable, Sendable {
         guard case .feedback = phase else { return nil }
         return selectedChoice?.perspective
     }
-    public var compositionSelections: [RehearsalChoice?] {
-        guard let currentStep, case .composition(let parts) = currentStep.format else { return [] }
-        let ids: [String?]
-        switch phase {
-        case .composing(_, let selections): ids = selections
-        case .compositionFeedback(_, let selections): ids = selections.map(Optional.some)
-        default: return []
-        }
-        return zip(parts, ids).map { pair in
-            pair.0.options.first { $0.id == pair.1 }
-        }
-    }
-    /// Display selected parts separately as needed for localization/accessibility.
-    public var composedResponse: String? {
-        let selected = compositionSelections
-        guard !selected.isEmpty, selected.allSatisfy({ $0 != nil }) else { return nil }
-        return selected.compactMap { $0?.text }.joined(separator: " ")
-    }
-    public var compositionPerspectives: [String] {
-        guard case .compositionFeedback = phase else { return [] }
-        return compositionSelections.compactMap { $0?.perspective }
-    }
     public var expression: PipExpression {
         switch phase {
         case .responding: currentStep?.format == .guidedPractice ? .listening : .curious
-        case .composing: .curious
-        case .feedback, .compositionFeedback: .encouraging
+        case .feedback: .encouraging
         case .completed: .celebrating
         case .ended: .resting
         }
@@ -215,7 +155,6 @@ public struct RehearsalSession: Equatable, Sendable {
     public var canSubmit: Bool {
         switch phase {
         case .responding(_, let selected): return currentStep?.format == .guidedPractice || selected != nil
-        case .composing: return composedResponse != nil
         default: return false
         }
     }
@@ -232,15 +171,6 @@ public struct RehearsalSession: Equatable, Sendable {
         else { throw RehearsalError.invalidChoice }
         transition(to: .responding(index: index, selectedID: choiceID))
     }
-    public mutating func selectPart(_ partID: String, choiceID: String, expected: Token) throws {
-        try check(expected)
-        guard case .composing(let index, var selections) = phase,
-              case .composition(let parts) = script.steps[index].format else { throw RehearsalError.unavailableAction }
-        guard let partIndex = parts.firstIndex(where: { $0.id == partID }),
-              parts[partIndex].options.contains(where: { $0.id == choiceID }) else { throw RehearsalError.invalidChoice }
-        selections[partIndex] = choiceID
-        transition(to: .composing(index: index, selections: selections))
-    }
     public mutating func submit(expected: Token) throws {
         try check(expected)
         guard canSubmit else { throw RehearsalError.unavailableAction }
@@ -248,16 +178,14 @@ public struct RehearsalSession: Equatable, Sendable {
         case .responding(let index, let selected):
             if let selected { transition(to: .feedback(index: index, choiceID: selected)) }
             else { advance(after: index) }
-        case .composing(let index, let selections):
-            transition(to: .compositionFeedback(index: index, selections: selections.compactMap { $0 }))
         default: throw RehearsalError.unavailableAction
         }
     }
     public mutating func exploreAnotherResponse(expected: Token) throws {
         try check(expected)
         switch phase {
-        case .feedback(let index, _), .compositionFeedback(let index, _):
-            transition(to: Self.initialPhase(script: script, index: index))
+        case .feedback(let index, _):
+            transition(to: .responding(index: index, selectedID: nil))
         default: throw RehearsalError.unavailableAction
         }
     }
@@ -265,22 +193,18 @@ public struct RehearsalSession: Equatable, Sendable {
         try check(expected)
         switch phase {
         case .feedback(let index, let choice): advance(after: index, choice: choice)
-        case .compositionFeedback(let index, _): advance(after: index)
         default: throw RehearsalError.unavailableAction
         }
     }
     private mutating func advance(after index: Int, choice: String? = nil) {
         previousChoiceID = choice
-        transition(to: index + 1 == script.steps.count ? .completed : Self.initialPhase(script: script, index: index + 1))
+        transition(to: index + 1 == script.steps.count ? .completed : .responding(index: index + 1, selectedID: nil))
     }
-    /// Invalidate render callbacks when a covering interruption ends.
-    /// The owner must withhold the session while suspended.
-    mutating func invalidateActions() { revision = UUID() }
 
     public mutating func end(expected: Token) throws {
         try check(expected)
         switch phase {
-        case .responding, .feedback, .composing, .compositionFeedback: transition(to: .ended)
+        case .responding, .feedback: transition(to: .ended)
         case .completed, .ended: throw RehearsalError.unavailableAction
         }
     }

@@ -45,7 +45,7 @@
 000000000000000000000048 = { isa = PBXBuildFile; fileRef = 000000000000000000000047; };
 000000000000000000000120 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/BoldShiftCore/EventClimb.swift"; sourceTree = SOURCE_ROOT; };
 000000000000000000000121 = { isa = PBXBuildFile; fileRef = 000000000000000000000120; };
-000000000000000000000049 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/BoldShiftCore/InteractionFlows.swift"; sourceTree = SOURCE_ROOT; };
+000000000000000000000049 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "Sources/BoldShiftCore/InteractionRequest.swift"; sourceTree = SOURCE_ROOT; };
 00000000000000000000004A = { isa = PBXBuildFile; fileRef = 000000000000000000000049; };
 000000000000000000000043 = { isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = "BoldShift/Localizable.xcstrings"; sourceTree = SOURCE_ROOT; };
 000000000000000000000044 = { isa = PBXBuildFile; fileRef = 000000000000000000000043; };

@@ -14,7 +14,6 @@ struct StepActivityAttributes: ActivityAttributes, Sendable {
 }
 
 enum StepSurface {
-    static let climbURL = URL(string: "boldshift://climb")!
     static let stepURL = URL(string: "boldshift://step")!
     /// Opens the finishing page. It saves nothing: the person confirms there.
     static func finishURL(for key: String) -> URL {

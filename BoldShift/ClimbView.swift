@@ -1217,7 +1217,6 @@ private struct JourneyCamera: View {
     /// They chose this step themselves yesterday.
     var picked = false
     @Environment(TrailTravel.self) private var travel: TrailTravel?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var pipMood: PipView.Mood {
         if eventDay || underWay { return .determined }
@@ -2169,7 +2168,6 @@ private struct SummitView: View {
     let profile: Profile
     let onPractice: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var burst = 0
     private var path: Path { profile.selectedPath }
     private var progress: PathProgress { profile.progress(for: path) }

@@ -90,12 +90,7 @@ struct EventClimb: Decodable, Sendable {
     }
 
     /// The steps that fit in the days left, one a day. The opening line always comes first
-    /// and the full run-through is the last to be dropped.
-    func plan(worry: EventWorry?, daysLeft: Int?) -> [Step] {
-        plan(worry: worry, room: max(daysLeft ?? 9, 1), without: [])
-    }
-
-    /// The same choice for someone part of the way: finished steps are never offered again.
+    /// and the full run-through is the last to be dropped. Finished steps are never offered again.
     func plan(worry: EventWorry?, room: Int, without done: Set<Int>) -> [Step] {
         let s = steps
         let full: [Step], dropFirst: [Step]

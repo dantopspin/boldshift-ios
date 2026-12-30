@@ -21,7 +21,6 @@ enum Metrics {
     static let trayRadius: CGFloat = 36
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
-    static let trailAspect: CGFloat = 1.22
     static let posterWidth: CGFloat = 360
     static let posterHeight: CGFloat = 640
     static let posterPip: CGFloat = 232

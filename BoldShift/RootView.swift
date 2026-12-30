@@ -30,15 +30,6 @@ extension PracticeSituation {
         }
     }
 }
-extension StartingPreference {
-    var title: String {
-        switch self {
-        case .gentle: String(localized: "Tiny and gentle")
-        case .standard: String(localized: "Small but real")
-        case .stretch: String(localized: "A little stretch")
-        }
-    }
-}
 extension Variant {
     var title: String {
         switch self {

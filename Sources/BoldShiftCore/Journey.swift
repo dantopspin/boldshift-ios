@@ -360,13 +360,6 @@ public struct Attempt: Codable, Equatable, Sendable {
     }
 }
 
-/// A calendar day in the persisted home timezone. Never implies a missed day is a failure.
-public struct PracticeDay: Equatable, Identifiable, Sendable {
-    public let ordinal: Int
-    public let completed: Bool
-    public var id: Int { ordinal }
-}
-
 /// Read-only counts from completed steps in a rolling seven-day window.
 /// Ratings are optional observations; a missing rating is never a low score.
 public struct WeeklyRecap: Equatable, Sendable {
@@ -428,12 +421,6 @@ public struct PathProgress: Codable, Equatable, Sendable {
         completions.firstIndex { $0.challengeID == challengeID }.map { $0 + 1 }
     }
     public var currentCamp: Int { min(completedCount / 7 + 1, 9) }
-    /// A bounded window around the next stop; all markers correspond to real steps.
-    public var trailSteps: [Int] {
-        let next = min(completedCount + 1, 60)
-        let first = max(1, min(next - 2, 54))
-        return Array(first...min(first + 6, 60))
-    }
     public var camps: [JourneyCamp] {
         (1...9).map { number in
             let first = (number - 1) * 7 + 1
@@ -442,7 +429,6 @@ public struct PathProgress: Codable, Equatable, Sendable {
                                completedSteps: max(0, min(completedCount, last) - first + 1))
         }
     }
-    public var reachedHalfway: Bool { completedCount >= 30 }
     public var reachedSummit: Bool { completedCount == 60 }
     public func availability(today: Int, entitled: Bool) -> JourneyAvailability {
         if reachedSummit { return .summit }
@@ -461,43 +447,11 @@ public struct PathProgress: Codable, Equatable, Sendable {
     }
     public var pipScale: Double { 1 + Double(completedCount) / 60 * 0.46 }
 
-    /// Four rolling weeks ending today, based on real completion records rather than streak estimates.
-    public func recentActivity(endingAt today: Int) -> [PracticeDay] {
-        guard (-2_999_973...3_000_000).contains(today) else { return [] }
-        let completedDays = Set(completions.map(\.dayOrdinal))
-        return (today - 27...today).map {
-            PracticeDay(ordinal: $0, completed: completedDays.contains($0))
-        }
-    }
     /// Rolling seven local days, not a streak or a target. Future records are
     /// excluded if the clock is behind the most recent completion.
     public func weeklyRecap(endingAt today: Int) -> WeeklyRecap {
         guard (-3_000_000...3_000_000).contains(today) else { return WeeklyRecap(completions: []) }
         return WeeklyRecap(completions: completions.filter { (today - 6...today).contains($0.dayOrdinal) })
-    }
-    public func recentStepCount(endingAt today: Int) -> Int {
-        weeklyRecap(endingAt: today).completedCount
-    }
-    public var xp: Int { completions.reduce(0) { $0 + $1.xp } }
-    public var longestStreak: Int {
-        var best = 0, run = 0
-        var previous: Int?
-        for item in completions {
-            run = previous.map { item.dayOrdinal - $0 == 1 } == true ? run + 1 : 1
-            best = max(best, run)
-            previous = item.dayOrdinal
-        }
-        return best
-    }
-    public func currentStreak(today: Int) -> Int {
-        guard (-3_000_000...3_000_000).contains(today), let last = completions.last, today >= last.dayOrdinal,
-              today - last.dayOrdinal <= 1 else { return 0 }
-        var count = 1
-        for i in completions.indices.reversed().dropLast() {
-            if completions[i].dayOrdinal - completions[i-1].dayOrdinal != 1 { break }
-            count += 1
-        }
-        return count
     }
     public func recommendation(today: Int, preference: StartingPreference) -> Variant {
         suggestion(today: today, preference: preference).variant

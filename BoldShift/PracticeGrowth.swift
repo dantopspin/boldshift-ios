@@ -366,16 +366,6 @@ private extension PracticeSituation {
         case .interview: .interview
         }
     }
-    var symbol: String {
-        switch self {
-        case .conversation: "bubble.left.and.bubble.right"
-        case .group: "person.3"
-        case .call: "phone"
-        case .presentation: "person.wave.2"
-        case .boundary: "hand.raised"
-        case .interview: "person.crop.rectangle"
-        }
-    }
 }
 
 /// The journal as a named text file when saved to Files, plain text when sent to Notes or Mail.

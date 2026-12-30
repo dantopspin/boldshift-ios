@@ -63,7 +63,7 @@ private func date(_ s: String) throws -> Date {
     #expect(throws: JourneyError.invalidDate) { try apia.date(for: skipped) }
 }
 
-@Test func recentStepCountUsesSevenInclusiveDaysAndSelectedPath() throws {
+@Test func weeklyRecapUsesSevenInclusiveDaysAndSelectedPath() throws {
     var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
     for (step, day) in [10, 13, 16, 17, 21].enumerated() {
         let item = try challenge(step + 1)
@@ -73,14 +73,14 @@ private func date(_ s: String) throws -> Date {
         }
     }
     let social = profile.progress(for: .social)
-    #expect(social.recentStepCount(endingAt: 16) == 3)
-    #expect(social.recentStepCount(endingAt: 17) == 3)
-    #expect(social.recentStepCount(endingAt: 21) == 3)
-    #expect(social.recentStepCount(endingAt: 28) == 0)
-    #expect(social.recentStepCount(endingAt: 9) == 0)
-    #expect(profile.progress(for: .speaking).recentStepCount(endingAt: 21) == 0)
+    #expect(social.weeklyRecap(endingAt: 16).completedCount == 3)
+    #expect(social.weeklyRecap(endingAt: 17).completedCount == 3)
+    #expect(social.weeklyRecap(endingAt: 21).completedCount == 3)
+    #expect(social.weeklyRecap(endingAt: 28).completedCount == 0)
+    #expect(social.weeklyRecap(endingAt: 9).completedCount == 0)
+    #expect(profile.progress(for: .speaking).weeklyRecap(endingAt: 21).completedCount == 0)
     #expect(social.completedCount == 5)
-    #expect(social.recentStepCount(endingAt: Int.max) == 0)
+    #expect(social.weeklyRecap(endingAt: Int.max).completedCount == 0)
 }
 
 @Test func weeklyRecapCountsOnlyEarnedVariantsAndExplicitRatingsInWindow() throws {
@@ -120,7 +120,7 @@ private func date(_ s: String) throws -> Date {
     let edited = profile.progress(for: .social).weeklyRecap(endingAt: 16)
     #expect(edited.completedCount == 5)
     #expect(edited.ratedCount == 5 && edited.rightCount == 3)
-    #expect(profile.progress(for: .social).xp == before.progress(for: .social).xp)
+    #expect(profile.progress(for: .social).completions.map(\.xp) == before.progress(for: .social).completions.map(\.xp))
     let nextDay = profile.progress(for: .social).weeklyRecap(endingAt: 17)
     #expect(nextDay.completedCount == 5 && nextDay.privateCount == 2)
     #expect(nextDay.gentleCount == 1 && nextDay.hardCount == 2)
@@ -134,7 +134,7 @@ private func date(_ s: String) throws -> Date {
     let duplicate = try p.complete(first, today: 10, entitled: false)
     #expect(completed)
     #expect(!duplicate)
-    #expect(p.xp == 25)
+    #expect(p.completions.map(\.xp) == [25])
     let second = try challenge(2)
     #expect(throws: JourneyError.alreadyCompletedToday) {
         try p.begin(second, variant: .standard, today: 10, entitled: false)
@@ -162,23 +162,18 @@ private func date(_ s: String) throws -> Date {
     try p.complete(eighth, today: 8, entitled: true)
     #expect(p.completedCount == 8)
 }
-@Test func streakAndComeback() throws {
+@Test func comebackSuggestsTheGentleVersion() throws {
     var p = PathProgress()
     for day in 1...3 {
         let c = try challenge(day)
         try p.begin(c, variant: .standard, today: day, entitled: false)
         try p.complete(c, today: day, entitled: false)
     }
-    #expect(p.currentStreak(today: 4) == 3)
-    #expect(p.currentStreak(today: 5) == 0)
-    #expect(p.longestStreak == 3)
     #expect(p.recommendation(today: 5, preference: .stretch) == .gentle)
     let next = try challenge(4)
     try p.begin(next, variant: .gentle, today: 5, entitled: false)
     try p.complete(next, today: 5, entitled: false)
     #expect(p.completedCount == 4)
-    #expect(p.currentStreak(today: 5) == 1)
-    #expect(p.longestStreak == 3)
 }
 @Test func noInventedVariantsAndDefer() throws {
     var p = PathProgress()
@@ -320,7 +315,6 @@ private func date(_ s: String) throws -> Date {
             #expect(attempt.variant == variant)
             #expect(attempt.dayOrdinal == today)
             #expect(progress.completedCount == 0)
-            #expect(progress.xp == 0)
             #expect(Path.allCases.filter { $0 != path }.allSatisfy { snapshot.progress(for: $0).attempt == nil })
         }
     }
@@ -343,7 +337,6 @@ private func date(_ s: String) throws -> Date {
     let opened = try ProgressStore(url: url, curriculum: curriculum)
     let snapshot = await opened.snapshot()
     #expect(snapshot.progress(for: .social).attempt == nil)
-    #expect(snapshot.progress(for: .social).xp == 0)
     #expect(curriculum.resolved(profile: snapshot, path: .social, day: 1) == preview)
     let wrong = try #require(curriculum.candidates(path: .social, day: 1).first { $0.id != preview.id })
     #expect(throws: JourneyError.unavailable) {
@@ -382,7 +375,7 @@ private func date(_ s: String) throws -> Date {
     let after = await reopened.snapshot()
     #expect(after.progress(for: .social).completions.first?.reflection == nil)
     #expect(after.progress(for: .social).completedCount == 1)
-    #expect(after.progress(for: .social).xp == 50)
+    #expect(after.progress(for: .social).completions.map(\.xp) == [50])
 }
 @Test func invalidReflectionDoesNotMutateProgress() throws {
     var p = PathProgress()
@@ -436,33 +429,6 @@ private func date(_ s: String) throws -> Date {
     #expect(throws: JourneyError.unsupportedVersion) { try ProgressStore.validateBackup(future) }
 }
 
-@Test func calendarUsesActualCompletionsAndPreservesGaps() throws {
-    var p = PathProgress()
-    for (step, ordinal) in [(1, 100), (2, 103), (3, 104)] {
-        let c = try challenge(step)
-        try p.begin(c, variant: .standard, today: ordinal, entitled: false)
-        try p.complete(c, today: ordinal, entitled: false)
-    }
-    let days = p.recentActivity(endingAt: 105)
-    #expect(days.map(\.ordinal) == Array(78...105))
-    #expect(days.filter(\.completed).map(\.ordinal) == [100, 103, 104])
-    #expect(days.last?.completed == false)
-    #expect(p.recentActivity(endingAt: 140).allSatisfy { !$0.completed })
-    #expect(p.recentActivity(endingAt: Int.min).isEmpty)
-    #expect(p.recentActivity(endingAt: Int.max).isEmpty)
-}
-@Test func calendarIsPathSpecific() throws {
-    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
-    let c = try challenge(1)
-    try profile.mutate(.social) {
-        try $0.begin(c, variant: .standard, today: 100, entitled: false)
-        try $0.complete(c, today: 100, entitled: false)
-    }
-    profile.selectedPath = .speaking
-    #expect(profile.progress(for: .speaking).recentActivity(endingAt: 100).allSatisfy { !$0.completed })
-    #expect(profile.progress(for: .social).recentActivity(endingAt: 100).last?.completed == true)
-}
-
 @Test func campBoundariesAreDerivedFromCompletedSteps() throws {
     var p = PathProgress()
     #expect(p.camps.map(\.lastStep) == [7,14,21,28,35,42,49,56,60])
@@ -473,7 +439,6 @@ private func date(_ s: String) throws -> Date {
         try p.begin(c, variant: .standard, today: step * 2, entitled: true)
         try p.complete(c, today: step * 2, entitled: true)
         #expect(p.currentCamp == min(step / 7 + 1, 9))
-        #expect(p.reachedHalfway == (step >= 30))
         #expect(p.reachedSummit == (step == 60))
         #expect(p.camps.reduce(0) { $0 + $1.completedSteps } == step)
         #expect(p.camps.filter(\.reached).count == (step == 60 ? 9 : step / 7))
@@ -538,20 +503,6 @@ private func date(_ s: String) throws -> Date {
     #expect(completion.mood == nil)
     #expect(completion.reflection == "Old note")
     #expect(completion.rating == .right)
-}
-
-@Test func trailWindowContainsNextStepAndNeverExceedsCurriculum() throws {
-    var progress = PathProgress()
-    for step in 0...60 {
-        #expect(progress.trailSteps.count == 7)
-        #expect(progress.trailSteps.allSatisfy { (1...60).contains($0) })
-        #expect(progress.trailSteps.contains(min(step + 1, 60)))
-        if step < 60 {
-            let next = try challenge(step + 1)
-            try progress.begin(next, variant: .standard, today: step + 1, entitled: true)
-            try progress.complete(next, today: step + 1, entitled: true)
-        }
-    }
 }
 
 @Test func privacySessionLocksAndRejectsStaleAuthentication() throws {
@@ -1530,7 +1481,7 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
                 let progress = snapshot.progress(for: path)
                 #expect(progress.attempt?.variant == variant)
                 #expect(progress.attempt?.expected == (variant == nil ? nil : .quite))
-                #expect(progress.completedCount == 0 && progress.xp == 0)
+                #expect(progress.completedCount == 0)
             }
             #expect(throws: JourneyError.unavailable) {
                 try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,

@@ -75,7 +75,7 @@ struct RehearsalView: View {
         let guided = step?.format == .guidedPractice
         let inFeedback: Bool = {
             switch session.phase {
-            case .feedback, .compositionFeedback: true
+            case .feedback: true
             default: false
             }
         }()
@@ -131,21 +131,6 @@ struct RehearsalView: View {
                     }
                 }
             }
-        case .composition(let parts):
-            VStack(alignment: .leading, spacing: Space.peer) {
-                ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        Eyebrow(LocalizedStringKey(part.label))
-                        ForEach(part.options) { option in
-                            let selected = session.compositionSelections[safe: index]??.id == option.id
-                            ChoiceRow(title: option.text, selected: selected, path: path) {
-                                act(expected: session.token) { try $0.selectPart(part.id, choiceID: option.id, expected: session.token) }
-                            }
-                            .disabled(locked)
-                        }
-                    }
-                }
-            }
         case .guidedPractice:
             Label { Text(onRevisitPractised == nil ? "Nothing is recorded or saved." : "Nothing you say is recorded. Trying it pauses this suggestion for a week.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -176,13 +161,12 @@ struct RehearsalView: View {
 
     /// Mockup 24: "How it might land" slides up in gold. No green or red, no right answer.
     private func feedbackSheet(_ session: RehearsalSession) -> some View {
-        let lines = session.perspective.map { [$0] } ?? session.compositionPerspectives
-        return VStack(alignment: .leading, spacing: Space.beside) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             HStack(spacing: Space.beside) {
                 PipView(size: PipSize.mini, mood: .encouraging)
                 Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
             }
-            ForEach(lines, id: \.self) { line in
+            if let line = session.perspective {
                 TypewriterText(text: line)
                     .typography(.body).foregroundStyle(Palette.onGold)
                     .fixedSize(horizontal: false, vertical: true)
@@ -314,7 +298,6 @@ struct RehearsalView: View {
             case .responseSelection: String(localized: "Chose a reply")
             case .dialogue: String(localized: "Kept the talk going")
             case .guidedPractice: String(localized: "Practised it your way")
-            case .composition: String(localized: "Built your own line")
             }
             if !kinds.contains(kind) { kinds.append(kind) }
         }

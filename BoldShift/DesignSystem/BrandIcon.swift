@@ -151,12 +151,6 @@ struct ScreenTitle<Trailing: View>: View {
     @ViewBuilder var trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    init(_ title: LocalizedStringKey, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
-        self.title = title
-        self.subtitle = subtitle
-        self.trailing = trailing()
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Space.tight) {
             Text(title).typography(.display)

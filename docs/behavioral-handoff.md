@@ -1,5 +1,7 @@
 # Behavioral handoff for final design
 
+> **Superseded, 2026-12-30.** `OnboardingFlow`, `MapExploration`, `RehearsalLifecycle`, `JourneyPracticeHandoff`, the composition rehearsals and `PipState.expression` never reached a screen and were removed. `RehearsalSession`, revisits and recommendations are still in use.
+
 Owner approved borrowing selected interaction patterns from the two Duolingo recordings and provisional BoldShift screen review. This batch deliberately changes no SwiftUI page, brand tokens, art, purchase or storage behavior. It implements reusable pure Swift building blocks that the final layouts can consume; the current native screens still use their existing flows.
 
 ## Rehearse → Apply → Reflect

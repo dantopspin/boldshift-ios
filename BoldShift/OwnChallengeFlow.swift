@@ -102,7 +102,6 @@ struct OwnChallengeFlow: View {
     let model: AppModel
     let flow: OwnFlow
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private enum Page: Equatable { case pick, words(PersonalPractice.Kind), task(UUID), guess(UUID), finish(UUID) }
     @State private var page: Page?
     @State private var text = ""
