@@ -224,6 +224,11 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
         let scenarios = try PrepareLibrary.scenarios(for: situation)
         #expect(scenarios.count == 6)
         #expect(scenarios.first?.script == (try RehearsalLibrary.script(for: situation)))
+        #expect(scenarios.first?.skills.isEmpty == true)
+        for scenario in scenarios.dropFirst() {
+            #expect(!scenario.skills.isEmpty)
+            #expect(Set(scenario.skills).count == scenario.skills.count)
+        }
         for scenario in scenarios {
             let quick = try scenario.quickScript()
             #expect(scenario.situation == situation)
@@ -397,7 +402,8 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     let group = try #require(curriculum.exercise(path: .speaking, id: 1147))
     let question = try #require(curriculum.exercise(path: .speaking, id: 1148))
     #expect(RehearsalLibrary.situation(for: talk, preferred: .call) == .presentation)
-    #expect(RehearsalLibrary.situation(for: alternateTalk, preferred: .interview) == .presentation)
+    // Alternate 1130 actually asks the person to speak in a group, not to give a talk.
+    #expect(RehearsalLibrary.situation(for: alternateTalk, preferred: .interview) == .group)
     #expect(RehearsalLibrary.situation(for: group, preferred: .call) == .group)
     #expect(RehearsalLibrary.situation(for: question, preferred: .interview) == .interview)
     #expect(RehearsalLibrary.situation(for: question) == .presentation)
@@ -451,4 +457,103 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     profile.selectedPath = .speaking
     try profile.closeEvent(.cancelled)
     #expect(try RehearsalLibrary.recommendation(for: profile, today: 100).script.situation == .presentation)
+}
+
+
+@Test func scenarioSelectionMatchesAuthoredSkillWithoutChangingPaceOrExercise() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .speaking, preference: .standard,
+                              preferredSituation: .call)
+    let talk = try #require(curriculum.exercise(path: .speaking, id: 130))
+    let group = try #require(curriculum.exercise(path: .speaking, id: 1130))
+    let call = try #require(curriculum.exercise(path: .speaking, id: 1150))
+    let first = try RehearsalLibrary.recommendation(for: profile, today: 20, step: talk, curriculum: curriculum)
+    #expect(first.step == talk && first.focus == .stepSkill(.presenting))
+    #expect(first.script.id == "prepare.presentation.opening.v1")
+    let other = try RehearsalLibrary.recommendation(for: profile, today: 20, step: group, curriculum: curriculum)
+    #expect(other.step == group && other.focus == .stepSkill(.joining))
+    #expect(other.script.id == "prepare.group.meeting.v1")
+    #expect(try RehearsalLibrary.recommendation(for: profile, today: 20, step: call).script.situation == .call)
+    profile.preference = .gentle
+    let before = profile
+    let short = try RehearsalLibrary.recommendation(for: profile, today: 20, step: talk, curriculum: curriculum)
+    #expect(short.focus == first.focus && short.step == talk)
+    #expect(short.script.steps.count == 1 && short.script.steps.first?.format == .guidedPractice)
+    #expect(short.script.title == first.script.title && short.reason == .gentlerPractice)
+    #expect(profile == before)
+    profile.selectedPath = .social
+    let notice = try #require(curriculum.exercise(path: .social, id: 4))
+    let general = try RehearsalLibrary.recommendation(for: profile, today: 20, step: notice, curriculum: curriculum)
+    #expect(general.focus == nil && general.step == notice)
+}
+
+@Test func scenarioSelectionUsesExplicitEventConcernOnlyWhileUpcoming() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .speaking, preference: .standard, preferredSituation: .presentation)
+    try p.addEvent(situation: .interview, worry: .questions, eventDay: 104, today: 100, curriculum: curriculum)
+    let before = p
+    let rec = try RehearsalLibrary.recommendation(for: p, today: 100, curriculum: curriculum)
+    #expect(rec.script.id == "prepare.interview.clarify-question.v1")
+    #expect(rec.focus == .eventConcern(.questions) && rec.reason == .upcomingEvent && rec.step == nil)
+    #expect(try RehearsalLibrary.recommendation(for: p, today: 105, curriculum: curriculum).focus == nil)
+    #expect(p == before)
+    p.selectedPath = .social
+    #expect(try RehearsalLibrary.recommendation(for: p, today: 100, curriculum: curriculum).focus == nil)
+}
+
+@Test func noStepScenarioVarietyUsesEarnedSkillsAndCivilDayButNeverInfersWeakness() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard, preferredSituation: .conversation)
+    let noHistory = try RehearsalLibrary.recommendation(for: p, today: 20, curriculum: curriculum)
+    #expect(noHistory.focus == nil && noHistory.script.id == "situation.conversation.v1")
+    for n in 1...6 {
+        let step = try #require(curriculum.challenge(path: .social, day: n))
+        try p.mutate(.social) {
+            try $0.begin(step, variant: .standard, today: 10 + n, entitled: false)
+            try $0.complete(step, today: 10 + n, entitled: false)
+        }
+    }
+    // Day 6 practised taking time. Among the five specialized conversation
+    // primary skills, a same-day recomputation must be deterministic.
+    let before = p
+    let a = try RehearsalLibrary.recommendation(for: p, today: 16, curriculum: curriculum)
+    #expect(a == (try RehearsalLibrary.recommendation(for: p, today: 16, curriculum: curriculum)))
+    guard case .practiceVariety(let skill) = a.focus else {
+        Issue.record("Expected a tagged scenario after earned history"); return
+    }
+    let recent = curriculum.skillsPractised(p, today: 16, days: 30)
+    let candidates = try PrepareLibrary.scenarios(for: .conversation).compactMap { $0.skills.first }
+    let count = recent.first(where: { $0.skill == skill })?.count ?? 0
+    #expect(candidates.allSatisfy { candidate in
+        count <= (recent.first(where: { $0.skill == candidate })?.count ?? 0)
+    })
+    #expect(a.step == nil && a.script.situation == .conversation)
+    #expect(p == before)
+    // A clock before all completions cannot use them as evidence.
+    #expect(try RehearsalLibrary.recommendation(for: p, today: 9, curriculum: curriculum).focus == nil)
+    // Explicit gentle preference only changes the form, not the scenario ranking.
+    p.preference = .gentle
+    let short = try RehearsalLibrary.recommendation(for: p, today: 16, curriculum: curriculum)
+    #expect(short.focus == a.focus && short.script.title == a.script.title && short.script.steps.count == 1)
+}
+
+@Test func preparationRecommendationUsesProgramSituationAndNeverCarriesClimbTarget() throws {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard, preferredSituation: .conversation)
+    try p.startPreparation(situation: .interview, worry: .questions, length: .fourteen, today: 20, entitled: true, curriculum: curriculum)
+    let plan = try #require(p.openRepeat(today: 20))
+    let original = p
+    let rec = try #require(try RehearsalLibrary.recommendation(for: plan, profile: p, today: 20, curriculum: curriculum))
+    #expect(rec.script.situation == .interview && rec.reason == .preparationPlan && rec.step == nil)
+    #expect(rec.focus == .stepSkill(.sharing))
+    #expect(rec.script.id == "prepare.interview.introduction.v1")
+    #expect(p == original)
+    try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[0], today: 20, entitled: true)
+    #expect(try RehearsalLibrary.recommendation(for: plan, profile: p, today: 20, curriculum: curriculum) == nil)
+    let updated = try #require(p.openRepeat(today: 20))
+    #expect(try RehearsalLibrary.recommendation(for: updated, profile: p, today: 20, curriculum: curriculum) == nil)
 }

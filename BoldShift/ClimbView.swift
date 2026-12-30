@@ -155,7 +155,7 @@ struct ClimbView: View {
         let next = today.flatMap {
             progress.availability(today: $0, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
         }
-        return try? RehearsalLibrary.recommendation(for: profile, today: today, step: next)
+        return try? RehearsalLibrary.recommendation(for: profile, today: today, step: next, curriculum: model.curriculum)
     }
     @AppStorage("climb.firstSparkShown") private var firstSparkShown = false
     private var totalSteps: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
