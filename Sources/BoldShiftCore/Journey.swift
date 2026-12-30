@@ -18,7 +18,6 @@ public enum JourneyError: Error, Equatable, Sendable {
 }
 
 /// What kind of thing a step asks for. Each kind has one scene on the step's page.
-/// Calls and messages are only for challenges of their own; no step of the climb asks for one.
 public enum TaskScene: String, CaseIterable, Codable, Sendable { case notice, ask, talk, speak, decline, call, message }
 
 public struct Challenge: Codable, Equatable, Sendable {

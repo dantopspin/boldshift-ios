@@ -21,3 +21,5 @@ Replaced 117 templated canonical tips with exercise-specific guidance and refine
 
 ## December 30 variety pass
 Rewrote 28 second exercises in steps 1-14 (9 Social confidence, 13 Public speaking, 6 Assertiveness) whose kind matched the first exercise. IDs, days, difficulty, category and base award are unchanged. They may now be a message or a short call. Read and approved by the owner; independent qualified review is still open.
+
+Same day, steps 15-30: rewrote the 37 second exercises that matched the first in kind (13 Social confidence, 15 Public speaking, 9 Assertiveness), and the lessons for exercises 1121 and 1221. The lint now requires two kinds of exercise in every slot up to step 30. 67 matching pairs remain in steps 31-60. Not yet read by the owner; independent qualified review is still open.
