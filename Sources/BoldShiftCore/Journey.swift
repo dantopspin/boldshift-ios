@@ -862,6 +862,15 @@ public struct Profile: Codable, Equatable, Sendable {
         for path in Path.allCases {
             try progress(for: path).validateTransition(from: previous.progress(for: path))
         }
+        // A saved run is append-only outside explicit archive restore/reset.
+        guard repeatPlans.count >= previous.repeatPlans.count else { throw JourneyError.invalidState }
+        for (old, new) in zip(previous.repeatPlans, repeatPlans) {
+            guard old.id == new.id, old.situation == new.situation, old.createdDay == new.createdDay,
+                  old.eventDay == new.eventDay, old.stepIDs == new.stepIDs, old.programLength == new.programLength,
+                  new.doneDays.starts(with: old.doneDays),
+                  old.stoppedDay.map({ new.stoppedDay == $0 && new.doneDays == old.doneDays }) ?? true
+            else { throw JourneyError.invalidState }
+        }
     }
 
     public var photoIDs: [UUID] {

@@ -307,7 +307,11 @@ struct EventRow: View {
                     .background(Palette.tint(for: path), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    Text(again.map { EventPhase.unscheduled.heading(for: $0.situation).title } ?? (phase == nil ? "Something coming up?" : EventPhase.unscheduled.heading(for: profile.event?.situation ?? .presentation).title)).typography(.cardTitle)
+                    if let again, let length = again.programLength {
+                        Text("\(length.rawValue) practice days: \(again.situation.title)").typography(.cardTitle)
+                    } else {
+                        Text(again.map { EventPhase.unscheduled.heading(for: $0.situation).title } ?? (phase == nil ? "Something coming up?" : EventPhase.unscheduled.heading(for: profile.event?.situation ?? .presentation).title)).typography(.cardTitle)
+                    }
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
                 .multilineTextAlignment(.leading)

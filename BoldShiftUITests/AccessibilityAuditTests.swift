@@ -1686,6 +1686,71 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app, types: largeText ? .sufficientElementDescription : .all)
     }
 
+    func testProgramHistoryAndStoppingStayFreeAfterProEnds() throws {
+        continueAfterFailure = false
+        let app = launch("preparation", extraArguments: ["-tab", "practice"])
+        let run = app.buttons["you.event"]
+        wait(for: run)
+        run.tap()
+        wait(for: app.staticTexts["These steps come with Pro"])
+        let stop = app.buttons["Stop these steps"]
+        reveal(stop, in: app)
+        stop.tap()
+        wait(for: app.buttons["Stop them"])
+        app.buttons["Stop them"].tap()
+        let history = app.buttons["Program history"]
+        reveal(history, in: app)
+        history.tap()
+        let retained = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "1 of 14 practices")).firstMatch
+        wait(for: retained)
+        XCTAssertTrue(retained.label.contains("Stopped"))
+        try audit(app, types: .sufficientElementDescription)
+    }
+
+    func testPreparationProgramPreview() throws {
+        try checkPreparationProgramPreview(largeText: false)
+    }
+
+    func testPreparationProgramPreviewLargeText() throws {
+        try checkPreparationProgramPreview(largeText: true)
+    }
+
+    private func checkPreparationProgramPreview(largeText: Bool) throws {
+        continueAfterFailure = false
+        let args = ["-tab", "practice"] + (largeText
+            ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
+        let app = launch("ready", extraArguments: args)
+        wait(for: app.buttons["Start rehearsal"])
+        let programs = element("practice.programs", in: app)
+        reveal(programs, in: app)
+        programs.tap()
+        let presentation = app.buttons["A presentation"]
+        reveal(presentation, in: app)
+        presentation.tap()
+        let length = app.buttons["14 practice days"]
+        reveal(length, in: app)
+        length.tap()
+        let focus = app.buttons["A bit of everything"]
+        reveal(focus, in: app)
+        focus.tap()
+        wait(for: app.staticTexts["14 practice days"])
+        reveal(element("program.preview.1", in: app), in: app)
+        let all = app.buttons["See all 14 practices"]
+        reveal(all, in: app)
+        all.tap()
+        reveal(element("program.preview.14", in: app), in: app)
+        capture(app, name: largeText ? "Preparation-preview-AX5" : "Preparation-preview")
+        let plans = app.buttons["See plans"]
+        reveal(plans, in: app)
+        XCTAssertTrue(plans.isHittable)
+        let cancel = app.buttons["Not now"]
+        reveal(cancel, in: app)
+        cancel.tap()
+        reveal(programs, in: app)
+        XCTAssertFalse(app.buttons["Program history"].exists)
+    }
+
     func testPreparedConversationFeedbackAndRetry() throws {
         try checkPreparedConversationFeedback(largeText: false)
     }

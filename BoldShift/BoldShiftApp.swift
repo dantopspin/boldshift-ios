@@ -764,6 +764,15 @@ final class AppModel {
             try profile.startRepeat(situation: situation, worry: worry, eventDay: day, today: today, entitled: entitled, curriculum: curriculum)
         }
     }
+    func startPreparation(situation: PracticeSituation, worry: EventWorry?, length: PreparationLength) async -> Bool {
+        guard let curriculum else { return false }
+        let entitled = await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
+        return await apply { profile in
+            let today = try DayPolicy(timezoneID: profile.timezoneID).ordinal(at: .now)
+            try profile.startPreparation(situation: situation, worry: worry, length: length,
+                                         today: today, entitled: entitled, curriculum: curriculum)
+        }
+    }
     func finishRepeatStep(_ plan: RepeatPlan, step: Int) async -> Bool {
         let entitled = await purchases.verifiedGrants().contains { $0.allowsAccess(at: .now) }
         return await apply { profile in
@@ -1088,6 +1097,8 @@ enum DebugSeed: String, CaseIterable {
     case ready
     /// A finished teaching choice, followed by a step without a chosen response.
     case lessonReview
+    /// A partially completed program, for Pro-expiration and retained-history checks.
+    case preparation
     /// Seven steps done without Pro: the Camp 1 free limit (mockup 34).
     case campLimit
     /// Six steps done and a note on step 2: the next step reaches Camp 1 and echoes the note.
@@ -1138,6 +1149,7 @@ enum DebugSeed: String, CaseIterable {
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
         case .fresh, .recovery, .ready, .own, .twoPaths, .threePaths, .event, .interview, .eventDay, .eventAfter: (3, 1)
         case .lessonReview: (2, 1)
+        case .preparation: (0, 1)
         case .firstStep: (0, 1)
         case .campLimit, .speakingLimit: (7, 1)
         case .campEve: (6, 1)
@@ -1207,6 +1219,12 @@ enum DebugSeed: String, CaseIterable {
         if seed == .lessonReview {
             guard let first = curriculum.challenge(path: path, day: 1) else { throw JourneyError.invalidState }
             try profile.chooseLine(1, for: first, curriculum: curriculum)
+        }
+        if seed == .preparation {
+            try profile.startPreparation(situation: .interview, worry: .questions, length: .fourteen,
+                                         today: today - 1, entitled: true, curriculum: curriculum)
+            guard let plan = profile.openRepeat(today: today - 1), let first = plan.stepIDs.first else { throw JourneyError.invalidState }
+            try profile.finishRepeatStep(id: plan.id, step: first, today: today - 1, entitled: true)
         }
         if seed == .again {
             try profile.startRepeat(situation: .interview, worry: .questions, eventDay: today + 6, today: today - 1, entitled: true, curriculum: curriculum)

@@ -81,6 +81,20 @@ struct PracticeView: View {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         if case .ready(let profile) = model.launch, let curriculum = model.curriculum,
                            let day = model.day(for: profile, date: context.date) {
+                            if profile.openRepeat(today: day) == nil {
+                                preparationCard
+                            }
+                            let runs = profile.repeatPlans.filter { $0.programLength != nil }
+                            if !runs.isEmpty {
+                                NavigationLink {
+                                    PreparationHistoryView(model: model, profile: profile, runs: runs)
+                                } label: {
+                                    RowLabel(kind: .write, path: selectedPath, title: "Program history")
+                                }
+                                .buttonStyle(PressableButtonStyle())
+                                .padding(Inset.card)
+                                .cardSurface()
+                            }
                             let lessons = curriculum.earnedLessons(profile: profile, today: day)
                             if !lessons.isEmpty {
                                 lessonReviewCard(lessons, suggested: curriculum.suggestedLessonReview(profile: profile, today: day))
@@ -151,15 +165,17 @@ struct PracticeView: View {
     /// An event's steps under way again come first: they're for a day that's coming.
     private var hasSteps: Bool {
         guard case .ready(let profile) = model.launch, let today = model.day(for: profile) else { return false }
-        return profile.eventPhase(today: today) == nil && profile.openRepeat(today: today) != nil
+        return profile.openRepeat(today: today) != nil
     }
 
     /// After the summit there's always a next interview, talk or conversation. The climb shows its own countdown.
     @ViewBuilder private var eventCard: some View {
-        if case .ready(let profile) = model.launch, let today = model.day(for: profile), profile.eventPhase(today: today) == nil {
+        if case .ready(let profile) = model.launch, let today = model.day(for: profile) {
             let again = profile.openRepeat(today: today)
-            EventRow(profile: profile, phase: nil, again: again, today: today) { eventCover = EventCover(again: again) }
-                .disabled(model.busy)
+            if again != nil || profile.eventPhase(today: today) == nil {
+                EventRow(profile: profile, phase: nil, again: again, today: today) { eventCover = EventCover(again: again) }
+                    .disabled(model.busy)
+            }
         }
     }
 
@@ -245,6 +261,22 @@ struct PracticeView: View {
                 PrepareLibraryView(path: selectedPath, preferred: preferred)
             }
             .buttonStyle(SecondaryFillStyle())
+        }
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .cardSurface()
+    }
+
+    private var preparationCard: some View {
+        VStack(alignment: .leading, spacing: Space.close) {
+            Text("Preparation programs").typography(.title)
+            Text("7 or 14 practice days for a real situation. Continue at your pace.")
+                .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Explore programs") { eventCover = .preparation }
+                .buttonStyle(SecondaryFillStyle())
+                .disabled(model.busy)
+                .accessibilityIdentifier("practice.programs")
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1636,6 +1668,42 @@ private struct ExtraPracticeView: View {
         }
         .navigationTitle("More to explore")
         .brandPage()
+    }
+}
+
+/// Earned program history stays readable even when Pro ends.
+private struct PreparationHistoryView: View {
+    let model: AppModel
+    let profile: Profile
+    let runs: [RepeatPlan]
+
+    var body: some View {
+        List {
+            ForEach(runs.reversed()) { plan in
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    Text(plan.situation.title).typography(.label)
+                    Text("\(plan.doneDays.count) of \(plan.stepIDs.count) practices · \(status(plan))")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    if let date = model.formattedDate(for: profile, day: plan.createdDay) {
+                        Text(date).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+                .accessibilityElement(children: .combine)
+                .listRowBackground(Palette.card)
+            }
+        }
+        .navigationTitle("Program history")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .brandPage()
+    }
+
+    private func status(_ plan: RepeatPlan) -> String {
+        if plan.stepsLeft == 0 { return String(localized: "Complete") }
+        if plan.stoppedDay != nil { return String(localized: "Stopped") }
+        return String(localized: "In progress")
     }
 }
 

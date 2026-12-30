@@ -248,7 +248,7 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(await store.snapshot() == p)
     #expect(try ProgressStore.validateBackup(old, curriculum: c) == p)
     let saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    #expect(saved["version"] as? Int == 5)
+    #expect(saved["version"] as? Int == 6)
     let step = try #require(c.resolved(profile: p, path: .social, day: 6))
     try await store.transaction { try $0.chooseLine(2, for: step, curriculum: c) }
     let again = await (try ProgressStore(url: url, curriculum: c)).snapshot()
@@ -403,4 +403,137 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(curriculum.suggestedLessonReview(profile: profile, today: 13) == a)
     #expect(curriculum.earnedLessons(profile: profile, today: 14).count == 2)
     #expect(profile == before)
+}
+
+// MARK: - Flexible preparation programs
+
+@Test func preparationProgramsAreDeterministicAndMatchEveryPreview() throws {
+    let c = try catalog(), p = try profile()
+    let situations: [PracticeSituation] = [.presentation, .interview, .group, .conversation, .boundary]
+    let focuses: [EventWorry?] = [nil] + EventWorry.allCases.map { Optional.some($0) }
+    let id = UUID()
+    for situation in situations {
+        for length in PreparationLength.allCases {
+            for focus in focuses {
+                let plan = try #require(c.preparationPlan(for: p, situation: situation, worry: focus,
+                                                          length: length, today: day, id: id))
+                #expect(plan == c.preparationPlan(for: p, situation: situation, worry: focus,
+                                                  length: length, today: day, id: id))
+                #expect(plan.programLength == length && plan.eventDay == nil && plan.isOpen(today: day + 100))
+                #expect(plan.stepIDs.count == length.rawValue && Set(plan.stepIDs).count == length.rawValue)
+                let steps = c.preparationSteps(of: plan)
+                #expect(steps.map(\.id) == plan.stepIDs)
+                #expect(steps.map(\.day) == Array(1...length.rawValue))
+                #expect(steps.allSatisfy { $0.supports(.alternative) && $0.supports(.gentle) })
+                #expect(c.nextStep(of: plan) == steps.first)
+                if let focus, let authored = c.eventClimbs?[situation.rawValue]?.worries[focus.rawValue] {
+                    #expect(!Set(authored.map(\.id)).isDisjoint(with: plan.stepIDs))
+                    if length == .fourteen { #expect(Set(authored.map(\.id)).isSubset(of: Set(plan.stepIDs))) }
+                }
+            }
+        }
+    }
+    #expect(c.preparationPlan(for: p, situation: .call, worry: nil, length: .seven, today: day) == nil)
+    #expect(c.preparationPlan(for: p, situation: .interview, worry: nil, length: .seven, today: Int.max) == nil)
+}
+
+@Test func programsCanStartBeforeTheSummitAndResumeWithoutLosingOrAwardingProgress() throws {
+    let c = try catalog()
+    var p = try profile()
+    try p.addEvent(situation: .presentation, worry: .questions, eventDay: day + 8, today: day, curriculum: c)
+    let earned = p.paths, originalEvent = p.event, sparks = p.sparks(for: .social)
+    #expect(throws: JourneyError.locked) {
+        try p.startPreparation(situation: .conversation, worry: .judged, length: .fourteen,
+                               today: day, entitled: false, curriculum: c)
+    }
+    try p.startPreparation(situation: .conversation, worry: .judged, length: .fourteen,
+                           today: day, entitled: true, curriculum: c)
+    let plan = try #require(p.openRepeat(today: day))
+    #expect(p.event == originalEvent && p.paths == earned && p.selectedPath == .social)
+    #expect(c.preparationPlan(for: p, situation: .group, worry: nil, length: .seven, today: day) == nil)
+    #expect(c.preparationPlan(for: p, situation: .group, worry: nil, length: .seven, today: day - 1) == nil)
+    try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[0], today: day, entitled: true)
+    #expect(throws: JourneyError.alreadyCompletedToday) {
+        try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[1], today: day, entitled: true)
+    }
+    #expect(throws: JourneyError.locked) {
+        try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[1], today: day + 21, entitled: false)
+    }
+    for (index, id) in plan.stepIDs.dropFirst().enumerated() {
+        let today = day + 21 + index * 2
+        let active = try #require(p.openRepeat(today: today))
+        #expect(c.nextStep(of: active)?.id == id)
+        try p.finishRepeatStep(id: plan.id, step: id, today: today, entitled: true)
+    }
+    #expect(p.openRepeat(today: day + 60) == nil)
+    #expect(p.repeatPlans.first?.doneDays.count == 14)
+    #expect(p.paths == earned && p.sparks(for: .social) == sparks && p.event == originalEvent)
+    #expect(c.practiceMonth(p, today: day + 45).preparation == 13)
+    let previous = p
+    try p.startPreparation(situation: .conversation, worry: nil, length: .seven,
+                           today: day + 61, entitled: true, curriculum: c)
+    let second = try #require(p.openRepeat(today: day + 61))
+    #expect(second.id != plan.id && second.doneDays.isEmpty)
+    try p.stopRepeat(id: second.id, today: day + 61)
+    #expect(p.repeatPlans.first == previous.repeatPlans.first && p.repeatPlans.count == 2)
+    try p.validate()
+    try p.validateTransition(from: previous)
+    try c.validateHistory(p)
+    #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p)) == p)
+}
+
+@Test func programHistoryRejectsForeignIDsAndUnwantedMutation() throws {
+    let c = try catalog()
+    var p = try profile()
+    try p.startPreparation(situation: .interview, worry: .questions, length: .seven,
+                           today: day, entitled: true, curriculum: c)
+    let old = p, run = try #require(p.openRepeat(today: day))
+    try p.finishRepeatStep(id: run.id, step: run.stepIDs[0], today: day, entitled: true)
+    try p.validateTransition(from: old)
+    let earned = p
+    p.repeatPlanRecords?[0].doneDays = []
+    #expect(throws: JourneyError.invalidState) { try p.validateTransition(from: earned) }
+    p = earned
+    p.repeatPlanRecords = nil
+    #expect(throws: JourneyError.invalidState) { try p.validateTransition(from: earned) }
+    p = earned
+    p.repeatPlanRecords?[0].programLength = .fourteen
+    #expect(throws: JourneyError.invalidState) { try p.validate() }
+    let ids = Array(run.stepIDs.dropLast()) + [2001]
+    let foreign = RepeatPlan(id: run.id, situation: .interview, eventDay: nil, createdDay: day,
+                             stepIDs: ids, programLength: .seven)
+    p.repeatPlanRecords = [foreign]
+    #expect(c.preparationSteps(of: foreign).isEmpty)
+    #expect(throws: JourneyError.invalidState) { try c.validateHistory(p) }
+}
+
+@Test func v5ArchiveMigratesAndV6ProgramsRoundTrip() async throws {
+    struct V5: Encodable { let version = 5; let profile: Profile }
+    let c = try catalog(), p = try climbed(.speaking, 60, c)
+    var prior = p
+    try prior.startRepeat(situation: .interview, worry: nil, eventDay: day + 2, today: day, entitled: true, curriculum: c)
+    let legacy = try #require(prior.openRepeat(today: day))
+    try prior.finishRepeatStep(id: legacy.id, step: legacy.stepIDs[0], today: day, entitled: true)
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let url = folder.appendingPathComponent("progress.json")
+    let old = try JSONEncoder().encode(V5(profile: prior))
+    try old.write(to: url)
+    let store = try ProgressStore(url: url, curriculum: c)
+    #expect(await store.snapshot() == prior)
+    let saved = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    #expect(saved["version"] as? Int == 6)
+    try await store.transaction {
+        try $0.startPreparation(situation: .interview, worry: .questions, length: .fourteen,
+                                today: day + 3, entitled: true, curriculum: c)
+    }
+    let expected = await store.snapshot()
+    #expect(expected.repeatPlans.first?.programLength == nil)
+    #expect(expected.repeatPlans.last?.programLength == .fourteen)
+    #expect(try ProgressStore.validateBackup(await store.exportBackup(), curriculum: c) == expected)
+    #expect(await (try ProgressStore(url: url, curriculum: c)).snapshot() == expected)
+    #expect(throws: JourneyError.invalidState) {
+        try ProgressStore.validateBackup(JSONEncoder().encode(V5(profile: expected)), curriculum: c)
+    }
 }

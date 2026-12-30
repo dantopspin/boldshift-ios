@@ -299,8 +299,13 @@ extension Profile {
 
 // MARK: - Doing an event's steps again
 
-/// A second time through an event's steps, for the next interview or after the summit. It takes no
-/// place on the climb, so it can't earn a step or a spark twice. One a day, one plan at a time.
+/// Practice days, not an expiring calendar or a streak.
+public enum PreparationLength: Int, Codable, CaseIterable, Sendable {
+    case seven = 7, fourteen = 14
+}
+
+/// An off-climb event repeat or flexible preparation program. It takes no place on the
+/// climb, so it can't earn a step or a spark twice. One a day, one plan at a time.
 public struct RepeatPlan: Codable, Equatable, Identifiable, Sendable {
     public static let maximumCount = 200
     public let id: UUID
@@ -312,6 +317,8 @@ public struct RepeatPlan: Codable, Equatable, Identifiable, Sendable {
     /// The day each step was done, in the order of `stepIDs`.
     public internal(set) var doneDays: [Int] = []
     public internal(set) var stoppedDay: Int?
+    /// Nil for existing dated/repeat event plans. A program is flexible and never expires.
+    public internal(set) var programLength: PreparationLength? = nil
 
     public var stepsLeft: Int { stepIDs.count - doneDays.count }
     /// Finished, stopped, or past its day.
@@ -322,7 +329,9 @@ public struct RepeatPlan: Codable, Equatable, Identifiable, Sendable {
 
     var isValid: Bool {
         let days = -3_000_000...3_000_000
-        return (1...EventClimb.maximumSteps).contains(stepIDs.count) && Set(stepIDs).count == stepIDs.count &&
+        let sizeFits = programLength.map { eventDay == nil && stepIDs.count == $0.rawValue }
+            ?? (1...EventClimb.maximumSteps).contains(stepIDs.count)
+        return sizeFits && Set(stepIDs).count == stepIDs.count &&
             stepIDs.allSatisfy { $0 > 0 } && doneDays.count <= stepIDs.count &&
             ([createdDay] + doneDays + [eventDay, stoppedDay].compactMap(\.self)).allSatisfy(days.contains) &&
             (eventDay.map { deadline in deadline >= createdDay && (doneDays.last.map { $0 <= deadline } ?? true) } ?? true) &&
@@ -336,7 +345,7 @@ extension Curriculum {
     public func repeatPlan(for profile: Profile, situation: PracticeSituation, worry: EventWorry?, eventDay: Int?,
                            today: Int, id: UUID = UUID()) -> RepeatPlan? {
         guard (-3_000_000...3_000_000).contains(today), eventDay.map({ (today...3_000_000).contains($0) }) ?? true,
-              profile.openRepeat(today: today) == nil, profile.eventPhase(today: today) == nil,
+              !profile.hasPendingRepeat(today: today), profile.eventPhase(today: today) == nil,
               let climb = eventClimbs?[situation.rawValue] else { return nil }
         // Asked without the date: a day too close for the climb's own steps doesn't mean they're done.
         if let first = addedEvent(for: profile, situation: situation, worry: worry, eventDay: nil, today: today),
@@ -346,9 +355,35 @@ extension Curriculum {
         return plan.isValid ? plan : nil
     }
 
+    /// A repeatable, off-climb program is available even before the first summit.
+    /// Its days are practice days, so a break doesn't shorten or expire the plan.
+    public func preparationPlan(for profile: Profile, situation: PracticeSituation, worry: EventWorry?,
+                                length: PreparationLength, today: Int, id: UUID = UUID()) -> RepeatPlan? {
+        guard (-3_000_000...3_000_000).contains(today), !profile.hasPendingRepeat(today: today),
+              profile.repeatPlans.count < RepeatPlan.maximumCount,
+              !profile.repeatPlans.contains(where: { $0.id == id }),
+              let climb = eventClimbs?[situation.rawValue] else { return nil }
+        let steps = climb.program(worry: worry, length: length)
+        let plan = RepeatPlan(id: id, situation: situation, eventDay: nil, createdDay: today,
+                              stepIDs: steps.map(\.id), programLength: length)
+        return plan.isValid ? plan : nil
+    }
+
+    /// Resolve the entire preview against the authored catalog, not a partial list.
+    public func preparationSteps(of plan: RepeatPlan) -> [Challenge] {
+        guard plan.programLength != nil, plan.isValid,
+              let climb = eventClimbs?[plan.situation.rawValue] else { return [] }
+        let steps = plan.stepIDs.enumerated().compactMap { index, id -> Challenge? in
+            guard eventsByID[id]?.situation == plan.situation.rawValue else { return nil }
+            return eventChallenge(id: id, path: climb.path, day: index + 1, line: nil)
+        }
+        return steps.count == plan.stepIDs.count ? steps : []
+    }
+
     /// The step to do now, with the words of the event it's from.
     public func nextStep(of plan: RepeatPlan) -> Challenge? {
-        guard plan.stepsLeft > 0, let climb = eventClimbs?[plan.situation.rawValue] else { return nil }
+        guard plan.isValid, plan.stepsLeft > 0, let climb = eventClimbs?[plan.situation.rawValue],
+              eventsByID[plan.stepIDs[plan.doneDays.count]]?.situation == plan.situation.rawValue else { return nil }
         return eventChallenge(id: plan.stepIDs[plan.doneDays.count], path: climb.path, day: plan.doneDays.count + 1, line: nil)
     }
 }
@@ -356,6 +391,20 @@ extension Curriculum {
 extension Profile {
     public var repeatPlans: [RepeatPlan] { repeatPlanRecords ?? [] }
     public func openRepeat(today: Int) -> RepeatPlan? { repeatPlans.last { $0.isOpen(today: today) } }
+
+    // A clock temporarily set back must not permit creation of a second active plan.
+    func hasPendingRepeat(today: Int) -> Bool {
+        repeatPlans.contains { $0.stoppedDay == nil && $0.stepsLeft > 0 && ($0.eventDay.map { today <= $0 } ?? true) }
+    }
+
+    public mutating func startPreparation(situation: PracticeSituation, worry: EventWorry?, length: PreparationLength,
+                                          today: Int, entitled: Bool, curriculum: Curriculum, id: UUID = UUID()) throws {
+        guard entitled else { throw JourneyError.locked }
+        guard repeatPlans.count < RepeatPlan.maximumCount else { throw JourneyError.practiceLimit }
+        guard let plan = curriculum.preparationPlan(for: self, situation: situation, worry: worry,
+                                                    length: length, today: today, id: id) else { throw JourneyError.unavailable }
+        repeatPlanRecords = repeatPlans + [plan]
+    }
 
     public mutating func startRepeat(situation: PracticeSituation, worry: EventWorry?, eventDay: Int?, today: Int,
                                      entitled: Bool, curriculum: Curriculum, id: UUID = UUID()) throws {

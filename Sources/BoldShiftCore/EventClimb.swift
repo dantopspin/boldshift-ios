@@ -108,6 +108,31 @@ struct EventClimb: Decodable, Sendable {
         let dropped = Set(dropFirst.map(\.id).filter { !done.contains($0) }.prefix(extra))
         return left.filter { !dropped.contains($0.id) }
     }
+
+    /// Select practice days from the existing draft event bank.
+    /// A seven-day program keeps the existing priority logic. Fourteen days
+    /// include all nine core steps plus five distinct concern-specific steps.
+    func program(worry: EventWorry?, length: PreparationLength) -> [Step] {
+        guard length == .fourteen else { return plan(worry: worry, room: length.rawValue, without: []) }
+        if let worry {
+            var focused = plan(worry: worry, room: 12, without: [])
+            let extras = EventWorry.allCases.filter { $0 != worry }.prefix(2).compactMap { worries[$0.rawValue]?.first }
+            guard focused.count == 12, extras.count == 2 else { return [] }
+            focused.insert(extras[0], at: 5)
+            focused.insert(extras[1], at: 9)
+            return focused
+        }
+        let base = plan(worry: nil, room: 9, without: [])
+        guard base.count == 9,
+              let forgetting = worries[EventWorry.forgetting.rawValue],
+              let shaking = worries[EventWorry.shaking.rawValue],
+              let judged = worries[EventWorry.judged.rawValue],
+              let questions = worries[EventWorry.questions.rawValue],
+              forgetting.count == 3, shaking.count == 3, judged.count == 3, questions.count == 3 else { return [] }
+        // A balanced plan does not infer a personal worry.
+        return [base[0], base[1], forgetting[0], base[2], shaking[0], base[3], judged[0],
+                base[4], questions[0], base[5], questions[1], base[6], base[7], base[8]]
+    }
 }
 
 extension EventClimb.Step {
