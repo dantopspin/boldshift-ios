@@ -240,31 +240,40 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     #expect(!WelcomeOffer(shown: 0, lastDay: nil).canShow(to: harder, today: 100))
 }
 
-@Test func welcomePriceRequiresAnEarnedClimbAndAnExplicitContinuation() throws {
+@Test func welcomePriceFollowsThePlansOnceTheFreeCampIsEarned() throws {
     let offer = WelcomeOffer(shown: 0, lastDay: nil)
     let early = try profile(steps: 6)
     let atCamp = try profile(steps: 7)
     let summit = try profile(steps: 60)
-    #expect(!offer.canFollowPlans(reason: .climb, to: early, today: 110))
-    #expect(offer.canFollowPlans(reason: .climb, to: atCamp, today: 110))
-    #expect(!offer.canFollowPlans(reason: .climb, to: summit, today: 200))
-    let otherReasons: [PlansReason] = [
-        .browse, .own(nil), .own("A challenge"), .path(.speaking),
-        .event(.presentation, days: 3, steps: 3), .event(.conversation, days: nil, steps: 7),
-        .preparation(.interview, length: .fourteen, remaining: 8)
-    ]
-    for reason in otherReasons {
-        #expect(!offer.canFollowPlans(reason: reason, to: atCamp, today: 110))
-    }
+    #expect(!offer.canFollowPlans(to: early, today: 110))
+    #expect(offer.canFollowPlans(to: atCamp, today: 110))
+    #expect(!offer.canFollowPlans(to: summit, today: 200))
     var otherPath = atCamp
     otherPath.selectedPath = .speaking
-    #expect(!offer.canFollowPlans(reason: .climb, to: otherPath, today: 110))
+    #expect(offer.canFollowPlans(to: otherPath, today: 110), "The camp was earned on another path")
     var hardDay = atCamp
     try hardDay.mutate(.social) { try $0.rate(challengeID: 107, rating: .hard) }
-    #expect(!offer.canFollowPlans(reason: .climb, to: hardDay, today: 106))
-    #expect(offer.canFollowPlans(reason: .climb, to: hardDay, today: 107))
-    #expect(!WelcomeOffer(shown: 1, lastDay: 110).canFollowPlans(reason: .climb, to: atCamp, today: 110))
-    #expect(!WelcomeOffer(shown: 3, lastDay: 110).canFollowPlans(reason: .climb, to: atCamp, today: 111))
+    #expect(!offer.canFollowPlans(to: hardDay, today: 106))
+    #expect(offer.canFollowPlans(to: hardDay, today: 107))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 110).canFollowPlans(to: atCamp, today: 110))
+    #expect(!WelcomeOffer(shown: 3, lastDay: 110).canFollowPlans(to: atCamp, today: 111))
+}
+
+@Test func lifetimeIsComparedWithMonthlyOnlyWhenItIsFair() throws {
+    func months(_ lifetime: String?, _ monthly: String?, _ currency: String? = "USD", _ other: String? = "USD") -> Int? {
+        PlansComparison.monthsAbove(lifetime: lifetime.flatMap { Decimal(string: $0) }, currency: currency,
+                                    monthly: monthly.flatMap { Decimal(string: $0) }, monthlyCurrency: other)
+    }
+    #expect(months("79.99", "14.99") == 6)
+    #expect(months("30", "10") == 4, "Exactly three months is not less than three")
+    #expect(months("119.99", "10") == 12)
+    #expect(months("120", "10") == nil)
+    #expect(months("9.99", "14.99") == nil)
+    #expect(months("79.99", "0") == nil)
+    #expect(months(nil, "14.99") == nil)
+    #expect(months("79.99", nil) == nil)
+    #expect(months("79.99", "14.99", "USD", "EUR") == nil)
+    #expect(months("79.99", "14.99", nil, nil) == nil)
 }
 
 /// Three begun paths can only come from Pro, so the fixture is built with it.

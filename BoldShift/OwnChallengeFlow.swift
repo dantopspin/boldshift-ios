@@ -437,8 +437,8 @@ struct OwnChallengesView: View {
     let model: AppModel
     @State private var cover: OwnFlow?
     private enum Sheet: Identifiable {
-        case underWay(PersonalPractice), pro
-        var id: String { switch self { case .underWay(let item): item.id.uuidString; case .pro: "pro" } }
+        case underWay(PersonalPractice), pro, welcome(last: Bool)
+        var id: String { switch self { case .underWay(let item): item.id.uuidString; case .pro: "pro"; case .welcome: "welcome" } }
     }
     @State private var sheet: Sheet?
     @State private var coverAfterSheet: OwnFlow?
@@ -503,6 +503,10 @@ struct OwnChallengesView: View {
             case .pro:
                 if let profile { ProView(model: model, profile: profile, backTitle: "Back to my challenges",
                                                reason: .own(profile.openChallenges.first { !$0.isFromFriend }?.fullTitle)).holdClimbRoute(model) }
+            case .welcome(let last):
+                if let profile {
+                    WelcomeOfferSheet(model: model, profile: profile, backTitle: "Back to my challenges", isLast: last).holdClimbRoute(model)
+                }
             }
         }
         .alert("Remove this one?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { item in
@@ -516,7 +520,7 @@ struct OwnChallengesView: View {
     private func sheetDismissed() {
         if plansOpen {
             plansOpen = false
-            _ = model.plansClosed(reason: .own(nil))
+            if let last = model.plansClosed() { sheet = .welcome(last: last); return }
         }
         cover = coverAfterSheet
         coverAfterSheet = nil

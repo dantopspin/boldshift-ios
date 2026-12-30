@@ -185,6 +185,17 @@ extension PracticeSituation {
         case .call: String(localized: "Phone calls")
         }
     }
+    /// The plans page, in terms of what they came for (board 254).
+    var plansHeading: String {
+        switch self {
+        case .conversation: String(localized: "Make starting a conversation easier")
+        case .group: String(localized: "Make speaking up in a group easier")
+        case .presentation: String(localized: "Make giving a talk easier")
+        case .interview: String(localized: "Make job interviews easier")
+        case .boundary: String(localized: "Make saying no easier")
+        case .call: String(localized: "Make phone calls easier")
+        }
+    }
     /// The question about a date. Calls have none: they're rarely planned days ahead, and have no climb of their own.
     var dateQuestion: LocalizedStringKey? {
         switch self {

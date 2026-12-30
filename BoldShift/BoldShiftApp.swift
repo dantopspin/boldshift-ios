@@ -183,15 +183,15 @@ final class AppModel {
     nonisolated static let welcomeShownKey = "pro.welcomeShown", welcomeDayKey = "pro.welcomeDay", plansClosedKey = "pro.plansClosedDay"
 
     /// The plans were closed without buying: a quiet week starts. Returns whether to show the welcome
-    /// price now, and if so whether it's the last time. Only a climb continuation can qualify.
-    func plansClosed(reason: PlansReason) -> Bool? {
+    /// price now, and if so whether it's the last time.
+    func plansClosed() -> Bool? {
         guard case .ready(let profile) = launch, purchases.checked, !purchases.hasPro, let today = day(for: profile) else { return nil }
         let defaults = UserDefaults.standard
         defaults.set(today, forKey: Self.plansClosedKey)
         let offer = WelcomeOffer(shown: defaults.integer(forKey: Self.welcomeShownKey),
                                  lastDay: defaults.object(forKey: Self.welcomeDayKey) == nil ? nil : defaults.integer(forKey: Self.welcomeDayKey))
         guard purchases.welcome != nil, purchases.operation == .idle, !purchases.awaitingApproval,
-              offer.canFollowPlans(reason: reason, to: profile, today: today) else { return nil }
+              offer.canFollowPlans(to: profile, today: today) else { return nil }
         defaults.set(offer.shown + 1, forKey: Self.welcomeShownKey)
         defaults.set(today, forKey: Self.welcomeDayKey)
         return offer.isLast
@@ -1265,6 +1265,8 @@ enum DebugSeed: String, CaseIterable {
                 _ = try $0.complete(first, today: today - 5, entitled: true)
             }
         }
+        // "-goal conversation": what they picked in onboarding.
+        profile.preferredSituation = UserDefaults.standard.string(forKey: "goal").flatMap(PracticeSituation.init(rawValue:))
         if seed == .boundary { try profile.setPerson(Person(goal: "Speaking up in meetings")) }
         try profile.mutate(path) { progress in
             for day in stride(from: 1, through: steps, by: 1) {

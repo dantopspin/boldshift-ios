@@ -296,6 +296,9 @@ struct ProView: View {
     /// The button stays in view while the page scrolls; at accessibility sizes it scrolls with the rest.
     private var pinsFooter: Bool { selling && !dynamicTypeSize.isAccessibilitySize }
 
+    /// A 4.7-inch iPhone. What the picture already says steps aside there, so both prices stay in view.
+    private var isShort: Bool { pinsFooter && pageHeight > 0 && pageHeight < 700 }
+
     /// Boards 126-128: the climb itself, what Pro opens, two plans, one button.
     private var plansPage: some View {
         ScrollView {
@@ -306,8 +309,10 @@ struct ProView: View {
                     }
                 VStack(alignment: .leading, spacing: Inset.button) {
                     VStack(alignment: .leading, spacing: Space.tight) {
-                        eyebrow
-                            .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                        if !isShort {
+                            eyebrow
+                                .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                        }
                         Text(heading).typography(.display)
                             // Two lines, a little smaller on a narrow phone; at accessibility sizes it wraps freely.
                             .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
@@ -375,7 +380,7 @@ struct ProView: View {
     private var heading: String {
         if purchases.hasPro { return String(localized: "You're on BoldShift Pro.") }
         switch reason {
-        case .browse: return String(localized: "More ways to practise")
+        case .browse: return profile.preferredSituation?.plansHeading ?? String(localized: "More ways to practise")
         case .own: return String(localized: "More room for your own challenges")
         case .preparation: return String(localized: "Prepare at your own pace")
         case .path: return String(localized: "Open all three paths")
@@ -392,7 +397,7 @@ struct ProView: View {
         if completed == 60 { return String(localized: "You reached the summit.\nReady for another trail?") }
         if completed == 7 { return String(localized: "You did 7 brave steps.\nReady for the next 7?") }
         if completed > 7 { return String(localized: "You did \(completed) brave steps.\nReady for more?") }
-        return String(localized: "The first camp is free.\nPro opens the rest.")
+        return profile.preferredSituation?.plansHeading ?? String(localized: "The first camp is free.\nPro opens the rest.")
     }
 
     /// Explain what Pro opens, without using private reflection ratings to sell.
@@ -402,7 +407,7 @@ struct ProView: View {
         case .browse:
             VStack(alignment: .leading, spacing: Space.close) {
                 self.reason(.summit, "All 60 steps on every path")
-                self.reason(.days, "Flexible preparation programs and more personal challenges")
+                if completed < 60, !isShort { nextCamp }
                 self.reason(.journal, "Your journal and rehearsals stay free")
             }
         case .preparation(_, let length, let remaining):
@@ -455,13 +460,20 @@ struct ProView: View {
         .accessibilityElement(children: .combine)
     }
 
+    @ViewBuilder private var nextCamp: some View {
+        if let next = facts.nextCamp { reason(.camp, "Next camp: \(campName(next))") } else { reason(.flag, "Next stop: the summit") }
+    }
+
+    /// Once the free camp is behind them, the next step by name (board 255).
     private var climbReasons: some View {
-        VStack(alignment: .leading, spacing: Space.close) {
-            reason(.summit, completed < 7 ? "53 more steps on every path"
-                   : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
-            if completed < 60 {
-                if let next = facts.nextCamp { reason(.camp, "Next camp: \(campName(next))") } else { reason(.flag, "Next stop: the summit") }
+        let next = (7..<60).contains(completed) ? model.next(for: profile) : nil
+        return VStack(alignment: .leading, spacing: Space.close) {
+            if let next { fact("Next: Step \(next.day)", Text(next.title)) }
+            if next == nil || !isShort {
+                reason(.summit, completed < 7 ? "53 more steps on every path"
+                       : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
             }
+            if completed < 60, next == nil, !isShort { nextCamp }
             reason(.journal, "Your journal and rehearsals stay free")
         }
     }
@@ -484,13 +496,18 @@ struct ProView: View {
         VStack(spacing: Space.close) {
             if let chosen {
                 let monthly = chosen.type == .autoRenewable
-                Button(monthly ? "Continue with Monthly" : "Continue with Lifetime") {
+                Button(monthly ? "Subscribe for \(chosen.displayPrice) a month" : "Get Lifetime for \(chosen.displayPrice)") {
                     Task { await purchases.buy(chosen) }
                 }
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(purchases.operation != .idle)
-                terms(monthly ? "\(chosen.displayPrice) a month, renews automatically until cancelled. Cancel anytime in your Apple account settings."
-                      : "\(chosen.displayPrice) once. No subscription, nothing to cancel.")
+                if monthly {
+                    terms("Renews at \(chosen.displayPrice) a month until you cancel in Apple settings. Your steps and journal stay yours.")
+                } else if let months = monthsAboveLifetime {
+                    terms("\(chosen.displayPrice) once. Less than \(months) months of Monthly.")
+                } else {
+                    terms("\(chosen.displayPrice) once. No subscription, nothing to cancel.")
+                }
             } else if asked, purchases.operation != .loading {
                 Button("Try again") { Task { await purchases.loadProducts() } }
                     .buttonStyle(PrimaryFillStyle(path: path))
@@ -499,6 +516,12 @@ struct ProView: View {
             }
             links
         }
+    }
+
+    private var monthsAboveLifetime: Int? {
+        let lifetime = ordered.first { $0.type == .nonConsumable }, monthly = ordered.first { $0.type == .autoRenewable }
+        return PlansComparison.monthsAbove(lifetime: lifetime?.price, currency: lifetime?.priceFormatStyle.currencyCode,
+                                           monthly: monthly?.price, monthlyCurrency: monthly?.priceFormatStyle.currencyCode)
     }
 
     private func terms(_ text: LocalizedStringKey) -> some View {
@@ -759,13 +782,13 @@ private struct PlansSheets: ViewModifier {
         var id: String { if case .plans = self { "plans" } else { "welcome" } }
     }
     @State private var stage: Stage?
-    @State private var openedReason: PlansReason?
+    @State private var plansOpen = false
 
     func body(content: Content) -> some View {
         content
             .onChange(of: isPresented, initial: true) { _, shown in
                 if shown {
-                    if stage == nil { openedReason = reason; stage = .plans(reason) }
+                    if stage == nil { plansOpen = true; stage = .plans(reason) }
                 } else { stage = nil }
             }
             .sheet(item: $stage, onDismiss: closed) { stage in
@@ -780,9 +803,9 @@ private struct PlansSheets: ViewModifier {
     }
 
     private func closed() {
-        if let entry = openedReason {
-            openedReason = nil
-            if let last = model.plansClosed(reason: entry) { stage = .welcome(last: last); return }
+        if plansOpen {
+            plansOpen = false
+            if let last = model.plansClosed() { stage = .welcome(last: last); return }
         }
         isPresented = false
         onDismiss()

@@ -551,3 +551,10 @@ The first spark and the widgets (boards 122 to 125):
 | 447 | Growth hides "last 7 days" when it is zero | Show "0"; a kind sentence instead | An empty week needs no words |
 | 448 | Growth adds "with what you did off the climb" when days and steps differ | Remove days in a row from Growth; count steps only | Both numbers are true, and now they agree |
 | 449 | "Something coming up?" skips the question when only one way is left | Show one answer | One answer is no question |
+| 450 | Built (255): the next step sits in a gold card | A plain line with a small picture | It's the one thing on the page that is personal to them |
+| 451 | Built (255): "Next camp" is gone after Camp 1 | Keep all three lines | The trail picture already says "Camp 2 · next" |
+| 452 | Built (256): Monthly's terms in two lines | Longer legal wording | Three lines squeezed the page |
+| 453 | Built (256): with Monthly chosen the picture gives up height, and the summit flag with it | Smaller text or prices | Prices and terms matter more than the flag |
+| 454 | Built (254): the page opened from You names the next camp | "Flexible preparation programs and more personal challenges", as before | It's concrete and shorter |
+| 455 | Lifetime is compared with Monthly only up to 12 months | Always show the number | "Less than 20 months" is no reason to buy |
+| 456 | On a 4.7-inch iPhone the plans page drops its small label and one line the picture already says | Smaller text; let people scroll to the prices | Both prices stay in view |

@@ -21,8 +21,8 @@ public enum PlansReason: Equatable, Sendable {
     case path(Path)
 }
 
-/// The welcome price: after an earned climb continuation is closed without buying,
-/// on three different days at most, then never again.
+/// The welcome price: once the free camp is earned and the plans are closed without buying,
+/// wherever they were opened, on three different days at most, then never again.
 public struct WelcomeOffer: Equatable, Sendable {
     public static let limit = 3
     public let shown: Int
@@ -33,16 +33,15 @@ public struct WelcomeOffer: Equatable, Sendable {
     }
     /// The one about to show, or on screen, is the last.
     public var isLast: Bool { shown == Self.limit - 1 }
-    /// Only after the free camp is earned, on the selected climb, and only
-    /// when the user explicitly opened plans to continue that climb.
-    public func canFollowPlans(reason: PlansReason, to profile: Profile, today: Int) -> Bool {
-        let progress = profile.progress(for: profile.selectedPath)
-        guard reason == .climb, progress.completedCount >= 7, !progress.reachedSummit else { return false }
+    /// Only after the free camp is earned, on any path, and never at the summit.
+    public func canFollowPlans(to profile: Profile, today: Int) -> Bool {
+        guard Path.allCases.contains(where: { profile.progress(for: $0).completedCount >= 7 }),
+              !profile.progress(for: profile.selectedPath).reachedSummit else { return false }
         return canShow(to: profile, today: today)
     }
 
     /// Never twice a day, on the day of their event, or on a day something felt hard.
-    /// Internal to keep the entry-context check at the app boundary.
+    /// Internal: the app asks `canFollowPlans`, which also checks the camp.
     func canShow(to profile: Profile, today: Int) -> Bool {
         guard shown < Self.limit, lastDay.map({ $0 < today }) ?? true else { return false }
         let repeatEventToday = profile.repeatPlans.contains { $0.eventDay == today && $0.stoppedDay == nil }
@@ -250,6 +249,16 @@ public struct PlansFacts: Equatable, Sendable {
     public init(progress: PathProgress) {
         let next = max(2, progress.completedCount / 7 + 1)
         nextCamp = next > 8 ? nil : next
+    }
+}
+
+/// "Less than 6 months of Monthly": what Lifetime costs beside Monthly, from the store's own prices.
+public enum PlansComparison {
+    /// The first whole number of months that costs more than Lifetime. Nil when there's nothing fair
+    /// or useful to say: a price or currency is missing, the currencies differ, or it takes over a year.
+    public static func monthsAbove(lifetime: Decimal?, currency: String?, monthly: Decimal?, monthlyCurrency: String?) -> Int? {
+        guard let lifetime, let monthly, let currency, currency == monthlyCurrency, monthly > 0, lifetime > monthly else { return nil }
+        return (2...12).first { lifetime < monthly * Decimal($0) }
     }
 }
 

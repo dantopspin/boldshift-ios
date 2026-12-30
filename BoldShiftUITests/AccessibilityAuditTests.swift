@@ -3108,6 +3108,9 @@ final class StoreKitFlowTests: XCTestCase {
         app.buttons["A presentation"].tap()
         wait(app.buttons["event.day.9"])
         app.buttons["event.day.9"].tap()
+        let climb = app.descendants(matching: .any)["ready.climb"].firstMatch
+        wait(climb)
+        climb.tap()
         wait(app.buttons["Skip"])
         app.buttons["Skip"].tap()
         wait(app.buttons["Just count down the days"])
@@ -3115,8 +3118,8 @@ final class StoreKitFlowTests: XCTestCase {
         let plan = app.buttons["pro.plan." + Self.lifetime]
         wait(plan)
         plan.tap()
-        reveal(app.buttons["Continue with Lifetime"], in: app)
-        app.buttons["Continue with Lifetime"].tap()
+        reveal(app.buttons["Get Lifetime for $79.99"], in: app)
+        app.buttons["Get Lifetime for $79.99"].tap()
         wait(app.staticTexts["The whole trail is open."])
         XCTAssertFalse(app.buttons["Go to step 8"].exists)
         app.buttons["Back to my plan"].tap()
@@ -3171,18 +3174,48 @@ final class StoreKitFlowTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["A welcome price for you"].waitForExistence(timeout: 3), "Once a day")
     }
 
-    func testBrowsingPlansAtAnEarnedCampReturnsWithoutAnotherOffer() throws {
+    /// Board 254: opened from You, the page is about their goal, and closing it may bring the same offer.
+    func testWelcomeOfferAfterPlansFromYou() throws {
         let session = try session()
-        let app = launchOffer(["-tab", "you"])
+        let app = launchOffer(["-tab", "you", "-goal", "conversation"])
         defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
         reveal(app.buttons["See plans"], in: app)
-        openAndClosePlans(app, from: "See plans")
-        XCTAssertFalse(app.buttons["No thanks"].waitForExistence(timeout: 3))
+        app.buttons["See plans"].tap()
+        wait(app.buttons["pro.plan." + Self.lifetime])
+        wait(app.staticTexts["Make starting a conversation easier"])
+        keep(app, "Plans-goal")
+        app.buttons["Not now"].firstMatch.tap()
+        wait(app.staticTexts["A welcome price for you"])
+        app.buttons["No thanks"].tap()
         wait(app.buttons["See plans"])
-        // Browsing did not consume the welcome offer.
+        // Still once a day, wherever the plans open next.
         app.tabBars.buttons["Climb"].tap()
         openAndClosePlans(app, from: "Camp 2 with Pro")
+        XCTAssertFalse(app.buttons["No thanks"].waitForExistence(timeout: 3))
+    }
+
+    func testWelcomeOfferAfterPlansFromOwnChallenges() throws {
+        let session = try session()
+        let app = launchOffer(["-tab", "practice"])
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your own challenge'")).firstMatch
+        reveal(tile, in: app)
+        tile.tap()
+        wait(app.buttons["A phone call"])
+        app.buttons["A phone call"].tap()
+        let words = app.textFields["own.words"]
+        wait(words)
+        words.tap()
+        words.typeText("the landlord")
+        app.buttons["That's the one"].tap()
+        wait(app.staticTexts["own.title"])
+        app.buttons["Not now"].tap()
+        wait(tile)
+        tile.tap()
+        openAndClosePlans(app, from: "Add a challenge")
         wait(app.staticTexts["A welcome price for you"])
+        app.buttons["No thanks"].tap()
+        wait(app.buttons["Add a challenge"])
     }
 
     /// Board 187, and the purchase itself.
@@ -3240,10 +3273,20 @@ final class StoreKitFlowTests: XCTestCase {
         let plan = app.buttons["pro.plan." + Self.lifetime]
         wait(plan)
         XCTAssertTrue(plan.isHittable, "Prices are in view without scrolling")
+        XCTAssertLessThanOrEqual(plan.frame.maxY, app.buttons["Get Lifetime for $79.99"].frame.minY, "The whole price is above the button")
         let offer = XCTAttachment(screenshot: app.screenshot())
         offer.name = "Plans-prices"
         offer.lifetime = .keepAlways
         add(offer)
+        // Board 255: the real next step, and what Lifetime costs beside Monthly.
+        wait(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] 'Next: Step 8'")).firstMatch)
+        wait(app.staticTexts["$79.99 once. Less than 6 months of Monthly."])
+        // Board 256.
+        app.buttons["pro.plan." + Self.monthly].tap()
+        wait(app.buttons["Subscribe for $14.99 a month"])
+        XCTAssertTrue(app.buttons["Subscribe for $14.99 a month"].isHittable)
+        wait(app.staticTexts["Renews at $14.99 a month until you cancel in Apple settings. Your steps and journal stay yours."])
+        keep(app, "Plans-monthly")
 
         let restore = app.buttons["Restore"]
         reveal(restore, in: app)
@@ -3252,7 +3295,7 @@ final class StoreKitFlowTests: XCTestCase {
 
         reveal(plan, in: app)
         plan.tap()
-        let buy = app.buttons["Continue with Lifetime"]
+        let buy = app.buttons["Get Lifetime for $79.99"]
         reveal(buy, in: app)
         buy.tap()
         wait(app.staticTexts["The whole trail is open."])

@@ -661,15 +661,18 @@ The climb is built in the core (`EventClimb.plan`): one step a day for the days 
 - Name and picture never appear on widgets, the Lock Screen, posters or notifications.
 - You has one sheet, held as an enum. Pickers join the page on the first tap: attached from the start they stop a fitted sheet from growing.
 
-## 26. Plans page (boards 126–128)
+## 26. Plans page (boards 126–128, 254–258)
 
-- `PlansTrail` shows their own place on the climb: path colour walked, gold ahead. It gives up height before the prices leave the screen.
+- `PlansTrail` shows their own place on the climb: path colour walked, gold ahead. It gives up height before the prices leave the screen. On a 4.7-inch iPhone the small label and one line go too.
 - One heading, up to three lines with small pictures from the climb (`ClimbPicture`: summit, tent, journal, flag, calendar, pencil, signpost), two plans side by side (stacked from extra-extra-large text), one pinned button with the renewal terms under it. Lifetime comes first and is chosen until they pick.
-- The climb page names the actual next camp and remaining steps (`PlansFacts`). Nerves and difficulty answers belong to Growth and practice recommendations, not sales copy.
+- **Their goal first (board 254).** Opened from You, or before Camp 1, the heading is the goal they picked in onboarding (`plansHeading`). Without one it stays general.
+- **The next step by name (board 255).** From Camp 1 to the summit, the climb page leads with a gold card: "Next: Step 8" and its real title. Before that it names the next camp (`PlansFacts`). Nerves and difficulty answers belong to Growth and practice recommendations, not sales copy.
 - A tick means chosen or done, so it never marks a line about what comes next. The chosen plan keeps its tick.
+- **The button says what happens:** "Get Lifetime for $79.99" or "Subscribe for $14.99 a month". Under Lifetime, "Less than 6 months of Monthly" is worked out from the App Store's prices (`PlansComparison`), and left out when it can't be true. Under Monthly: the renewal, how to stop it, and that their steps and journal stay.
+- No yearly plan, trial, invented reviews or "most popular".
 - No prices: say so, "Nothing was charged", and one "Try again".
 - **Opened from something (boards 182-184).** The words reflect the explicit entry (`PlansReason`): earned climb progress, browsing plans, the personal challenge still waiting, a third path, dated event steps or a flexible 7/14-practice-day program. A flexible program has no deadline; earned practices remain in Growth. The plans, prices and button never change. What stays free is always said.
-- **The welcome price (boards 186, 187).** Only closing an explicit climb continuation after earning the free camp (and before the summit) may bring one small sheet with Lifetime at the welcome price. Browsing, personal challenge, path, event and preparation paywalls return directly to the original screen. Three times at most, never twice in a day, never on a day a step felt very hard or harder than guessed, never on the day of their event, never while a purchase waits for approval (`WelcomeOffer`). The third says it's the last, and it is. No countdown. Both prices come from the App Store, and it only shows when the welcome price is really lower. "No thanks" is always in reach.
+- **The welcome price (boards 186, 187).** Once the free camp is earned on any path (and before the summit), closing the plans may bring one small sheet with Lifetime at the welcome price, wherever they were opened (owner, 30 December 2026). After it they are back where they started. Three times at most, never twice in a day, never on a day a step felt very hard or harder than guessed, never on the day of their event, never while a purchase waits for approval (`WelcomeOffer`). The third says it's the last, and it is. No countdown. Both prices come from the App Store, and it only shows when the welcome price is really lower. "No thanks" is always in reach.
 - **A quiet week (board 185).** For seven days after closing the plans, the card at the end of the free steps shows what's free first, with one link to the plans, and Pip says "I'm here either way."
 
 ## 27. The top edge (board 133)

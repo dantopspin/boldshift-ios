@@ -10,9 +10,6 @@
     "%@" : {
 
     },
-    "%@ a month, renews automatically until cancelled. Cancel anytime in your Apple account settings." : {
-
-    },
     "%@ and %@" : {
       "localizations" : {
         "en" : {
@@ -25,6 +22,16 @@
     },
     "%@ comes with Pro" : {
 
+    },
+    "%@ once. Less than %lld months of Monthly." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ once. Less than %2$lld months of Monthly."
+          }
+        }
+      }
     },
     "%@ once. No subscription, nothing to cancel." : {
 
@@ -993,12 +1000,6 @@
     "Continue %@" : {
 
     },
-    "Continue with Lifetime" : {
-
-    },
-    "Continue with Monthly" : {
-
-    },
     "Copy restored" : {
 
     },
@@ -1198,9 +1199,6 @@
 
     },
     "First, Pip shows you a line to say. It takes a minute." : {
-
-    },
-    "Flexible preparation programs and more personal challenges" : {
 
     },
     "For practice only. Your climb and sparks stay as they are." : {
@@ -1706,7 +1704,25 @@
     "Made from your own words. It stays with this camp." : {
 
     },
+    "Make giving a talk easier" : {
+
+    },
     "Make it easier" : {
+
+    },
+    "Make job interviews easier" : {
+
+    },
+    "Make phone calls easier" : {
+
+    },
+    "Make saying no easier" : {
+
+    },
+    "Make speaking up in a group easier" : {
+
+    },
+    "Make starting a conversation easier" : {
 
     },
     "Make this camp's flag" : {
@@ -1833,6 +1849,9 @@
 
     },
     "Next, with Pro" : {
+
+    },
+    "Next: Step %lld" : {
 
     },
     "No active BoldShift Pro purchase was found." : {
@@ -2484,6 +2503,9 @@
     "Remove this one?" : {
 
     },
+    "Renews at %@ a month until you cancel in Apple settings. Your steps and journal stay yours." : {
+
+    },
     "Replace current progress?" : {
 
     },
@@ -2985,6 +3007,9 @@
 
     },
     "Stopped" : {
+
+    },
+    "Subscribe for %@ a month" : {
 
     },
     "Suggest again in a week" : {
