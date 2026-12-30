@@ -1,0 +1,926 @@
+{
+ "1": {
+  "skill": "Settling in",
+  "idea": "Give your mind one thing to rest on",
+  "more": "Pick one real thing near you: a colour, a sound, a shape. That’s the whole step.",
+  "prompt": "What could you notice right now?",
+  "choices": [
+   {
+    "text": "A colour near me",
+    "reply": "Nice. I’d have missed that one."
+   },
+   {
+    "text": "A sound",
+    "reply": "Shh, I’m listening too."
+   },
+   {
+    "text": "My feet on the floor",
+    "reply": "Good and steady."
+   }
+  ],
+  "why": "You don’t have to feel calm first",
+  "because": "Noticing one thing is enough, however you feel while you do it."
+ },
+ "1001": {
+  "skill": "Reaching out",
+  "idea": "You don’t need a reason to write",
+  "more": "One line is plenty. It’s often nice to know that somebody thought of you.",
+  "prompt": "I’m an old friend. What do you send me?",
+  "choices": [
+   {
+    "text": "“This made me think of you.”",
+    "reply": "Ha, that made my day!"
+   },
+   {
+    "text": "“Hi! How’s your week going?”",
+    "reply": "Good! So nice to hear from you."
+   },
+   {
+    "text": "“Just saying hello.”",
+    "reply": "Hello back!"
+   }
+  ],
+  "why": "Short is easy to answer",
+  "because": "One line asks very little of them. A slow reply usually means a busy day."
+ },
+ "2": {
+  "skill": "Small exchanges",
+  "idea": "A nod is a whole hello",
+  "more": "Nothing has to come after it. You can both just carry on.",
+  "prompt": "I’m walking past you. What do you do?",
+  "choices": [
+   {
+    "text": "A small nod",
+    "reply": "A nod back. Nice."
+   },
+   {
+    "text": "A quick smile",
+    "reply": "That was friendly."
+   },
+   {
+    "text": "“Morning.”",
+    "reply": "Morning!"
+   }
+  ],
+  "why": "It just says: I see you",
+  "because": "That’s all a greeting has to do. They might not notice, and it still counts."
+ },
+ "1002": {
+  "skill": "Settling in",
+  "idea": "Nobody has to look back",
+  "more": "People are mostly busy with their own day. You’re only looking for the friendly ones.",
+  "prompt": "Who might look friendly to you?",
+  "choices": [
+   {
+    "text": "Someone laughing with a friend",
+    "reply": "I like that one."
+   },
+   {
+    "text": "Someone with a warm voice",
+    "reply": "Voices count too."
+   },
+   {
+    "text": "Someone saying hi to a dog",
+    "reply": "Easy choice!"
+   }
+  ],
+  "why": "You’re choosing where to look",
+  "because": "It’s easy to spot the serious faces. Today you’re giving the friendly ones a turn."
+ },
+ "3": {
+  "skill": "Small exchanges",
+  "idea": "Hello can be the whole plan",
+  "more": "You don’t need the next sentence ready. Say hello, and see what happens.",
+  "prompt": "You’ve walked into my shop. I look up.",
+  "choices": [
+   {
+    "text": "“Hi there.”",
+    "reply": "Hi! Come on in."
+   },
+   {
+    "text": "“Good morning.”",
+    "reply": "Good morning to you!"
+   },
+   {
+    "text": "“Hello, busy today?”",
+    "reply": "A little! Thanks for asking."
+   }
+  ],
+  "why": "You’ve done your part",
+  "because": "After hello, they can carry on or not. Either is fine."
+ },
+ "1003": {
+  "skill": "Small exchanges",
+  "idea": "There’s no correct hello",
+  "more": "The one that sounds like you is the easiest one to use again.",
+  "prompt": "Which hello shall we try first?",
+  "choices": [
+   {
+    "text": "The quiet one",
+    "reply": "Soft and warm. I heard it."
+   },
+   {
+    "text": "The cheerful one",
+    "reply": "That woke me up!"
+   },
+   {
+    "text": "The old friend one",
+    "reply": "I feel like we’ve met!"
+   }
+  ],
+  "why": "Now it’s a little more familiar",
+  "because": "You’ve already said it out loud today, before anyone else was there to hear it."
+ },
+ "4": {
+  "skill": "Settling in",
+  "idea": "Being there is enough",
+  "more": "You don’t have to talk, smile or look busy. You’re allowed to just sit.",
+  "prompt": "Where will you spend your two minutes?",
+  "choices": [
+   {
+    "text": "On a bench",
+    "reply": "Good view from there."
+   },
+   {
+    "text": "In a café",
+    "reply": "Save me a seat."
+   },
+   {
+    "text": "By a window at home",
+    "reply": "That counts. People go by."
+   }
+  ],
+  "why": "Staying is the practice",
+  "because": "You don’t have to enjoy it, and you can leave whenever you like."
+ },
+ "1004": {
+  "skill": "Small exchanges",
+  "idea": "Say what the thank you is for",
+  "more": "“Thanks for waiting” shows you noticed. Two extra words are plenty.",
+  "prompt": "I just held the door for you.",
+  "choices": [
+   {
+    "text": "“Thanks for waiting.”",
+    "reply": "Any time!"
+   },
+   {
+    "text": "“Thanks, that helped.”",
+    "reply": "Happy to."
+   },
+   {
+    "text": "“Thank you!”",
+    "reply": "You’re welcome!"
+   }
+  ],
+  "why": "A thank you can end there",
+  "because": "You don’t have to keep talking. You can smile and walk on."
+ },
+ "5": {
+  "skill": "Asking a question",
+  "idea": "Ask something easy to answer",
+  "more": "When, where and which are easier than one big open question.",
+  "prompt": "I’m at the bus stop too. What do you ask?",
+  "choices": [
+   {
+    "text": "“Does this one go to the centre?”",
+    "reply": "It does. Two stops."
+   },
+   {
+    "text": "“Have you been waiting long?”",
+    "reply": "Only five minutes."
+   },
+   {
+    "text": "“Do you know when it’s due?”",
+    "reply": "Any minute now."
+   }
+  ],
+  "why": "Small questions are quick to help with",
+  "because": "They can answer in a few words. Then “thanks” is all you need."
+ },
+ "1005": {
+  "skill": "Keeping a chat going",
+  "idea": "Give them one thing to ask about",
+  "more": "“Good” often ends the chat. “Good, I just had lunch” leaves a door open.",
+  "prompt": "Hey! How are you?",
+  "choices": [
+   {
+    "text": "“Good, I just had lunch.”",
+    "reply": "Ooh, what did you have?"
+   },
+   {
+    "text": "“A bit tired, I was up late.”",
+    "reply": "Something fun, I hope?"
+   },
+   {
+    "text": "“Good, the sun’s out.”",
+    "reply": "I know! Finally."
+   }
+  ],
+  "why": "You made the next question easy",
+  "because": "One small detail, and they don’t have to think of a new topic."
+ },
+ "6": {
+  "skill": "Taking your time",
+  "idea": "A short pause usually looks like thinking",
+  "more": "You don’t have to fill it. A few words can hold your place while you decide.",
+  "prompt": "So, what are you up to this weekend?",
+  "choices": [
+   {
+    "text": "“Good question. Let me think.”",
+    "reply": "Sure, take your time!"
+   },
+   {
+    "text": "“Hmm, not sure yet…”",
+    "reply": "No rush."
+   },
+   {
+    "text": "Just a breath, then my answer",
+    "reply": "I’m listening."
+   }
+  ],
+  "why": "They know an answer is coming",
+  "because": "So nobody has to rush, and you get a few seconds to choose your words."
+ },
+ "1006": {
+  "skill": "Taking your time",
+  "idea": "Have your pause ready",
+  "more": "A line you already know is easier to find when your mind goes blank.",
+  "prompt": "What’s your favourite film?",
+  "choices": [
+   {
+    "text": "“Let me think…”",
+    "reply": "Of course."
+   },
+   {
+    "text": "“Ooh, there are a few.”",
+    "reply": "I’ve got time."
+   },
+   {
+    "text": "“Can I come back to that?”",
+    "reply": "Sure, whenever you like."
+   }
+  ],
+  "why": "You can take it anywhere",
+  "because": "It works at work, on a call or with friends. It’s a normal thing to say."
+ },
+ "7": {
+  "skill": "Saying what you want",
+  "idea": "A preference isn’t a demand",
+  "more": "You’re telling them what you’d like. They can still say something else.",
+  "prompt": "Shall we sit inside or outside?",
+  "choices": [
+   {
+    "text": "“I’d like outside.”",
+    "reply": "Outside it is!"
+   },
+   {
+    "text": "“Inside, if that’s okay.”",
+    "reply": "Fine by me."
+   },
+   {
+    "text": "“Somewhere in the shade.”",
+    "reply": "Good idea."
+   }
+  ],
+  "why": "Nobody has to guess",
+  "because": "Now they know one thing that matters to you, and choosing is easier for both."
+ },
+ "1007": {
+  "skill": "Reaching out",
+  "idea": "Name a plan and a day",
+  "more": "“We should meet up” is hard to answer. “Walk on Sunday?” takes one word.",
+  "prompt": "I’d love to do something! What’s the idea?",
+  "choices": [
+   {
+    "text": "“Walk on Sunday?”",
+    "reply": "Yes! Morning or afternoon?"
+   },
+   {
+    "text": "“Film on Friday?”",
+    "reply": "Friday’s full. Saturday?"
+   },
+   {
+    "text": "“A quick call tomorrow?”",
+    "reply": "Tomorrow works."
+   }
+  ],
+  "why": "A no is usually about the day",
+  "because": "If they can’t, you can offer another day, or leave it there."
+ },
+ "101": {
+  "skill": "Speaking clearly",
+  "idea": "One thought is plenty",
+  "more": "You don’t need a beginning, a middle and an end. One sentence can stand alone.",
+  "prompt": "Tell me one simple thing about today.",
+  "choices": [
+   {
+    "text": "“It’s warmer than yesterday.”",
+    "reply": "It really is."
+   },
+   {
+    "text": "“I like this time of day.”",
+    "reply": "Me too."
+   },
+   {
+    "text": "“I could do with a coffee.”",
+    "reply": "Clear as anything!"
+   }
+  ],
+  "why": "I understood you at once",
+  "because": "There was only one thing to follow, so it was easy to follow."
+ },
+ "1101": {
+  "skill": "Speaking clearly",
+  "idea": "Clear speakers often leave gaps",
+  "more": "Listen for the moments when they say nothing at all.",
+  "prompt": "What will you listen for?",
+  "choices": [
+   {
+    "text": "The pauses",
+    "reply": "They’re easy to miss."
+   },
+   {
+    "text": "The short sentences",
+    "reply": "Try to catch three."
+   },
+   {
+    "text": "How they start",
+    "reply": "Good one. Catch the first line."
+   }
+  ],
+  "why": "You can borrow what you hear",
+  "because": "Once you can hear what helps, you can try one small piece of it yourself."
+ },
+ "102": {
+  "skill": "Speaking clearly",
+  "idea": "Read to one person",
+  "more": "Picture somebody you like, sitting across from you. That’s your whole audience.",
+  "prompt": "Who are you reading to?",
+  "choices": [
+   {
+    "text": "A good friend",
+    "reply": "They’re already smiling."
+   },
+   {
+    "text": "You, Pip",
+    "reply": "I’m all ears."
+   },
+   {
+    "text": "Just me",
+    "reply": "Best seat in the house."
+   }
+  ],
+  "why": "It can feel more like a chat",
+  "because": "One listener is easier to talk to than a room, even an imaginary one."
+ },
+ "1102": {
+  "skill": "Speaking clearly",
+  "idea": "Look for what worked",
+  "more": "It’s easy to spot the messy bits. Today you’re only looking for the clear one.",
+  "prompt": "What makes a sentence clear to you?",
+  "choices": [
+   {
+    "text": "It’s short",
+    "reply": "Easy to hold on to."
+   },
+   {
+    "text": "It uses everyday words",
+    "reply": "No dictionary needed."
+   },
+   {
+    "text": "It says one thing",
+    "reply": "And then it stops."
+   }
+  ],
+  "why": "That’s one to repeat",
+  "because": "When you know why a sentence worked, it’s easier to make another like it."
+ },
+ "103": {
+  "skill": "Speaking clearly",
+  "idea": "A bit slower than feels normal",
+  "more": "Nerves can speed us up, so a little slow often sounds about right.",
+  "prompt": "Where will you slow down?",
+  "choices": [
+   {
+    "text": "At the full stops",
+    "reply": "Breathe there, too."
+   },
+   {
+    "text": "On the important word",
+    "reply": "I’ll hear that one."
+   },
+   {
+    "text": "On the first line",
+    "reply": "A gentle start. Nice."
+   }
+  ],
+  "why": "Your listener gets a moment",
+  "because": "They need time to picture what you said. Going slower gives them some."
+ },
+ "1103": {
+  "skill": "Speaking clearly",
+  "idea": "Start with where you were",
+  "more": "“So I was in the queue…” and they’re standing there with you.",
+  "prompt": "How was your day? Did anything happen?",
+  "choices": [
+   {
+    "text": "“So I was in the queue, and…”",
+    "reply": "Oh no. Go on."
+   },
+   {
+    "text": "“I saw a dog in a raincoat.”",
+    "reply": "Stop. Tell me everything."
+   },
+   {
+    "text": "“I finally fixed the door.”",
+    "reply": "At last! How?"
+   }
+  ],
+  "why": "Now they want the next bit",
+  "because": "Two or three sentences is a whole story. You can stop there."
+ },
+ "104": {
+  "skill": "Taking your time",
+  "idea": "Choose where the pause goes",
+  "more": "Put it right after the thing you want them to remember.",
+  "prompt": "Which sentence will you pause after?",
+  "choices": [
+   {
+    "text": "“I changed my mind.”",
+    "reply": "Oh? Now I want to know why."
+   },
+   {
+    "text": "“This is the part I love.”",
+    "reply": "I’m leaning in."
+   },
+   {
+    "text": "“There’s just one problem.”",
+    "reply": "Go on…"
+   }
+  ],
+  "why": "A pause points at your words",
+  "because": "It gives people a moment to take them in. And an “um” is fine, too."
+ },
+ "1104": {
+  "skill": "Taking your time",
+  "idea": "Two seconds is shorter than it feels",
+  "more": "You may want to add something. Try counting instead: one, two.",
+  "prompt": "Ask me something, then wait.",
+  "choices": [
+   {
+    "text": "“What are you reading?”",
+    "reply": "Hmm… a book about lamps."
+   },
+   {
+    "text": "“How was your weekend?”",
+    "reply": "Well… quiet, actually. I liked it."
+   },
+   {
+    "text": "“What would you do?”",
+    "reply": "Let me think… I’d ask a friend."
+   }
+  ],
+  "why": "I needed those two seconds",
+  "because": "People sometimes say more when there’s room. You gave me that room."
+ },
+ "105": {
+  "skill": "Speaking clearly",
+  "idea": "Aim your voice, don’t push it",
+  "more": "Pick a spot nearby and speak to it. Stop if your voice feels strained.",
+  "prompt": "Where will you aim your voice?",
+  "choices": [
+   {
+    "text": "At the door",
+    "reply": "It got there fine."
+   },
+   {
+    "text": "At a picture on the wall",
+    "reply": "The picture heard you."
+   },
+   {
+    "text": "At a chair near me",
+    "reply": "Just right."
+   }
+  ],
+  "why": "Clear beats loud",
+  "because": "Finishing your words often helps more than turning up the volume."
+ },
+ "1105": {
+  "skill": "Reaching out",
+  "idea": "One take is enough",
+  "more": "Ten seconds, one thing about your day. Small stumbles are how people talk.",
+  "prompt": "What’s your one thing?",
+  "choices": [
+   {
+    "text": "“I just tried that new café.”",
+    "reply": "Ooh, was it good?"
+   },
+   {
+    "text": "“The train was empty today.”",
+    "reply": "Lucky you!"
+   },
+   {
+    "text": "“I heard a song you’d like.”",
+    "reply": "Send it over!"
+   }
+  ],
+  "why": "They’re listening for you",
+  "because": "A friend wants to hear your voice. A stumble won’t matter much to them."
+ },
+ "106": {
+  "skill": "Speaking clearly",
+  "idea": "Land the last word",
+  "more": "Sentences often fade out at the end. Give the last word as much as the first.",
+  "prompt": "Say one to me, right to the end.",
+  "choices": [
+   {
+    "text": "“I walked here today.”",
+    "reply": "Today! I got all of it."
+   },
+   {
+    "text": "“I’d like to go first.”",
+    "reply": "First. Understood."
+   },
+   {
+    "text": "“That’s my idea.”",
+    "reply": "And I heard every word."
+   }
+  ],
+  "why": "The ending often holds the point",
+  "because": "A clear last word also tells people you’ve finished, so they know it’s their turn."
+ },
+ "1106": {
+  "skill": "Speaking clearly",
+  "idea": "Speeding up is a clue, not a mistake",
+  "more": "It can mean you care, or that you’d like to be finished. Just notice where.",
+  "prompt": "When do you think you speed up?",
+  "choices": [
+   {
+    "text": "At the end of a sentence",
+    "reply": "Me too, when I’m excited."
+   },
+   {
+    "text": "When people look at me",
+    "reply": "That makes sense."
+   },
+   {
+    "text": "When I love the topic",
+    "reply": "That’s a nice reason."
+   }
+  ],
+  "why": "Noticing is the whole step",
+  "because": "You don’t have to change it today. Once you can hear it, you can choose."
+ },
+ "107": {
+  "skill": "Taking your time",
+  "idea": "You can breathe first",
+  "more": "A question isn’t a race. One breath gives your first word time to arrive.",
+  "prompt": "What did you have for dinner yesterday?",
+  "choices": [
+   {
+    "text": "One breath, then my answer",
+    "reply": "Take it. I’m here."
+   },
+   {
+    "text": "“Let me think…”",
+    "reply": "Of course."
+   },
+   {
+    "text": "“Yesterday…”",
+    "reply": "Yes, yesterday. Go on."
+   }
+  ],
+  "why": "You start when you’re ready",
+  "because": "A breath, a short line or repeating a word: each one buys you a few seconds."
+ },
+ "1107": {
+  "skill": "Reaching out",
+  "idea": "Know your first sentence",
+  "more": "Say hello and why you’re calling. That’s the only part to prepare.",
+  "prompt": "Hello?",
+  "choices": [
+   {
+    "text": "“Hi, it’s me. Quick question.”",
+    "reply": "Sure, go ahead."
+   },
+   {
+    "text": "“Hi! Is now a good time?”",
+    "reply": "I’ve got a minute."
+   },
+   {
+    "text": "“Hi, I just wanted to say hello.”",
+    "reply": "Aw, hello!"
+   }
+  ],
+  "why": "They know why you called",
+  "because": "That helps them join in. And for many people, the first line is the hardest one."
+ },
+ "201": {
+  "skill": "Saying what you want",
+  "idea": "It doesn’t have to be important",
+  "more": "“I’d like the window seat” is enough. Small preferences are real ones.",
+  "prompt": "Shall I put some music on?",
+  "choices": [
+   {
+    "text": "“Yes, please.”",
+    "reply": "Here we go."
+   },
+   {
+    "text": "“Not right now, thanks.”",
+    "reply": "Quiet it is."
+   },
+   {
+    "text": "“Yes, but quietly.”",
+    "reply": "The perfect middle."
+   }
+  ],
+  "why": "Little ones are good practice",
+  "because": "The more you say the small things, the more familiar it gets."
+ },
+ "1201": {
+  "skill": "Choosing for yourself",
+  "idea": "Know your usual",
+  "more": "When you’ve decided once, you don’t have to decide every time.",
+  "prompt": "What can I get you?",
+  "choices": [
+   {
+    "text": "“Tea, please.”",
+    "reply": "Coming up."
+   },
+   {
+    "text": "“My usual, please.”",
+    "reply": "You know what you like."
+   },
+   {
+    "text": "“Anything without milk.”",
+    "reply": "Easy."
+   }
+  ],
+  "why": "One less thing to think about",
+  "because": "A usual gives you an answer when you’re put on the spot. You can change it any day."
+ },
+ "202": {
+  "skill": "Choosing for yourself",
+  "idea": "Some choices are only yours",
+  "more": "The snack, the route, the music. Nobody else has to agree.",
+  "prompt": "Which one will you choose today?",
+  "choices": [
+   {
+    "text": "What I eat next",
+    "reply": "Enjoy it."
+   },
+   {
+    "text": "Which way I walk",
+    "reply": "I’ll follow you."
+   },
+   {
+    "text": "What I listen to",
+    "reply": "Turn it up!"
+   }
+  ],
+  "why": "You didn’t need a reason",
+  "because": "You liked it, so you picked it. That’s a good way to choose small things."
+ },
+ "1202": {
+  "skill": "Saying what you want",
+  "idea": "“I don’t mind” hands it back",
+  "more": "Then they have to choose for both of you. Picking one can be a small kindness.",
+  "prompt": "Pizza or noodles?",
+  "choices": [
+   {
+    "text": "“Noodles.”",
+    "reply": "Noodles! Done."
+   },
+   {
+    "text": "“Pizza tonight.”",
+    "reply": "Say no more."
+   },
+   {
+    "text": "“Noodles, but I’m easy.”",
+    "reply": "Noodles sounds great."
+   }
+  ],
+  "why": "That was quick for both of us",
+  "because": "If you truly don’t mind, any answer works. So you can just pick one."
+ },
+ "203": {
+  "skill": "Saying what you want",
+  "idea": "“I’d like” is clear and kind",
+  "more": "It’s softer than “I want”, and clearer than “maybe we could…”.",
+  "prompt": "Ready to order?",
+  "choices": [
+   {
+    "text": "“I’d like the soup, please.”",
+    "reply": "Good choice."
+   },
+   {
+    "text": "“I’d like a few more minutes.”",
+    "reply": "Take your time."
+   },
+   {
+    "text": "“I’d like to hear the specials.”",
+    "reply": "Happily!"
+   }
+  ],
+  "why": "There’s nothing to work out",
+  "because": "They know what you’d like. They can say yes, say no or offer something else."
+ },
+ "1203": {
+  "skill": "Making a request",
+  "idea": "Ask for one exact thing",
+  "more": "“Could we have the corner table?” is easier to answer than “Is there anything else?”",
+  "prompt": "Here’s your table. Is this one okay?",
+  "choices": [
+   {
+    "text": "“Could we have the corner one?”",
+    "reply": "Sure, it’s free."
+   },
+   {
+    "text": "“Is there one by the window?”",
+    "reply": "Not right now, sorry."
+   },
+   {
+    "text": "“Could we sit inside?”",
+    "reply": "Let me check for you."
+   }
+  ],
+  "why": "A no is only about the table",
+  "because": "You asked clearly, and they answered. That’s a good request either way."
+ },
+ "204": {
+  "skill": "Saying what you want",
+  "idea": "One reason is enough",
+  "more": "You can give a short one, or none. More reasons don’t make it more true.",
+  "prompt": "Oh, are you heading home?",
+  "choices": [
+   {
+    "text": "“Yes, I’m tired.”",
+    "reply": "Sleep well!"
+   },
+   {
+    "text": "“Yes, I’d like a quiet evening.”",
+    "reply": "Sounds lovely."
+   },
+   {
+    "text": "“Yes, see you tomorrow.”",
+    "reply": "See you!"
+   }
+  ],
+  "why": "You chose how much to share",
+  "because": "A short answer isn’t rude. If it affects them too, you can say a little more."
+ },
+ "1204": {
+  "skill": "Saying what you want",
+  "idea": "Start with the answer",
+  "more": "Say what you’d like first. Add the reason after, if it needs one.",
+  "prompt": "Train or bus?",
+  "choices": [
+   {
+    "text": "“Train. It’s quicker.”",
+    "reply": "Train it is."
+   },
+   {
+    "text": "“Bus. I like the view.”",
+    "reply": "Window seats, then."
+   },
+   {
+    "text": "“Train, please.”",
+    "reply": "Okay!"
+   }
+  ],
+  "why": "I heard it in the first word",
+  "because": "When the reasons come first, people have to wait to find out what you mean."
+ },
+ "205": {
+  "skill": "Saying what you want",
+  "idea": "Keep “sorry” for when you mean it",
+  "more": "Choosing the blue one hasn’t hurt anybody. “Please” is polite enough.",
+  "prompt": "Blue or green?",
+  "choices": [
+   {
+    "text": "“Blue, please.”",
+    "reply": "Blue for you."
+   },
+   {
+    "text": "“I’ll take the green.”",
+    "reply": "Nice pick."
+   },
+   {
+    "text": "“Blue, thanks.”",
+    "reply": "You’re welcome!"
+   }
+  ],
+  "why": "Kind and clear, all at once",
+  "because": "You were polite without saying sorry. You can still say it when you need to."
+ },
+ "1205": {
+  "skill": "Saying what you want",
+  "idea": "Offer a time that suits you",
+  "more": "“Whenever” is hard to plan with. A real time gives you both a place to start.",
+  "prompt": "When shall we meet?",
+  "choices": [
+   {
+    "text": "“Thursday at five works for me.”",
+    "reply": "Thursday’s good."
+   },
+   {
+    "text": "“I’m free after lunch.”",
+    "reply": "Let’s say two."
+   },
+   {
+    "text": "“Any time but the morning.”",
+    "reply": "Afternoon it is."
+   }
+  ],
+  "why": "Now there’s something to plan with",
+  "because": "They can say yes or suggest another time. It starts from your real day."
+ },
+ "206": {
+  "skill": "Saying what you want",
+  "idea": "Say it, then stop",
+  "more": "Wanting to keep explaining is normal. You can let your sentence be finished.",
+  "prompt": "Are you coming tonight?",
+  "choices": [
+   {
+    "text": "“Not tonight.”",
+    "reply": "Okay. Next time!"
+   },
+   {
+    "text": "“Yes, until nine.”",
+    "reply": "Great, see you there."
+   },
+   {
+    "text": "“I’ll stay home, thanks.”",
+    "reply": "No problem."
+   }
+  ],
+  "why": "The pause gives them a turn",
+  "because": "They may want to say something, too. You don’t have to fill the gap for them."
+ },
+ "1206": {
+  "skill": "Making a request",
+  "idea": "Let them answer",
+  "more": "“…but it’s fine if not!” answers it for them. Ask, then wait.",
+  "prompt": "Yes? What did you want to ask?",
+  "choices": [
+   {
+    "text": "“Could you pass me that?”",
+    "reply": "Hmm… sure, here you go."
+   },
+   {
+    "text": "“Could you help me for a minute?”",
+    "reply": "Let me see… yes, after this."
+   },
+   {
+    "text": "“Could we swap seats?”",
+    "reply": "Hmm… I’d rather stay here."
+   }
+  ],
+  "why": "I got to choose",
+  "because": "Waiting is respectful. It leaves room for a real yes, or a real no."
+ },
+ "207": {
+  "skill": "Making a request",
+  "idea": "You ask, they choose",
+  "more": "You look after the asking. The answer is up to them, and that takes some weight off.",
+  "prompt": "Is there anything I can do?",
+  "choices": [
+   {
+    "text": "“Could you open the window?”",
+    "reply": "Of course."
+   },
+   {
+    "text": "“Could you say that once more?”",
+    "reply": "Sure, from the start."
+   },
+   {
+    "text": "“Could you wait two minutes?”",
+    "reply": "Two minutes is fine."
+   }
+  ],
+  "why": "Small and clear is easy to answer",
+  "because": "They know exactly what you need, so they can simply say yes or no."
+ },
+ "1207": {
+  "skill": "Making a request",
+  "idea": "Say what, and by when",
+  "more": "Two facts make a message easy to answer. You can leave out “sorry to bother you”.",
+  "prompt": "A new message from you! What does it say?",
+  "choices": [
+   {
+    "text": "“Could you send the link by six?”",
+    "reply": "Sending it now."
+   },
+   {
+    "text": "“Could I have until Friday?”",
+    "reply": "Friday’s fine."
+   },
+   {
+    "text": "“Could you give me a lift at eight?”",
+    "reply": "I can’t today, sorry."
+   }
+  ],
+  "why": "They don’t have to guess",
+  "because": "One word is enough to answer. If it’s a no, you know early and can ask someone else."
+ }
+}

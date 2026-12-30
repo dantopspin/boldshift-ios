@@ -408,3 +408,7 @@ The first spark and the widgets (boards 122 to 125):
 | 309 | Drawn (192): the line they chose is on the step page | A tip that's the same for everyone | It's theirs, and ready when they need it |
 | 310 | Drawn (193): the result names the skill in place of "And the step itself?" | Keep both; ask a second question | One less question; difficulty can still come from guess and felt |
 | 311 | Drawn (194): a later step brings the skill back in one line | A review list; a reminder | Repeats without homework or pressure |
+| 312 | Written (first-week lessons): 10 skills across the three paths | 25-30 skills; one skill per path | Enough to be useful, few enough to remember |
+| 313 | Written: Pip sometimes says no, kindly | Pip always says yes | Hearing no is part of the practice, and it's honest |
+| 314 | Written: for quiet steps, the three choices are things to do, not lines to say | Skip the lesson on those steps | Every first-week step works the same way |
+| 315 | Written: a lesson for both exercises of each day | One lesson per day | The lesson always matches the exercise they picked |
