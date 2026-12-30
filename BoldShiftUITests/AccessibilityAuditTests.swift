@@ -928,6 +928,9 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Starting a conversation"])
         XCTAssertFalse(app.buttons["Continue"].isEnabled, "Nothing is picked yet")
         try page("goal")
+        if audited {
+            XCTAssertLessThanOrEqual(app.buttons["I'm not sure yet"].frame.maxY, app.buttons["Continue"].frame.minY, "The quiet way out isn't behind Continue")
+        }
         // Picking an answer doesn't go on by itself, and it can be changed.
         tap(app.buttons["Saying no"])
         tap(app.buttons["Starting a conversation"])

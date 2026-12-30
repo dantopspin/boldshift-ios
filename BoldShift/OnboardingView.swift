@@ -344,11 +344,14 @@ struct SelectableCard<Content: View>: View {
     let path: Path
     let action: () -> Void
     @ViewBuilder var content: Content
+    /// `.small` on a short screen with a long list.
+    @Environment(\.controlSize) private var controlSize
     var body: some View {
+        let snug = controlSize == .small
         Button(action: action) {
             content
-                .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
-                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .padding(.horizontal, Inset.button).padding(.vertical, snug ? Space.close : Inset.row)
+                .frame(maxWidth: .infinity, minHeight: snug ? 48 : 56, alignment: .leading)
                 .foregroundStyle(Palette.ink)
                 .choiceSurface(selected, path: path)
                 .contentShape(RoundedRectangle(cornerRadius: Metrics.chipCardRadius))

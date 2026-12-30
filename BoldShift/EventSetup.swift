@@ -20,6 +20,7 @@ struct AskPage<Answers: View>: View {
     var next: Next?
     let question: () -> AnyView
     @ViewBuilder let answers: Answers
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var questionFocused: Bool
     @State private var questionHeight: CGFloat = 0
     @State private var answersHeight: CGFloat = 0
@@ -40,7 +41,7 @@ struct AskPage<Answers: View>: View {
             .padding(.horizontal, Inset.page)
             GeometryReader { geometry in
                 ScrollView {
-                    page(pip: pip(in: geometry.size.height))
+                    page(pip: pip(in: geometry.size.height), snug: isSnug(in: geometry.size.height))
                         .frame(minHeight: geometry.size.height)
                 }
                 .scrollBounceBehavior(.basedOnSize)
@@ -67,8 +68,14 @@ struct AskPage<Answers: View>: View {
         return [pipSize, PipSize.medium, PipSize.small].first { $0 <= min(pipSize, room) }
     }
 
-    private func page(pip: CGFloat?) -> some View {
-        VStack(spacing: gap) {
+    /// A 4.7-inch iPhone with a long list beside Continue: rows and gaps tighten, so the quiet way
+    /// out isn't hidden behind the button. From the page's height alone, never from what's on it.
+    private func isSnug(in height: CGFloat) -> Bool {
+        closer && next != nil && height < 580 && !dynamicTypeSize.isAccessibilitySize
+    }
+
+    private func page(pip: CGFloat?, snug: Bool) -> some View {
+        VStack(spacing: snug ? Space.close : gap) {
             Spacer(minLength: 0)
             if let mood, let pip {
                 PipView(size: pip, mood: mood)
@@ -80,7 +87,8 @@ struct AskPage<Answers: View>: View {
                 .accessibilityFocused($questionFocused)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { questionHeight = $0 }
             Spacer(minLength: 0)
-            VStack(spacing: Space.beside) { answers }
+            VStack(spacing: snug ? Space.close : Space.beside) { answers }
+                .controlSize(snug ? .small : .regular)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { answersHeight = $0 }
         }
         .padding(.horizontal, Inset.page)
