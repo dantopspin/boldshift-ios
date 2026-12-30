@@ -510,7 +510,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testStepsAgainWithoutPro() throws {
         continueAfterFailure = false
         let app = launch("again", extraArguments: ["-tab", "you"])
-        let row = app.buttons["you.event"]
+        let row = app.buttons["event.steps"]
         wait(for: row)
         row.tap()
         wait(for: app.staticTexts["These steps come with Pro"])
@@ -519,9 +519,13 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Stop these steps"].tap()
         wait(for: app.buttons["Stop them"])
         app.buttons["Stop them"].tap()
-        wait(for: row)
-        XCTAssertTrue(row.label.contains("Something coming up?"), row.label)
-        row.tap()
+        // The steps' row goes; the way to add an event was there all along.
+        let add = app.buttons["you.event"]
+        wait(for: add)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(add.label.contains("Something coming up?"), add.label)
+        reveal(add, in: app)
+        add.tap()
         reveal(app.buttons["A job interview"], in: app)
         XCTAssertTrue(app.buttons["Meeting new people"].exists)
         app.buttons["A job interview"].tap()
@@ -556,12 +560,12 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
         app.terminate()
         app = launch("growthRecap", extraArguments: ["-tab", "growth"] + largest)
-        reveal(element("growth.skills", in: app).buttons["See all"], in: app)
+        reveal(element("growth.skills", in: app).buttons["All skills"], in: app)
         capture(app, name: "Largest-skills")
         app.terminate()
         app = launch("again", extraArguments: ["-tab", "practice"] + largest)
-        reveal(app.buttons["you.event"], in: app)
-        app.buttons["you.event"].tap()
+        reveal(app.buttons["event.steps"], in: app)
+        app.buttons["event.steps"].tap()
         reveal(app.buttons["Stop these steps"], in: app)
         capture(app, name: "Largest-again")
     }
@@ -585,7 +589,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let card = element("growth.skills", in: app)
         wait(for: card)
         capture(app, name: "Growth-skills")
-        let all = card.buttons["See all"]
+        let all = card.buttons["All skills"]
         reveal(all, in: app)
         try audit(app)
         all.tap()
@@ -1689,7 +1693,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testProgramHistoryAndStoppingStayFreeAfterProEnds() throws {
         continueAfterFailure = false
         let app = launch("preparation", extraArguments: ["-tab", "practice"])
-        let run = app.buttons["you.event"]
+        let run = app.buttons["event.steps"]
         wait(for: run)
         run.tap()
         wait(for: app.staticTexts["These steps come with Pro"])
@@ -1706,6 +1710,26 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: retained)
         XCTAssertTrue(retained.label.contains("Stopped"))
         try audit(app, types: .sufficientElementDescription)
+    }
+
+    /// A program has no end date, so "Something coming up?" stays, on its own row.
+    func testAnEventCanBeAddedDuringAProgram() throws {
+        continueAfterFailure = false
+        let app = launch("preparation", extraArguments: ["-tab", "you"])
+        wait(for: app.buttons["event.steps"])
+        XCTAssertTrue(app.buttons["event.steps"].label.contains("14 practice days"))
+        let add = app.buttons["you.event"]
+        reveal(add, in: app)
+        capture(app, name: "Program-and-event")
+        try audit(app)
+        add.tap()
+        app.buttons["A job interview"].tap()
+        wait(for: app.buttons["Later, or not sure"])
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Start climbing"])
+        capture(app, name: "Program-and-event-plan")
     }
 
     func testPreparationProgramPreview() throws {
@@ -1808,7 +1832,7 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(skip, in: app)
         skip.tap()
         wait(for: app.staticTexts["Rehearsal done."])
-        reveal(app.staticTexts["Responded to a follow-up"], in: app)
+        reveal(app.staticTexts["Responded to a follow-up"].firstMatch, in: app)
         XCTAssertFalse(app.staticTexts["Practised it your way"].exists)
     }
 
@@ -2273,7 +2297,10 @@ final class AccessibilityAuditTests: XCTestCase {
         RunLoop.current.run(until: .now + 1)
         capture(app, name: "Path-keep")
         agreeToSwitch(app)
-        wait(for: app.staticTexts["Public speaking"])
+        // You names the path too: the trip is over once Climb is the page on screen.
+        let climb = expectation(for: NSPredicate(format: "isSelected == true"), evaluatedWith: app.tabBars.buttons["Climb"])
+        self.wait(for: [climb], timeout: 15)
+        RunLoop.current.run(until: .now + 1)
         app.tabBars.buttons["You"].tap()
         tapPath("Assertiveness", in: app)
         wait(for: app.staticTexts["Assertiveness comes with Pro"])
@@ -2439,7 +2466,7 @@ final class StoreKitFlowTests: XCTestCase {
         app.launchArguments = ["-seed", "again", "-tab", "practice", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
         app.launch()
         defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
-        let row = app.buttons["you.event"]
+        let row = app.buttons["event.steps"]
         wait(row)
         XCTAssertTrue(row.label.contains("Step 2 of"), row.label)
         keep(app, "Again-practice")

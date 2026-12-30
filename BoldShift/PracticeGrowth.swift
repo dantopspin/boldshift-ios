@@ -73,27 +73,18 @@ struct PracticeView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Space.peer) {
                     ScreenTitle("Practice", subtitle: String(localized: "Rehearse in private, then try it for real."))
-                    if hasSteps { eventCard }
+                    if let steps { stepsCard(steps) }
                     suggestedCard(suggested, recommendation: recommended)
-                    if summitProfile != nil, !hasSteps { eventCard }
+                    if summitProfile != nil { eventCard }
                     ownCard
                     prepareCard(preferred: suggested)
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         if case .ready(let profile) = model.launch, let curriculum = model.curriculum,
                            let day = model.day(for: profile, date: context.date) {
-                            if profile.openRepeat(today: day) == nil {
-                                preparationCard
-                            }
                             let runs = profile.repeatPlans.filter { $0.programLength != nil }
-                            if !runs.isEmpty {
-                                NavigationLink {
-                                    PreparationHistoryView(model: model, profile: profile, runs: runs)
-                                } label: {
-                                    RowLabel(kind: .write, path: selectedPath, title: "Program history")
-                                }
-                                .buttonStyle(PressableButtonStyle())
-                                .padding(Inset.card)
-                                .cardSurface()
+                            // The one under way has its own row at the top; this is for the ones before it.
+                            if runs.contains(where: { !$0.isOpen(today: day) }) {
+                                linkCard("Program history") { PreparationHistoryView(model: model, profile: profile, runs: runs) }
                             }
                             let lessons = curriculum.earnedLessons(profile: profile, today: day)
                             if !lessons.isEmpty {
@@ -115,14 +106,7 @@ struct PracticeView: View {
                         }
                     }
                     if let profile = summitProfile, let curriculum = model.curriculum {
-                        NavigationLink {
-                            ExtraPracticeView(profile: profile, curriculum: curriculum)
-                        } label: {
-                            RowLabel(kind: .write, path: selectedPath, title: "More to explore")
-                        }
-                        .buttonStyle(PressableButtonStyle())
-                        .padding(Inset.card)
-                        .cardSurface()
+                        linkCard("More to explore") { ExtraPracticeView(profile: profile, curriculum: curriculum) }
                     }
                     VStack(alignment: .leading, spacing: Space.beside) {
                         Eyebrow("Situations")
@@ -162,21 +146,37 @@ struct PracticeView: View {
         .onChange(of: selectedPath) { _, _ in allRevisitsExpanded = false }
     }
 
-    /// An event's steps under way again come first: they're for a day that's coming.
-    private var hasSteps: Bool {
-        guard case .ready(let profile) = model.launch, let today = model.day(for: profile) else { return false }
-        return profile.openRepeat(today: today) != nil
+    /// A program or an event's steps again come first: they're for a day that's coming.
+    private var steps: RepeatPlan? {
+        guard case .ready(let profile) = model.launch, let today = model.day(for: profile) else { return nil }
+        return profile.openRepeat(today: today)
+    }
+
+    @ViewBuilder private func stepsCard(_ plan: RepeatPlan) -> some View {
+        if case .ready(let profile) = model.launch, let today = model.day(for: profile) {
+            EventRow(profile: profile, phase: nil, again: plan, today: today) { eventCover = .steps(plan) }
+                .disabled(model.busy)
+        }
     }
 
     /// After the summit there's always a next interview, talk or conversation. The climb shows its own countdown.
     @ViewBuilder private var eventCard: some View {
-        if case .ready(let profile) = model.launch, let today = model.day(for: profile) {
-            let again = profile.openRepeat(today: today)
-            if again != nil || profile.eventPhase(today: today) == nil {
-                EventRow(profile: profile, phase: nil, again: again, today: today) { eventCover = EventCover(again: again) }
-                    .disabled(model.busy)
-            }
+        if case .ready(let profile) = model.launch, let today = model.day(for: profile), profile.eventPhase(today: today) == nil {
+            EventRow(profile: profile, phase: nil, again: nil, today: today) { eventCover = .add }
+                .disabled(model.busy)
         }
+    }
+
+    /// One line that opens a page, as wide as the cards around it.
+    private func linkCard(_ title: LocalizedStringKey, @ViewBuilder destination: () -> some View) -> some View {
+        NavigationLink(destination: destination) {
+            RowLabel(kind: .write, path: selectedPath, title: title)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Inset.card)
+                .contentShape(Rectangle())
+                .cardSurface()
+        }
+        .buttonStyle(PressableButtonStyle())
     }
 
     private func situationTile(_ situation: PracticeSituation) -> some View {
@@ -261,22 +261,12 @@ struct PracticeView: View {
                 PrepareLibraryView(path: selectedPath, preferred: preferred)
             }
             .buttonStyle(SecondaryFillStyle())
-        }
-        .padding(Inset.card)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .cardSurface()
-    }
-
-    private var preparationCard: some View {
-        VStack(alignment: .leading, spacing: Space.close) {
-            Text("Preparation programs").typography(.title)
-            Text("7 or 14 practice days for a real situation. Continue at your pace.")
-                .typography(.body).foregroundStyle(Palette.inkSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Explore programs") { eventCover = .preparation }
-                .buttonStyle(SecondaryFillStyle())
-                .disabled(model.busy)
-                .accessibilityIdentifier("practice.programs")
+            // One program at a time, so there's nothing to offer while one is under way.
+            if steps == nil {
+                QuietButton(title: "Practise for 7 or 14 days") { eventCover = .preparation }
+                    .disabled(model.busy)
+                    .accessibilityIdentifier("practice.programs")
+            }
         }
         .padding(Inset.card)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -540,7 +530,7 @@ struct GrowthView: View {
                             .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
                     }
                     ForEach(month.skills.prefix(3), id: \.skill) { SkillLine(name: $0.skill.title, detail: $0.times) }
-                    NavigationLink("See all") { SkillsView(model: model, profile: profile, skills: all) }
+                    NavigationLink("All skills") { SkillsView(model: model, profile: profile, skills: all) }
                         .buttonStyle(SecondaryFillStyle())
                         .padding(.top, Space.tight)
                 }
@@ -554,10 +544,10 @@ struct GrowthView: View {
     }
 
     private func monthLine(_ month: PracticeMonth) -> String {
-        [month.interaction > 0 ? String(localized: "\(month.interaction) interaction steps") : nil,
-         month.inPrivate > 0 ? String(localized: "\(month.inPrivate) private practice") : nil,
-         month.preparation > 0 ? String(localized: "\(month.preparation) preparation") : nil,
-         month.general > 0 ? String(localized: "\(month.general) general practice") : nil,
+        [month.interaction > 0 ? String(localized: "\(month.interaction) with people") : nil,
+         month.inPrivate > 0 ? String(localized: "\(month.inPrivate) in private") : nil,
+         month.preparation > 0 ? String(localized: "\(month.preparation) to prepare") : nil,
+         month.general > 0 ? String(localized: "\(month.general) other") : nil,
          month.before.map { String(localized: "\($0) in the 30 days before") }]
             .compactMap(\.self).joined(separator: " · ")
     }

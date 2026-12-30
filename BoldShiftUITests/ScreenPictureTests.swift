@@ -25,10 +25,10 @@ final class ScreenPictureTests: XCTestCase {
         Screen(name: "step-dark", seed: "ready", dark: true) { tap($0, "Start"); return $0.buttons["Slide to start"] },
         Screen(name: "step-largest-text", seed: "ready", arguments: largest) { tap($0, "Start"); return $0.buttons["Start step"] },
         Screen(name: "lesson", seed: "ready") { tap($0, "Start"); tap($0, "start.lesson"); return $0.buttons["Try it with Pip"] },
-        Screen(name: "practice", seed: "ready", arguments: ["-tab", "practice"]) { $0.buttons["Start rehearsal"] },
+        Screen(name: "practice", seed: "ready", arguments: ["-tab", "practice"], height: 0.85) { $0.buttons["Start rehearsal"] },
         Screen(name: "rehearsal", seed: "ready", arguments: ["-tab", "practice"]) { tap($0, "Start rehearsal"); return $0.buttons["See how it might land"] },
-        Screen(name: "growth", seed: "growthRecap", arguments: ["-tab", "growth"], height: 0.6) { $0.buttons["See all"] },
-        Screen(name: "again", seed: "again", arguments: ["-tab", "practice"]) { tap($0, "you.event"); return $0.staticTexts["These steps come with Pro"] }
+        Screen(name: "growth", seed: "growthRecap", arguments: ["-tab", "growth"], height: 0.6) { $0.buttons["All skills"] },
+        Screen(name: "again", seed: "again", arguments: ["-tab", "practice"]) { tap($0, "event.steps"); return $0.staticTexts["These steps come with Pro"] }
     ]
 
     private static func tap(_ app: XCUIApplication, _ id: String) {
@@ -66,7 +66,14 @@ final class ScreenPictureTests: XCTestCase {
             app.launch()
             XCTAssertTrue(screen.open(app).waitForExistence(timeout: 10), screen.name)
             RunLoop.current.run(until: .now + 1.5) // the page has arrived and its words are typed out
-            let now = try XCTUnwrap(Pixels(app.screenshot().image, height: screen.height))
+            var now = try XCTUnwrap(Pixels(app.screenshot().image, height: screen.height))
+            // A slow simulator can take a while to go dark, or miss the first request.
+            for _ in 0..<5 where screen.dark && !now.isDark {
+                XCUIDevice.shared.appearance = .light
+                XCUIDevice.shared.appearance = .dark
+                RunLoop.current.run(until: .now + 2)
+                now = try XCTUnwrap(Pixels(app.screenshot().image, height: screen.height))
+            }
             app.terminate()
             taken[screen.name] = now
             attach(now, name: records ? "record-\(screen.name)" : "\(screen.name)-now")
@@ -140,6 +147,9 @@ final class ScreenPictureTests: XCTestCase {
             }
             return result
         }
+
+        /// Judged by the bottom row, which is the page's own background.
+        var isDark: Bool { bytes.suffix(width * 4).enumerated().allSatisfy { $0.offset % 4 == 3 || $0.element < 128 } }
 
         /// The share of pixels that look different; antialiasing doesn't count.
         func difference(from other: Pixels) -> Double {

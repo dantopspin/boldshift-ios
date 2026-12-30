@@ -309,7 +309,7 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(c.skillsPractised(p, today: day, days: 0).isEmpty)
 }
 
-@Test func catalogValidationRejectsForeignRepeatStepsAndLessonKeys() throws {
+@Test func catalogValidationRejectsForeignRepeatSteps() throws {
     let c = try catalog()
     var p = try profile(.speaking)
     for id in [1, 99999, 2401] {
@@ -318,10 +318,6 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
         #expect(throws: JourneyError.invalidState) { try c.validateHistory(p) }
     }
     p.repeatPlanRecords = nil
-    p.chosenLines = ["99999": 0]
-    try p.validate()
-    #expect(throws: JourneyError.invalidState) { try c.validateHistory(p) }
-    p.chosenLines = nil
     p.repeatPlanRecords = [RepeatPlan(id: UUID(), situation: .interview, eventDay: day - 1, createdDay: day, stepIDs: [2101])]
     #expect(throws: JourneyError.invalidState) { try p.validate() }
     var valid = RepeatPlan(id: UUID(), situation: .interview, eventDay: day + 1, createdDay: day, stepIDs: [2101, 2102])
@@ -535,5 +531,36 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(await (try ProgressStore(url: url, curriculum: c)).snapshot() == expected)
     #expect(throws: JourneyError.invalidState) {
         try ProgressStore.validateBackup(JSONEncoder().encode(V5(profile: expected)), curriculum: c)
+    }
+}
+
+/// A lesson can be rewritten or removed later. What someone picked in it must never cost them their progress.
+@Test func anOutdatedLessonChoiceOrVersionStillOpens() async throws {
+    let c = try catalog(), url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        .appendingPathComponent("progress.json")
+    defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+    var p = try profile(.social)
+    try finish(&p, .social, on: day, c)
+    p.chosenLines = ["99999": 0]
+    p.plannedVersion = Profile.PlannedVersion(challengeID: 99999, variant: .gentle)
+    _ = try ProgressStore(url: url, initial: p, curriculum: c)
+    let opened = await (try ProgressStore(url: url, curriculum: c)).snapshot()
+    #expect(opened.progress(for: .social).completedCount == 1)
+    #expect(c.earnedLessons(profile: opened, today: day).isEmpty)
+    let next = try #require(c.resolved(profile: opened, path: .social, day: 2))
+    #expect(c.chosenLine(for: next, profile: opened) == nil && opened.plannedVariant(for: next) == nil)
+}
+
+/// A program has no end date, so it must never stand in the way of a real event.
+@Test func aRealEventCanBeAddedWhileAProgramRuns() throws {
+    let c = try catalog()
+    var p = try profile(.social)
+    try p.startPreparation(situation: .interview, worry: nil, length: .fourteen, today: day, entitled: true, curriculum: c)
+    for situation in [PracticeSituation.interview, .presentation] {
+        var own = p
+        try own.addEvent(situation: situation, worry: nil, eventDay: day + 6, today: day, curriculum: c)
+        let event = try #require(own.event)
+        #expect(event.situation == situation && own.stepsLeft(in: event) > 0)
+        #expect(own.openRepeat(today: day)?.id == p.openRepeat(today: day)?.id)
     }
 }

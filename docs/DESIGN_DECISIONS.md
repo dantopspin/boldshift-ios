@@ -436,3 +436,15 @@ The first spark and the widgets (boards 122 to 125):
 | 337 | Built: six more rehearsals, one per situation, for skills the others didn't cover | More of the same kinds; none | One each is easy to find and quick to review |
 | 338 | Not built: a yearly plan | Build it with a made-up price | The price and the product are the owner's decision |
 | 339 | Built: screen pictures are compared by a small test of our own | swift-snapshot-testing; AccessibilitySnapshot | Eight real screens in a minute, and no package to keep up with |
+| 340 | Built: a program has its own row on You, above "Something coming up?" | One row that switches between them; no row for the program | Programs have no end date, so a real event always needs its own way in |
+| 341 | Built: the 7 and 14-day programs are a second line on the "Prepare now" card | Their own card; a new page for both | Two cards said nearly the same thing |
+| 342 | Built: Growth says "2 with people · 1 in private · 1 to prepare · 2 other" | "Interaction steps", "general practice"; two groups only | Everyday words, and right for one as well as many |
+| 343 | Built: "All skills" instead of a second "See all" on Growth | Keep both; a chevron | Someone listening to the page hears where each one goes |
+| 344 | Built: "Program history" appears only after a program has finished or stopped | From the first day | Until then it would only repeat the row at the top |
+| 345 | Drawn: the step is named once, on the next day; after that the reminder is general again | Name it every day until it's done | The same step named day after day reads like nagging |
+| 346 | Drawn: the name is in the message line, under "The one you picked" | In the title | Long step names would be cut off in a title |
+| 347 | Drawn: the reminder question shows the real reminder | Explain it in a sentence | People see what will be on their Lock Screen before they agree |
+| 348 | Drawn: names are on, can be turned off in You, and are never used with app lock on | Off until turned on; ask in a question of its own | One question fewer, and people who asked for privacy keep it |
+| 349 | Drawn: Practice keeps one suggestion, "Your own challenge", "Something coming up?" and a link to the rest | Suggestion and one card only | The owner asked for the challenge near the top |
+| 350 | Drawn: while getting ready, that day takes the main card and today's rehearsal becomes a row | Two large cards | One main button on the page |
+| 351 | Drawn: "How do you want to get ready?" offers one rehearsal (free) or a little every day (Pro) | Separate entries for rehearsals, programs and repeated steps | One place to go, whatever is coming up |
