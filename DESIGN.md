@@ -749,7 +749,7 @@ Something they keep putting off, done the way a step is done.
 
 ## 33. Learning one skill at a time (boards 188-194)
 
-Every exercise practises one of 30 skills (`Skill`, `skill` in `content.json`). The first seven steps of each path have a lesson, one for each of the day's two exercises: 42 in all.
+Every exercise practises one of 30 skills (`Skill`, `skill` in `content.json`). The first seven steps and steps 8, 14 and 21 of each path have a lesson for both of the day's exercises: 60 in all.
 
 - **The way in is one white card** on the step's page: "Learn it with Pip first". Slide to start still works at once; nobody has to learn before doing.
 - **Three pages, one thing each** (`LessonView`): the idea; three ways to try it with Pip; Pip's answer and why it works. No choice is better than another, nothing is scored, and Pip sometimes says no, kindly. "Skip to the step" and the close button lead back at any time.
@@ -784,9 +784,15 @@ For the next interview, or life after the summit. Only when the climb has no ste
 - Without on-device speech the card isn't there. "I tried it" never depends on it.
 - The page checks for speech (`Dictation.checkAvailable`), not the card: a view that starts out empty never runs its own `.task`. Debug argument for looking at it on a simulator: `-speechCard`.
 
-## 35. Honest skill practice and later learning checkpoints
+## 37. Honest skill practice and later learning checkpoints
 
 - Growth's recent skill breakdown counts **interaction steps**, **private practice**, **preparation** and **general practice** according to authored exercise context. Never say that a person actually spoke to someone based solely on a selected difficulty version. Event preparation (including repeat plans) is not evidence that the event happened.
 - When Pip suggests a step: explain whether it introduces a new skill, fits their chosen situation, balances practice coverage or returns to a skill from an earlier step. The choice remains theirs. An explicit pick, a started or deferred step, and the first exercise preview never change under a new ranking rule.
 - The same three-page lesson and optional Skip action return at steps 8, 14 and 21. No new navigation or rewards, no extra gate, and no duplicate teaching engine. Lessons are drafts until the content release review.
 - If a repeat step becomes unavailable, offer a plain exit and a way to stop the plan without losing earlier work; never present a blank full-screen page.
+
+## 38. Your lesson ideas
+
+Practice offers a small, optional **Your lesson ideas** card once there is a finished lesson with a valid chosen response. It opens a native list across paths, newest completion first. At most one idea is featured under **Worth another look** after two civil days; prefer the active path when possible and rotate by day. All other earned ideas remain reachable, even on their completion day. No reminders, urgency, score, locked access or new records.
+
+A review shows the original teaching idea and prompt first, then offers **See my earlier choice** to reveal the previous choice and its explanation. Choices are not answers to a test: choosing differently in real life is fine. Nothing changes XP, camp progress, difficulty, entitlements or history. The UI returns through native navigation. Verify default, AX3, AX5 and VoiceOver on device before release.

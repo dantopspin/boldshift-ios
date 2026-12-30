@@ -55,6 +55,18 @@ public struct LessonRecall: Equatable, Sendable {
     public let path: Path
 }
 
+/// A finished lesson and the choice the person kept. Derived from existing progress;
+/// reviewing it does not create another completion or store another answer.
+public struct EarnedLesson: Equatable, Sendable, Identifiable {
+    public let id: Int
+    public let path: Path
+    public let step: Int
+    public let dayOrdinal: Int
+    public let title: String
+    public let lesson: Lesson
+    public let choice: Lesson.Choice
+}
+
 /// Why Pip picked this one of a step's two exercises. Said only when it really decided.
 public enum PickReason: Equatable, Sendable {
     case newSkill(Skill)
@@ -85,6 +97,39 @@ extension Curriculum {
         guard let lesson = lesson(for: challenge), let index = profile.chosenLines?[String(challenge.id)],
               lesson.choices.indices.contains(index) else { return nil }
         return lesson.choices[index].text
+    }
+
+    /// Private, read-only library of choices from finished steps on all paths.
+    /// An uncompleted lesson, unknown exercise or invalid choice never enters it.
+    public func earnedLessons(profile: Profile, today: Int) -> [EarnedLesson] {
+        guard (-3_000_000...3_000_000).contains(today) else { return [] }
+        var items: [EarnedLesson] = []
+        for path in Path.allCases {
+            for (index, item) in profile.progress(for: path).completions.enumerated() {
+                guard (-3_000_000...today).contains(item.dayOrdinal),
+                      let challenge = resolved(profile: profile, path: path, day: index + 1),
+                      challenge.id == item.challengeID, let lesson = lesson(for: challenge),
+                      let choice = profile.chosenLines?[String(challenge.id)],
+                      lesson.choices.indices.contains(choice) else { continue }
+                items.append(EarnedLesson(id: challenge.id, path: path, step: index + 1,
+                                          dayOrdinal: item.dayOrdinal, title: challenge.title,
+                                          lesson: lesson, choice: lesson.choices[choice]))
+            }
+        }
+        return items.sorted {
+            if $0.dayOrdinal != $1.dayOrdinal { return $0.dayOrdinal > $1.dayOrdinal }
+            return $0.id < $1.id
+        }
+    }
+
+    /// At most one optional refresher, only after two civil days. Prefer the active
+    /// path, then rotate by day without recording views or estimating confidence.
+    public func suggestedLessonReview(profile: Profile, today: Int) -> EarnedLesson? {
+        let eligible = earnedLessons(profile: profile, today: today).filter { today - $0.dayOrdinal >= 2 }
+        let matchingPath = eligible.filter { $0.path == profile.selectedPath }
+        let choices = matchingPath.isEmpty ? eligible : matchingPath
+        guard !choices.isEmpty else { return nil }
+        return choices[(today % choices.count + choices.count) % choices.count]
     }
 
     /// The newest finished lesson on the same skill, on any path.
