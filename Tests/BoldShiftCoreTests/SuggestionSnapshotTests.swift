@@ -11,15 +11,27 @@ import Testing
         .appendingPathComponent("Content/content.json")))
     var lines: [String] = []
     for path in Path.allCases {
-        for (name, seed, rating) in [("steady", UInt64(7), DifficultyRating?.none), ("finds it hard", 41, .hard), ("finds it easy", 41, .easy)] {
-            lines.append("\(path.rawValue), \(name), seed \(seed)")
-            var profile = try Profile(timezoneID: "Asia/Shanghai", selectedPath: path, preference: .standard, exerciseSeed: seed)
+        let goal: PracticeSituation = switch path {
+        case .social: .conversation
+        case .speaking: .presentation
+        case .assertiveness: .boundary
+        }
+        let people: [(String, UInt64, DifficultyRating?, PracticeSituation?)] = [
+            ("steady", 7, nil, nil), ("finds it hard", 41, .hard, nil),
+            ("finds it easy", 41, .easy, nil), ("has a goal", 41, nil, goal)
+        ]
+        for (name, seed, rating, situation) in people {
+            let suffix = situation.map { ", goal \($0.rawValue)" } ?? ""
+            lines.append("\(path.rawValue), \(name), seed \(seed)\(suffix)")
+            var profile = try Profile(timezoneID: "Asia/Shanghai", selectedPath: path, preference: .standard, preferredSituation: situation, exerciseSeed: seed)
             for step in 1...21 {
                 let day = 20_000 + step
                 let next = try #require(catalog.resolved(profile: profile, path: path, day: step))
                 let suggestion = profile.progress(for: path).suggestion(today: day, preference: .standard)
                 let why = switch catalog.pickReason(for: next, profile: profile) {
                 case .newSkill(let skill)?: "new skill \(skill.rawValue)"
+                case .goal(let skill, let goal)?: "\(skill.rawValue) fits \(goal.rawValue)"
+                case .lessPractised(let skill, let count)?: "\(skill.rawValue) practised \(count) times"
                 case .notSince(let skill, let step)?: "\(skill.rawValue) not since step \(step)"
                 case nil: "no reason given"
                 }

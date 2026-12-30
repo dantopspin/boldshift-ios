@@ -25,19 +25,19 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     return p
 }
 
-@Test func everyExerciseHasASkillAndTheFirstWeekHasLessons() throws {
+@Test func everyExerciseHasASkillAndTeachingCheckpointsHaveLessons() throws {
     let c = try catalog()
     var used = Set<Skill>()
     for path in Path.allCases {
         for step in 1...60 {
             for item in c.candidates(path: path, day: step) {
                 used.insert(try #require(item.skill))
-                #expect((c.lesson(for: item) != nil) == (step <= 7), "\(item.id)")
+                #expect((c.lesson(for: item) != nil) == (step <= 7 || [8, 14, 21].contains(step)), "\(item.id)")
             }
         }
     }
     for climb in try #require(c.eventClimbs).values { for step in climb.all { used.insert(try #require(step.skill)) } }
-    #expect(used == Set(Skill.allCases) && c.lessons?.count == 42)
+    #expect(used == Set(Skill.allCases) && c.lessons?.count == 60)
 }
 
 @Test func theLineComesWithTheStepAndChangesNothingElse() throws {
@@ -104,7 +104,8 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     for (offset, id) in [1001, 2, 3, 4, 5, 6, 7, 8, 9, 10].enumerated() { try finish(&p, id: id, on: day + offset, c) }
     // Step 11: looking around a shop (settling, step 4) or hello at the counter (exchanges, step 3).
     let next = try #require(c.resolved(profile: p, path: .social, day: 11))
-    #expect(next.id == 1011 && c.pickReason(for: next, profile: p) == .notSince(.exchanges, step: 3))
+    // Coverage beats recency when one of the skills has been practised less.
+    #expect(next.id == 11 && c.pickReason(for: next, profile: p) == .lessPractised(.settling, count: 1))
 }
 
 @Test func skillsAreCountedOnceInTheirOwnDays() throws {
@@ -124,7 +125,7 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
 @Test func theMonthCountsStepsAndComparesOnlyWholeMonths() throws {
     let c = try catalog()
     var p = try profile()
-    #expect(c.practiceMonth(p, today: day) == PracticeMonth(skills: [], forReal: 0, inPrivate: 0, before: nil))
+    #expect(c.practiceMonth(p, today: day) == PracticeMonth(skills: [], interaction: 0, inPrivate: 0, preparation: 0, general: 0, before: nil))
     try finish(&p, id: 1, on: day, c)
     try finish(&p, id: 2, on: day + 29, c)
     let third = try #require(c.resolved(profile: p, path: .social, day: 3))
@@ -134,7 +135,7 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     }
     // Day one has just left the window, and one day isn't a month to compare with.
     let early = c.practiceMonth(p, today: day + 30)
-    #expect(early.forReal == 1 && early.inPrivate == 1 && early.steps == 2 && early.before == nil)
+    #expect(early.interaction == 1 && early.inPrivate == 1 && early.preparation == 0 && early.general == 0 && early.steps == 2 && early.before == nil)
     #expect(c.practiceMonth(p, today: day + 58).before == nil)
     #expect(c.practiceMonth(p, today: day + 59).before == 2)
     // A month without steps is a zero and nothing more.
@@ -192,6 +193,8 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(throws: JourneyError.alreadyCompletedToday) { try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[1], today: now, entitled: true) }
     #expect(throws: JourneyError.locked) { try p.finishRepeatStep(id: plan.id, step: plan.stepIDs[1], today: now + 1, entitled: false) }
     #expect(p.paths == earned && p.sparks(for: .speaking) == sparks)
+    let recap = c.practiceMonth(p, today: now)
+    #expect(recap.interaction == 0 && recap.preparation == p.progress(for: .speaking).completedCount + 1 && recap.steps == recap.preparation)
     #expect(p.daysInARow(today: now) >= 1)
     try p.validate(); try c.validateHistory(p)
     #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p)) == p)
@@ -251,4 +254,94 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     let again = await (try ProgressStore(url: url, curriculum: c)).snapshot()
     #expect(c.chosenLine(for: step, profile: again) != nil)
     #expect(try ProgressStore.validateBackup(await store.exportBackup(), curriculum: c) == again)
+}
+
+@Test func goalChangesTheSuggestionButNeverAnExplicitChoice() throws {
+    let c = try catalog()
+    var p = try profile(seed: 41)
+    try finish(&p, id: 1001, on: day, c)
+    let original = try #require(c.resolved(profile: p, path: .social, day: 2))
+    #expect(original.id == 1002)
+    p.preferredSituation = .conversation
+    let suggested = try #require(c.resolved(profile: p, path: .social, day: 2))
+    #expect(suggested.id == 2 && c.pickReason(for: suggested, profile: p) == .goal(.exchanges, .conversation))
+    try p.pickNextExercise(path: .social, id: original.id, curriculum: c)
+    #expect(c.resolved(profile: p, path: .social, day: 2)?.id == original.id)
+    p.preferredSituation = .boundary
+    let restored = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p))
+    #expect(c.resolved(profile: restored, path: .social, day: 2)?.id == original.id)
+    #expect(c.pickReason(for: original, profile: restored) == nil)
+    try p.swapNextExercise(path: .social, curriculum: c)
+    #expect(c.resolved(profile: p, path: .social, day: 2)?.id == 2)
+    try c.validateHistory(p)
+}
+
+@Test func olderExplicitSwapStillRefersToTheOriginalRanker() throws {
+    let c = try catalog()
+    var p = try profile(seed: 41)
+    try finish(&p, id: 1001, on: day, c)
+    p.preferredSituation = .conversation
+    let data = try JSONEncoder().encode(p)
+    var v5 = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+    v5["swappedDays"] = [Path.social.rawValue: 2]
+    let older = try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: v5))
+    #expect(c.resolved(profile: older, path: .social, day: 2)?.id == 2)
+    #expect(c.pickReason(for: try #require(c.resolved(profile: older, path: .social, day: 2)), profile: older) == nil)
+    v5.removeValue(forKey: "swappedDays")
+    v5["pickedDays"] = [Path.social.rawValue: 2]
+    let pickedBase = try JSONDecoder().decode(Profile.self, from: JSONSerialization.data(withJSONObject: v5))
+    #expect(c.resolved(profile: pickedBase, path: .social, day: 2)?.id == 1002)
+}
+
+@Test func contextsAreIndependentOfDifficultyAndCountEventPreparation() throws {
+    let c = try catalog()
+    #expect(c.practiceContexts?.count == 465)
+    #expect(c.practiceContext(for: 2, variant: .standard) == .interaction)
+    #expect(c.practiceContext(for: 2, variant: .gentle) == .interaction)
+    #expect(c.practiceContext(for: 8, variant: .gentle) == .privatePractice)
+    #expect(c.practiceContext(for: 2101, variant: .standard) == .preparation)
+    #expect(c.practiceContext(for: 99999, variant: .standard) == .general)
+    var p = try profile(.speaking)
+    try p.addEvent(situation: .interview, worry: nil, eventDay: nil, today: day, curriculum: c)
+    try finish(&p, .speaking, on: day, c)
+    let month = c.practiceMonth(p, today: day)
+    #expect(month.preparation == 1 && month.interaction == 0 && month.inPrivate == 0 && month.general == 0)
+    #expect(c.skillsPractised(p, today: day, days: 0).isEmpty)
+}
+
+@Test func catalogValidationRejectsForeignRepeatStepsAndLessonKeys() throws {
+    let c = try catalog()
+    var p = try profile(.speaking)
+    for id in [1, 99999, 2401] {
+        p.repeatPlanRecords = [RepeatPlan(id: UUID(), situation: .interview, eventDay: day + 2, createdDay: day, stepIDs: [id])]
+        try p.validate()
+        #expect(throws: JourneyError.invalidState) { try c.validateHistory(p) }
+    }
+    p.repeatPlanRecords = nil
+    p.chosenLines = ["99999": 0]
+    try p.validate()
+    #expect(throws: JourneyError.invalidState) { try c.validateHistory(p) }
+    p.chosenLines = nil
+    p.repeatPlanRecords = [RepeatPlan(id: UUID(), situation: .interview, eventDay: day - 1, createdDay: day, stepIDs: [2101])]
+    #expect(throws: JourneyError.invalidState) { try p.validate() }
+    var valid = RepeatPlan(id: UUID(), situation: .interview, eventDay: day + 1, createdDay: day, stepIDs: [2101, 2102])
+    valid.doneDays = [day + 2]
+    p.repeatPlanRecords = [valid]
+    #expect(throws: JourneyError.invalidState) { try p.validate() }
+}
+
+@Test func welcomePriceDoesNotFollowAHardRatingOrARepeatEventDay() throws {
+    let c = try catalog(), offer = WelcomeOffer(shown: 0, lastDay: nil)
+    var p = try profile()
+    try finish(&p, id: 1, on: day, c)
+    try p.mutate(.social) { try $0.rate(challengeID: 1, rating: .hard) }
+    #expect(!offer.canShow(to: p, today: day))
+    #expect(offer.canShow(to: p, today: day + 1))
+    var event = try climbed(.speaking, 60, c)
+    try event.startRepeat(situation: .interview, worry: nil, eventDay: day, today: day, entitled: true, curriculum: c)
+    let plan = try #require(event.openRepeat(today: day))
+    #expect(!offer.canShow(to: event, today: day))
+    try event.finishRepeatStep(id: plan.id, step: plan.stepIDs[0], today: day, entitled: true)
+    #expect(!offer.canShow(to: event, today: day))
+    #expect(offer.canShow(to: event, today: day + 1))
 }

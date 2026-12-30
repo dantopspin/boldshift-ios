@@ -9,9 +9,9 @@ introvert, steady, seed 7
   8. 8 Say you don’t know | standard | no reason given
   9. 1009 Repeat a plan to check it | standard | no reason given
   10. 10 Say one full sentence | standard | new skill clearly
-  11. 1011 Say hello at the counter | standard | exchanges not since step 3
+  11. 11 Look around a shop | standard | settling practised 1 times
   12. 12 Ask where something is | standard | new skill asking
-  13. 13 Pick a seat and stay a while | standard | settling not since step 4
+  13. 1013 Ask if a seat is free | standard | asking practised 1 times
   14. 1014 Spot something you both enjoy | standard | new skill starting
   15. 1015 Say thanks for one small thing | standard | no reason given
   16. 1016 Ask what happened next | standard | no reason given
@@ -31,9 +31,9 @@ introvert, finds it hard, seed 41
   8. 8 Say you don’t know | gentle | new skill answering
   9. 9 Ask someone to explain | gentle | no reason given
   10. 1010 Add one thing to a chat | gentle | no reason given
-  11. 1011 Say hello at the counter | gentle | exchanges not since step 3
+  11. 1011 Say hello at the counter | gentle | exchanges practised 1 times
   12. 1012 Ask a friend for a tip | gentle | reaching not since step 1
-  13. 13 Pick a seat and stay a while | gentle | settling not since step 4
+  13. 1013 Ask if a seat is free | gentle | asking practised 1 times
   14. 1014 Spot something you both enjoy | gentle | new skill starting
   15. 15 Thank someone who helped you | gentle | no reason given
   16. 1016 Ask what happened next | gentle | no reason given
@@ -53,9 +53,31 @@ introvert, finds it easy, seed 41
   8. 8 Say you don’t know | standard | new skill answering
   9. 9 Ask someone to explain | standard | no reason given
   10. 1010 Add one thing to a chat | standard | no reason given
-  11. 1011 Say hello at the counter | standard | exchanges not since step 3
+  11. 1011 Say hello at the counter | standard | exchanges practised 1 times
   12. 1012 Ask a friend for a tip | standard | reaching not since step 1
-  13. 13 Pick a seat and stay a while | standard | settling not since step 4
+  13. 1013 Ask if a seat is free | standard | asking practised 1 times
+  14. 1014 Spot something you both enjoy | standard | new skill starting
+  15. 15 Thank someone who helped you | standard | no reason given
+  16. 1016 Ask what happened next | standard | no reason given
+  17. 17 Greet someone back | standard | no reason given
+  18. 18 Comment on what you’re doing | standard | new skill sharing
+  19. 19 Give someone a compliment | standard | no reason given
+  20. 20 End a chat in a friendly way | standard | no reason given
+  21. 21 Swap a few words with someone | standard | no reason given
+introvert, has a goal, seed 41, goal conversation
+  1. 1001 Send one short hello | standard | no reason given
+  2. 2 Greet someone with a nod | standard | exchanges fits conversation
+  3. 1003 Try your hello three ways | standard | no reason given
+  4. 4 Spend two minutes near people | standard | new skill settling
+  5. 5 Ask one person a question | standard | no reason given
+  6. 6 Take a pause before you reply | standard | no reason given
+  7. 7 Say what you’d prefer | standard | new skill wanting
+  8. 8 Say you don’t know | standard | new skill answering
+  9. 9 Ask someone to explain | standard | no reason given
+  10. 1010 Add one thing to a chat | standard | keeping fits conversation
+  11. 1011 Say hello at the counter | standard | exchanges fits conversation
+  12. 1012 Ask a friend for a tip | standard | reaching not since step 1
+  13. 1013 Ask if a seat is free | standard | asking fits conversation
   14. 1014 Spot something you both enjoy | standard | new skill starting
   15. 15 Thank someone who helped you | standard | no reason given
   16. 1016 Ask what happened next | standard | no reason given
@@ -130,69 +152,113 @@ speaking, finds it easy, seed 41
   19. 119 Cut the repeats from your text | standard | no reason given
   20. 120 Drift, then find the point | standard | no reason given
   21. 121 Explain with or without notes | standard | no reason given
+speaking, has a goal, seed 41, goal presentation
+  1. 101 Say one simple thought | standard | no reason given
+  2. 1102 Find your clearest sentence | standard | no reason given
+  3. 1103 Tell one thing that happened | standard | no reason given
+  4. 1104 Ask, then count to two | standard | no reason given
+  5. 1105 Send a ten-second voice note | standard | new skill reaching
+  6. 1106 Notice when you speed up | standard | no reason given
+  7. 107 Pause before you answer | standard | time not since step 4
+  8. 1108 Let your shoulders drop | standard | no reason given
+  9. 109 Say one phrase in two ways | standard | no reason given
+  10. 1110 Ask what they heard | standard | new skill feedback
+  11. 1111 Put the point in line one | standard | no reason given
+  12. 112 Sum up a topic in 30 seconds | standard | no reason given
+  13. 1113 Teach one small thing | standard | no reason given
+  14. 114 Make a point with an example | standard | no reason given
+  15. 1115 Swap one hard word | standard | no reason given
+  16. 116 Open, make a point, close | standard | no reason given
+  17. 117 Give a reason for your opinion | standard | no reason given
+  18. 1118 Put three points in order | standard | no reason given
+  19. 119 Cut the repeats from your text | standard | no reason given
+  20. 120 Drift, then find the point | standard | no reason given
+  21. 121 Explain with or without notes | standard | no reason given
 assertiveness, steady, seed 7
   1. 1201 Name your usual choice | standard | no reason given
   2. 1202 Skip “I don’t mind” | standard | new skill wanting
   3. 1203 Practise asking for an option | standard | new skill requesting
   4. 204 Explain a choice briefly | standard | no reason given
   5. 1205 Name a time that suits you | standard | no reason given
-  6. 1206 Ask, then wait for the answer | standard | requesting not since step 3
+  6. 1206 Ask, then wait for the answer | standard | requesting practised 1 times
   7. 207 Make one small request | standard | no reason given
-  8. 1208 Pick a second choice you like | standard | choosing not since step 1
-  9. 209 Tell the group your pick | standard | wanting not since step 5
+  8. 1208 Pick a second choice you like | standard | choosing practised 1 times
+  9. 1209 Know your pick before you ask | standard | choosing practised 2 times
   10. 210 Say “I think” and mean it | standard | no reason given
   11. 1211 Say no in two lines | standard | no reason given
   12. 1212 Notice a quick yes | standard | no reason given
   13. 1213 Practise “I can’t make it” | standard | no reason given
   14. 1214 Ask if a detail is right | standard | no reason given
   15. 1215 Say when you’d like to stop | standard | new skill limits
-  16. 1216 Offer two times that suit you | standard | wanting not since step 9
-  17. 217 Say it doesn’t suit you | standard | declining not since step 13
+  16. 216 Agree when you’ll finish | standard | limits practised 1 times
+  17. 217 Say it doesn’t suit you | standard | declining practised 2 times
   18. 1218 Name what you’d check first | standard | no reason given
   19. 219 Say no and offer another way | standard | no reason given
-  20. 220 State a limit of yours | standard | limits not since step 15
-  21. 1221 Practise a last, clear answer | standard | declining not since step 19
+  20. 220 State a limit of yours | standard | limits practised 2 times
+  21. 221 Say it again, or step away | standard | limits practised 3 times
 assertiveness, finds it hard, seed 41
   1. 201 Say a small preference | standard | no reason given
   2. 202 Make a small choice yourself | gentle | new skill choosing
   3. 1203 Practise asking for an option | gentle | new skill requesting
   4. 1204 Put your preference first | gentle | no reason given
   5. 205 Choose without saying sorry | gentle | no reason given
-  6. 1206 Ask, then wait for the answer | gentle | requesting not since step 3
+  6. 1206 Ask, then wait for the answer | gentle | requesting practised 1 times
   7. 207 Make one small request | gentle | no reason given
-  8. 1208 Pick a second choice you like | gentle | choosing not since step 2
-  9. 209 Tell the group your pick | gentle | wanting not since step 5
+  8. 1208 Pick a second choice you like | gentle | choosing practised 1 times
+  9. 1209 Know your pick before you ask | gentle | choosing practised 2 times
   10. 1210 Catch an opinion you kept | gentle | no reason given
   11. 211 Say no to a small request | gentle | no reason given
   12. 1212 Notice a quick yes | gentle | no reason given
   13. 1213 Practise “I can’t make it” | gentle | no reason given
   14. 1214 Ask if a detail is right | gentle | no reason given
   15. 1215 Say when you’d like to stop | gentle | new skill limits
-  16. 1216 Offer two times that suit you | gentle | wanting not since step 9
-  17. 217 Say it doesn’t suit you | gentle | declining not since step 13
+  16. 216 Agree when you’ll finish | gentle | limits practised 1 times
+  17. 217 Say it doesn’t suit you | gentle | declining practised 2 times
   18. 1218 Name what you’d check first | gentle | no reason given
   19. 219 Say no and offer another way | gentle | no reason given
-  20. 220 State a limit of yours | gentle | limits not since step 15
-  21. 1221 Practise a last, clear answer | gentle | declining not since step 19
+  20. 220 State a limit of yours | gentle | limits practised 2 times
+  21. 221 Say it again, or step away | gentle | limits practised 3 times
 assertiveness, finds it easy, seed 41
   1. 201 Say a small preference | standard | no reason given
   2. 202 Make a small choice yourself | standard | new skill choosing
   3. 1203 Practise asking for an option | standard | new skill requesting
   4. 1204 Put your preference first | standard | no reason given
   5. 205 Choose without saying sorry | standard | no reason given
-  6. 1206 Ask, then wait for the answer | standard | requesting not since step 3
+  6. 1206 Ask, then wait for the answer | standard | requesting practised 1 times
   7. 207 Make one small request | standard | no reason given
-  8. 1208 Pick a second choice you like | standard | choosing not since step 2
-  9. 209 Tell the group your pick | standard | wanting not since step 5
+  8. 1208 Pick a second choice you like | standard | choosing practised 1 times
+  9. 1209 Know your pick before you ask | standard | choosing practised 2 times
   10. 1210 Catch an opinion you kept | standard | no reason given
   11. 211 Say no to a small request | standard | no reason given
   12. 1212 Notice a quick yes | standard | no reason given
   13. 1213 Practise “I can’t make it” | standard | no reason given
   14. 1214 Ask if a detail is right | standard | no reason given
   15. 1215 Say when you’d like to stop | standard | new skill limits
-  16. 1216 Offer two times that suit you | standard | wanting not since step 9
-  17. 217 Say it doesn’t suit you | standard | declining not since step 13
+  16. 216 Agree when you’ll finish | standard | limits practised 1 times
+  17. 217 Say it doesn’t suit you | standard | declining practised 2 times
   18. 1218 Name what you’d check first | standard | no reason given
   19. 219 Say no and offer another way | standard | no reason given
-  20. 220 State a limit of yours | standard | limits not since step 15
-  21. 1221 Practise a last, clear answer | standard | declining not since step 19
+  20. 220 State a limit of yours | standard | limits practised 2 times
+  21. 221 Say it again, or step away | standard | limits practised 3 times
+assertiveness, has a goal, seed 41, goal boundary
+  1. 201 Say a small preference | standard | no reason given
+  2. 202 Make a small choice yourself | standard | new skill choosing
+  3. 1203 Practise asking for an option | standard | new skill requesting
+  4. 1204 Put your preference first | standard | no reason given
+  5. 205 Choose without saying sorry | standard | no reason given
+  6. 1206 Ask, then wait for the answer | standard | requesting practised 1 times
+  7. 207 Make one small request | standard | no reason given
+  8. 1208 Pick a second choice you like | standard | choosing practised 1 times
+  9. 1209 Know your pick before you ask | standard | choosing practised 2 times
+  10. 1210 Catch an opinion you kept | standard | no reason given
+  11. 211 Say no to a small request | standard | no reason given
+  12. 1212 Notice a quick yes | standard | no reason given
+  13. 1213 Practise “I can’t make it” | standard | no reason given
+  14. 1214 Ask if a detail is right | standard | no reason given
+  15. 1215 Say when you’d like to stop | standard | new skill limits
+  16. 216 Agree when you’ll finish | standard | limits practised 1 times
+  17. 217 Say it doesn’t suit you | standard | declining practised 2 times
+  18. 1218 Name what you’d check first | standard | no reason given
+  19. 219 Say no and offer another way | standard | no reason given
+  20. 220 State a limit of yours | standard | limits practised 2 times
+  21. 221 Say it again, or step away | standard | limits practised 3 times
