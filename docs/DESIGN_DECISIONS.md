@@ -503,3 +503,17 @@ The first spark and the widgets (boards 122 to 125):
 | 404 | In the six main chats Pip just says the other person's line | Name the role first ("Pip, as the interviewer:") | The title already says who Pip is |
 | 405 | Each reply in the main chats gets its own reason | One shared note | A reason you've read before teaches nothing |
 | 406 | At the largest text sizes answers have no round mark | Keep it and break long words | Whole words matter more; the outline, tint and VoiceOver still show the choice |
+| 407 | Setup reopens right on the page where they stopped | Ask "Carry on where you left off?" first | One tap less; Back is there if they changed their mind |
+| 408 | In an event's setup the worry is asked again after a restart | Keep it with the date | It says something private; the answer is one tap |
+| 409 | Unsaved words come back in the field, without a message | "We kept your draft" | They see it for themselves |
+| 410 | A note begun on the result page also appears when that step's note is opened later | Two separate drafts | The result page is gone by then; it's the same note |
+| 411 | "Not now" on a brave moment discards the words | Keep them | It's the only way to say no, and it means no |
+| 412 | At most twelve unfinished texts; the oldest goes first | Keep them all | A small file that opens fast |
+| 413 | Closing the app by hand counts the same as iOS closing it | Start on Climb after closing by hand | The app can't tell them apart |
+| 414 | Drawn (242): sharing is offered on Climb after the first spark, never on the win itself | A Share button on the win | One thing on that page (150) |
+| 415 | Drawn (243): the picture says a number; naming a step is their choice | Always name the step | What someone finds hard is private |
+| 416 | Drawn (245): you ask a friend for tomorrow's step | For today's step, or any time | There's time to answer, and it's a reason to come back |
+| 417 | Drawn (246): the app writes the message, and they can change it | An empty message | Starting is the hard part |
+| 418 | Drawn (248): a friend's first page is the step itself, with an easier one below | The normal setup | They came for this one thing |
+| 419 | Drawn (249): "Tell my friend" stands in for the usual button only when they asked someone | Show it after every step | It isn't an advert |
+| 420 | No ranking, no friend's step count, no reward for inviting | A leaderboard, or free Pro for an invite | Comparing hurts nervous people, and paid invites sound like spam |

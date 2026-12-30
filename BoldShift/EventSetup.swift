@@ -178,7 +178,7 @@ struct EventSetupView: View {
     let onBack: () -> Void
 
     private enum Page { case when, worry, plan, guess, say, proof }
-    @State private var page = Page.when
+    @State private var page: Page
     @State private var eventDay: Int?
     @State private var worry: EventWorry?
     @State private var guess: Nerves?
@@ -186,8 +186,28 @@ struct EventSetupView: View {
     @State private var editingLine = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private var timezoneID: String { TimeZone.current.identifier }
-    private var today: Int { (try? DayPolicy(timezoneID: timezoneID).ordinal(at: .now)) ?? 0 }
+    init(model: AppModel, situation: PracticeSituation, path: Path, exerciseSeed: UInt64?, onBack: @escaping () -> Void) {
+        self.model = model
+        self.situation = situation
+        self.path = path
+        self.exerciseSeed = exerciseSeed
+        self.onBack = onBack
+        // Their date and line are kept; the worry is asked again, since it isn't.
+        let kept = model.place.setup
+        _line = State(initialValue: kept?.line.flatMap { EventPlan.acceptsLine($0) ? $0 : nil })
+        switch kept?.day {
+        case .on(let day) where day >= Self.today:
+            _eventDay = State(initialValue: day)
+            _page = State(initialValue: .worry)
+        case .unsure: _page = State(initialValue: .worry)
+        case .on, nil: _page = State(initialValue: .when)
+        }
+    }
+
+    private static var timezoneID: String { TimeZone.current.identifier }
+    private static var today: Int { (try? DayPolicy(timezoneID: timezoneID).ordinal(at: .now)) ?? 0 }
+    private var timezoneID: String { Self.timezoneID }
+    private var today: Int { Self.today }
     private var plan: EventPlan? {
         // Past midnight on this screen, a day that has gone by counts as "not sure".
         let day = eventDay.flatMap { $0 >= today ? $0 : nil }
@@ -203,13 +223,22 @@ struct EventSetupView: View {
         }
         .disabled(model.busy)
         .sheet(isPresented: $editingLine) {
-            OwnLineTray(line: line ?? "", path: path) { line = $0 }
+            OwnLineTray(line: line ?? "", path: path) { own in
+                line = own
+                model.place.updateSetup { $0.line = own }
+            }
         }
     }
 
     private func move(to next: Page) {
         guard next != page else { return }
         withAnimation(Motion.change(reduceMotion)) { page = next }
+    }
+
+    private func choose(_ day: Int?) {
+        eventDay = day
+        model.place.updateSetup { $0.day = day.map { .on($0) } ?? .unsure }
+        move(to: .worry)
     }
 
     @ViewBuilder private var screen: some View {
@@ -219,10 +248,9 @@ struct EventSetupView: View {
                 AnyView(title("When is it?"))
             } answers: {
                 EventCalendar(today: today, timezoneID: timezoneID, selected: eventDay, path: path) { day in
-                    eventDay = day
-                    move(to: .worry)
+                    choose(day)
                 }
-                QuietButton(title: "Later, or not sure") { eventDay = nil; move(to: .worry) }
+                QuietButton(title: "Later, or not sure") { choose(nil) }
             }
         case .worry:
             AskPage(done: 2, total: 3, path: path, onBack: { move(to: .when) }, mood: .nervous) {

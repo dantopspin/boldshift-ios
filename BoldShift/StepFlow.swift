@@ -1207,6 +1207,7 @@ private struct MemoryEditor: View {
     @FocusState private var noteFocused: Bool
     /// A picked photo still loading: Save waits for it, so it is never silently dropped.
     private var loadingPhoto: Bool { photoRequest.isActive }
+    private var unsaved: KeptPlace.WordsKey { .note(path, challengeID) }
     private var trimmed: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var tooLong: Bool { note.utf8.count > 16_384 }
     private var hasExtras: Bool { photo != nil || loadingPhoto || !trimmed.isEmpty }
@@ -1232,6 +1233,7 @@ private struct MemoryEditor: View {
                         // Return finishes the note (a line, not an essay) and brings the button back.
                         .onChange(of: note) { _, new in
                             if new.hasSuffix("\n") { note = String(new.dropLast()); noteFocused = false }
+                            else { model.place.keep(new, for: unsaved) }
                         }
                         .padding(Inset.row)
                         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
@@ -1260,12 +1262,13 @@ private struct MemoryEditor: View {
         .presentationBackground(Palette.ground)
         .interactiveDismissDisabled(saving || hasExtras)
         .onChange(of: pickedItem) { _, item in load(item) }
+        .onAppear { if note.isEmpty { note = model.place.words(for: unsaved) ?? "" } }
         .onDisappear { cancelPhotoLoad() }
         .fullScreenCover(isPresented: $showingCamera) {
             CameraPicker { image in photo = image }.ignoresSafeArea()
         }
         .alert("Leave without saving?", isPresented: $discarding) {
-            Button("Leave", role: .destructive) { dismiss() }
+            Button("Leave", role: .destructive) { model.place.forget(unsaved); dismiss() }
             Button("Stay", role: .cancel) {}
         } message: { Text("Your note and photo haven't been saved. The step itself is.") }
     }
@@ -1316,6 +1319,7 @@ private struct MemoryEditor: View {
                 ? await model.addMemory(path: path, id: challengeID, note: trimmed, photo: data) : false
             saving = false
             guard saved else { saveFailed = true; return }
+            model.place.forget(unsaved)
             onSaved()
             dismiss()
         }

@@ -2594,6 +2594,9 @@
     "Some plans are unavailable right now. You can reload them." : {
 
     },
+    "Some words you hadn't saved could not be cleared. Please try again." : {
+
+    },
     "Something coming up?" : {
 
     },
@@ -3038,7 +3041,7 @@
     "The short version" : {
 
     },
-    "The steps you finish, your answers, notes, photos, brave moments and settings, and your name and picture if you add them. iOS encrypts your progress while the phone is locked. It is part of your iPhone backups, so it can move with you to a new phone." : {
+    "The steps you finish, your answers, notes, photos, brave moments and settings, and your name and picture if you add them. Words you haven't saved yet are kept here too, until you save or discard them. iOS encrypts your progress while the phone is locked. It is part of your iPhone backups, so it can move with you to a new phone." : {
 
     },
     "The steps you know, once more" : {

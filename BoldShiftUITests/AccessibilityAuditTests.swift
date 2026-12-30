@@ -695,6 +695,84 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertEqual(words.value as? String, "Asked for help")
     }
 
+    /// Home first, as iOS only closes apps in the background; then a new start with the same files.
+    private func closeAndReopen(_ app: XCUIApplication) {
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5) || app.state == .runningBackgroundSuspended)
+        RunLoop.current.run(until: .now + 1)
+        app.terminate()
+        if !app.launchArguments.contains("-preserveSeed") { app.launchArguments += ["-preserveSeed"] }
+        app.launch()
+    }
+
+    /// iOS closed the app during setup: the goal, the date and the line are still there, until setup is done.
+    func testSetupGoesOnWhereItStopped() throws {
+        continueAfterFailure = false
+        var app = launch("fresh")
+        reachFirstIdea(app, goal: "Saying no")
+        closeAndReopen(app)
+        wait(for: element("lesson.idea", in: app))
+        app.buttons["Try it with Pip"].tap()
+        element("lesson.choice.1", in: app).tap()
+        wait(for: app.buttons["Try another"])
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Take this")).firstMatch.tap()
+        wait(for: element("here.line", in: app))
+        let line = element("here.line", in: app).label
+        closeAndReopen(app)
+        wait(for: element("here.line", in: app))
+        XCTAssertEqual(element("here.line", in: app).label, line)
+        app.buttons["Later"].tap()
+        wait(for: app.buttons["Start"])
+        closeAndReopen(app)
+        wait(for: app.buttons["Start"])
+        app.terminate()
+
+        app = launch("fresh")
+        startWithADate(app, "Job interviews")
+        wait(for: app.buttons["Later, or not sure"])
+        reveal(app.buttons["Later, or not sure"], in: app)
+        app.buttons["Later, or not sure"].tap()
+        wait(for: app.buttons["Questions I can't answer"])
+        closeAndReopen(app)
+        wait(for: app.buttons["Questions I can't answer"])
+    }
+
+    /// iOS closed the app: the tab, today's step and half-written words come back; discarded words don't.
+    func testTabStepAndWordsComeBack() throws {
+        continueAfterFailure = false
+        let app = launch("ready")
+        app.buttons["Start"].tap()
+        wait(for: element("start.lesson", in: app))
+        closeAndReopen(app)
+        wait(for: element("start.lesson", in: app))
+        app.buttons["Close"].firstMatch.tap()
+        app.tabBars.buttons["Growth"].tap()
+        XCTAssertTrue(app.tabBars.buttons["Growth"].isSelected)
+        closeAndReopen(app)
+        wait(for: app.tabBars.buttons["Growth"])
+        XCTAssertTrue(app.tabBars.buttons["Growth"].isSelected)
+
+        let add = app.buttons["Add a moment"]
+        reveal(add, in: app)
+        add.tap()
+        let words = element("moment.text", in: app)
+        wait(for: words)
+        words.tap()
+        words.typeText("Asked for help")
+        closeAndReopen(app)
+        reveal(add, in: app)
+        add.tap()
+        wait(for: words)
+        XCTAssertEqual(words.value as? String, "Asked for help")
+        app.buttons["Not now"].tap()
+        XCTAssertTrue(words.waitForNonExistence(timeout: 5))
+        closeAndReopen(app)
+        reveal(add, in: app)
+        add.tap()
+        wait(for: words)
+        XCTAssertNotEqual(words.value as? String, "Asked for help")
+    }
+
     /// Skipping the lesson and leaving the step both work, and what was chosen waits on the climb.
     func testFirstSessionCanWait() throws {
         continueAfterFailure = false

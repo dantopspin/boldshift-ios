@@ -6,7 +6,7 @@ private enum SetupStep { case welcome, goal, dated, event, first }
 
 struct OnboardingView: View {
     let model: AppModel
-    @State private var step: SetupStep = .welcome
+    @State private var step: SetupStep
     @State private var exerciseSeed: UInt64? = {
         #if DEBUG
         if DebugSeed.requested != nil { return nil }
@@ -29,6 +29,21 @@ struct OnboardingView: View {
 
     private var first: FirstStep? { goal.flatMap { model.curriculum?.firstStep(for: $0) } }
     private var path: Path { first?.step.path ?? .social }
+
+    /// Opens where they stopped, if iOS closed the app during setup.
+    init(model: AppModel) {
+        self.model = model
+        let kept = model.place.setup
+        _goal = State(initialValue: kept?.goal)
+        _step = State(initialValue: kept.map {
+            if $0.goal.dateQuestion == nil { return .first }
+            return switch $0.start {
+            case .event: .event
+            case .first: .first
+            case nil: .dated
+            }
+        } ?? .welcome)
+    }
 
     var body: some View {
         ZStack {
@@ -208,6 +223,13 @@ struct OnboardingView: View {
 
     private func move(to next: SetupStep) {
         guard next != step else { return }
+        // Going back to the goal means it's still open; the answers after it go with it.
+        switch next {
+        case .welcome, .goal: model.place.startSetup(nil)
+        case .dated: model.place.startSetup(goal.map { .init(goal: $0) })
+        case .event: model.place.startSetup(goal.map { .init(goal: $0, start: .event) })
+        case .first: model.place.startSetup(goal.map { .init(goal: $0, start: .first) })
+        }
         withAnimation(Motion.change(reduceMotion)) { step = next }
     }
 }

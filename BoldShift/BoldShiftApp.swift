@@ -34,6 +34,7 @@ struct BoldShiftApp: App {
                     default: break
                     }
                 }
+                .onChange(of: scenePhase) { _, phase in if phase == .background { model.place.leave() } }
                 .task(id: scenePhase) {
                     guard scenePhase == .active else { return }
                     // Reconcile the disposable snapshot on foreground as well as on a durable write.
@@ -74,6 +75,8 @@ final class AppModel {
     let purchases = PurchaseManager()
     let reminders = ReminderManager()
     let stepActivity = StepActivityManager()
+    /// Where they were and what they hadn't finished, for when iOS closes the app.
+    let place = PlaceKeeper()
     private(set) var launch: Launch = .loading
     private(set) var curriculum: Curriculum?
     private(set) var busy = false
@@ -157,14 +160,14 @@ final class AppModel {
         saveRevisitPreferences(changed)
     }
 
-    private func clearRevisitPreferences() {
+    /// The small files beside the progress: they belong to the progress that was there before.
+    private func clearSideFiles() {
         revisitPreferences = .init()
-        guard !isSeeded, let url = try? revisitURL(),
-              FileManager.default.fileExists(atPath: url.path) else { return }
-        do { try FileManager.default.removeItem(at: url) }
-        catch {
-            do { try Data().write(to: url, options: [.atomic, .completeFileProtection]) }
-            catch { message = String(localized: "Suggestion preferences could not be cleared. Please try again.") }
+        if !isSeeded, let url = try? revisitURL(), !PlaceKeeper.remove(url) {
+            message = String(localized: "Suggestion preferences could not be cleared. Please try again.")
+        }
+        if !place.clear() {
+            message = String(localized: "Some words you hadn't saved could not be cleared. Please try again.")
         }
     }
 
@@ -465,6 +468,7 @@ final class AppModel {
                 try DebugSeed.write(seed, to: storageURL(), curriculum: loaded)
             }
             #endif
+            let page = try place.open(storageURL().deletingLastPathComponent().appendingPathComponent("kept-place.json"))
             let opened: ProgressStore
             do {
                 // The first launch after an update may shrink many photos; keep that off the main thread.
@@ -490,6 +494,11 @@ final class AppModel {
             let snapshot = await opened.snapshot()
             store = opened
             loadRevisitPreferences()
+            // A link or a reminder they just tapped goes first.
+            if climbRequest == nil, let page {
+                place.tab = page.tab
+                if page.step { request(.step) }
+            }
             publishProfile(snapshot)
             if await opened.openedSecondCopy {
                 if await opened.recoveredMissingPortrait {
@@ -533,7 +542,7 @@ final class AppModel {
             let profile = try make(curriculum)
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
-            clearRevisitPreferences()
+            clearSideFiles()
             savedSetup = await opened.snapshot()
             if let day = profile.progress(for: profile.selectedPath).completions.last?.dayOrdinal {
                 // The win was shown here, so Climb doesn't celebrate it a second time.
@@ -574,7 +583,7 @@ final class AppModel {
             try ProgressStore.installBackup(at: url, from: data, curriculum: curriculum)
             let opened = try ProgressStore(url: url, curriculum: curriculum)
             store = opened
-            clearRevisitPreferences()
+            clearSideFiles()
             publishProfile(await opened.snapshot())
             return true
         } catch {
@@ -600,7 +609,8 @@ final class AppModel {
             }
             store = nil
             message = nil
-            clearRevisitPreferences()
+            clearSideFiles()
+            place.tab = nil
             disableWidgetProgress()
             clearRequest()
             routeHolds.removeAll()
@@ -629,7 +639,7 @@ final class AppModel {
             _ = try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: curriculum)
             let opened = try ProgressStore(url: url, curriculum: curriculum)
             store = opened
-            clearRevisitPreferences()
+            clearSideFiles()
             publishProfile(await opened.snapshot())
             return true
         } catch {
@@ -1031,7 +1041,7 @@ final class AppModel {
     private func publishRestore(_ outcome: RestoreOutcome, from store: ProgressStore) async {
         await stepActivity.reconcile(keeping: nil)
         invalidatePhotoCache()
-        clearRevisitPreferences()
+        clearSideFiles()
         publishProfile(await store.snapshot())
         if outcome.unavailablePhotoCount > 0 {
             message = String(localized: "Progress was restored. Some photos in that local copy are unavailable. Their references and remaining files were kept.")

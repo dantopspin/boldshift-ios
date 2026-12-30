@@ -90,6 +90,12 @@ struct ClimbView: View {
         }
     }
     @State private var cover: ClimbCover?
+    /// Today's step is in front, as a page or as the sheet for one under way.
+    private var stepIsOpen: Bool {
+        if case .step = cover { return true }
+        if case .step = sheet { return true }
+        return false
+    }
     @State private var coverAfterSheet: ClimbCover?
     @State private var coverAfterCover: ClimbCover?
     /// The step began on the page that is closing: Pip runs in once the trail is back.
@@ -231,6 +237,7 @@ struct ClimbView: View {
         baseScreen
             .fullScreenCover(item: $cover, onDismiss: coverDismissed) { coverContent($0) }
             .sheet(item: $sheet, onDismiss: sheetDismissed) { sheetContent($0) }
+            .onChange(of: stepIsOpen, initial: true) { _, open in model.place.stepIsOpen = open }
             .onChange(of: model.climbRequest?.id, initial: true) { _, _ in presentPendingMoment() }
             .onChange(of: isActive) { _, active in if active { presentPendingMoment() } }
             .onChange(of: path) { _, _ in practisedHandoff = nil }

@@ -1509,11 +1509,12 @@ struct ReflectionEditor: View {
     @State private var saving = false
     @State private var discarding = false
     @State private var canDictate = false
+    private var unsaved: KeptPlace.WordsKey { .note(target.path, target.completion.challengeID) }
     private var hasChanges: Bool { note != (target.completion.reflection ?? "") || mood != target.completion.mood }
     init(model: AppModel, target: ReflectionTarget) {
         self.model = model
         self.target = target
-        _note = State(initialValue: target.completion.reflection ?? "")
+        _note = State(initialValue: model.place.words(for: .note(target.path, target.completion.challengeID)) ?? target.completion.reflection ?? "")
         _mood = State(initialValue: target.completion.mood)
     }
     var body: some View {
@@ -1560,6 +1561,7 @@ struct ReflectionEditor: View {
                             let saved = await model.reflect(path: target.path, id: target.completion.challengeID, note: note, mood: mood)
                             saving = false
                             if saved {
+                                model.place.forget(unsaved)
                                 toasts.show(String(localized: "Note saved"))
                                 dismiss()
                             }
@@ -1568,9 +1570,10 @@ struct ReflectionEditor: View {
                     .disabled(saving || note.utf8.count > 16_384)
                 }
             }
+            .onChange(of: note) { _, new in model.place.keep(new, for: unsaved, saved: target.completion.reflection ?? "") }
             .interactiveDismissDisabled(saving || hasChanges)
             .alert("Discard unsaved changes?", isPresented: $discarding) {
-                Button("Discard", role: .destructive) { dismiss() }
+                Button("Discard", role: .destructive) { model.place.forget(unsaved); dismiss() }
                 Button("Keep editing", role: .cancel) {}
             }
         }

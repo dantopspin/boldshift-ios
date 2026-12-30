@@ -223,7 +223,7 @@ struct OwnChallengeFlow: View {
     }
 
     private func choose(_ kind: PersonalPractice.Kind) {
-        text = ""
+        text = model.place.words(for: .own(kind)) ?? ""
         go(.words(kind))
     }
 
@@ -257,6 +257,7 @@ struct OwnChallengeFlow: View {
                             .onSubmit { save(kind) }
                             .onChange(of: text) { _, new in
                                 if new.count > PersonalPractice.maximumWords { text = String(new.prefix(PersonalPractice.maximumWords)) }
+                                else { model.place.keep(new, for: .own(kind)) }
                             }
                             .accessibilityLabel(Text(kind.question))
                             .accessibilityIdentifier("own.words")
@@ -292,6 +293,7 @@ struct OwnChallengeFlow: View {
             saving = false
             // Not saved: the words stay here, and the app's own message says what happened.
             guard let id else { return }
+            model.place.forget(.own(kind))
             go(.task(id))
         }
     }

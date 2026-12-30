@@ -845,3 +845,13 @@ V6 stores the explicit optional program length with the existing RepeatPlan reco
 
 - The existing Pip suggestion card names a specific scenario that fits the current exercise's authored skill or an explicit upcoming event concern; when no exercise is ready, it can rotate to a different skill inside the relevant situation using saved practice only. Explain the actual reason in one or two lines, separately from a short/private pace. No "weakness" label, score, missed-day penalty, or recorded rehearsal. While an off-climb program is today's priority, the secondary rehearsal fits its preparation rather than routing to a different climb.
 - Below the existing actions, a single optional "Worth another try" card can surface a hard-rated earned exercise after the existing breathing space, with the same private rehearsal, contextual options and cooldown used in More to practise. Suppressing one never deletes earned history or dismisses a completed rehearsal. No recommendation during a pending preparation program, an under-way climb attempt, or an event within two days; nothing blocks the primary action. Use existing native controls, card tokens and accessibility reflow.
+
+## 41. Keeping their place
+
+iOS closes apps in the background without asking. Coming back should feel like they never left (`KeptPlace`, `PlaceKeeper`):
+
+- **Setup** opens where they stopped, for seven days. Only the goal, the date and the line are kept; how they feel and what worries them are asked again. Back to the goal page starts over, and saving setup deletes it.
+- **Unsaved words** (a step's note, a brave moment, their own challenge) wait in the same field until they're saved or discarded. There's no message about it: the words are simply there. Photos that weren't saved are picked again.
+- **The tab, and today's step if it was open,** come back within an hour. After that the app opens on Climb. A link or a reminder they tapped always goes first.
+- **Chats with Pip start over.** What they answer there is never written down.
+- It's one small file beside the progress, encrypted while the phone is locked, never in a backup file they export, and gone when data is erased or a backup is restored. It never counts as progress.

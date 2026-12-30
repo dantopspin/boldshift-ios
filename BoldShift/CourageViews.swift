@@ -221,6 +221,7 @@ struct BraveMomentSheet: View {
                         .focused($writing).submitLabel(.done)
                         .onChange(of: text) { _, new in
                             if new.hasSuffix("\n") { text = String(new.dropLast()); writing = false }
+                            else { model.place.keep(new, for: .moment) }
                         }
                         .padding(Inset.row)
                         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
@@ -235,7 +236,7 @@ struct BraveMomentSheet: View {
                     Button(saving ? "Saving…" : "Keep it", action: keep)
                         .buttonStyle(PrimaryFillStyle(path: path))
                         .disabled(saving || tooLong || (kind == nil && clean.isEmpty))
-                    Button("Not now") { dismiss() }
+                    Button("Not now") { model.place.forget(.moment); dismiss() }
                         .typography(.button).foregroundStyle(Palette.inkSecondary)
                         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         .disabled(saving)
@@ -253,6 +254,7 @@ struct BraveMomentSheet: View {
         .floatingSheetStyle()
         .presentationDetents(dynamicTypeSize.isAccessibilitySize || height <= 0 ? [.large] : [.height(height)])
         .presentationDragIndicator(.visible)
+        .onAppear { if text.isEmpty { text = model.place.words(for: .moment) ?? "" } }
         .interactiveDismissDisabled(saving || !clean.isEmpty)
     }
 
@@ -281,6 +283,7 @@ struct BraveMomentSheet: View {
             saving = false
             // Not saved: the words stay here, and the app's own message says what happened.
             guard kept else { return }
+            model.place.forget(.moment)
             toasts.show(String(localized: "Kept. Pip is a little brighter."))
             dismiss()
         }

@@ -106,16 +106,21 @@ struct MainView: View {
 
     let model: AppModel
     let profile: Profile
-    @State private var tab: MainTab = Self.initialTab
+    @State private var tab: MainTab
     @AppStorage(ClimbRoute.key) private var climbRequest = ""
-    /// Debug only: `-tab practice` opens on that tab, for screenshots and checks.
-    private static var initialTab: MainTab {
+    init(model: AppModel, profile: Profile) {
+        self.model = model
+        self.profile = profile
+        _tab = State(initialValue: Self.initialTab(kept: model.place.tab))
+    }
+    /// The tab they left within the hour, or Climb. Debug only: `-tab practice` opens on that tab.
+    private static func initialTab(kept: String?) -> MainTab {
         #if DEBUG
         let arguments = ProcessInfo.processInfo.arguments
         if let index = arguments.firstIndex(of: "-tab"), arguments.indices.contains(index + 1),
            let tab = MainTab(rawValue: arguments[index + 1]) { return tab }
         #endif
-        return .climb
+        return kept.flatMap(MainTab.init) ?? .climb
     }
     @State private var showingPro = false
     @State private var plansReason = PlansReason.browse
@@ -141,7 +146,8 @@ struct MainView: View {
             } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
         .environment(travel)
-        .onChange(of: tab) { _, tab in
+        .onChange(of: tab, initial: true) { _, tab in
+            model.place.tab = tab.rawValue
             guard tab != .climb else { return }
             // Leaving mid-move ends it; Pip is on the new trail when they come back.
             if let trip = travel.trip { travel.land(trip.id) }

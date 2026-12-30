@@ -12,7 +12,7 @@ struct PrivacyPolicyView: View {
         Part(title: "The short version",
              text: "BoldShift has no accounts, no ads, no tracking and no analytics. What you write stays on this iPhone, and in your own iPhone backups if you use them. We can't see it.", id: 0),
         Part(title: "What is saved on this iPhone",
-             text: "The steps you finish, your answers, notes, photos, brave moments and settings, and your name and picture if you add them. iOS encrypts your progress while the phone is locked. It is part of your iPhone backups, so it can move with you to a new phone.", id: 1),
+             text: "The steps you finish, your answers, notes, photos, brave moments and settings, and your name and picture if you add them. Words you haven't saved yet are kept here too, until you save or discard them. iOS encrypts your progress while the phone is locked. It is part of your iPhone backups, so it can move with you to a new phone.", id: 1),
         Part(title: "Camera, photos and microphone",
              text: "Used only when you choose to add a photo or speak a note. Speech is turned into text on this iPhone. The sound isn't saved.", id: 2),
         Part(title: "Reminders and the Lock Screen",

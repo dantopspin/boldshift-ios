@@ -9,7 +9,7 @@ struct FirstSessionView: View {
     let onBack: () -> Void
 
     private enum Page { case lesson, say, spark, ready }
-    @State private var page = Page.lesson
+    @State private var page: Page
     /// What they took from the lesson; nil when they skipped it.
     @State private var line: Int?
     @State private var variant = Variant.standard
@@ -18,6 +18,18 @@ struct FirstSessionView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @AccessibilityFocusState private var titleFocused: Bool
+
+    init(model: AppModel, first: FirstStep, exerciseSeed: UInt64?, onBack: @escaping () -> Void) {
+        self.model = model
+        self.first = first
+        self.exerciseSeed = exerciseSeed
+        self.onBack = onBack
+        // The line they had picked, if it's still in the lesson: they go on from there.
+        let choices = model.curriculum?.lesson(for: first.step)?.choices.indices
+        let kept = model.place.setup?.choice.flatMap { choices?.contains($0) == true ? $0 : nil }
+        _line = State(initialValue: kept)
+        _page = State(initialValue: kept == nil ? .lesson : .say)
+    }
 
     private var step: Challenge { first.step }
     private var path: Path { step.path }
@@ -30,6 +42,7 @@ struct FirstSessionView: View {
                 if let lesson {
                     LessonView(lesson: lesson, path: path, onBack: onBack, onClose: { move(to: .say) }) { choice in
                         line = choice
+                        model.place.updateSetup { $0.choice = choice }
                         move(to: .say)
                     }
                     .transition(.opacity)
