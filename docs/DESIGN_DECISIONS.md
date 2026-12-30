@@ -477,3 +477,9 @@ The first spark and the widgets (boards 122 to 125):
 | 378 | Written: a tip is something to do or say, and 30 earlier tips were changed to that | Keep the short sayings | A saying sounds wise but doesn't help in the moment |
 | 379 | Written: the last step of each path looks back or ahead (a favourite step, a talk of their own, what has changed) | One last hard challenge | It should feel like theirs, and be possible on any day |
 | 380 | Written: a few late steps point to a place in the app (Practice, Growth) | Never mention the app | At the end of a path people need to know where to go on |
+| 381 | Written (steps 1-14): the 28 second exercises already in plain wording stay as they are | Rewrite all 84 | They were approved, and already say one clear thing |
+| 382 | Written: event steps show example lines about ordinary jobs, housework and food | Neutral lines with no details | A real line is easier to change into your own |
+| 383 | Written: "someone you trust" replaces "a trusted person who agrees" | Name who, such as a friend or partner | Not everyone has the same people; asking already lets them say no |
+| 384 | Written: the two safety lines in the difficult-talk steps stay in the instruction | Leave safety to the line under every step | Here leaving can be the most important part |
+| 385 | Written: five event steps get a plainer title | Keep every title | "Clarify a decision" doesn't say what to do; "Ask if it's decided" does |
+| 386 | Written: in the older lessons Pip answers like a friend | Keep Pip's neutral replies | The first week's lessons already sound like this |

@@ -362,7 +362,7 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(c.practiceContexts?.count == 465)
     #expect(c.practiceContext(for: 2, variant: .standard) == .interaction)
     #expect(c.practiceContext(for: 2, variant: .gentle) == .interaction)
-    #expect(c.practiceContext(for: 8, variant: .gentle) == .privatePractice)
+    #expect(c.practiceContext(for: 8, variant: .alternative) == .privatePractice)
     #expect(c.practiceContext(for: 2101, variant: .standard) == .preparation)
     #expect(c.practiceContext(for: 99999, variant: .standard) == .general)
     var p = try profile(.speaking)
