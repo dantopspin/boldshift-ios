@@ -121,6 +121,28 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(c.skillsPractised(p, today: day - 1).isEmpty && c.skillsPractised(p, today: .max).isEmpty)
 }
 
+@Test func theMonthCountsStepsAndComparesOnlyWholeMonths() throws {
+    let c = try catalog()
+    var p = try profile()
+    #expect(c.practiceMonth(p, today: day) == PracticeMonth(skills: [], forReal: 0, inPrivate: 0, before: nil))
+    try finish(&p, id: 1, on: day, c)
+    try finish(&p, id: 2, on: day + 29, c)
+    let third = try #require(c.resolved(profile: p, path: .social, day: 3))
+    try p.mutate(.social) {
+        try $0.begin(third, variant: .alternative, today: day + 30, entitled: false)
+        try $0.complete(third, today: day + 30, entitled: false)
+    }
+    // Day one has just left the window, and one day isn't a month to compare with.
+    let early = c.practiceMonth(p, today: day + 30)
+    #expect(early.forReal == 1 && early.inPrivate == 1 && early.steps == 2 && early.before == nil)
+    #expect(c.practiceMonth(p, today: day + 58).before == nil)
+    #expect(c.practiceMonth(p, today: day + 59).before == 2)
+    // A month without steps is a zero and nothing more.
+    let quiet = c.practiceMonth(p, today: day + 89)
+    #expect(quiet.skills.isEmpty && quiet.steps == 0 && quiet.before == 1)
+    #expect(c.practiceMonth(p, today: .max).steps == 0)
+}
+
 // MARK: - Repeat plans
 
 @Test func anEventCanBePractisedAgainWithoutASecondAward() throws {

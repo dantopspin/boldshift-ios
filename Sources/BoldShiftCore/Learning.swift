@@ -119,10 +119,37 @@ extension Curriculum {
             .sorted { ($0.count, $0.lastDay, $1.skill.rawValue) > ($1.count, $1.lastDay, $0.skill.rawValue) }
     }
 
+    /// The last 30 days across every path. Counts only: no trend, no score, nothing about days without a step.
+    public func practiceMonth(_ profile: Profile, today: Int) -> PracticeMonth {
+        guard (-3_000_000...3_000_000).contains(today) else { return PracticeMonth(skills: [], forReal: 0, inPrivate: 0, before: nil) }
+        let days = PracticeMonth.days
+        let done = Path.allCases.flatMap { profile.progress(for: $0).completions }
+        let again = profile.repeatPlans.flatMap(\.doneDays)
+        let all = done.map(\.dayOrdinal) + again
+        let now = (today - days + 1)...today, before = (today - 2 * days + 1)...(today - days)
+        let inPrivate = done.filter { now.contains($0.dayOrdinal) && $0.variant == .alternative }.count
+        // The 30 days before are only comparable once they were there for all of them.
+        let comparable = all.min().map { $0 <= before.lowerBound } ?? false
+        return PracticeMonth(skills: skillsPractised(profile, today: today, days: days),
+                             forReal: all.filter(now.contains).count - inPrivate, inPrivate: inPrivate,
+                             before: comparable ? all.filter(before.contains).count : nil)
+    }
+
     /// Times a skill was practised in finished steps, up to now.
     public func timesPractised(_ skill: Skill, profile: Profile) -> Int {
         skillsPractised(profile, today: 3_000_000).first { $0.skill == skill }?.count ?? 0
     }
+}
+
+public struct PracticeMonth: Equatable, Sendable {
+    public static let days = 30
+    public let skills: [SkillPractice]
+    /// Steps done with people, and ones done in their private version.
+    public let forReal: Int
+    public let inPrivate: Int
+    /// Steps in the 30 days before; nil until they have been here for 60.
+    public let before: Int?
+    public var steps: Int { forReal + inPrivate }
 }
 
 extension Profile {

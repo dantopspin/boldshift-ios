@@ -437,6 +437,7 @@ struct GrowthView: View {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         VStack(spacing: Space.peer) {
                             statsCard(now: context.date)
+                            skillsCard(now: context.date)
                             let checks = progress.nerveChecks
                             if !checks.isEmpty { NervesCard(checks: checks, path: path) }
                             MonthCalendar(model: model, profile: profile, now: context.date)
@@ -457,6 +458,43 @@ struct GrowthView: View {
             .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target).holdClimbRoute(model) }
             .sheet(isPresented: $addingMoment) { BraveMomentSheet(model: model, path: path).holdClimbRoute(model) }
         }
+    }
+
+    /// What they've been practising, by name, on every path. Hidden until there's something to name.
+    @ViewBuilder private func skillsCard(now: Date) -> some View {
+        if let curriculum = model.curriculum, let today = model.day(for: profile, date: now) {
+            let month = curriculum.practiceMonth(profile, today: today)
+            let all = curriculum.skillsPractised(profile, today: today)
+            if !all.isEmpty {
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Eyebrow("Skills · last 30 days")
+                        if month.steps > 0 { Text(monthLine(month)).typography(.caption).foregroundStyle(Palette.inkSecondary) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    if month.skills.isEmpty {
+                        Text("Nothing new to name here. Everything you've practised is kept.")
+                            .typography(.body).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+                    }
+                    ForEach(month.skills.prefix(3), id: \.skill) { SkillLine(name: $0.skill.title, detail: $0.times) }
+                    NavigationLink("See all") { SkillsView(model: model, profile: profile, skills: all) }
+                        .buttonStyle(SecondaryFillStyle())
+                        .padding(.top, Space.tight)
+                }
+                .padding(Inset.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardSurface()
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("growth.skills")
+            }
+        }
+    }
+
+    private func monthLine(_ month: PracticeMonth) -> String {
+        [month.forReal > 0 ? String(localized: "\(month.forReal) for real") : nil,
+         month.inPrivate > 0 ? String(localized: "\(month.inPrivate) in private") : nil,
+         month.before.map { String(localized: "\($0) in the 30 days before") }]
+            .compactMap(\.self).joined(separator: " · ")
     }
 
     /// Courage outside the steps, on any path: the two newest, all of them, and a way to add one.
@@ -1395,6 +1433,50 @@ struct PolaroidPhoto: View {
 /// Preparation is independent of journey completion and purchases. No answers,
 /// scenario selections or private rehearsal history are written to disk.
 /// The journey remains complete. Extra exercises are private rehearsals, not new awards.
+private extension SkillPractice {
+    var times: String { count == 1 ? String(localized: "Once") : String(localized: "\(count) times") }
+}
+
+/// A skill and one fact about it; the fact goes underneath when there's no room beside it.
+private struct SkillLine: View {
+    let name: String
+    let detail: String
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Space.beside) { title; Spacer(minLength: 0); fact }
+            VStack(alignment: .leading, spacing: Space.tight) { title; fact }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+    }
+    private var title: some View { Text(name).typography(.label) }
+    private var fact: some View { Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary) }
+}
+
+/// Every skill they've practised, since the first step.
+private struct SkillsView: View {
+    let model: AppModel
+    let profile: Profile
+    let skills: [SkillPractice]
+    var body: some View {
+        List {
+            Section {
+                ForEach(skills, id: \.skill) { item in
+                    SkillLine(name: item.skill.title, detail: [item.times,
+                                                               model.formattedDate(for: profile, day: item.lastDay)].compactMap(\.self).joined(separator: " · "))
+                        .frame(minHeight: Metrics.minTapTarget)
+                }
+            } footer: {
+                Text("How many finished steps practised each one, and the last time.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            .listRowBackground(Palette.card)
+        }
+        .navigationTitle("Skills you've practised")
+        .brandPage()
+    }
+}
+
 private struct ExtraPracticeView: View {
     let profile: Profile
     let curriculum: Curriculum

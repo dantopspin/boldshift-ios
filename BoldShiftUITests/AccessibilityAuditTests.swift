@@ -534,6 +534,22 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "Again-plan")
     }
 
+    /// The month by skill, and every skill since the start.
+    func testSkillsOnGrowth() throws {
+        continueAfterFailure = false
+        let app = launch("growthRecap", extraArguments: ["-tab", "growth"])
+        let card = element("growth.skills", in: app)
+        wait(for: card)
+        capture(app, name: "Growth-skills")
+        let all = card.buttons["See all"]
+        reveal(all, in: app)
+        try audit(app)
+        all.tap()
+        wait(for: app.navigationBars["Skills you've practised"])
+        try audit(app)
+        capture(app, name: "Growth-skills-all")
+    }
+
     func testExistingUserCanPlanNetworkingWithoutResetting() throws {
         continueAfterFailure = false
         let app = launch("ready", extraArguments: ["-tab", "you"])
@@ -1589,7 +1605,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
     /// Mockup 40: with no step left today, the way back is a real button and the list is honest.
     func testRehearsalDone() throws {
-        let app = launch("growthRecap")
+        let app = launch("growthRecap", extraArguments: ["-speechCard"])
         app.tabBars.buttons["Practice"].tap()
         let done = app.staticTexts["Rehearsal done."]
         wait(for: app.buttons["Start rehearsal"])
@@ -1599,7 +1615,11 @@ final class AccessibilityAuditTests: XCTestCase {
             if next.exists, next.isHittable {
                 next.tap()
             } else if tried.exists, tried.isHittable {
-                if !tried.isEnabled { app.scrollViews.buttons.firstMatch.tap() }
+                // Speaking is optional: the part can always be finished without it.
+                wait(for: app.buttons["Start speaking"])
+                capture(app, name: "Rehearsal-speak")
+                try audit(app)
+                XCTAssertTrue(tried.isEnabled)
                 tried.tap()
             } else if submit.waitForExistence(timeout: 3) {
                 if !submit.isEnabled { app.scrollViews.buttons.firstMatch.tap() }
