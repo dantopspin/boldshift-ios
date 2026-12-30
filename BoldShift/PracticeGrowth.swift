@@ -22,14 +22,24 @@ struct PracticeView: View {
     }
     private var recommendation: PracticeRecommendation? {
         guard case .ready(let profile) = model.launch else { return nil }
-        return try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile), step: todayStep)
+        return try? RehearsalLibrary.recommendation(for: profile, today: model.day(for: profile), step: todayStep,
+                                                    curriculum: model.curriculum)
     }
     /// The situation chosen in onboarding, or the one that fits the current path.
     private func suggestion(for recommendation: PracticeRecommendation?) -> PracticeSituation {
         if let recommendation { return recommendation.script.situation }
         return RehearsalLibrary.compatibleSituation(preferred, for: selectedPath) ?? RehearsalLibrary.defaultSituation(for: selectedPath)
     }
-    @State private var addingOwn: OwnFlow?
+    private enum PracticeCover: Identifiable {
+        case own(OwnFlow), revisit(RevisitRow)
+        var id: String {
+            switch self {
+            case .own(let flow): flow.id
+            case .revisit(let row): "revisit-\(row.id)"
+            }
+        }
+    }
+    @State private var cover: PracticeCover?
     @State private var eventCover: EventCover?
 
     private var chosen: PracticeSituation? {
@@ -39,30 +49,10 @@ struct PracticeView: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let recommended = recommendation
-        let suggested = suggestion(for: recommended)
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: Space.peer) {
-                    ScreenTitle("Practice", subtitle: String(localized: "Try it here first. Nothing is recorded."))
-                    // One main card: today's practice for what's coming up, or Pip's suggestion.
-                    if let ready {
-                        readyCard(ready)
-                        ownCard
-                        rehearsalRow(suggested, recommendation: recommended)
-                    } else {
-                        suggestedCard(suggested, recommendation: recommended)
-                        ownCard
-                        comingUpRow
-                    }
-                    NavigationLink { MorePracticeView(model: model, path: selectedPath, chosen: chosen) } label: {
-                        Text("More to practise").typography(.button).underline()
-                            .foregroundStyle(Palette.accent(for: selectedPath))
-                            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(PressableButtonStyle())
-                    .accessibilityIdentifier("practice.more")
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    practiceContent(now: context.date)
                 }
                 .padding(.horizontal, Inset.page)
                 .padding(.top, Space.close)
@@ -73,8 +63,56 @@ struct PracticeView: View {
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
         }
-        .fullScreenCover(item: $addingOwn) { OwnChallengeFlow(model: model, flow: $0).holdClimbRoute(model) }
+        .fullScreenCover(item: $cover) { item in
+            Group {
+                switch item {
+                case .own(let flow): OwnChallengeFlow(model: model, flow: flow)
+                case .revisit(let row):
+                    NavigationStack {
+                        RehearsalView(situation: row.script.situation, path: row.suggestion.path, script: row.script,
+                                      onRevisitPractised: { model.practisedRevisit(row.suggestion) })
+                    }
+                }
+            }
+            .holdClimbRoute(model)
+        }
         .eventCover($eventCover, model: model)
+    }
+
+    private func practiceContent(now: Date) -> some View {
+        let program = ready
+        let recommended = program == nil ? recommendation : program.flatMap { preparationRecommendation($0, now: now) }
+        let suggested = program?.situation ?? suggestion(for: recommended)
+        return VStack(alignment: .leading, spacing: Space.peer) {
+            ScreenTitle("Practice", subtitle: String(localized: "Try it here first. Nothing is recorded."))
+            // One main card: today's practice for what's coming up, or Pip's suggestion.
+            if let program {
+                readyCard(program)
+                ownCard
+                rehearsalRow(suggested, recommendation: recommended)
+            } else {
+                suggestedCard(suggested, recommendation: recommended)
+                ownCard
+                comingUpRow
+            }
+            if let row = suggestedRevisit(now: now, recommendation: recommended) {
+                suggestedRevisitRow(row)
+            }
+            NavigationLink { MorePracticeView(model: model, path: selectedPath, chosen: chosen) } label: {
+                Text("More to practise").typography(.button).underline()
+                    .foregroundStyle(Palette.accent(for: selectedPath))
+                    .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityIdentifier("practice.more")
+        }
+    }
+
+    private func preparationRecommendation(_ plan: RepeatPlan, now: Date) -> PracticeRecommendation? {
+        guard case .ready(let profile) = model.launch, let curriculum = model.curriculum,
+              let day = model.day(for: profile, date: now) else { return nil }
+        return try? RehearsalLibrary.recommendation(for: plan, profile: profile, today: day, curriculum: curriculum)
     }
 
     /// What they're getting ready for, a day at a time.
@@ -112,11 +150,49 @@ struct PracticeView: View {
                           today: target(for: recommendation), onGoToStep: { model.requestRehearsedStep($0, line: $1) })
         } label: {
             PracticeRow(icon: situation.icon, path: selectedPath, title: recommendation?.script.title ?? situation.title,
-                        detail: recommendation?.step == nil ? "Suggested for you" : "A rehearsal for today's step")
+                        detail: rehearsalRowDetail(recommendation))
                 .padding(Inset.card)
                 .cardSurface()
         }
         .accessibilityIdentifier("practice.rehearsal")
+    }
+
+    /// One optional practice for a real hard-rated completion, not a new queue.
+    /// An active preparation plan or active journey attempt takes precedence.
+    private func suggestedRevisit(now: Date, recommendation: PracticeRecommendation?) -> RevisitRow? {
+        guard case .ready(let profile) = model.launch, let curriculum = model.curriculum,
+              let day = model.day(for: profile, date: now), profile.openRepeat(today: day) == nil else { return nil }
+        let path = profile.selectedPath
+        let progress = profile.progress(for: path)
+        guard progress.attempt?.dayOrdinal != day else { return nil }
+        if profile.event?.path == path, let phase = profile.eventPhase(today: day) {
+            switch phase {
+            case .today: return nil
+            case .counting(let days) where days <= 2: return nil
+            default: break
+            }
+        }
+        let suggestions = progress.suggestedRevisits(today: day, preferences: model.revisitPreferences,
+            preferred: RehearsalLibrary.compatibleSituation(profile.preferredSituation, for: path),
+            context: recommendation?.script.situation, curriculum: curriculum)
+        return RevisitRow.resolve(suggestions, profile: profile, curriculum: curriculum).first
+    }
+
+    private func suggestedRevisitRow(_ row: RevisitRow) -> some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Eyebrow("Worth another try")
+            HStack(spacing: Space.close) {
+                Button { cover = .revisit(row) } label: {
+                    PracticeRow(icon: .growth, path: row.suggestion.path, title: row.script.title,
+                                detail: "You said step \(row.step) felt too hard")
+                }
+                .buttonStyle(PressableButtonStyle())
+                .accessibilityIdentifier("practice.revisit.home.\(row.id)")
+                RevisitOptionsMenu(model: model, row: row, prefix: "practice.revisit.home.options")
+            }
+        }
+        .padding(Inset.card)
+        .cardSurface()
     }
 
     /// The way into getting ready, or how today went once it's done. One plan at a time.
@@ -140,7 +216,7 @@ struct PracticeView: View {
     @ViewBuilder private var ownCard: some View {
         if case .ready(let profile) = model.launch {
             if profile.personalPractices.isEmpty {
-                Button { addingOwn = .add } label: { ownLabel("Something you keep putting off?") }
+                Button { cover = .own(.add) } label: { ownLabel("Something you keep putting off?") }
                     .buttonStyle(PressableButtonStyle())
             } else {
                 let open = profile.openChallenges.first
@@ -164,6 +240,7 @@ struct PracticeView: View {
                        title: recommendation?.script.title ?? situation.title, mood: .happy)
             Text(recommendationDetail(recommendation))
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
+                .accessibilityIdentifier("practice.recommendation.reason")
                 .fixedSize(horizontal: false, vertical: true)
             RehearsalLink(style: PrimaryFillStyle(path: selectedPath)) {
                 RehearsalView(situation: situation, path: selectedPath, script: recommendation?.script,
@@ -192,24 +269,51 @@ struct PracticeView: View {
         }
     }
 
+    private func rehearsalRowDetail(_ recommendation: PracticeRecommendation?) -> LocalizedStringKey {
+        if recommendation?.reason == .preparationPlan {
+            if case .stepSkill(let skill) = recommendation?.focus { return "For your preparation · \(skill.title)" }
+            return "For your preparation"
+        }
+        if case .stepSkill(let skill) = recommendation?.focus {
+            return "For today's step · \(skill.title)"
+        }
+        return recommendation?.step == nil ? "Suggested for you" : "A rehearsal for today's step"
+    }
+
     private func recommendationDetail(_ recommendation: PracticeRecommendation?) -> String {
-        if let recommendation, let step = recommendation.step {
-            return recommendation.script.steps.count == 1
-                ? String(localized: "Goes with step \(step.day), \(step.title). One short part, at your own pace.")
-                : String(localized: "Goes with step \(step.day), \(step.title).")
+        guard let recommendation else { return String(localized: "A rehearsal for your current path.") }
+        let first: String
+        if let step = recommendation.step {
+            if case .stepSkill(let skill) = recommendation.focus {
+                first = String(localized: "For step \(step.day), \(step.title). Skill: \(skill.title).")
+            } else {
+                first = String(localized: "Goes with step \(step.day), \(step.title).")
+            }
+        } else {
+            switch recommendation.focus {
+            case .eventConcern(let concern):
+                first = String(localized: "For your upcoming event · \(concern.title(for: recommendation.script.situation)).")
+            case .practiceVariety(let skill):
+                first = String(localized: "A different skill to practise: \(skill.title).")
+            case .stepSkill, nil:
+                switch recommendation.reason {
+                case .upcomingEvent: first = String(localized: "For your upcoming event.")
+                case .preparationPlan: first = String(localized: "For your preparation.")
+                case .preferredSituation: first = String(localized: "You chose this situation.")
+                case .returning, .gentlerPractice: first = ""
+                case .pathDefault: first = String(localized: "A rehearsal for your current path.")
+                }
+            }
         }
-        switch recommendation?.reason {
-        case .returning:
-            return String(localized: "Welcome back. Try one private part, with no need to catch up.")
-        case .gentlerPractice:
-            return String(localized: "A shorter private practice is available. Take it at your own pace.")
-        case .upcomingEvent:
-            return String(localized: "For your upcoming event. Practise privately with Pip.")
-        case .preferredSituation:
-            return String(localized: "You chose this situation. Practise privately with Pip.")
-        case .pathDefault, nil:
-            return String(localized: "A rehearsal for your current path.")
+        let pace: String
+        if recommendation.reason == .returning {
+            pace = String(localized: "Welcome back. One private part, with no need to catch up.")
+        } else if recommendation.script.steps.count == 1 {
+            pace = String(localized: "One short private part, at your own pace.")
+        } else {
+            pace = ""
         }
+        return [first, pace].filter { !$0.isEmpty }.joined(separator: " ")
     }
 
 }
@@ -349,12 +453,6 @@ private struct PracticeRow: View {
 private struct RevisitsView: View {
     let model: AppModel
     let path: Path
-    private struct RevisitRow: Identifiable {
-        let suggestion: RevisitSuggestion
-        let step: Int
-        let script: RehearsalScript
-        var id: Int { suggestion.id }
-    }
     @State private var selected: RevisitRow?
     @State private var expanded = false
 
@@ -363,12 +461,12 @@ private struct RevisitsView: View {
             if case .ready(let profile) = model.launch, let curriculum = model.curriculum, let day = model.day(for: profile) {
                 let progress = profile.progress(for: path)
                 let step = progress.availability(today: day, entitled: model.purchases.hasPro) == .ready ? model.next(for: profile) : nil
-                let context = try? RehearsalLibrary.recommendation(for: profile, today: day, step: step)
+                let context = try? RehearsalLibrary.recommendation(for: profile, today: day, step: step, curriculum: curriculum)
                 let suggested = progress.suggestedRevisits(today: day, preferences: model.revisitPreferences,
                     preferred: RehearsalLibrary.compatibleSituation(profile.preferredSituation, for: path),
                     context: context?.script.situation, curriculum: curriculum)
-                list(suggestions: rows(suggested, profile: profile, curriculum: curriculum),
-                     all: rows(progress.hardRevisits(today: day), profile: profile, curriculum: curriculum))
+                list(suggestions: RevisitRow.resolve(suggested, profile: profile, curriculum: curriculum),
+                     all: RevisitRow.resolve(progress.hardRevisits(today: day), profile: profile, curriculum: curriculum))
                     .padding(.horizontal, Inset.page)
                     .padding(.vertical, Space.section)
             }
@@ -384,16 +482,6 @@ private struct RevisitsView: View {
                               onRevisitPractised: { model.practisedRevisit(item.suggestion) })
             }
             .holdClimbRoute(model)
-        }
-    }
-
-    private func rows(_ items: [RevisitSuggestion], profile: Profile, curriculum: Curriculum) -> [RevisitRow] {
-        let progress = profile.progress(for: path)
-        return items.compactMap { item in
-            guard let index = progress.completions.firstIndex(where: { $0.challengeID == item.challengeID }),
-                  let script = try? RehearsalLibrary.revisit(challengeID: item.challengeID, path: item.path,
-                                                             profile: profile, curriculum: curriculum) else { return nil }
-            return RevisitRow(suggestion: item, step: index + 1, script: script)
         }
     }
 
@@ -451,22 +539,49 @@ private struct RevisitsView: View {
             }
             .buttonStyle(PressableButtonStyle())
             .accessibilityIdentifier("practice.revisit.\(item.id)")
-            if suggested {
-                Menu {
-                    Button("Suggest again in a week") { model.chooseRevisit(.postpone, step: item.suggestion) }
-                    Button("Hide this suggestion") { model.chooseRevisit(.hide, step: item.suggestion) }
-                } label: {
-                    Image(systemName: "ellipsis.circle").typography(.label)
-                        .foregroundStyle(Palette.inkSecondary)
-                        .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
-                }
-                .accessibilityLabel("Options for \(item.script.title)")
-                .accessibilityIdentifier("practice.revisit.options.\(item.id)")
-                .disabled(model.busy)
-            }
+            if suggested { RevisitOptionsMenu(model: model, row: item) }
         }
         .padding(Inset.card)
         .cardSurface()
+    }
+}
+
+/// Shared resolved history and display controls. Both surfaces respect the
+/// exact same cooldown and hide/reset preferences.
+private struct RevisitRow: Identifiable {
+    let suggestion: RevisitSuggestion
+    let step: Int
+    let script: RehearsalScript
+    var id: Int { suggestion.id }
+
+    static func resolve(_ items: [RevisitSuggestion], profile: Profile, curriculum: Curriculum) -> [Self] {
+        items.compactMap { item in
+            let progress = profile.progress(for: item.path)
+            guard let index = progress.completions.firstIndex(where: { $0.challengeID == item.challengeID }),
+                  let script = try? RehearsalLibrary.revisit(challengeID: item.challengeID, path: item.path,
+                                                             profile: profile, curriculum: curriculum) else { return nil }
+            return Self(suggestion: item, step: index + 1, script: script)
+        }
+    }
+}
+
+private struct RevisitOptionsMenu: View {
+    let model: AppModel
+    let row: RevisitRow
+    var prefix = "practice.revisit.options"
+
+    var body: some View {
+        Menu {
+            Button("Suggest again in a week") { model.chooseRevisit(.postpone, step: row.suggestion) }
+            Button("Hide this suggestion") { model.chooseRevisit(.hide, step: row.suggestion) }
+        } label: {
+            Image(systemName: "ellipsis.circle").typography(.label)
+                .foregroundStyle(Palette.inkSecondary)
+                .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+        }
+        .accessibilityLabel("Options for \(row.script.title)")
+        .accessibilityIdentifier("\(prefix).\(row.id)")
+        .disabled(model.busy)
     }
 }
 

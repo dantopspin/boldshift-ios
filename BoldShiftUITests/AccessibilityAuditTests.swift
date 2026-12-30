@@ -1996,6 +1996,9 @@ final class AccessibilityAuditTests: XCTestCase {
         app.tabBars.buttons["Practice"].tap()
         let done = app.staticTexts["Rehearsal done."]
         wait(for: app.buttons["Practise with Pip"])
+        let reason = app.staticTexts["practice.recommendation.reason"]
+        wait(for: reason)
+        XCTAssertTrue(reason.label.contains("A different skill to practise"))
         app.buttons["Practise with Pip"].tap()
         for _ in 0..<12 where !done.exists {
             let submit = app.buttons["See how it might land"], tried = app.buttons["I tried it"], next = app.buttons["Continue"]
@@ -2101,24 +2104,63 @@ final class AccessibilityAuditTests: XCTestCase {
     func testRevisitSuggestionsCanBeHiddenAndReset() throws {
         continueAfterFailure = false
         let app = launch("growthRecap", extraArguments: ["-tab", "practice"])
-        let options = app.buttons["practice.revisit.options.4"]
-        reveal(options, in: app)
-        options.tap()
+        let homeOptions = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "practice.revisit.home.options.")).firstMatch
+        reveal(homeOptions, in: app)
+        let identifier = homeOptions.identifier
+        let id = try XCTUnwrap(identifier.split(separator: ".").last)
+        homeOptions.tap()
         let hide = app.buttons["Hide this suggestion"]
         wait(for: hide)
         hide.tap()
-        XCTAssertTrue(options.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons[identifier].waitForNonExistence(timeout: 5))
+        openMorePractice(app)
+        let again = element("practice.again", in: app)
+        reveal(again, in: app)
+        again.tap()
         let other = app.buttons["Other difficult steps"]
         reveal(other, in: app)
         other.tap()
-        let savedStep = app.buttons["practice.revisit.4"]
+        let savedStep = app.buttons["practice.revisit.\(id)"]
         reveal(savedStep, in: app)
         XCTAssertTrue(savedStep.exists, "Hiding a recommendation must not remove access")
         let reset = app.buttons["Reset revisit suggestions"]
         reveal(reset, in: app)
         reset.tap()
+        let options = app.buttons["practice.revisit.options.\(id)"]
         reveal(options, in: app)
         XCTAssertTrue(options.exists)
+    }
+
+    func testSuggestedRevisitCompletesBeforeCooldownRemovesCard() throws {
+        continueAfterFailure = false
+        let app = launch("growthRecap", extraArguments: ["-tab", "practice"])
+        let options = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "practice.revisit.home.options.")).firstMatch
+        reveal(options, in: app)
+        let id = try XCTUnwrap(options.identifier.split(separator: ".").last)
+        let row = app.buttons["practice.revisit.home.\(id)"]
+        reveal(row, in: app)
+        row.tap()
+        let tried = app.buttons["I tried it"]
+        reveal(tried, in: app)
+        tried.tap()
+        wait(for: app.staticTexts["Rehearsal done."])
+        XCTAssertTrue(app.buttons["Back to Practice"].exists)
+        app.buttons["Back to Practice"].tap()
+        wait(for: app.buttons["Practise with Pip"])
+        XCTAssertTrue(row.waitForNonExistence(timeout: 5))
+    }
+
+    func testPracticeExplainsSkillSpecificRecommendation() throws {
+        continueAfterFailure = false
+        let app = launch("boundary", extraArguments: ["-tab", "practice"])
+        let reason = app.staticTexts["practice.recommendation.reason"]
+        reveal(reason, in: app)
+        XCTAssertTrue(reason.label.contains("For step 6"))
+        XCTAssertTrue(reason.label.contains("Skill:"))
+        let expectedTitles = ["Look for a middle way", "Change an earlier agreement"]
+        XCTAssertTrue(expectedTitles.contains { app.staticTexts[$0].exists })
+        capture(app, name: "Practice-personalized")
+        try audit(app, types: .sufficientElementDescription)
     }
 
     /// Mockups 38 and 41.
@@ -2625,7 +2667,9 @@ final class StoreKitFlowTests: XCTestCase {
         XCTAssertEqual(row.label, "Start day 2")
         let day = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Your interview · Day 2 of 7")).firstMatch
         XCTAssertTrue(day.exists)
-        XCTAssertTrue(app.buttons["practice.rehearsal"].exists)
+        let rehearsal = app.buttons["practice.rehearsal"]
+        wait(rehearsal)
+        XCTAssertTrue(rehearsal.label.contains("For your preparation"))
         keep(app, "Again-practice")
         row.tap()
         wait(app.staticTexts["repeat.title"])
