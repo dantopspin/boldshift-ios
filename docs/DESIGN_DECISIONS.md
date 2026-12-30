@@ -601,3 +601,8 @@ The first spark and the widgets (boards 122 to 125):
 | 497 | Labels on the trail go after 2.5 seconds | Stay until the next touch | They'd cover the climb |
 | 498 | The sun and hills only ripple | Give each its own movement | Board 280 shows one ripple; more would be noise |
 | 499 | The welcome page's trail stays a picture | Make it touchable too | The first page should lead to one button |
+| 500 | After the guess, a step or a challenge of their own shows "Now it's your turn" and waits for a tap | A short message at the top, or closing straight to the list | Closing at once made it look finished (owner's recording) |
+| 501 | "Okay, I'm going" is the main button, "I already did it" the quiet one | "I did it" as the main button | People tap the main button to move on, and would mark it done by mistake |
+| 502 | "I did it" sits on the challenge in the list, and "Add a challenge" turns grey meanwhile | Keep it behind a tap on the card | It's the one thing left to do |
+| 503 | The slide starts at the very end without letting go | Only on release, as before | The owner held it there and nothing happened |
+| 504 | The plans page for challenges gets "All 60 steps on every path" as a third line; left out on short iPhones | "Priority support" | There's no support address yet, so it can't be promised |

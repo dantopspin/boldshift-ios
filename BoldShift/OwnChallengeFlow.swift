@@ -104,7 +104,7 @@ struct OwnChallengeFlow: View {
     let model: AppModel
     let flow: OwnFlow
     @Environment(\.dismiss) private var dismiss
-    private enum Page: Equatable { case pick, words(PersonalPractice.Kind), task(UUID), guess(UUID), finish(UUID) }
+    private enum Page: Equatable { case pick, words(PersonalPractice.Kind), task(UUID), guess(UUID), started(UUID), finish(UUID) }
     @State private var page: Page?
     @State private var text = ""
     @State private var saving = false
@@ -131,13 +131,17 @@ struct OwnChallengeFlow: View {
                 if let item = item(id) { task(item).transition(.opacity) }
             case .guess(let id):
                 NervesQuestion(title: "How nervous are you?", detail: "Just a guess, only for you.", mood: .nervous, path: path,
-                               onClose: { dismiss() }, onSkip: { dismiss() }) { guess in
+                               onClose: { dismiss() }, onSkip: { go(.started(id)) }) { guess in
                     Task {
                         await model.guessOwnChallenge(id: id, guess)
-                        dismiss()
+                        go(.started(id))
                     }
                 }
                 .transition(.opacity)
+            case .started(let id):
+                if let item = item(id) {
+                    StartedPage(title: item.fullTitle, path: path, onLeave: { dismiss() }, onFinish: { finish(id) }).transition(.opacity)
+                }
             case .finish:
                 if let finishing {
                     FinishStepFlow(model: model, subject: .own(finishing), path: path,
@@ -163,11 +167,14 @@ struct OwnChallengeFlow: View {
         switch flow {
         case .add: page = .pick
         case .open(let id): page = .task(id)
-        case .finish(let id):
-            finishing = item(id)
-            sparksBefore = profile?.sparks(for: path) ?? 0
-            page = .finish(id)
+        case .finish(let id): finish(id)
         }
+    }
+
+    private func finish(_ id: UUID) {
+        finishing = item(id)
+        sparksBefore = profile?.sparks(for: path) ?? 0
+        if page == nil { page = .finish(id) } else { go(.finish(id)) }
     }
 
     private func go(_ next: Page) { withAnimation(Motion.crossFade) { page = next } }
@@ -472,9 +479,14 @@ struct OwnChallengesView: View {
                     }
                     let free = profile.canAddChallenge(entitled: model.purchases.hasPro)
                     VStack(alignment: .leading, spacing: Space.close) {
-                        Button("Add a challenge") { if free { cover = .add } else { plansOpen = true; sheet = .pro } }
-                            .buttonStyle(PrimaryFillStyle(path: profile.selectedPath))
+                        let add = Button("Add a challenge") { if free { cover = .add } else { plansOpen = true; sheet = .pro } }
                             .disabled(!model.purchases.checked && !free)
+                        // "I did it" is the main button while one is under way.
+                        if profile.openChallenges.contains(where: \.isUnderWay) {
+                            add.buttonStyle(SecondaryFillStyle())
+                        } else {
+                            add.buttonStyle(PrimaryFillStyle(path: profile.selectedPath))
+                        }
                         if !free {
                             Text("One at a time is free. Add more with Pro, or finish this one first.")
                                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -526,7 +538,20 @@ struct OwnChallengesView: View {
         coverAfterSheet = nil
     }
 
+    /// The one under way carries its own "I did it", so what comes next is on the page.
     private func waiting(_ item: PersonalPractice, path: Path) -> some View {
+        VStack(spacing: 0) {
+            waitingRow(item)
+            if item.isUnderWay {
+                Button("I did it") { cover = .finish(item.id) }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+                    .padding([.horizontal, .bottom], Inset.card)
+            }
+        }
+        .cardSurface()
+    }
+
+    private func waitingRow(_ item: PersonalPractice) -> some View {
         Button { if item.isUnderWay { sheet = .underWay(item) } else { cover = .open(item.id) } } label: {
             HStack(spacing: Space.beside) {
                 VStack(alignment: .leading, spacing: Space.tight) {
@@ -541,7 +566,6 @@ struct OwnChallengesView: View {
             }
             .padding(Inset.card)
             .contentShape(Rectangle())
-            .cardSurface()
         }
         .buttonStyle(PressableButtonStyle())
     }

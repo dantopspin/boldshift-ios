@@ -196,10 +196,12 @@ struct StartStepFlow: View {
     var onRehearse: () -> Void = {}
     /// The step is under way and this page has closed.
     var onStarted: () -> Void = {}
+    /// "I already did it": this page closes and the finishing one opens.
+    var onFinish: () -> Void = {}
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    private enum Page { case task, lesson, guess }
+    private enum Page { case task, lesson, guess, started }
     private enum StartSheet: String, Identifiable { case how, easier; var id: String { rawValue } }
     @State private var page = Page.task
     @State private var sheet: StartSheet?
@@ -231,13 +233,16 @@ struct StartStepFlow: View {
                 }
             case .guess:
                 NervesQuestion(title: "How nervous are you?", detail: "Just a guess, only for you.", mood: .nervous, path: path,
-                               onClose: leaveStarted, onSkip: leaveStarted) { guess in
+                               onClose: leaveStarted, onSkip: { show(.started) }) { guess in
                     startTask = Task {
                         await model.recordGuess(challenge, guess)
-                        leaveStarted()
+                        show(.started)
                     }
                 }
                 .transition(.opacity)
+            case .started:
+                StartedPage(title: challenge.title, path: path, onLeave: leaveStarted, onFinish: { onFinish(); dismiss() })
+                    .transition(.opacity)
             }
         }
         .foregroundStyle(Palette.ink)
@@ -535,6 +540,55 @@ struct StepCueControl: View {
     }
 }
 
+/// A step or a challenge of their own has started, and the doing is up to them. Without this page
+/// the flow just closed, and something that had only begun looked finished.
+struct StartedPage: View {
+    let title: String
+    let path: Path
+    let onLeave: () -> Void
+    let onFinish: () -> Void
+    @AccessibilityFocusState private var titleFocused: Bool
+
+    var body: some View {
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: Space.section) {
+                    Spacer(minLength: 0)
+                    VStack(spacing: Space.beside) {
+                        PipView(size: min(PipSize.large, max(PipSize.medium, geometry.size.height * 0.26)), mood: .determined)
+                        Text("Now it's your turn").typography(.display).accessibilityAddTraits(.isHeader)
+                            .accessibilityFocused($titleFocused)
+                            .accessibilityIdentifier("started.title")
+                        Text("Come back and tell Pip when it's done.")
+                            .typography(.body).foregroundStyle(Palette.inkSecondary)
+                    }
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        Text("Doing it now").typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
+                        Text(title).typography(.cardTitle)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(Inset.card)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                    .accessibilityElement(children: .combine)
+                    Spacer(minLength: 0)
+                    VStack(spacing: Space.close) {
+                        Button("Okay, I'm going", action: onLeave).buttonStyle(PrimaryFillStyle(path: path))
+                        QuietButton(title: "I already did it", action: onFinish)
+                    }
+                }
+                .padding(.horizontal, Inset.page)
+                .padding(.vertical, Space.close)
+                .frame(maxWidth: .infinity, minHeight: geometry.size.height)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .onAppear { titleFocused = true }
+    }
+}
+
 /// Slide to commit (adapted from aaronLab/Unlocker): starting a real-world step is a deliberate
 /// gesture, not a stray tap. The groove is a piece of the trail, and its stones light under the
 /// thumb. VoiceOver and Switch Control get a plain activate action.
@@ -582,6 +636,12 @@ struct SlideToCommit: View {
                                 guard enabled, !done else { return }
                                 transaction.animation = nil
                                 state = value.translation.width
+                            }
+                            .onChanged { value in
+                                // Held at the very end: they've arrived, so nobody waits there for something to happen.
+                                guard enabled, !done, travel > 0, value.translation.width >= travel else { return }
+                                done = true
+                                onCommit()
                             }
                             .onEnded { value in
                                 // Use the actual release position, never projected momentum:

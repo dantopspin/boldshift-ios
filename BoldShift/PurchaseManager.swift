@@ -446,6 +446,7 @@ struct ProView: View {
             VStack(alignment: .leading, spacing: Space.close) {
                 if let waiting { fact("Still waiting, still free", Text(waiting)) }
                 self.reason(.own, "More than one personal challenge at a time")
+                if !isShort { self.reason(.summit, "All 60 steps on every path") }
                 self.reason(.flag, "One at a time stays free")
             }
         case .path:

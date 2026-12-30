@@ -1071,6 +1071,10 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(skip, in: app)
         capture(app, name: "Climb-AX5-guess")
         skip.tap()
+        let going = app.buttons["Okay, I'm going"]
+        reveal(going, in: app)
+        capture(app, name: "Climb-AX5-started")
+        going.tap()
         let didIt = app.buttons["I did it"]
         reveal(didIt, in: app)
         capture(app, name: "Climb-AX5-active")
@@ -1127,8 +1131,17 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.staticTexts["How nervous are you?"])
         wait(for: app.buttons[guess])
         app.buttons[guess].tap()
+        leaveStartedPage(app)
         wait(for: app.buttons["I did it"])
         capture(app, name: "Step-active")
+    }
+
+    /// "Now it's your turn" stays until they tap: starting never looks like finishing.
+    private func leaveStartedPage(_ app: XCUIApplication) {
+        wait(for: app.staticTexts["started.title"])
+        RunLoop.current.run(until: .now + 1)
+        XCTAssertTrue(app.staticTexts["started.title"].exists)
+        app.buttons["Okay, I'm going"].tap()
     }
 
     /// The climb behind the page has the same three buttons, for someone who left before the result.
@@ -1538,6 +1551,11 @@ final class AccessibilityAuditTests: XCTestCase {
         if auditScreens { try audit(app) }
         capture(app, name: "Task-guess")
         app.buttons[guess].tap()
+        wait(for: app.staticTexts["started.title"])
+        RunLoop.current.run(until: .now + 1)
+        if auditScreens { try audit(app) }
+        capture(app, name: "Task-started")
+        app.buttons["Okay, I'm going"].tap()
         let didIt = app.buttons["I did it"]
         wait(for: didIt)
         RunLoop.current.run(until: .now + 2)
@@ -1701,7 +1719,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Someone who already climbs does a friend's step beside their own climb.
     func testFriendStepBesideTheClimb() throws {
         continueAfterFailure = false
-        let app = launch("ready")
+        let app = launch("ready", extraArguments: Self.tipsSeen)
         wait(for: app.buttons["Start"])
         openInvite(1012, in: app)
         let title = app.staticTexts["friend.title"]
@@ -1724,6 +1742,8 @@ final class AccessibilityAuditTests: XCTestCase {
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         wait(for: app.buttons["Skip"])
         app.buttons["Skip"].tap()
+        wait(for: app.buttons["Okay, I'm going"])
+        app.buttons["Okay, I'm going"].tap()
         let sign = app.buttons["own.sign"]
         wait(for: sign)
         sign.tap()
@@ -1799,6 +1819,12 @@ final class AccessibilityAuditTests: XCTestCase {
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         wait(for: app.staticTexts["How nervous are you?"])
         app.buttons["Very nervous"].tap()
+        // Started isn't finished: the page says what comes next and waits for them.
+        wait(for: app.staticTexts["started.title"])
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Started")
+        try audit(app)
+        app.buttons["Okay, I'm going"].tap()
         wait(for: sign)
         // The day's own step hasn't started.
         wait(for: app.buttons["Start"])
@@ -1840,6 +1866,11 @@ final class AccessibilityAuditTests: XCTestCase {
         let skip = app.buttons["Skip"]
         reveal(skip, in: app)
         skip.tap()
+        let going = app.buttons["Okay, I'm going"]
+        reveal(going, in: app)
+        capture(app, name: "Own-AX5-started")
+        try audit(app, types: [.elementDetection, .sufficientElementDescription])
+        going.tap()
         let did = app.buttons["I did it"]
         reveal(did, in: app)
         did.tap()
@@ -1874,6 +1905,25 @@ final class AccessibilityAuditTests: XCTestCase {
         }
     }
 
+    /// Done before they put the phone down: straight on to how it felt, without the climb in between.
+    func testAlreadyDidItGoesToTheResult() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: Self.tipsSeen)
+        wait(for: app.buttons["Start"])
+        app.buttons["Start"].tap()
+        let slider = app.buttons["Slide to start"]
+        wait(for: slider)
+        RunLoop.current.run(until: .now + 1)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        wait(for: app.buttons["Quite nervous"])
+        app.buttons["Quite nervous"].tap()
+        wait(for: app.buttons["I already did it"])
+        RunLoop.current.run(until: .now + 1)
+        app.buttons["I already did it"].tap()
+        wait(for: app.staticTexts["How nervous were you, really?"])
+    }
+
     func testStepHarderThanGuessed() throws {
         let app = try completeStepFlow(auditScreens: false, guess: "A little nervous", felt: "Quite nervous")
         wait(for: app.staticTexts["You did it anyway"])
@@ -1887,7 +1937,7 @@ final class AccessibilityAuditTests: XCTestCase {
     /// The version is chosen on its own page, and the instruction follows it.
     func testMakingAStepEasier() throws {
         continueAfterFailure = false
-        let app = launch("ready")
+        let app = launch("ready", extraArguments: Self.tipsSeen)
         wait(for: app.buttons["Start"])
         app.buttons["Start"].tap()
         wait(for: app.buttons["Make it easier"])
@@ -2435,6 +2485,45 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Not now"].tap()
         wait(for: app.buttons["Start"])
         XCTAssertFalse(app.buttons["I did it"].exists)
+    }
+
+    /// Started from Practice, left, and finished from the list: "I did it" is on the challenge itself.
+    func testStartedChallengeIsFinishedFromTheList() throws {
+        continueAfterFailure = false
+        let app = launch("own", extraArguments: ["-tab", "practice"] + Self.tipsSeen)
+        let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Your own challenge'")).firstMatch
+        reveal(tile, in: app)
+        tile.tap()
+        let waiting = app.buttons.matching(NSPredicate(format: "label BEGINSWITH[c] 'Waiting for you'")).firstMatch
+        wait(for: waiting)
+        app.buttons["Add a challenge"].tap()
+        wait(for: app.buttons["Restore"])
+        RunLoop.current.run(until: .now + 2)
+        capture(app, name: "Own-plans")
+        app.buttons["Not now"].firstMatch.tap()
+        wait(for: waiting)
+        RunLoop.current.run(until: .now + 1)
+        waiting.tap()
+        let slider = app.buttons["Slide to start"]
+        wait(for: slider)
+        RunLoop.current.run(until: .now + 1)
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.08, dy: 0.5))
+            .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
+        wait(for: app.buttons["Skip"])
+        app.buttons["Skip"].tap()
+        wait(for: app.buttons["Okay, I'm going"])
+        app.buttons["Okay, I'm going"].tap()
+        let did = app.buttons["I did it"]
+        wait(for: did)
+        RunLoop.current.run(until: .now + 1)
+        capture(app, name: "Own-list-under-way")
+        try audit(app)
+        did.tap()
+        wait(for: app.buttons["Skip"])
+        RunLoop.current.run(until: .now + 1)
+        app.buttons["Skip"].tap()
+        lightSpark(app)
+        XCTAssertFalse(app.staticTexts["started.title"].exists)
     }
 
     func testOwnChallengeRehearsalReturnsChosenLineWithoutStarting() throws {
@@ -3632,6 +3721,8 @@ final class StoreKitFlowTests: XCTestCase {
             .press(forDuration: 0.1, thenDragTo: slider.coordinate(withNormalizedOffset: CGVector(dx: 0.99, dy: 0.5)))
         wait(app.buttons["Skip"])
         app.buttons["Skip"].tap()
+        wait(app.buttons["Okay, I'm going"])
+        app.buttons["Okay, I'm going"].tap()
         wait(app.buttons["I did it"])
 
         let transaction = try XCTUnwrap(session.allTransactions().first { $0.productIdentifier == Self.lifetime })

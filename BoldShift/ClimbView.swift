@@ -121,7 +121,8 @@ struct ClimbView: View {
                                   Task { await model.swapNextExercise(path: path) }
                               },
                               onRehearse: { coverAfterCover = .rehearsal },
-                              onStarted: { justStarted = true })
+                              onStarted: { justStarted = true },
+                              onFinish: { coverAfterCover = .step(.finish(challenge)) })
             }
         case .finish(let challenge): finishFlow(challenge)
         }

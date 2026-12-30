@@ -976,6 +976,9 @@
     "Collapsed" : {
 
     },
+    "Come back and tell Pip when it's done." : {
+
+    },
     "Comfortable" : {
 
     },
@@ -1428,6 +1431,9 @@
 
     },
     "However today goes, a small step counts." : {
+
+    },
+    "I already did it" : {
 
     },
     "I did it" : {
@@ -2028,10 +2034,16 @@
     "Notifications are off. You can enable them in Settings." : {
 
     },
+    "Now it's your turn" : {
+
+    },
     "Now you're both in." : {
 
     },
     "OK" : {
+
+    },
+    "Okay, I'm going" : {
 
     },
     "On %@" : {
