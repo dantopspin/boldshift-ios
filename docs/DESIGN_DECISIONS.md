@@ -467,3 +467,8 @@ The first spark and the widgets (boards 122 to 125):
 | 368 | Written: most Public speaking steps are done alone, out loud | Ask for a listener each time | No one to find first; the second exercise is the one with people |
 | 369 | Written: "Say no without a reason" replaces "Repeat your answer once" | Keep both repeat steps | It was the same as step 21, three days earlier |
 | 370 | Written: "Read it like a bedtime story" replaces saying one line flat, then warm | Keep it | The second exercise that day already does that |
+| 371 | Written (steps 31-45): both exercises change | Only the second one, as in the first pass | The first ones had the same cautious wording, so one reading covers both |
+| 372 | Written: some second exercises only ask them to notice something | Every step asks for an action with people | These steps are marked hard, so a quiet choice helps on a tired day |
+| 373 | Written: noise, interruptions and losing their place are practised alone first | Practise them in front of someone | It's safe to get wrong, and nobody has to help |
+| 374 | Written: "Share an unpopular opinion" is about food or shows, with a laugh | A real disagreement | Steps 32 and 47 already cover different views |
+| 375 | Written: recording is only ever their choice | Ask them to record a minute | Our own rule: no required recording |

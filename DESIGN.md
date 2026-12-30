@@ -386,7 +386,7 @@ Suggestions come only from what the user said or did, always say why in one line
 
 - Daily time has two answers, 2 minutes and 5 minutes or more, because only those change what Pip suggests.
 - "Start gently" after a break opens the step's page with the gentle version chosen; it never starts a step unseen. While a step is under way, "What to do" opens the same page, where it can also be stopped.
-- Every step has two exercises. In the first 30 steps of each path they're always different kinds (`scene`), such as one with people and one by message, or one out loud and one just noticing. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
+- Every step has two exercises. In the first 45 steps of each path they're always different kinds (`scene`), such as one with people and one by message, or one out loud and one just noticing. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
 - The rehearsal offered on the step page and in Practice shares the step's subject (`RehearsalLibrary.situation(for:)`). Once today's step is done, Practice goes back to the situation chosen in onboarding.
 - Steps rated too hard can be tried again in private from Practice. This never changes progress.
 
