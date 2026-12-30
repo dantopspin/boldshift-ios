@@ -217,12 +217,12 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     }
 }
 
-@Test func prepareLibraryHasTwentyFourUniqueScenariosAndQuickModes() throws {
+@Test func prepareLibraryHasThirtySixUniqueScenariosAndQuickModes() throws {
     var fullIDs = Set<String>()
     var quickIDs = Set<String>()
     for situation in PracticeSituation.allCases {
         let scenarios = try PrepareLibrary.scenarios(for: situation)
-        #expect(scenarios.count == 4)
+        #expect(scenarios.count == 6)
         #expect(scenarios.first?.script == (try RehearsalLibrary.script(for: situation)))
         for scenario in scenarios {
             let quick = try scenario.quickScript()
@@ -235,9 +235,52 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
             #expect(quickIDs.insert(quick.id).inserted)
         }
     }
-    #expect(fullIDs.count == 24)
-    #expect(quickIDs.count == 24)
+    #expect(fullIDs.count == 36)
+    #expect(quickIDs.count == 36)
     #expect(fullIDs.isDisjoint(with: quickIDs))
+}
+
+/// The existing scenario IDs stay reachable, and every authored follow-up explains
+/// its own response rather than emitting the same generic feedback for every branch.
+@Test func curatedPrepareFeedbackIsSpecificAndOriginalIDsRemainReachable() throws {
+    let originalAndNew: Set<String> = [
+        "conversation.first-meeting", "conversation.reconnect", "conversation.keep-going",
+        "group.meeting", "group.disagreement", "group.missed-it",
+        "call.appointment", "call.clarification", "call.message",
+        "presentation.opening", "presentation.questions", "presentation.lost-place",
+        "boundary.extra-request", "boundary.feedback", "boundary.middle-way",
+        "interview.introduction", "interview.questions", "interview.setback",
+        "conversation.leave-chat", "conversation.quiet-moment", "group.interrupted",
+        "group.ask-help", "call.call-back", "call.written-details",
+        "presentation.shorter-talk", "presentation.tech-problem", "boundary.time-to-decide",
+        "boundary.change-plans", "interview.no-experience", "interview.clarify-question"
+    ]
+    var found = Set<String>()
+    var explanations = Set<String>()
+    for situation in PracticeSituation.allCases {
+        for scenario in try PrepareLibrary.scenarios(for: situation).dropFirst() {
+            let script = scenario.script
+            let id = String(script.id.dropFirst("prepare.".count).dropLast(".v1".count))
+            #expect(script.id == "prepare.\(id).v1")
+            #expect(found.insert(id).inserted)
+            let opening = script.steps[0]
+            let follow = script.steps[1]
+            #expect(opening.format.choices.map(\.id) == ["first", "second"])
+            #expect(Set(follow.replies.keys) == Set(["first", "second"]))
+            for choice in opening.format.choices {
+                let branch = try #require(follow.replies[choice.id])
+                #expect(branch.choices.map(\.id) == ["reply1", "reply2"])
+                #expect(Set(branch.choices.map(\.text)).count == 2)
+                for response in branch.choices {
+                    #expect(!response.perspective.contains("This offers another possible direction"))
+                    #expect(!response.perspective.contains("This keeps the exchange focused"))
+                    #expect(explanations.insert(response.perspective).inserted)
+                }
+            }
+        }
+    }
+    #expect(found == originalAndNew)
+    #expect(explanations.count == 120)
 }
 
 @Test func everyPrepareOpeningAndFollowUpCanCompleteWithoutRewards() throws {
@@ -253,6 +296,15 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
                 #expect(selected.currentStep?.format.choices == branch.choices)
                 for response in branch.choices {
                     var session = selected
+                    try session.select(response.id, expected: session.token)
+                    try session.submit(expected: session.token)
+                    #expect(session.perspective == response.perspective)
+                    let feedback = session.token
+                    try session.exploreAnotherResponse(expected: feedback)
+                    #expect(session.completedParts == 1)
+                    #expect(session.currentStep?.format.choices == branch.choices)
+                    #expect(session.selectedChoice == nil)
+                    #expect(throws: RehearsalError.staleAction) { try session.continueAfterFeedback(expected: feedback) }
                     try session.select(response.id, expected: session.token)
                     try session.submit(expected: session.token)
                     try session.continueAfterFeedback(expected: session.token)

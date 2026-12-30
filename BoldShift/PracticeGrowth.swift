@@ -1678,6 +1678,7 @@ private struct PrepareLibraryView: View {
                                     .cardSurface()
                                 }
                                 .buttonStyle(PressableButtonStyle())
+                                .accessibilityIdentifier("prepare.scenario.\(scenario.id)")
                             }
                         } else {
                             Text("These rehearsals are unavailable. Choose another situation.")
