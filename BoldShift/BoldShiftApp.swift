@@ -1086,6 +1086,8 @@ enum DebugSeed: String, CaseIterable {
     case firstStep
     /// Three steps done, the last one yesterday: an ordinary day.
     case ready
+    /// A finished teaching choice, followed by a step without a chosen response.
+    case lessonReview
     /// Seven steps done without Pro: the Camp 1 free limit (mockup 34).
     case campLimit
     /// Six steps done and a note on step 2: the next step reaches Camp 1 and echoes the note.
@@ -1135,6 +1137,7 @@ enum DebugSeed: String, CaseIterable {
         }
         let (steps, lastDaysAgo): (Int, Int) = switch seed {
         case .fresh, .recovery, .ready, .own, .twoPaths, .threePaths, .event, .interview, .eventDay, .eventAfter: (3, 1)
+        case .lessonReview: (2, 1)
         case .firstStep: (0, 1)
         case .campLimit, .speakingLimit: (7, 1)
         case .campEve: (6, 1)
@@ -1200,6 +1203,10 @@ enum DebugSeed: String, CaseIterable {
                     try? progress.reflect(challengeID: challenge.id, note: "My voice shook, but I said hello first.", mood: nil)
                 }
             }
+        }
+        if seed == .lessonReview {
+            guard let first = curriculum.challenge(path: path, day: 1) else { throw JourneyError.invalidState }
+            try profile.chooseLine(1, for: first, curriculum: curriculum)
         }
         if seed == .again {
             try profile.startRepeat(situation: .interview, worry: .questions, eventDay: today + 6, today: today - 1, entitled: true, curriculum: curriculum)

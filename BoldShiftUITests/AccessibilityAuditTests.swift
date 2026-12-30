@@ -1652,6 +1652,40 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    /// The optional review is reachable, even at the largest accessibility size,
+    /// and its previous choice is hidden until the person asks for it.
+    func testEarnedLessonReview() throws {
+        try checkEarnedLessonReview(largeText: false)
+    }
+
+    func testEarnedLessonReviewLargeText() throws {
+        try checkEarnedLessonReview(largeText: true)
+    }
+
+    private func checkEarnedLessonReview(largeText: Bool) throws {
+        continueAfterFailure = false
+        let arguments = ["-tab", "practice"] + (largeText
+            ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
+        let app = launch("lessonReview", extraArguments: arguments)
+        wait(for: app.buttons["Start rehearsal"])
+        let card = element("practice.lessonIdeas", in: app)
+        reveal(card, in: app)
+        card.tap()
+        let row = element("practice.lessonIdea.1", in: app)
+        reveal(row, in: app)
+        XCTAssertFalse(element("practice.lessonIdea.2", in: app).exists)
+        row.tap()
+        let disclosure = element("practice.lessonIdea.reveal", in: app)
+        reveal(disclosure, in: app)
+        XCTAssertFalse(app.staticTexts["A sound"].exists)
+        capture(app, name: largeText ? "Lesson-review-large-prompt" : "Lesson-review-prompt")
+        disclosure.tap()
+        let choice = app.staticTexts["A sound"]
+        reveal(choice, in: app)
+        capture(app, name: largeText ? "Lesson-review-large-choice" : "Lesson-review-choice")
+        try audit(app, types: largeText ? .sufficientElementDescription : .all)
+    }
+
     func testRehearsal() throws {
         let app = launch("ready")
         app.tabBars.buttons["Practice"].tap()

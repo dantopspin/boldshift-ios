@@ -345,3 +345,62 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(!offer.canShow(to: event, today: day))
     #expect(offer.canShow(to: event, today: day + 1))
 }
+
+@Test func lessonReviewIncludesOnlyFinishedValidChoicesAcrossPaths() throws {
+    let curriculum = try catalog()
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let first = try #require(curriculum.challenge(path: .social, day: 1))
+    let second = try #require(curriculum.challenge(path: .social, day: 2))
+    let other = try #require(curriculum.challenge(path: .speaking, day: 1))
+    try profile.chooseLine(1, for: first, curriculum: curriculum)
+    try profile.chooseLine(0, for: second, curriculum: curriculum)
+    try profile.chooseLine(2, for: other, curriculum: curriculum)
+    #expect(curriculum.earnedLessons(profile: profile, today: 10).isEmpty)
+    try profile.mutate(.social) {
+        try $0.begin(first, variant: .standard, today: 10, entitled: false)
+        _ = try $0.complete(first, today: 10, entitled: false)
+    }
+    try profile.mutate(.speaking) {
+        try $0.begin(other, variant: .gentle, today: 11, entitled: false)
+        _ = try $0.complete(other, today: 11, entitled: false)
+    }
+    let before = profile
+    #expect(curriculum.earnedLessons(profile: profile, today: 9).isEmpty)
+    #expect(curriculum.suggestedLessonReview(profile: profile, today: 11) == nil)
+    let earned = curriculum.earnedLessons(profile: profile, today: 11)
+    #expect(earned.map(\.id) == [other.id, first.id])
+    #expect(earned.map(\.step) == [1, 1])
+    #expect(earned.last?.choice.text == curriculum.chosenLine(for: first, profile: profile))
+    #expect(curriculum.suggestedLessonReview(profile: profile, today: 12)?.id == first.id)
+    #expect(curriculum.suggestedLessonReview(profile: profile, today: 13)?.id == first.id)
+    #expect(curriculum.earnedLessons(profile: profile, today: Int.max).isEmpty)
+    #expect(curriculum.suggestedLessonReview(profile: profile, today: Int.min) == nil)
+    #expect(profile == before)
+    // Invalid old or malformed choice records are not surfaced.
+    profile.chosenLines?[String(first.id)] = 99
+    #expect(curriculum.earnedLessons(profile: profile, today: 13).map(\.id) == [other.id])
+    profile.chosenLines = nil
+    #expect(curriculum.earnedLessons(profile: profile, today: 13).isEmpty)
+}
+
+@Test func lessonReviewRotatesAndFallsBackWithoutChangingEarnedHistory() throws {
+    let curriculum = try catalog()
+    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .assertiveness, preference: .standard)
+    for (offset, day) in [10, 11].enumerated() {
+        let challenge = try #require(curriculum.challenge(path: .social, day: offset + 1))
+        try profile.chooseLine(0, for: challenge, curriculum: curriculum)
+        try profile.mutate(.social) {
+            try $0.begin(challenge, variant: .standard, today: day, entitled: false)
+            _ = try $0.complete(challenge, today: day, entitled: false)
+        }
+    }
+    let before = profile
+    let a = try #require(curriculum.suggestedLessonReview(profile: profile, today: 13))
+    let b = try #require(curriculum.suggestedLessonReview(profile: profile, today: 14))
+    #expect(a.path == .social)
+    #expect(b.path == .social)
+    #expect(a.id != b.id)
+    #expect(curriculum.suggestedLessonReview(profile: profile, today: 13) == a)
+    #expect(curriculum.earnedLessons(profile: profile, today: 14).count == 2)
+    #expect(profile == before)
+}

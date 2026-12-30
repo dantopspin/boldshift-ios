@@ -81,6 +81,10 @@ struct PracticeView: View {
                     TimelineView(.periodic(from: .now, by: 60)) { context in
                         if case .ready(let profile) = model.launch, let curriculum = model.curriculum,
                            let day = model.day(for: profile, date: context.date) {
+                            let lessons = curriculum.earnedLessons(profile: profile, today: day)
+                            if !lessons.isEmpty {
+                                lessonReviewCard(lessons, suggested: curriculum.suggestedLessonReview(profile: profile, today: day))
+                            }
                             let progress = profile.progress(for: selectedPath)
                             let hard = progress.hardRevisits(today: day)
                             if !hard.isEmpty {
@@ -201,6 +205,33 @@ struct PracticeView: View {
         .contentShape(Rectangle())
         .cardSurface()
         .accessibilityElement(children: .combine)
+    }
+
+    private func lessonReviewCard(_ lessons: [EarnedLesson], suggested: EarnedLesson?) -> some View {
+        NavigationLink {
+            LessonReviewLibrary(lessons: lessons, suggested: suggested)
+        } label: {
+            HStack(spacing: Space.beside) {
+                IconTile(kind: .write, path: selectedPath)
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    Text("Your lesson ideas").typography(.cardTitle)
+                    Text("Come back to choices from finished lessons.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.footnote.weight(.bold))
+                    .foregroundStyle(Palette.disabledMark).accessibilityHidden(true)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(Inset.card)
+            .foregroundStyle(Palette.ink)
+            .frame(minHeight: Metrics.minTapTarget)
+            .contentShape(Rectangle())
+            .cardSurface()
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityIdentifier("practice.lessonIdeas")
     }
 
     private func prepareCard(preferred: PracticeSituation) -> some View {
@@ -1480,6 +1511,96 @@ private struct SkillsView: View {
         }
         .navigationTitle("Skills you've practised")
         .brandPage()
+    }
+}
+
+/// A lightweight reference library, not a queue. All earned choices remain available.
+private struct LessonReviewLibrary: View {
+    let lessons: [EarnedLesson]
+    let suggested: EarnedLesson?
+
+    var body: some View {
+        List {
+            if let suggested {
+                Section("Worth another look") {
+                    row(suggested)
+                }
+                .listRowBackground(Palette.card)
+            }
+            let remaining = lessons.filter { $0.id != suggested?.id }
+            if !remaining.isEmpty {
+                Section("From your lessons") {
+                    ForEach(remaining) { item in row(item) }
+                }
+                .listRowBackground(Palette.card)
+            }
+        }
+        .navigationTitle("Your lesson ideas")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
+        .brandPage()
+    }
+
+    private func row(_ item: EarnedLesson) -> some View {
+        NavigationLink {
+            LessonReviewView(item: item)
+        } label: {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text(item.lesson.idea).typography(.label).foregroundStyle(Palette.ink)
+                Text("\(item.path.title) · Step \(item.step)").typography(.caption)
+                    .foregroundStyle(Palette.inkSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+        }
+        .accessibilityIdentifier("practice.lessonIdea.\(item.id)")
+    }
+}
+
+private struct LessonReviewView: View {
+    let item: EarnedLesson
+    @State private var revealed = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Space.peer) {
+                ScreenTitle(LocalizedStringKey(item.lesson.idea), subtitle: item.title)
+                VStack(alignment: .leading, spacing: Space.beside) {
+                    Text(item.lesson.more).typography(.body)
+                    Text(item.lesson.prompt).typography(.cardTitle)
+                    Text("Take a moment to think of what you might choose today.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                    DisclosureGroup(isExpanded: $revealed) {
+                        VStack(alignment: .leading, spacing: Space.beside) {
+                            Eyebrow("Your choice last time")
+                            Text(item.choice.text).typography(.title)
+                            Text(item.lesson.why).typography(.cardTitle)
+                            Text(item.lesson.because).typography(.body).foregroundStyle(Palette.inkSecondary)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, Space.close)
+                    } label: {
+                        Text("See my earlier choice").typography(.label)
+                            .frame(minHeight: Metrics.minTapTarget, alignment: .leading)
+                    }
+                    .tint(Palette.accent(for: item.path))
+                    .accessibilityIdentifier("practice.lessonIdea.reveal")
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Inset.card)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .cardSurface()
+                Text("You can choose differently next time. There is no score or saved review.")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            }
+            .padding(.horizontal, Inset.page)
+            .padding(.bottom, Space.section)
+        }
+        .foregroundStyle(Palette.ink)
+        .background(Palette.ground.ignoresSafeArea())
+        .navigationTitle("Revisit an idea")
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.visible, for: .navigationBar)
     }
 }
 
