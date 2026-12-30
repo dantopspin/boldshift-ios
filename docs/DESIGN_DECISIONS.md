@@ -483,3 +483,23 @@ The first spark and the widgets (boards 122 to 125):
 | 384 | Written: the two safety lines in the difficult-talk steps stay in the instruction | Leave safety to the line under every step | Here leaving can be the most important part |
 | 385 | Written: five event steps get a plainer title | Keep every title | "Clarify a decision" doesn't say what to do; "Ask if it's decided" does |
 | 386 | Written: in the older lessons Pip answers like a friend | Keep Pip's neutral replies | The first week's lessons already sound like this |
+| 387 | Setup asks for an everyday situation; the path follows from it | Choose a path first | People know "phone calls"; "Assertiveness" needs explaining |
+| 388 | Phone calls skip the date question | Write a dated plan for calls | Calls have no climb of their own, and are rarely planned days ahead |
+| 389 | Without a date, nobody is asked "How nervous are you?" before the first line | Ask everyone | One question fewer before the first win |
+| 390 | Day 2 is one suggested step | Choose between two | The first return should need no decision |
+| 391 | (Next part) The plan for tomorrow comes before the reminder | Both on one page | One question a page |
+| 392 | Answers sit low on the page | Right under the question | In reach of the thumb |
+| 393 | No flying sparks after a very nervous first step | The same celebration for everyone | Never cheer a hard moment |
+| 394 | The six first steps have tips written by Claude, not on the board | No tip | Every other step has one |
+| 395 | First steps use the scenes there are: bench, microphone, boxes, phone | Six new scenes | The step looks the same later on the climb |
+| 396 | Skipping the lesson shows Pip's first line as "Say"; it becomes theirs once they've said it | No line at all | There's always something to say, and nothing is claimed before they do |
+| 397 | Tapping a line in any lesson answers at once; "Try this one" is gone | Pick, then confirm | One tap fewer, and "Try another" undoes it |
+| 398 | Making the climb and the plan are one page | Two pages | No waiting, and the plan is what matters |
+| 399 | An event's first spark lights by itself | Hold there too | They've already guessed and said it |
+| 400 | The four answers read "A little nervous", "Quite nervous" everywhere | Short words in some places | They make sense on their own, also in VoiceOver |
+| 401 | "Your climb is ready" is inside the card | At the top, as drawn | The summit flag sat behind the words |
+| 402 | On the goal page Pip and the answers sit closer together | Scroll to "I'm not sure yet" | The way out is seen without scrolling |
+| 403 | An event's plan also says that the first 7 are free | Say it at the limit | No surprise later |
+| 404 | In the six main chats Pip just says the other person's line | Name the role first ("Pip, as the interviewer:") | The title already says who Pip is |
+| 405 | Each reply in the main chats gets its own reason | One shared note | A reason you've read before teaches nothing |
+| 406 | At the largest text sizes answers have no round mark | Keep it and break long words | Whole words matter more; the outline, tint and VoiceOver still show the choice |

@@ -24,7 +24,7 @@ RULES = [
 SKILLS = set(re.findall(r"\w+", " ".join(re.findall(r"^    case (.+)$",  # Skill in the core
     (ROOT / "Sources/BoldShiftCore/Learning.swift").read_text().split("public enum Skill")[1].split("}")[0], re.MULTILINE))))
 # As much as fits on a lesson's three pages without crowding a small iPhone.
-LESSON_MAX = {"idea": 42, "more": 92, "prompt": 48, "why": 40, "because": 95}
+LESSON_MAX = {"idea": 43, "more": 92, "prompt": 56, "why": 40, "because": 95}
 SCENES = {"notice", "ask", "talk", "speak", "decline", "call", "message"}  # TaskScene in the core
 TITLE_MAX = 30  # the Climb card shows the title on one line
 
@@ -122,6 +122,32 @@ def main() -> int:
                 findings.append(f"{where} · title: {len(item['title'])} characters — over {TITLE_MAX}.")
     if len(ids) != 465:
         findings.append(f"Expected 465 unique exercises including events; found {len(ids)}.")
+    # The first step for each answer in setup: said aloud right there, then two named days.
+    first_steps = data.get("firstSteps", [])
+    if sorted(item["situation"] for item in first_steps) != sorted([*event_paths, "call"]):
+        findings.append("Expected one first step for each of the six situations.")
+    everyday = {item["id"]: (path, item["day"]) for bank in ("challenges", "alternateChallenges")
+                for path, items in data.get(bank, {}).items() for item in items}
+    for first in first_steps:
+        step = first["step"]
+        where = f"first step · {first['situation']} · {step['id']}"
+        if step["id"] in ids:
+            findings.append(f"{where}: duplicate exercise ID.")
+        ids.add(step["id"])
+        if step["day"] != 1 or [everyday.get(id) for id in first["next"]] != [(step["path"], 2), (step["path"], 3)]:
+            findings.append(f"{where}: expected step 1, then exercises for steps 2 and 3 on the same path.")
+        if step.get("skill") not in SKILLS or step.get("scene") not in SCENES:
+            findings.append(f"{where}: unknown skill or scene.")
+        if len(step["title"]) > TITLE_MAX:
+            findings.append(f"{where} · title: {len(step['title'])} characters, over {TITLE_MAX}.")
+        for field, text in [(field, step.get(field) or "") for field in FIELDS] + [("did", first["did"]), ("because", first["because"])]:
+            if not text.strip():
+                findings.append(f"{where}: no {field}.")
+            for name, pattern, why in RULES:
+                for match in re.finditer(pattern, text, re.IGNORECASE):
+                    findings.append(f"{where} · {field}: {name} \"{match.group(0)}\" — {why}")
+    if len(ids) != 471:
+        findings.append(f"Expected 471 exercises including events and first steps; found {len(ids)}.")
     # Context describes the exercise, not a difficulty rating or a claim about the person.
     contexts = data.get("practiceContexts", {})
     if set(contexts) != {str(id) for id in ids}:
@@ -133,7 +159,7 @@ def main() -> int:
     lessons = data.get("lessons", {})
     lesson_days = set(range(1, 8)) | {8, 14, 21}
     planned = {str(item["id"]) for bank in ("challenges", "alternateChallenges")
-               for items in data.get(bank, {}).values() for item in items if item["day"] in lesson_days}
+               for items in data.get(bank, {}).values() for item in items if item["day"] in lesson_days} | {str(first["step"]["id"]) for first in first_steps}
     for missing in sorted(planned ^ set(lessons)):
         findings.append(f"lesson {missing}: the teaching checkpoints and their lessons don't match.")
     ideas = {}

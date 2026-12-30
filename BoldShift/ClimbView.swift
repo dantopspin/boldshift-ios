@@ -114,16 +114,15 @@ struct ClimbView: View {
                               onRehearse: { coverAfterCover = .rehearsal },
                               onStarted: { justStarted = true })
             }
-        case .here(let challenge): finishFlow(challenge, here: true)
         case .finish(let challenge): finishFlow(challenge)
         }
     }
 
-    private func finishFlow(_ challenge: Challenge, here: Bool = false) -> some View {
+    private func finishFlow(_ challenge: Challenge) -> some View {
         FinishStepFlow(model: model, subject: .step(challenge), path: path, completedBefore: progress.completedCount,
                        variant: progress.attempt?.variant ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.variant, guess: progress.attempt?.expected ?? progress.completions.first(where: { $0.challengeID == challenge.id })?.expected,
                        sparksBefore: profile.sparks(for: path), earlierNote: earliestNote, campNames: campNames,
-                       isFirst: !firstSparkShown && totalSteps == 0, startsHere: here,
+                       isFirst: !firstSparkShown && totalSteps == 0,
                        onFinished: {
                            // Before the page slides away, so the old "Step done" card never flashes behind it.
                            if let today = model.day(for: profile) { closedCompletion = "\(path.rawValue)-\(today)" }
@@ -137,7 +136,7 @@ struct ClimbView: View {
         guard case .ready(let profile) = model.launch else { return false }
         let path = profile.selectedPath
         guard let today = model.day(for: profile), profile.progress(for: path).completions.last?.dayOrdinal == today else { return false }
-        return (model.curriculum?.nextChoices(profile: profile, path: path).count ?? 0) > 1 && !profile.pickedNext(for: path)
+        return model.curriculum?.asksForNext(profile: profile, path: path) ?? false
     }
 
     private var rehearsalCover: some View {
@@ -243,14 +242,6 @@ struct ClimbView: View {
                 do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
                 widgetAskPending = true
                 presentPendingMoment()
-            }
-            .onAppear {
-                guard model.takeFirstStepHere(), cover == nil, let challenge = model.next(for: profile),
-                      progress.attempt?.challengeID == challenge.id else { return }
-                // Straight from setup: the trail comes after the first spark.
-                var still = Transaction()
-                still.disablesAnimations = true
-                withTransaction(still) { cover = .step(.here(challenge)) }
             }
             .task {
                 guard model.takeReminderOffer(), !reminderOffered else { return }
@@ -833,10 +824,9 @@ struct ClimbView: View {
     /// Boards 175 and 176: after today's step, tomorrow's. First a choice of its two exercises,
     /// then the one it will be with one true reason to come back for it.
     @ViewBuilder private var tomorrowCard: some View {
-        let choices = model.curriculum?.nextChoices(profile: profile, path: path) ?? []
         Group {
-            if choices.count > 1, !profile.pickedNext(for: path) {
-                TomorrowChoice(choices: choices, step: progress.completedCount + 1, path: path) { choice in
+            if let curriculum = model.curriculum, curriculum.asksForNext(profile: profile, path: path) {
+                TomorrowChoice(choices: curriculum.nextChoices(profile: profile, path: path), step: progress.completedCount + 1, path: path) { choice in
                     if await model.pickNextExercise(choice) {
                         AccessibilityNotification.Announcement(String(localized: "Tomorrow: \(choice.title)")).post()
                     }

@@ -57,6 +57,19 @@ public struct Challenge: Codable, Equatable, Sendable {
     }
 }
 
+/// Step 1 for one answer to "What would you like to get easier?": a line to say right there,
+/// then the exercises that follow from it on days 2 and 3.
+public struct FirstStep: Decodable, Equatable, Sendable {
+    public let situation: PracticeSituation
+    public let step: Challenge
+    /// Exercises already on the path, for steps 2 and 3.
+    public let next: [Int]
+    /// What they did, once it's done.
+    public let did: String
+    /// Why step 2 follows from it.
+    public let because: String
+}
+
 public struct Curriculum: Decodable, Sendable {
     private let challenges: [String: [Challenge]]
     private let alternateChallenges: [String: [Challenge]]
@@ -66,6 +79,8 @@ public struct Curriculum: Decodable, Sendable {
     let lessons: [String: Lesson]?
     /// Authored context for each version, independent of its difficulty. Older catalogs omit this.
     let practiceContexts: [String: PracticeContexts]?
+    /// In the order they're offered in setup. Older catalogs have none.
+    public let firstSteps: [FirstStep]
     private let candidatesByDay: [Path: [Int: [Challenge]]]
     private let exercisesByID: [Path: [Int: Challenge]]
     struct IndexedEvent: Sendable {
@@ -79,11 +94,12 @@ public struct Curriculum: Decodable, Sendable {
     }
     public func contains(_ challenge: Challenge) -> Bool {
         if candidates(path: challenge.path, day: challenge.day).contains(challenge) { return true }
+        if challenge.day == 1, firstStep(id: challenge.id)?.step == challenge { return true }
         // An event's step can take any place on its path, with their own opening line.
         return (1...60).contains(challenge.day) &&
             eventChallenge(id: challenge.id, path: challenge.path, day: challenge.day, line: challenge.say) == challenge
     }
-    private enum CodingKeys: String, CodingKey { case challenges, alternateChallenges, pathWeekNames, eventClimbs, lessons, practiceContexts }
+    private enum CodingKeys: String, CodingKey { case challenges, alternateChallenges, pathWeekNames, eventClimbs, lessons, practiceContexts, firstSteps }
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decoded = try container.decode([String: [Challenge]].self, forKey: .challenges)
@@ -95,6 +111,7 @@ public struct Curriculum: Decodable, Sendable {
         eventClimbs = decodedEvents
         lessons = try container.decodeIfPresent([String: Lesson].self, forKey: .lessons)
         practiceContexts = try container.decodeIfPresent([String: PracticeContexts].self, forKey: .practiceContexts)
+        firstSteps = try container.decodeIfPresent([FirstStep].self, forKey: .firstSteps) ?? []
         var slots: [Path: [Int: [Challenge]]] = [:]
         var ids: [Path: [Int: Challenge]] = [:]
         for path in Path.allCases {
@@ -131,7 +148,20 @@ public struct Curriculum: Decodable, Sendable {
 
     /// Its text by id. Ask `PathProgress.step(of:)` for the place it took in someone's climb.
     public func exercise(path: Path, id: Int) -> Challenge? {
-        exercisesByID[path]?[id] ?? eventChallenge(id: id, path: path, day: 1, line: nil)
+        exercisesByID[path]?[id] ?? firstStep(id: id).flatMap { $0.step.path == path ? $0.step : nil }
+            ?? eventChallenge(id: id, path: path, day: 1, line: nil)
+    }
+
+    public func firstStep(for situation: PracticeSituation) -> FirstStep? { firstSteps.first { $0.situation == situation } }
+    public func firstStep(id: Int) -> FirstStep? { firstSteps.first { $0.step.id == id } }
+
+    /// The exercise that follows from the first step they took, on days 2 and 3.
+    func followUp(profile: Profile, path: Path, day: Int) -> (first: FirstStep, challenge: Challenge)? {
+        let progress = profile.progress(for: path)
+        guard (2...3).contains(day), let id = progress.completions.first?.challengeID ?? progress.assignedChallengeID,
+              let first = firstStep(id: id), first.next.indices.contains(day - 2),
+              let challenge = candidates(path: path, day: day).first(where: { $0.id == first.next[day - 2] }) else { return nil }
+        return (first, challenge)
     }
 
     /// The same, in its place in this person's climb and with their own opening line.
@@ -254,7 +284,7 @@ public struct Curriculum: Decodable, Sendable {
                 let day = progress.completedCount + 1
                 guard slot(profile: profile, path: path, day: day, holds: attempt.challengeID, earned: false),
                       let expected = candidates(path: path, day: day).first(where: { $0.id == attempt.challengeID })
-                        ?? eventChallenge(id: attempt.challengeID, path: path, day: day, line: nil),
+                        ?? exercise(path: path, id: attempt.challengeID),
                       progress.assignedChallengeID.map({ $0 == attempt.challengeID }) ?? true,
                       expected.supports(attempt.variant),
                       attempt.xp == (attempt.variant == .standard ? expected.baseXP : expected.baseXP / 2)
@@ -267,6 +297,7 @@ public struct Curriculum: Decodable, Sendable {
         let plan = profile.event.flatMap { $0.path == path ? $0 : nil }
         if let plan, let planned = plan.challengeID(at: day), plan.outcome == nil { return id == planned }
         if candidates(path: path, day: day).contains(where: { $0.id == id }) { return true }
+        if let first = firstStep(id: id) { return day == 1 && first.step.path == path }
         guard let plan, eventsByID[id]?.situation == plan.situation.rawValue else {
             // A finished event of another kind keeps its steps, before the current plan begins.
             return (plan.map { day < $0.firstStep || $0.outcome != nil } ?? true) &&
@@ -303,6 +334,16 @@ public struct Curriculum: Decodable, Sendable {
         for (situation, climb) in result.eventClimbs ?? [:] {
             guard PracticeSituation(rawValue: situation) != nil, climb.isValid,
                   climb.all.allSatisfy({ ids.insert($0.id).inserted }) else { throw JourneyError.invalidState }
+        }
+        guard Set(result.firstSteps.map(\.situation)).count == result.firstSteps.count else { throw JourneyError.invalidState }
+        for first in result.firstSteps {
+            let step = first.step
+            guard step.day == 1, step.id > 0, (0...1000).contains(step.baseXP), ids.insert(step.id).inserted,
+                  step.supports(.gentle), step.supports(.alternative), step.skill != nil,
+                  ![step.title, step.description, first.did, first.because].contains(where: \.isEmpty),
+                  first.next.count == 2, result.lessons?[String(step.id)] != nil,
+                  zip(2...3, first.next).allSatisfy({ day, id in result.candidates(path: step.path, day: day).contains { $0.id == id } })
+            else { throw JourneyError.invalidState }
         }
         guard (result.lessons ?? [:]).allSatisfy({ key, lesson in Int(key).map(ids.contains) == true && lesson.isValid }) else {
             throw JourneyError.invalidState
@@ -797,30 +838,23 @@ public struct Profile: Codable, Equatable, Sendable {
         self.exerciseSeed = exerciseSeed
         self.paths = Dictionary(uniqueKeysWithValues: Path.allCases.map { ($0, PathProgress(path: $0)) })
     }
-    /// Assemble setup and its optional first attempt before the first durable write.
-    /// The exact exercise shown on the reveal must still match the seeded offer
-    /// or its explicitly selected other exercise. Starting later saves the choice
-    /// without starting an attempt; beginning never grants an award.
-    public static func startingJourney(timezoneID: String, selectedPath: Path,
-                                       preference: StartingPreference, preferredSituation: PracticeSituation?,
-                                       exerciseSeed: UInt64?, preview: Challenge, variant: Variant?, plannedVariant: Variant? = nil, expected: Nerves? = nil,
-                                       useOtherExercise: Bool = false, curriculum: Curriculum, now: Date) throws -> Profile {
-        var profile = try Profile(timezoneID: timezoneID, selectedPath: selectedPath,
-                                  preference: preference, preferredSituation: preferredSituation,
-                                  exerciseSeed: exerciseSeed)
-        if useOtherExercise { try profile.swapNextExercise(path: selectedPath, curriculum: curriculum) }
-        guard curriculum.resolved(profile: profile, path: selectedPath, day: 1) == preview else {
-            throw JourneyError.unavailable
+    /// First launch without a date: the answer, the line they took and the first step go into one profile,
+    /// so there is one write and no half-finished state. "Later" keeps the step and its version waiting.
+    public static func startingFirstStep(timezoneID: String, exerciseSeed: UInt64?, situation: PracticeSituation,
+                                         line: Int?, variant: Variant, done: Bool, felt: Nerves? = nil,
+                                         curriculum: Curriculum, now: Date) throws -> Profile {
+        guard let step = curriculum.firstStep(for: situation)?.step else { throw JourneyError.unavailable }
+        var profile = try Profile(timezoneID: timezoneID, selectedPath: step.path, preference: .standard,
+                                  preferredSituation: situation, exerciseSeed: exerciseSeed)
+        let today = try DayPolicy(timezoneID: timezoneID).ordinal(at: now)
+        try profile.mutate(step.path) {
+            try $0.begin(step, variant: variant, today: today, entitled: false)
+            guard done else { $0.deferAttempt(); return }
+            try $0.complete(step, today: today, entitled: false)
+            if let felt { try $0.recordNerves(challengeID: step.id, felt: felt) }
         }
-        if let variant {
-            let today = try DayPolicy(timezoneID: timezoneID).ordinal(at: now)
-            try profile.mutate(selectedPath) {
-                try $0.begin(preview, variant: variant, today: today, entitled: false, expected: expected)
-            }
-        } else if let plannedVariant {
-            guard preview.supports(plannedVariant) else { throw JourneyError.unavailable }
-            profile.plannedVersion = PlannedVersion(challengeID: preview.id, variant: plannedVariant)
-        }
+        if !done { profile.plannedVersion = PlannedVersion(challengeID: step.id, variant: variant) }
+        if let line { try profile.chooseLine(line, for: step, curriculum: curriculum) }
         try curriculum.validateHistory(profile)
         return profile
     }

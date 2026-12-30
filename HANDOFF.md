@@ -115,7 +115,6 @@ Next, in order:
    - photos in JSON backups (a zip, or base64 in the file; today they are left out)
    - flip-over camp medallions (date reached and that day's note on the back)
    - a "steady yourself" breath before a step
-   - onboarding micro-rehearsal
    - golden Pip icon at the summit
 
 Every verdict on suggested projects: `docs/OPEN_SOURCE_REVIEW.md`. What to refine next (flow, hierarchy, copy, details): `docs/PRODUCT_NOTES.md`.

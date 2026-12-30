@@ -332,69 +332,6 @@ private func date(_ s: String) throws -> Date {
     #expect(profile.preference == .gentle)
 }
 
-@Test func onboardingStartsPreviewedExerciseInInitialWrite() async throws {
-    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
-    let now = try date("2026-12-28T19:01:00Z")
-    let seed: UInt64 = 42
-    let today = try DayPolicy(timezoneID: "Asia/Aqtobe").ordinal(at: now)
-    for path in Path.allCases {
-        for variant in [Variant.standard, .gentle, .alternative] {
-            let preview = try #require(curriculum.offered(path: path, day: 1, seed: seed))
-            let profile = try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,
-                preference: .gentle, preferredSituation: .conversation, exerciseSeed: seed,
-                preview: preview, variant: variant, curriculum: curriculum, now: now)
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-            defer { try? FileManager.default.removeItem(at: folder) }
-            let url = folder.appendingPathComponent("progress.json")
-            _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
-            let reopened = try ProgressStore(url: url, curriculum: curriculum)
-            let snapshot = await reopened.snapshot()
-            #expect(snapshot == profile)
-            let progress = snapshot.progress(for: path)
-            let attempt = try #require(progress.attempt)
-            #expect(attempt.challengeID == preview.id)
-            #expect(attempt.variant == variant)
-            #expect(attempt.dayOrdinal == today)
-            #expect(progress.completedCount == 0)
-            #expect(Path.allCases.filter { $0 != path }.allSatisfy { snapshot.progress(for: $0).attempt == nil })
-        }
-    }
-}
-
-@Test func onboardingStartLaterAndMismatchedPreview() async throws {
-    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-        .deletingLastPathComponent().deletingLastPathComponent()
-    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
-    let now = try date("2026-12-28T19:01:00Z")
-    let seed: UInt64 = 42
-    let preview = try #require(curriculum.offered(path: .social, day: 1, seed: seed))
-    let profile = try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: .social,
-        preference: .standard, preferredSituation: nil, exerciseSeed: seed, preview: preview,
-        variant: nil, curriculum: curriculum, now: now)
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let url = folder.appendingPathComponent("progress.json")
-    _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
-    let opened = try ProgressStore(url: url, curriculum: curriculum)
-    let snapshot = await opened.snapshot()
-    #expect(snapshot.progress(for: .social).attempt == nil)
-    #expect(curriculum.resolved(profile: snapshot, path: .social, day: 1) == preview)
-    let wrong = try #require(curriculum.candidates(path: .social, day: 1).first { $0.id != preview.id })
-    #expect(throws: JourneyError.unavailable) {
-        try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: .social,
-            preference: .standard, preferredSituation: nil, exerciseSeed: seed, preview: wrong,
-            variant: .standard, curriculum: curriculum, now: now)
-    }
-    let otherPath = try #require(curriculum.offered(path: .speaking, day: 1, seed: seed))
-    #expect(throws: JourneyError.unavailable) {
-        try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: .social,
-            preference: .standard, preferredSituation: nil, exerciseSeed: seed, preview: otherPath,
-            variant: nil, curriculum: curriculum, now: now)
-    }
-}
-
 @Test func reflectionsPersistAndCanBeRemoved() async throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: folder) }
@@ -1499,40 +1436,6 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     progress.deferAttempt()
     #expect(progress.suggestion(today: 5, preference: .standard) == VersionSuggestion(variant: .gentle, reason: .returning))
     #expect(progress.completedCount == 1)
-}
-
-@Test func onboardingExplicitSwapSurvivesInitialWriteWithOrWithoutAttempt() async throws {
-    let curriculum = try bundledCurriculum()
-    let now = try date("2026-12-28T19:01:00Z")
-    for path in Path.allCases {
-        for seed in [nil, UInt64(42)] as [UInt64?] {
-            let offered = try #require(curriculum.offered(path: path, day: 1, seed: seed))
-            let other = try #require(curriculum.candidates(path: path, day: 1).first { $0.id != offered.id })
-            for variant in [nil, Variant.alternative] as [Variant?] {
-                let profile = try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,
-                    preference: .gentle, preferredSituation: nil, exerciseSeed: seed, preview: other,
-                    variant: variant, expected: variant == nil ? nil : .quite, useOtherExercise: true,
-                    curriculum: curriculum, now: now)
-                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-                defer { try? FileManager.default.removeItem(at: folder) }
-                let url = folder.appendingPathComponent("progress.json")
-                _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
-                let opened = try ProgressStore(url: url, curriculum: curriculum)
-                let snapshot = await opened.snapshot()
-                #expect(snapshot == profile)
-                #expect(curriculum.resolved(profile: snapshot, path: path, day: 1) == other)
-                let progress = snapshot.progress(for: path)
-                #expect(progress.attempt?.variant == variant)
-                #expect(progress.attempt?.expected == (variant == nil ? nil : .quite))
-                #expect(progress.completedCount == 0)
-            }
-            #expect(throws: JourneyError.unavailable) {
-                try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,
-                    preference: .standard, preferredSituation: nil, exerciseSeed: seed, preview: offered,
-                    variant: nil, useOtherExercise: true, curriculum: curriculum, now: now)
-            }
-        }
-    }
 }
 
 @Test func otherExerciseSwapsBackAndIsSettledByStarting() throws {

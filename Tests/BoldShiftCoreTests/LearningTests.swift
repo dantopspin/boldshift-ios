@@ -101,7 +101,7 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
         }
     }
     for climb in try #require(c.eventClimbs).values { for step in climb.all { used.insert(try #require(step.skill)) } }
-    #expect(used == Set(Skill.allCases) && c.lessons?.count == 60)
+    #expect(used == Set(Skill.allCases) && c.lessons?.count == 66)
 }
 
 @Test func theLineComesWithTheStepAndChangesNothingElse() throws {
@@ -207,29 +207,6 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
     #expect(quiet.skills.isEmpty && quiet.steps == 0 && quiet.before == 1)
     #expect(c.practiceMonth(p, today: .max).steps == 0)
 }
-
-@Test func startingLaterKeepsTheVersionForThatStepOnly() async throws {
-    let c = try catalog()
-    let blank = try profile(), preview = try #require(c.resolved(profile: blank, path: .social, day: 1))
-    func start(_ planned: Variant?) throws -> Profile {
-        try Profile.startingJourney(timezoneID: "Asia/Shanghai", selectedPath: .social, preference: .standard, preferredSituation: nil,
-                                    exerciseSeed: 7, preview: preview, variant: nil, plannedVariant: planned, curriculum: c, now: .now)
-    }
-    let p = try start(.gentle)
-    #expect(p.plannedVariant(for: preview) == .gentle && p.progress(for: .social).attempt == nil)
-    #expect(p.plannedVariant(for: try #require(c.challenge(path: .social, day: 2))) == nil)
-    #expect(try start(nil).plannedVariant(for: preview) == nil)
-    // Kept in the file and in a backup.
-    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-    defer { try? FileManager.default.removeItem(at: folder) }
-    let url = folder.appendingPathComponent("progress.json")
-    _ = try ProgressStore(url: url, initial: p, curriculum: c)
-    let reopened = try ProgressStore(url: url, curriculum: c), copy = try await reopened.exportBackup()
-    #expect(await reopened.snapshot().plannedVariant(for: preview) == .gentle)
-    #expect(try ProgressStore.validateBackup(copy, curriculum: c).plannedVariant(for: preview) == .gentle)
-}
-
-// MARK: - Repeat plans
 
 @Test func anEventCanBePractisedAgainWithoutASecondAward() throws {
     let c = try catalog()
@@ -359,7 +336,7 @@ private func climbed(_ path: Path, _ steps: Int, _ c: Curriculum) throws -> Prof
 
 @Test func contextsAreIndependentOfDifficultyAndCountEventPreparation() throws {
     let c = try catalog()
-    #expect(c.practiceContexts?.count == 465)
+    #expect(c.practiceContexts?.count == 471)
     #expect(c.practiceContext(for: 2, variant: .standard) == .interaction)
     #expect(c.practiceContext(for: 2, variant: .gentle) == .interaction)
     #expect(c.practiceContext(for: 8, variant: .alternative) == .privatePractice)

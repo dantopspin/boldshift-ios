@@ -2,14 +2,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 extension Path {
-    var summary: String {
-        switch self {
-        case .social: String(localized: "Everyday conversations and connecting with people.")
-        case .speaking: String(localized: "Sharing ideas clearly, in your own style.")
-        case .assertiveness: String(localized: "Respectful requests, preferences and boundaries.")
-        }
-    }
-
     var title: String {
         switch self {
         case .social: String(localized: "Social confidence")

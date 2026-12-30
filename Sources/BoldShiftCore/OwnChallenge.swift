@@ -140,6 +140,13 @@ extension Curriculum {
         return candidates(path: path, day: profile.progress(for: path).completedCount + 1)
     }
 
+    /// Whether to ask which of the two it should be. Not once they've chosen, and not on the days
+    /// that follow from their first step: one suggestion, with the other one still on the step's page.
+    public func asksForNext(profile: Profile, path: Path) -> Bool {
+        nextChoices(profile: profile, path: path).count > 1 && !profile.pickedNext(for: path) &&
+            followUp(profile: profile, path: path, day: profile.progress(for: path).completedCount + 1) == nil
+    }
+
     /// The second of a step's two exercises has its own picture, so the pair never looks the same.
     public func isSecond(_ challenge: Challenge) -> Bool {
         // An interview, a meeting or a talk with someone happens at a table; meeting people doesn't.

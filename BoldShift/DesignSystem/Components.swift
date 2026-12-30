@@ -69,6 +69,23 @@ struct CloseButton: View {
     }
 }
 
+/// Back to the page before, in a flow of questions. Its arrow lines up with the page's edge.
+struct BackButton: View {
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.left")
+                .font(.body.weight(.bold))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the arrow stays inside its button
+                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressableButtonStyle())
+        .padding(.leading, -Space.beside)
+        .accessibilityLabel("Back")
+    }
+}
+
 // MARK: - Tray: a native sheet that fits its content
 
 extension View {

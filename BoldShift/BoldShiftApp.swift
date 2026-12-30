@@ -17,6 +17,10 @@ struct BoldShiftApp: App {
     var body: some Scene {
         WindowGroup {
             PrivacyGate(model: model)
+                #if DEBUG
+                // The picture tests ask for night here: a slow simulator can miss the system's own switch.
+                .preferredColorScheme(ProcessInfo.processInfo.arguments.contains("-night") ? .dark : nil)
+                #endif
                 .task { await model.purchases.monitor() }
                 .onOpenURL { url in
                     guard url.scheme == "boldshift" else { return }
@@ -93,7 +97,6 @@ final class AppModel {
     @ObservationIgnored private var store: ProgressStore?
     @ObservationIgnored private var savedSetup: Profile?
     @ObservationIgnored private var offersReminderOnClimb = false
-    @ObservationIgnored private var opensFirstStep = false
     #if DEBUG
     // Seeded UI tests can exercise a rejected completion without modifying real progress.
     @ObservationIgnored private var repeatSaveFailureInjected = false
@@ -503,46 +506,39 @@ final class AppModel {
         }
     }
 
-    func finishOnboarding(path: Path, situation: PracticeSituation?, preference: StartingPreference,
-                          exerciseSeed: UInt64?, preview: Challenge, variant: Variant, startNow: Bool, expected: Nerves? = nil,
-                          useOtherExercise: Bool = false) async {
-        guard !busy, case .onboarding = launch, let curriculum else { return }
-        busy = true
-        defer { busy = false }
-        do {
-            let profile = try Profile.startingJourney(timezoneID: TimeZone.current.identifier,
-                selectedPath: path, preference: preference, preferredSituation: situation,
-                exerciseSeed: exerciseSeed, preview: preview, variant: startNow ? variant : nil,
-                plannedVariant: startNow ? nil : variant, expected: expected,
-                useOtherExercise: useOtherExercise, curriculum: curriculum, now: .now)
-            // One initial write includes the optional attempt. Never publish an
-            // intermediate ready profile and race a second begin operation.
-            let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
-            store = opened
-            clearRevisitPreferences()
-            opensFirstStep = startNow
-            publishProfile(await opened.snapshot())
-        } catch {
-            message = String(localized: "Your setup could not be saved. Please try again.")
+    /// Setup without a date: the line, and the first step done or left for later.
+    func finishFirstSession(situation: PracticeSituation, exerciseSeed: UInt64?, line: Int?, variant: Variant,
+                            done: Bool, felt: Nerves? = nil) async -> Bool {
+        await saveSetup { curriculum in
+            try Profile.startingFirstStep(timezoneID: TimeZone.current.identifier, exerciseSeed: exerciseSeed, situation: situation,
+                                          line: line, variant: variant, done: done, felt: felt, curriculum: curriculum, now: .now)
         }
     }
 
-    /// Setup for an event, saved in one write. The win still has to be shown, so the
-    /// climb opens with `enterClimb()`; if the app closes before that, nothing is lost.
+    /// Setup for an event.
     func finishEventSetup(plan: EventPlan, exerciseSeed: UInt64?, firstStep: (expected: Nerves?, felt: Nerves?)?) async -> Bool {
+        await saveSetup { curriculum in
+            try Profile.startingEvent(timezoneID: TimeZone.current.identifier, exerciseSeed: exerciseSeed,
+                                      plan: plan, firstStep: firstStep, curriculum: curriculum, now: .now)
+        }
+    }
+
+    /// Setup and its first step are saved in one write. The win still has to be shown, so the
+    /// climb opens with `enterClimb()`; if the app closes before that, nothing is lost.
+    private func saveSetup(_ make: (Curriculum) throws -> Profile) async -> Bool {
         guard !busy, case .onboarding = launch, savedSetup == nil, let curriculum else { return false }
         busy = true
         defer { busy = false }
         do {
-            let profile = try Profile.startingEvent(timezoneID: TimeZone.current.identifier, exerciseSeed: exerciseSeed,
-                                                    plan: plan, firstStep: firstStep, curriculum: curriculum, now: .now)
+            let profile = try make(curriculum)
             let opened = try ProgressStore(url: storageURL(), initial: profile, curriculum: curriculum)
             store = opened
+            clearRevisitPreferences()
             savedSetup = await opened.snapshot()
-            if firstStep != nil, let day = profile.progress(for: plan.path).completions.last?.dayOrdinal {
+            if let day = profile.progress(for: profile.selectedPath).completions.last?.dayOrdinal {
                 // The win was shown here, so Climb doesn't celebrate it a second time.
                 UserDefaults.standard.set(true, forKey: "climb.firstSparkShown")
-                UserDefaults.standard.set("\(plan.path.rawValue)-\(day)", forKey: "climb.closedCompletion")
+                UserDefaults.standard.set("\(profile.selectedPath.rawValue)-\(day)", forKey: "climb.closedCompletion")
                 offersReminderOnClimb = true
             }
             return true
@@ -552,15 +548,16 @@ final class AppModel {
         }
     }
 
+    /// The saved profile, also while setup still shows the first win.
+    var savedProfile: Profile? {
+        if case .ready(let profile) = launch { return profile }
+        return savedSetup
+    }
+
     func enterClimb() {
         guard case .onboarding = launch, let savedSetup else { return }
         self.savedSetup = nil
         launch = .ready(savedSetup)
-    }
-    /// True once, after "Start step 1" in setup: the step is done right there, before the trail.
-    func takeFirstStepHere() -> Bool {
-        defer { opensFirstStep = false }
-        return opensFirstStep
     }
     /// True once, on the first Climb after a first win made during setup.
     func takeReminderOffer() -> Bool {

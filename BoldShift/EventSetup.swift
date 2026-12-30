@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// First launch with an event: when, what worries you, the climb, and a first win.
-/// One question or one action per screen (DESIGN.md 24, boards 79–86 and 91).
+/// One question or one action per screen (DESIGN.md 24, boards 79–86 and 219–227).
 
 // MARK: - Shared pieces
 
@@ -14,6 +14,8 @@ struct AskPage<Answers: View>: View {
     var onBack: (() -> Void)?
     var mood: PipView.Mood? = .encouraging
     var pipSize = PipSize.large
+    /// For a long list, so the last answer is in view without scrolling.
+    var closer = false
     let question: () -> AnyView
     @ViewBuilder let answers: Answers
     @AccessibilityFocusState private var questionFocused: Bool
@@ -22,22 +24,14 @@ struct AskPage<Answers: View>: View {
         VStack(spacing: 0) {
             HStack(spacing: Space.beside) {
                 if let onBack {
-                    Button(action: onBack) {
-                        Image(systemName: "chevron.left")
-                            .font(.body.weight(.bold))
-                            .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .padding(.leading, -Space.beside)
-                    .accessibilityLabel("Back")
+                    BackButton(action: onBack)
                 }
                 SegmentBar(done: done, current: done, path: path, total: total)
             }
             .padding(.horizontal, Inset.page)
             GeometryReader { geometry in
                 ScrollView {
-                    VStack(spacing: Space.section) {
+                    VStack(spacing: closer ? Space.beside : Space.section) {
                         Spacer(minLength: 0)
                         if let mood {
                             // On a short screen Pip gives way first, so the answers stay in view.
@@ -65,20 +59,26 @@ struct AskPage<Answers: View>: View {
 /// A short list of answers. Tapping one shows it chosen for a moment, then moves on.
 struct AnswerList<Value: Hashable>: View {
     let options: [(value: Value, title: String)]
+    /// A second, quieter line under an answer.
+    var details: [Value: String] = [:]
     var selected: Value?
     /// An earlier answer, named beside its row: "Your guess".
     var marked: Value?
     let path: Path
+    /// "answer.0", "answer.1"… where the words themselves can change.
+    var identifier: String?
     let onChoose: (Value) -> Void
     @State private var tapped: Value?
 
     var body: some View {
-        ForEach(options, id: \.value) { option in
+        ForEach(options.indices, id: \.self) { index in
+            let option = options[index]
             ChoiceRow(title: option.title, selected: (tapped ?? selected) == option.value, path: path,
-                      note: marked == option.value ? String(localized: "Your guess") : nil) {
+                      note: marked == option.value ? String(localized: "Your guess") : nil, detail: details[option.value]) {
                 guard tapped == nil else { return }
                 tapped = option.value
             }
+            .accessibilityIdentifier(identifier.map { "\($0).\(index)" } ?? "")
         }
         .haptic(.choose, trigger: tapped) { _, new in new != nil }
         .sound(.choose, trigger: tapped) { _, new in new != nil }
@@ -177,18 +177,13 @@ struct EventSetupView: View {
     let exerciseSeed: UInt64?
     let onBack: () -> Void
 
-    private enum Page { case when, worry, making, plan, guess, say, felt, proof }
+    private enum Page { case when, worry, plan, guess, say, proof }
     @State private var page = Page.when
     @State private var eventDay: Int?
     @State private var worry: EventWorry?
     @State private var guess: Nerves?
-    @State private var felt: Nerves?
     @State private var line: String?
-    /// Made once: coming back to change an answer goes straight to the new plan.
-    @State private var made = false
     @State private var editingLine = false
-    @State private var wins = 0
-    @State private var invalidPlan = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var timezoneID: String { TimeZone.current.identifier }
@@ -207,15 +202,8 @@ struct EventSetupView: View {
             screen.id(page).transition(.opacity)
         }
         .disabled(model.busy)
-        .haptic(.finish, trigger: wins)
-        .sound(.spark, trigger: wins)
         .sheet(isPresented: $editingLine) {
             OwnLineTray(line: line ?? "", path: path) { line = $0 }
-        }
-        .alert("Your climb could not be made", isPresented: $invalidPlan) {
-            Button("Try again") { line = nil; move(to: .worry) }
-        } message: {
-            Text("Keep Pip's line or choose another worry.")
         }
     }
 
@@ -242,21 +230,14 @@ struct EventSetupView: View {
             } answers: {
                 AnswerList(options: EventWorry.allCases.map { ($0, $0.title(for: situation)) }, selected: worry, path: path) {
                     worry = $0
-                    showPlan()
-                }
-                QuietButton(title: "Skip") { worry = nil; showPlan() }
-            }
-        case .making:
-            if let plan, let curriculum = model.curriculum {
-                MakingClimbView(path: path, lines: MakingLine.lines(for: plan, today: today, curriculum: curriculum)) {
-                    made = true
                     move(to: .plan)
                 }
+                QuietButton(title: "Skip") { worry = nil; move(to: .plan) }
             }
         case .plan:
-            if let plan {
-                EventPlanView(plan: plan, today: today, timezoneID: timezoneID, onBack: { move(to: .worry) },
-                              onStart: { move(to: .guess) }, onLater: { save(nil) })
+            if let plan, let curriculum = model.curriculum {
+                ClimbReadyView(progress: PathProgress(path: path), path: path, facts: plan.facts(today: today, curriculum: curriculum), mood: .determined,
+                               onBack: { move(to: .worry) }, action: String(localized: "Take the first step"), onAction: { move(to: .guess) }, onLater: saveForLater)
             } else {
                 AskPage(done: 2, total: 3, path: path, onBack: { move(to: .worry) }) {
                     AnyView(title("Your climb could not be made"))
@@ -265,7 +246,7 @@ struct EventSetupView: View {
                 }
             }
         case .guess:
-            AskPage(done: 0, total: 4, path: path, onBack: { move(to: .plan) }, mood: nil) {
+            AskPage(done: 0, total: 3, path: path, onBack: { move(to: .plan) }, mood: nil) {
                 AnyView(VStack(spacing: Space.section) {
                     VStack(spacing: Space.beside) {
                         Text("You're about to say this out loud, just you and Pip.")
@@ -275,11 +256,11 @@ struct EventSetupView: View {
                     Text("How nervous are you?").typography(.display).accessibilityAddTraits(.isHeader)
                 })
             } answers: {
-                nerves(guess) { guess = $0; move(to: .say) }
+                AnswerList(options: Nerves.answers, selected: guess, path: path) { guess = $0; move(to: .say) }
                 QuietButton(title: "Skip") { guess = nil; move(to: .say) }
             }
         case .say:
-            AskPage(done: 1, total: 4, path: path, onBack: { move(to: .guess) }, mood: .speaking, pipSize: PipSize.hero) {
+            AskPage(done: 1, total: 3, path: path, onBack: { move(to: .guess) }, mood: .speaking, pipSize: PipSize.hero) {
                 AnyView(VStack(spacing: Space.beside) {
                     Text("Say it out loud, once").typography(.label).foregroundStyle(Palette.accent(for: path))
                     Text("\u{201C}\(openingLine)\u{201D}").typography(.display).accessibilityAddTraits(.isHeader)
@@ -287,80 +268,40 @@ struct EventSetupView: View {
                         .typography(.label).foregroundStyle(Palette.inkSecondary)
                 })
             } answers: {
-                PrimaryButton(title: String(localized: "I said it"), path: path) { move(to: .felt) }
+                PrimaryButton(title: String(localized: "I said it"), path: path) { move(to: .proof) }
                 QuietButton(title: "Use another line") { editingLine = true }
             }
-        case .felt:
-            AskPage(done: 2, total: 4, path: path, onBack: { move(to: .say) }) {
-                AnyView(title("How did it feel?"))
-            } answers: {
-                nerves(felt) { value in
-                    felt = value
-                    save((guess, value))
-                }
-                QuietButton(title: "Skip") { felt = nil; save((guess, nil)) }
-            }
         case .proof:
-            // Already saved: nothing to go back to. Ratings are optional.
-            AskPage(done: 4, total: 4, path: path, mood: proofMood, pipSize: PipSize.hero) {
-                if let guess, let felt { return AnyView(proof(guess, felt)) }
-                return AnyView(title("You did it."))
-            } answers: {
-                PrimaryButton(title: String(localized: "Continue"), path: path) { model.enterClimb() }
+            if let plan, let step = model.curriculum?.eventStep(plan, at: 1) {
+                FinishStepFlow(model: model, subject: .step(step), path: path, completedBefore: 0, guess: guess, sparksBefore: 0, isFirst: true,
+                               setup: .init(did: did, lightsAtOnce: true, onBack: { move(to: .say) }) { felt in
+                                   await model.finishEventSetup(plan: plan, exerciseSeed: exerciseSeed, firstStep: (guess, felt))
+                               }, onFinished: model.enterClimb)
             }
         }
     }
 
-    private var proofMood: PipView.Mood {
-        if let guess, let felt, felt > guess { return .relieved }
-        return .celebrating
+    private var did: String {
+        switch situation {
+        case .presentation: String(localized: "You've said your first line for your presentation.")
+        case .interview: String(localized: "You've said your first line for your interview.")
+        case .group: String(localized: "You've said your first line for your meeting.")
+        case .boundary: String(localized: "You've said your first line for your conversation.")
+        case .conversation: String(localized: "You've said your first line for meeting people.")
+        case .call: String(localized: "You've said your first line for your call.")
+        }
     }
-
-    private func showPlan() { move(to: made || plan == nil ? .plan : .making) }
 
     private func title(_ text: LocalizedStringKey) -> some View {
         Text(text).typography(.display).accessibilityAddTraits(.isHeader)
     }
 
-    private func nerves(_ selected: Nerves?, _ choose: @escaping (Nerves) -> Void) -> some View {
-        AnswerList(options: [(.calm, String(localized: "Calm")), (.little, String(localized: "A little")),
-                             (.quite, String(localized: "Quite")), (.very, String(localized: "Very"))],
-                   selected: selected, path: path, onChoose: choose)
-    }
-
-    private func proof(_ guess: Nerves, _ felt: Nerves) -> some View {
-        VStack(spacing: Space.peer) {
-            title(felt < guess ? "Easier than you guessed."
-                  : felt > guess ? "Harder than you guessed. You still did it." : "Just as you guessed. And you did it.")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Space.peer) {
-                    compared("You guessed", guess, Palette.ink)
-                    Image(systemName: "arrow.right").font(.body.weight(.bold)).foregroundStyle(Palette.disabledMark)
-                        .accessibilityHidden(true)
-                    compared("It felt", felt, Palette.accent(for: path))
-                }
-                VStack(spacing: Space.beside) {
-                    compared("You guessed", guess, Palette.ink)
-                    compared("It felt", felt, Palette.accent(for: path))
-                }
-            }
-        }
-    }
-
-    private func compared(_ label: LocalizedStringKey, _ value: Nerves, _ color: Color) -> some View {
-        VStack(spacing: Space.tight) {
-            Text(label).typography(.label).foregroundStyle(Palette.inkSecondary)
-            Text(value.short).typography(.title).foregroundStyle(color)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    /// With a first step it stays here for the win; "Start later" goes straight to the trail.
-    private func save(_ first: (expected: Nerves?, felt: Nerves?)?) {
-        guard let plan else { invalidPlan = true; return }
+    /// "Start later" goes straight to the trail.
+    private func saveForLater() {
+        guard let plan else { return }
         Task {
-            guard await model.finishEventSetup(plan: plan, exerciseSeed: exerciseSeed, firstStep: first) else { return }
-            if first == nil { model.enterClimb() } else { move(to: .proof); wins += 1 }
+            guard await model.finishEventSetup(plan: plan, exerciseSeed: exerciseSeed, firstStep: nil) else { return }
+            model.enterClimb()
         }
     }
 }
@@ -464,120 +405,6 @@ struct EventCalendar: View {
         Text(calendar.component(.day, from: date(day)), format: .number.grouping(.never))
             .typography(.cardTitle)
             .frame(maxWidth: .infinity, minHeight: 48)
-    }
-}
-
-// MARK: - The climb at a glance
-
-private struct EventPlanView: View {
-    let plan: EventPlan
-    let today: Int
-    let timezoneID: String
-    let onBack: () -> Void
-    let onStart: () -> Void
-    let onLater: () -> Void
-    @State private var panelTop: CGFloat = .infinity
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    private var count: Int { plan.challengeIDs.count }
-    private var heading: LocalizedStringKey {
-        switch plan.situation {
-        case .presentation: count == 1 ? "One step before your presentation" : "\(count) small steps to your presentation"
-        case .interview: count == 1 ? "One step before your interview" : "\(count) small steps to your interview"
-        case .conversation: count == 1 ? "One step before meeting people" : "\(count) small steps to meeting people"
-        case .group: count == 1 ? "One step before your meeting" : "\(count) small steps to your meeting"
-        case .boundary: count == 1 ? "One step before your conversation" : "\(count) small steps to your conversation"
-        case .call: count == 1 ? "One step before your call" : "\(count) small steps to your call"
-        }
-    }
-    private var pace: LocalizedStringKey {
-        switch count {
-        case 1: "Two minutes. It's free."
-        case ...7: "One a day. They're all free."
-        default: "One a day. The first 7 are free."
-        }
-    }
-    private var when: String? {
-        guard let day = plan.eventDay else { return nil }
-        if day == today { return String(localized: "Today") }
-        if day == today + 1 { return String(localized: "Tomorrow") }
-        return (try? DayPolicy(timezoneID: timezoneID).date(for: day))?.formatted(.dateTime.day().month(.wide))
-    }
-
-    var body: some View {
-        if dynamicTypeSize.isAccessibilitySize { largeText } else { trail }
-    }
-
-    /// Very large text gets one scrolling page, like the questions before it, instead of the trail.
-    private var largeText: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: Space.peer) {
-                back
-                PipView(size: PipSize.large, mood: .nervous).frame(maxWidth: .infinity)
-                Text(heading).typography(.title).accessibilityAddTraits(.isHeader)
-                if let when { Label(when, systemImage: "flag.fill").typography(.label) }
-                Text(pace).typography(.label).foregroundStyle(Palette.inkSecondary)
-                PrimaryButton(title: String(localized: "Take the first step"), path: plan.path, action: onStart)
-                QuietButton(title: "Start later", action: onLater)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, Inset.page)
-        }
-    }
-
-    private var back: some View {
-        Button(action: onBack) {
-            Image(systemName: "chevron.left")
-                .font(.body.weight(.bold))
-                .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .padding(.leading, -Space.beside)
-        .accessibilityLabel("Back")
-    }
-
-    private var trail: some View {
-        ZStack(alignment: .top) {
-            TrailScene(progress: PathProgress(path: plan.path), path: plan.path, floor: panelTop, pipMood: .nervous)
-                .ignoresSafeArea()
-                // Drawn stops, chips and Pip are one picture, named as on the Climb.
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel("Trail, with Pip at the start")
-                .accessibilityIdentifier("trailScene")
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.close) {
-                        // Beside the arrow, so two lines end above the summit's flag.
-                        HStack(alignment: .firstTextBaseline, spacing: 0) {
-                            back
-                            Text(heading).typography(.display).accessibilityAddTraits(.isHeader)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        if let when {
-                            Label(when, systemImage: "flag.fill").typography(.label)
-                                .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
-                                .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
-                                .elevation(.raised)
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, Inset.page)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                VStack(spacing: Space.beside) {
-                    Text(pace).typography(.label).multilineTextAlignment(.center)
-                    PrimaryButton(title: String(localized: "Take the first step"), path: plan.path, action: onStart)
-                    QuietButton(title: "Start later", action: onLater)
-                }
-                .padding(.horizontal, Inset.card).padding(.top, Inset.card).padding(.bottom, Space.close)
-                .frame(maxWidth: .infinity)
-                .cardSurface(.raised)
-                .padding(.horizontal, Inset.page)
-                .padding(.bottom, Space.close)
-                .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { panelTop = $0 }
-            }
-        }
     }
 }
 

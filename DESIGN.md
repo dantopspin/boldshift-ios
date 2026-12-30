@@ -258,7 +258,7 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 | Celebrating | Something was finished, reaching a camp, hopping to another trail |
 | Relieved | Asking how it felt, and after a step harder than guessed. Never cheer a hard moment |
 | Resting | Until tomorrow's step |
-| Hiding (behind the curtain) | "What's coming up?" only |
+| Hiding (behind the curtain) | "What's coming up?" only, when an event is added from You |
 | Speaking (at the microphone) | Saying the line only |
 
 - Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
@@ -412,11 +412,7 @@ Suggestions come only from what the user said or did, always say why in one line
 
 ### 10.5 Onboarding
 
-1. Welcome, one line, no Pip yet.
-2. Three questions: goal, difficult situations, starting difficulty. Back is always available.
-3. Immediate reveal with 60 flexible stops, eight camps plus summit, and Pip. No artificial loading.
-4. Start the first real exercise, with a 30-second option.
-5. Offer reminder setup after completion. Neutral Continue before system permission.
+Section 24: one goal, whether there's a date, then the first step itself. The climb is shown after the first spark. Reminders are offered once, on the climb, before any system permission.
 
 ### 10.6 Climbing with friends (v1.1)
 
@@ -441,10 +437,6 @@ Suggestions come only from what the user said or did, always say why in one line
 
 Interaction patterns we use, in BoldShift's own look and tone. Mockups 20–27 on the [final screens canvas](https://claude.ai/artifact/4naxrUX49Z6k5Nxh4ZATvE).
 
-- **Pip reflects answers back.** Between onboarding questions, one Pip line that repeats the choice in plain words ("Got it. We'll start with small, low-pressure conversations."). One line, one Continue, never a sales pitch.
-- **Time per day is a preference.** "How much time do you have on most days?" (2 / 5 / 10 min / It changes) sets the default version: 2 min → Gentle, 5 → Standard, 10 → Standard plus a suggested rehearsal. Never shown as a goal or a target to hit.
-- **The reveal previews the real first exercise.** Its title, native version menu and exact selected instruction come before the mountain summary. Default to the selected time preference; allow Standard, Gentle or private practice without changing that long-term preference. Offer the slot’s other exercise before starting, and clear the optional nerves answer when the exercise or version changes. Start step 1 saves the exact previewed exercise and attempt together, while Start later saves the exercise choice without starting an attempt. No XP until completion. A back button returns to the time preference; large-text welcome content scrolls instead of clipping. The reveal keeps the primary action pinned and the secondary action quiet.
-- **Private comfort check-in.** A 1–5 comfort rating for the chosen situation at onboarding, offered again at each camp, always skippable ("Prefer not to say"). Growth may show how it shifts; it is never scored or compared.
 - **Speaking is optional and explained first.** Before the first spoken part, a card says why the microphone is needed and that speech stays on the iPhone; only then the system prompt. Every spoken part offers "Can't talk out loud right now", which switches to a silent or typed version with no penalty.
 - **Feedback slides up.** Rehearsal feedback is a gold sheet from the bottom: Pip, "How it might land", one or two sentences, an optional "Why this can work", then "Try another" and "Continue". No green/red, no "correct/incorrect", no sounds that signal failure.
 - **Sparks fly clear of Pip.** `SparkBurst.reach` sets how far they go; at 1 they stay behind a Pip of the same size.
@@ -624,19 +616,37 @@ After "Switch path" the row lights up, then the app goes to that path's trail. T
 
 A screen in a flow asks one question or asks for one action, never both. At most four answers, plus a quiet way out. Tapping an answer moves on, with Back always there. No typing unless the person chooses it. Everything already known is filled in or left out.
 
+### First launch (boards 203–227)
+
+The person says one line out loud with Pip and lights a spark before the app explains itself. About two minutes.
+
+| Page | What's on it | What moves on |
+|---|---|---|
+| Welcome | What happens now, and three promises | "Get started" |
+| Goal | "What would you like to get easier?" and six situations | One tap. "I'm not sure yet" starts a conversation |
+| Date | "Is there a talk coming up?" | Yes: `EventSetupView`. No: the first idea. Calls skip this page: they have no climb of their own |
+| Lesson | The three pages of section 33 | "Take this line with me", or "Skip to the step" |
+| Say it | The scene, the step, their line, "Make it easier" | "I said it", or a quiet "Later" |
+| Felt, spark, result | Section 30, from the same view (`FinishStepFlow`) | "See my climb" |
+| The climb | "Your climb is ready" (`ClimbReadyView`) | "Go to my climb" |
+
+- **Six first steps** (`firstSteps` in `content.json`, `FirstStep`), one for each situation. Each belongs to a path, so nobody chooses a path in setup. Each names the exercises for days 2 and 3, and the reason shown for day 2. Those two are suggested, so nobody chooses between two; the other exercise stays on the step's page.
+- **Three ways to say it:** out loud, in a whisper, in their head or signed. Each counts in full, and the result says only what they did.
+- **Later** saves the step, its line and its version. They wait on the climb with no spark and no reminder question.
+- **One write:** setup and the finished step are saved together before the spark is shown (`AppModel.finishFirstSession`). A line becomes theirs when they take it or say it; skipping the lesson and choosing Later records none.
+- How much time they have a day is asked in You, not here.
+
 ### First launch with an event
 
-"What's coming up?" decides the way in (`ComingUp`). A situation with its own climb in `content.json` (`eventClimbs`: a presentation, a job interview, a meeting, a hard conversation or negotiation, meeting new people) goes to `EventSetupView`: when, what worries you, the plan, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on.
+A situation with its own climb in `content.json` (`eventClimbs`) goes to `EventSetupView`: when, what worries you, the climb, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on. `ComingUp` asks the situation when an event is added later.
 
-The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Event steps carry the words to say (`SayCard`).
+The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Its spark lights by itself: the guess and the line already asked enough. Event steps carry the words to say (`SayCard`).
 
-**Making your climb** (`MakingClimbView`, boards 118–121) sits between the last question and the climb, with or without an event.
+**Your climb is ready** (`ClimbReadyView`) is the same page with and without an event: the trail, and one card with the title, the facts and the button.
 
-- Each line is something the app really did with an answer, and turns from a task into that fact. No "analysing", no percentages. A line with nothing true to say is left out.
-- Each finished line lights a stone, and Pip hops onto it. The flag rises when the climb is ready.
-- One line every 0.8 s (`Motion.makingLine`), about four seconds in all. A tap skips it. It moves on by itself and is shown once: changing an answer goes straight to the new climb.
-- With VoiceOver or accessibility text sizes nothing is timed: all the facts are there at once, with a "See your climb" button.
-- Reduce Motion: Pip fades from stone to stone.
+- Each fact is something the app really did with an answer, or what's free. One with nothing true to say is left out.
+- Facts settle in 0.28 s apart (`Motion.factPause`). The buttons work from the start, and the card never changes size.
+- With VoiceOver, Reduce Motion or accessibility text sizes all the facts are there at once. At those sizes the page scrolls, without the trail.
 
 ## 25. You, as a profile (boards 130–132)
 
@@ -719,7 +729,7 @@ One question or one action a page. Every step, every day.
 - **The slider is a piece of the trail:** stones light under the thumb and the page steps back. It still commits only past 85%, on release.
 - **Starting is saved at the end of the slide, finishing at the answer.** Closing the app on any later page loses nothing. The guess, the rating and a memory are added to what's already saved.
 - **The spark** is lit by holding, with taps that get firmer. A second short touch lights it too, and so does VoiceOver's activate. On the first step ever the words are about the first spark.
-- **The first step, right there (boards 178-180).** "Start step 1" in setup opens the step on one page, before the trail: the scene, the exact instruction, "I did it" and a quiet "Later" that leaves it under way. No slider and no second guess, because setup asked already. The result says "Your first spark" and "Pip will keep this one. You'll see it again at Camp 1.", asks for no rating, and leads to "Pick tomorrow's". The reminder question waits until tomorrow's step is picked.
+- **The first spark says what's theirs** (board 216): "Your first spark is lit", what they did, the skill with "First time", their line under "Yours to use", and tomorrow's step by name. The same when the first step is done later from the climb. Very nervous: "You did it anyway".
 - **The look back (board 181).** After step 7, "See how far you've come" shows day 1 beside today. How nervous each one felt shows only when today was calmer (`LookBack.calmer`); otherwise the two titles stand alone. No price on it: "See what's next" opens the plans, "Back to my climb" doesn't. The camp flag is still offered afterwards.
 - **Not every result is a party.** Harder than guessed, or very nervous: nothing flies, Pip is relieved and the glow is warm. Confetti is for camps only.
 - "Add a photo or note" opens from the result and has its own Save. Leaving with something unsaved asks first.
@@ -741,7 +751,8 @@ Something they keep putting off, done the way a step is done.
 
 ## 32. Tomorrow's step (boards 175-177)
 
-- After today's step the card asks "Which one tomorrow?" and shows the step's two exercises as two places, without Pip. One tap settles it (`pickNextExercise`). If they leave it, the step stays the one it would have been, and nothing asks again.
+- Days 2 and 3 after a first step from setup are suggested, so the card goes straight to that step, with the reason it follows.
+- After any other step the card asks "Which one tomorrow?" and shows the step's two exercises as two places, without Pip. One tap settles it (`pickNextExercise`). If they leave it, the step stays the one it would have been, and nothing asks again.
 - Then the card shows that step and **one true reason** from their own answers (`Curriculum.reason`): first about the same kind of step, then the skill Pip picked it for ("Something new to practise: Asking a question."), otherwise the line the task page would show. Each choice names its skill in one small line. With nothing true to say there's no reason.
 - The next day Pip says "You picked this one." until the step starts.
 - An event's steps are planned, so there's no choice; the card goes straight to the step.
@@ -752,10 +763,10 @@ Something they keep putting off, done the way a step is done.
 Every exercise practises one of 30 skills (`Skill`, `skill` in `content.json`). The first seven steps and steps 8, 14 and 21 of each path have a lesson for both of the day's exercises: 60 in all.
 
 - **The way in is one white card** on the step's page: "Learn it with Pip first". Slide to start still works at once; nobody has to learn before doing.
-- **Three pages, one thing each** (`LessonView`): the idea; three ways to try it with Pip; Pip's answer and why it works. No choice is better than another, nothing is scored, and Pip sometimes says no, kindly. "Skip to the step" and the close button lead back at any time.
+- **Three pages, one thing each** (`LessonView`): the idea; three ways to try it with Pip; Pip's answer and why it works. Tapping a line answers at once. No choice is better than another, nothing is scored, and Pip sometimes says no, kindly. "Skip to the step" and the close button lead back at any time.
 - **"Take this with me"** puts their choice on the step's page in gold: "Your line" for words to say, "Your plan" for something to do. It can be changed until the step is done.
 - **It comes back once it fits.** A later step on the same skill shows that lesson's idea with "You practised this on step 6". Only ideas they took with them come back.
-- **The result names the skill** and how many times it has been, in place of the difficulty question. After a harder one there's a quiet "This one was too hard", which makes Pip suggest the gentle version next time. Not on the first step ever. The rating itself stays on the Climb's card.
+- **The result names the skill** and how many times it has been, in place of the difficulty question; "First time" on the first step. After a harder one there's a quiet "This one was too hard", which makes Pip suggest the gentle version next time, but not on the first step ever. The rating itself stays on the Climb's card.
 - **Picking the next step** (`Curriculum.pick`): of the step's two exercises, the skill they've practised least, then the one practised longest ago; the seed settles a tie. Only finished steps count, so the pick never changes while it waits. Their own choice always wins.
 - Reduce Motion: the pages fade and Pip answers at once.
 

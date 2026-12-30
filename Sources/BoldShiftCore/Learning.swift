@@ -75,6 +75,8 @@ public enum PickReason: Equatable, Sendable {
     case lessPractised(Skill, count: Int)
     /// The step it was last practised on.
     case notSince(Skill, step: Int)
+    /// It follows from their first step, in the words written for the pair.
+    case followsFirst(String)
 }
 
 /// How often one skill was practised, from finished steps and repeat plans.
@@ -165,6 +167,10 @@ extension Curriculum {
     /// infer failure from absence, or use an incomplete attempt as evidence.
     func pick(profile: Profile, path: Path, day: Int) -> (challenge: Challenge, reason: PickReason?)? {
         guard let seeded = offered(path: path, day: day, seed: profile.exerciseSeed) else { return nil }
+        // The first days belong together: what they said on day 1 leads to days 2 and 3.
+        if let next = followUp(profile: profile, path: path, day: day) {
+            return (next.challenge, day == 2 ? .followsFirst(next.first.because) : nil)
+        }
         let progress = profile.progress(for: path), options = candidates(path: path, day: day)
         // Setup previews the seeded first exercise. The first win is not conditional on a ranking model.
         guard day > 1, profile.exerciseSeed != nil, day == progress.completedCount + 1,

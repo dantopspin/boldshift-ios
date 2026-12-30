@@ -33,6 +33,7 @@ import Testing
                 case .goal(let skill, let goal)?: "\(skill.rawValue) fits \(goal.rawValue)"
                 case .lessPractised(let skill, let count)?: "\(skill.rawValue) practised \(count) times"
                 case .notSince(let skill, let step)?: "\(skill.rawValue) not since step \(step)"
+                case .followsFirst?: "follows the first step"
                 case nil: "no reason given"
                 }
                 lines.append("  \(step). \(next.id) \(next.title) | \(suggestion.variant.rawValue) | \(why)")

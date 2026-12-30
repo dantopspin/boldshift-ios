@@ -8152,8 +8152,280 @@
       ],
       "why": "Having a few ready makes it easier",
       "because": "When you’ve heard yourself say it once, the words are easier to find next time."
+    },
+    "3001": {
+      "idea": "A first line only has to open the door",
+      "more": "It doesn’t have to be clever. Say something small about where you are, and they can join in.",
+      "prompt": "We’re both waiting for coffee. I’m standing next to you.",
+      "choices": [
+        {
+          "text": "“Busy in here today.”",
+          "reply": "It is! I’ve never seen it this full."
+        },
+        {
+          "text": "“Have you been here before?”",
+          "reply": "Once or twice. The cake’s good."
+        },
+        {
+          "text": "“Hi. How’s your day going?”",
+          "reply": "Not bad, thanks. Yours?"
+        }
+      ],
+      "why": "You gave me something to answer",
+      "because": "It can be that small. If they don’t carry on, you’ve still done your part."
+    },
+    "3002": {
+      "idea": "You can join in with half a thought",
+      "more": "You don’t need the whole answer. One line tells people you have something to add.",
+      "prompt": "So, shall we just keep the plan as it is?",
+      "choices": [
+        {
+          "text": "“Can I add one thing?”",
+          "reply": "Sure, go ahead."
+        },
+        {
+          "text": "“I see it a bit differently.”",
+          "reply": "Oh? Tell me more."
+        },
+        {
+          "text": "“Can I ask something first?”",
+          "reply": "Of course."
+        }
+      ],
+      "why": "Now I’m waiting for the rest",
+      "because": "Once you’ve started, you can take a second to find the next words."
+    },
+    "3003": {
+      "idea": "One sentence can hold the whole talk",
+      "more": "If people remember one thing, which one? Start there.",
+      "prompt": "I’ve got ten seconds. What’s your talk about?",
+      "choices": [
+        {
+          "text": "“One thing we should change.”",
+          "reply": "Which one? Now I’m curious."
+        },
+        {
+          "text": "“Something I learned this year.”",
+          "reply": "I’d listen to that."
+        },
+        {
+          "text": "“Why this is worth your time.”",
+          "reply": "Go on, tell me why."
+        }
+      ],
+      "why": "I want to hear the rest",
+      "because": "A clear point gives people a reason to listen, and gives you something to come back to."
+    },
+    "3004": {
+      "idea": "One real example is enough",
+      "more": "You don’t have to sum yourself up. Pick one thing you did, and start there.",
+      "prompt": "So, tell me about yourself.",
+      "choices": [
+        {
+          "text": "“One thing I’m proud of is…”",
+          "reply": "What was it?"
+        },
+        {
+          "text": "“In my last job, I…”",
+          "reply": "Go on."
+        },
+        {
+          "text": "“I’ve just finished…”",
+          "reply": "Oh nice, how was it?"
+        }
+      ],
+      "why": "Now we’re talking about something real",
+      "because": "An example is easier to say than a list of strengths, and easier to follow."
+    },
+    "3005": {
+      "idea": "A short no is still kind",
+      "more": "You don’t owe a long reason. One clear line is easier for both of you.",
+      "prompt": "Could you take my shift on Saturday?",
+      "choices": [
+        {
+          "text": "“I can’t on Saturday, sorry.”",
+          "reply": "Okay, thanks for telling me."
+        },
+        {
+          "text": "“Let me check and tell you tonight.”",
+          "reply": "Sure, tonight’s fine."
+        },
+        {
+          "text": "“Not this time.”",
+          "reply": "No problem, I’ll ask Sam."
+        }
+      ],
+      "why": "I know where I stand",
+      "because": "When the answer is clear, the other person can make another plan."
+    },
+    "3006": {
+      "idea": "The first line can be ready before you dial",
+      "more": "Say who you are or what it’s about. Then it’s their turn.",
+      "prompt": "Hello, how can I help?",
+      "choices": [
+        {
+          "text": "“Hi, I’m calling about an appointment.”",
+          "reply": "Of course. Which day suits you?"
+        },
+        {
+          "text": "“Hi, I have a quick question.”",
+          "reply": "Sure, go ahead."
+        },
+        {
+          "text": "“Hi, is this a good time?”",
+          "reply": "It is. What’s up?"
+        }
+      ],
+      "why": "I know how to help you",
+      "because": "One clear line at the start, and they’ll usually ask the next question."
     }
   },
+  "firstSteps": [
+    {
+      "situation": "conversation",
+      "next": [
+        2,
+        3
+      ],
+      "did": "You said your first line out loud.",
+      "because": "You have your first line. This is the moment just before it.",
+      "step": {
+        "id": 3001,
+        "day": 1,
+        "title": "Say your first line",
+        "skill": "starting",
+        "description": "Say it out loud, once. Just you and Pip.",
+        "difficulty": "easy",
+        "baseXP": 50,
+        "category": "foundation",
+        "proTip": "Look at what’s around you both. Your line is there.",
+        "path": "introvert",
+        "gentle": "Whisper it, once. Just you and Pip.",
+        "alternative": "Say it in your head, or sign it, once. Just you and Pip.",
+        "scene": "talk"
+      }
+    },
+    {
+      "situation": "group",
+      "next": [
+        1102,
+        1103
+      ],
+      "did": "You said it out loud.",
+      "because": "Short and clear is easier to say in a group.",
+      "step": {
+        "id": 3002,
+        "day": 1,
+        "title": "Say how you’d join in",
+        "skill": "joining",
+        "description": "Say it out loud, once. Just you and Pip.",
+        "difficulty": "easy",
+        "baseXP": 50,
+        "category": "vocal",
+        "proTip": "Come in as someone finishes their sentence.",
+        "path": "speaking",
+        "gentle": "Whisper it, once. Just you and Pip.",
+        "alternative": "Say it in your head, or sign it, once. Just you and Pip.",
+        "scene": "talk"
+      }
+    },
+    {
+      "situation": "presentation",
+      "next": [
+        102,
+        103
+      ],
+      "did": "You said your point out loud.",
+      "because": "You have your point. Next, get used to hearing your own voice.",
+      "step": {
+        "id": 3003,
+        "day": 1,
+        "title": "Say your point in one sentence",
+        "skill": "point",
+        "description": "Say it out loud, once. Just you and Pip.",
+        "difficulty": "easy",
+        "baseXP": 50,
+        "category": "vocal",
+        "proTip": "Try to say it in one breath.",
+        "path": "speaking",
+        "gentle": "Whisper it, once. Just you and Pip.",
+        "alternative": "Say it in your head, or sign it, once. Just you and Pip.",
+        "scene": "speak"
+      }
+    },
+    {
+      "situation": "interview",
+      "next": [
+        1102,
+        1103
+      ],
+      "did": "You began your answer out loud.",
+      "because": "You already say things clearly. This helps you hear it.",
+      "step": {
+        "id": 3004,
+        "day": 1,
+        "title": "Say how you’d begin",
+        "skill": "answering",
+        "description": "Say it out loud, once. Just you and Pip.",
+        "difficulty": "easy",
+        "baseXP": 50,
+        "category": "vocal",
+        "proTip": "Pick something recent. It’s easier to remember.",
+        "path": "speaking",
+        "gentle": "Whisper it, once. Just you and Pip.",
+        "alternative": "Say it in your head, or sign it, once. Just you and Pip.",
+        "scene": "talk"
+      }
+    },
+    {
+      "situation": "boundary",
+      "next": [
+        1202,
+        203
+      ],
+      "did": "You said one kind no out loud.",
+      "because": "No gets easier once you’re used to saying what you want.",
+      "step": {
+        "id": 3005,
+        "day": 1,
+        "title": "Say one kind no",
+        "skill": "declining",
+        "description": "Say it out loud, once. Just you and Pip.",
+        "difficulty": "easy",
+        "baseXP": 50,
+        "category": "clarity",
+        "proTip": "Stop after the line. You don’t have to fill the silence.",
+        "path": "assertiveness",
+        "gentle": "Whisper it, once. Just you and Pip.",
+        "alternative": "Say it in your head, or sign it, once. Just you and Pip.",
+        "scene": "decline"
+      }
+    },
+    {
+      "situation": "call",
+      "next": [
+        102,
+        1103
+      ],
+      "did": "You started the call out loud.",
+      "because": "On a call, your voice is all they have. This gets you used to it.",
+      "step": {
+        "id": 3006,
+        "day": 1,
+        "title": "Say how you’d start the call",
+        "skill": "opening",
+        "description": "Say it out loud, once. Just you and Pip.",
+        "difficulty": "easy",
+        "baseXP": 50,
+        "category": "vocal",
+        "proTip": "Keep your line in front of you when you dial.",
+        "path": "speaking",
+        "gentle": "Whisper it, once. Just you and Pip.",
+        "alternative": "Say it in your head, or sign it, once. Just you and Pip.",
+        "scene": "call"
+      }
+    }
+  ],
   "practiceContexts": {
     "1": {"standard": "general", "gentle": "general", "alternative": "privatePractice"},
     "2": {"standard": "interaction", "gentle": "interaction", "alternative": "privatePractice"},
@@ -8619,6 +8891,12 @@
     "2418": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
     "2419": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
     "2420": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
-    "2421": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"}
+    "2421": {"standard": "preparation", "gentle": "preparation", "alternative": "preparation"},
+    "3001": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "3002": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "3003": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "3004": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "3005": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"},
+    "3006": {"standard": "privatePractice", "gentle": "privatePractice", "alternative": "privatePractice"}
   }
 }

@@ -150,15 +150,7 @@ private struct AddedPlanPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Button(action: onBack) {
-                Image(systemName: "chevron.left")
-                    .font(.body.weight(.bold))
-                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(.leading, -Space.beside)
-            .accessibilityLabel("Back")
+            BackButton(action: onBack)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Inset.page)
             GeometryReader { geometry in

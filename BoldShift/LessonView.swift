@@ -43,6 +43,8 @@ extension Skill {
 struct LessonView: View {
     let lesson: Lesson
     let path: Path
+    /// In setup there's a question to go back to, and the bar carries on from it.
+    var onBack: (() -> Void)?
     /// Back to the step, with nothing taken.
     let onClose: () -> Void
     /// The choice they take with them.
@@ -59,8 +61,14 @@ struct LessonView: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: Space.beside) {
-                CloseButton(label: "Back to the step", action: onClose)
-                SegmentBar(done: page.rawValue, current: page.rawValue, path: path, label: "Lesson progress")
+                if let onBack {
+                    BackButton { page == .idea ? onBack() : go(page == .why ? .tryIt : .idea) }
+                } else {
+                    CloseButton(label: "Back to the step", action: onClose)
+                }
+                // In setup the whole lesson is the third part, after the two questions.
+                SegmentBar(done: onBack == nil ? page.rawValue : 2, current: onBack == nil ? page.rawValue : 2, path: path,
+                           label: onBack == nil ? "Lesson progress" : "Setup progress")
             }
             .padding(.horizontal, Inset.page)
             .padding(.top, Space.close)
@@ -74,7 +82,6 @@ struct LessonView: View {
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
-        .haptic(.choose, trigger: chosen) { _, new in new != nil }
         .haptic(.finish, trigger: taken)
         .onAppear { titleFocused = true }
     }
@@ -130,22 +137,25 @@ struct LessonView: View {
         layout { _ in
             VStack(alignment: .leading, spacing: Space.section) {
                 PipBubble(text: lesson.prompt, mood: .happy).accessibilityFocused($titleFocused)
+                Spacer(minLength: 0)
                 VStack(alignment: .leading, spacing: Space.beside) {
                     Eyebrow("Pick one")
-                    ForEach(Array(lesson.choices.enumerated()), id: \.offset) { index, choice in
-                        ChoiceRow(title: choice.text, selected: chosen == index, path: path) {
-                            withAnimation(Motion.choose(reduceMotion)) { chosen = index }
-                        }
-                        .accessibilityIdentifier("lesson.choice.\(index)")
+                    AnswerList(options: lesson.choices.indices.map { ($0, lesson.choices[$0].text) }, selected: chosen, path: path,
+                               identifier: "lesson.choice") { index in
+                        chosen = index
+                        answered = false
+                        go(.why)
                     }
+                    // It scrolls with the answers, so it never covers them at large text sizes.
+                    Text("Any of these is fine. Nothing is recorded or scored.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, Space.close)
                 }
-                Spacer(minLength: 0)
             }
         } actions: {
-            Text("Any of these is fine.").typography(.caption).foregroundStyle(Palette.inkSecondary)
-            PrimaryButton(title: String(localized: "Try this one"), path: path) { answered = false; go(.why) }
-                .disabled(chosen == nil)
-                .opacity(chosen == nil ? 0.5 : 1)
+            EmptyView()
         }
     }
 
@@ -243,15 +253,16 @@ struct LessonCard: View {
     }
 }
 
-/// An idea from an earlier lesson, back when it fits again (board 194).
-struct RecallCard: View {
-    let recall: LessonRecall
+/// Something they already have, back when it's useful: an earlier idea, or a line of their own (board 194).
+struct KeptCard: View {
+    let title: LocalizedStringKey
+    let text: String
     var body: some View {
         HStack(spacing: Space.beside) {
             SparkleShape().fill(Palette.gold).frame(width: 18, height: 18).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.tight) {
-                Text("You practised this on step \(recall.step)").typography(.caption).foregroundStyle(Palette.goldText)
-                Text(recall.idea).typography(.label)
+                Text(title).typography(.caption).foregroundStyle(Palette.goldText)
+                Text(text).typography(.label)
             }
             .fixedSize(horizontal: false, vertical: true)
         }
@@ -259,7 +270,6 @@ struct RecallCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("start.recall")
     }
 }
 
@@ -304,6 +314,7 @@ extension PickReason {
             }
         case .lessPractised(let skill, _): "A skill you have practised less: \(skill.title)."
         case .notSince(let skill, let step): "You last practised this on step \(step): \(skill.title)."
+        case .followsFirst(let because): "\(because)"
         }
     }
 }

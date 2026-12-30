@@ -233,15 +233,8 @@ struct OwnChallengeFlow: View {
 
     private func words(_ kind: PersonalPractice.Kind) -> some View {
         VStack(spacing: 0) {
-            Button { go(.pick) } label: {
-                Image(systemName: "chevron.left").font(.body.weight(.bold))
-                    .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(PressableButtonStyle())
-            .accessibilityLabel("Back")
+            BackButton { go(.pick) }
             .disabled(saving)
-            .padding(.leading, -Space.beside)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Inset.page)
             .padding(.top, Space.close)

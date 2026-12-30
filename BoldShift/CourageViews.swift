@@ -1,7 +1,7 @@
 import SwiftUI
 
 extension Nerves {
-    /// On the four buttons, under "How nervous are you?".
+    /// Under a mark on the scale, where there's no room for more.
     var short: LocalizedStringKey {
         switch self {
         case .calm: "Calm"
@@ -18,6 +18,8 @@ extension Nerves {
         case .very: String(localized: "Very nervous")
         }
     }
+    /// The four answers wherever it's asked.
+    static var answers: [(value: Nerves, title: String)] { allCases.map { ($0, $0.long) } }
 }
 
 extension BraveMoment.Kind {
@@ -40,47 +42,6 @@ func daysInARowText(_ days: Int) -> String? {
 }
 
 // MARK: - Before and after (boards 54–57)
-
-/// Four words from calm to very nervous. Tapping the chosen one clears it: the question is optional.
-struct NervesScale: View {
-    @Binding var selection: Nerves?
-    /// Marked under its button on the way back.
-    var guess: Nerves?
-    let path: Path
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        let layout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(spacing: Space.close))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: Space.close))
-        layout {
-            ForEach(Nerves.allCases, id: \.self) { value in
-                let on = selection == value
-                Button {
-                    withAnimation(Motion.choose(reduceMotion)) { selection = on ? nil : value }
-                } label: {
-                    VStack(spacing: Space.tight) {
-                        Text(value.short).typography(.label)
-                            .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
-                            .choiceSurface(on, path: path)
-                        if guess == value {
-                            Text("Your guess").typography(.caption).foregroundStyle(Palette.goldText)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("nerves.\(value.rawValue)")
-            }
-        }
-        .haptic(.choose, trigger: selection)
-        .sound(.choose, trigger: selection) { _, new in new != nil }
-    }
-}
 
 /// "Your guess: quite nervous. Really: a little nervous."
 struct NervesComparison: View {

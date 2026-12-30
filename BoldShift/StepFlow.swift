@@ -6,13 +6,10 @@ import ImageIO
 /// a page: see it, slide to start, guess; then, back from it, how it felt, light the spark, the result.
 enum StepFlow: Identifiable {
     case start
-    /// The very first step, done right after setup.
-    case here(Challenge)
     case finish(Challenge)
     var id: String {
         switch self {
         case .start: "start"
-        case .here(let challenge): "here-\(challenge.id)"
         case .finish(let challenge): "finish-\(challenge.id)"
         }
     }
@@ -27,17 +24,21 @@ struct NervesQuestion: View {
     var guess: Nerves?
     let path: Path
     var problem: LocalizedStringKey?
-    let onClose: () -> Void
+    /// In setup there's a page to go back to instead of one to close.
+    var onBack: (() -> Void)?
+    var onClose: () -> Void = {}
     let onSkip: () -> Void
     let onChoose: (Nerves) -> Void
     @AccessibilityFocusState private var titleFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
-            CloseButton(action: onClose)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Inset.page)
-                .padding(.top, Space.close)
+            Group {
+                if let onBack { BackButton(action: onBack) } else { CloseButton(action: onClose) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.close)
             GeometryReader { geometry in
                 ScrollView {
                     VStack(spacing: Space.section) {
@@ -54,8 +55,7 @@ struct NervesQuestion: View {
                         .frame(maxWidth: .infinity)
                         Spacer(minLength: 0)
                         VStack(spacing: Space.beside) {
-                            AnswerList(options: [(.calm, String(localized: "Calm")), (.little, String(localized: "A little")),
-                                                 (.quite, String(localized: "Quite")), (.very, String(localized: "Very"))], marked: guess, path: path, onChoose: onChoose)
+                            AnswerList(options: Nerves.answers, marked: guess, path: path, onChoose: onChoose)
                             QuietButton(title: "Skip", action: onSkip)
                         }
                     }
@@ -311,7 +311,8 @@ struct StartStepFlow: View {
                 LessonCard(choice: profile.flatMap { model.curriculum?.chosenLine(for: challenge, profile: $0) }, path: path) { show(.lesson) }
                     .disabled(saving)
             } else if let recall = profile.flatMap({ model.curriculum?.recall(for: challenge, profile: $0) }) {
-                RecallCard(recall: recall)
+                KeptCard(title: "You practised this on step \(recall.step)", text: recall.idea)
+                    .accessibilityIdentifier("start.recall")
             } else if let line = progress.encouragement?.line {
                 TrueLine(text: line).accessibilityIdentifier("start.encouragement")
             }
@@ -639,8 +640,16 @@ struct FinishStepFlow: View {
     var campNames: [String] = []
     /// The very first step on any path: its words are about the first spark (boards 122 and 123).
     var isFirst = false
-    /// Opens on what to do, for a step done here and now (board 178).
-    var startsHere = false
+    /// The first step during setup: nothing is saved yet, and there's no climb to go back to.
+    struct Setup {
+        let did: String
+        /// A line for a real date was already a guess and a proof: its spark needs no holding.
+        var lightsAtOnce = false
+        let onBack: () -> Void
+        /// Setup and the finished step, in one write.
+        let save: (Nerves?) async -> Bool
+    }
+    var setup: Setup?
     var onFinished: () -> Void = {}
     /// "See what's next", after the look back at Camp 1. Nil when there's nothing to buy.
     var onPlans: (() -> Void)?
@@ -650,9 +659,11 @@ struct FinishStepFlow: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private enum Page { case felt, hold, result, lookBack }
-    @State private var didHere = false
     /// Tomorrow has two exercises to choose from, back on the trail.
     @State private var choosesNext = false
+    /// The first spark says what's theirs now and what comes next.
+    @State private var keptLine: String?
+    @State private var tomorrow: String?
     /// Day 1 beside today, at the first camp only.
     @State private var lookBack: LookBack?
     @State private var page = Page.felt
@@ -683,19 +694,19 @@ struct FinishStepFlow: View {
 
     var body: some View {
         ZStack {
-            if startsHere && !didHere { here.transition(.opacity) } else { switch page {
+            switch page {
             case .felt:
-                NervesQuestion(title: guessed == nil ? "How nervous were you?" : "How nervous were you, really?",
-                               detail: "Tap one, and that's it.", mood: .relieved, guess: guessed, path: path,
+                NervesQuestion(title: setup != nil ? "How did that feel?" : guessed == nil ? "How nervous were you?" : "How nervous were you, really?",
+                               detail: setup != nil ? "Only for you. It helps Pip choose tomorrow's size." : "Tap one, and that's it.", mood: .relieved, guess: guessed, path: path,
                                problem: saveFailed ? "That couldn't be saved. Your progress is safe; try again." : nil,
-                               onClose: { dismiss() }, onSkip: { finish(nil) }) { finish($0) }
+                               onBack: setup?.onBack, onClose: { dismiss() }, onSkip: { finish(nil) }) { finish($0) }
                     .disabled(saving)
                     .transition(.opacity)
             case .hold, .result:
                 spark.transition(.opacity)
             case .lookBack:
                 if let lookBack { LookBackPage(model: model, look: lookBack, path: path, onPlans: onPlans.map { open in { onFinished(); open(); dismiss() } }) { leave() } .transition(.opacity) }
-            } }
+            }
             if !reduceMotion, case .camp = celebration {
                 ConfettiBurst(trigger: burst, colors: [Palette.gold, Palette.fill(for: path), Palette.pipGlow, Palette.accent(for: path)])
                     .ignoresSafeArea()
@@ -730,52 +741,10 @@ struct FinishStepFlow: View {
         }
     }
 
-    // MARK: Right here (board 178)
-
-    private var here: some View {
-        GeometryReader { geometry in
-            VStack(spacing: 0) {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        TaskSceneView(scene: subject.scene, second: isSecond, step: 1)
-                            .frame(height: dynamicTypeSize.isAccessibilitySize ? geometry.size.height * 0.3 : min(geometry.size.height * 0.47, geometry.size.width * 0.96))
-                        VStack(alignment: .leading, spacing: Space.close) {
-                            Text("Step 1 · Right here, with Pip").typography(.caption).textCase(.uppercase).tracking(0.5)
-                                .foregroundStyle(Palette.goldText)
-                            if case .step(let challenge) = subject {
-                                Text(challenge.title).typography(.display).accessibilityAddTraits(.isHeader)
-                                    .accessibilityIdentifier("here.title")
-                                Text(challenge.text(for: opened?.variant ?? variant ?? .standard) ?? challenge.description).typography(.body)
-                                    .accessibilityIdentifier("here.instruction")
-                            }
-                            Text("No rush. You can stop at any time.").typography(.body).foregroundStyle(Palette.inkSecondary)
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                        .padding(.horizontal, Inset.page)
-                    }
-                    .padding(.bottom, Space.peer)
-                }
-                .scrollBounceBehavior(.basedOnSize)
-                .ignoresSafeArea(edges: .top)
-                VStack(spacing: Space.close) {
-                    PrimaryButton(title: String(localized: "I did it"), path: path) {
-                        withAnimation(Motion.crossFade) { didHere = true }
-                    }
-                    // The step stays under way on the trail.
-                    QuietButton(title: "Later") { dismiss() }
-                }
-                .padding(.horizontal, Inset.page)
-                .padding(.bottom, Space.tight)
-            }
-        }
+    private func leave() {
+        onFinished()
+        if setup == nil { dismiss() }
     }
-
-    private var isSecond: Bool {
-        guard case .step(let challenge) = subject else { return false }
-        return model.curriculum?.isSecond(challenge) ?? false
-    }
-
-    private func leave() { onFinished(); dismiss() }
 
     // MARK: What happened
 
@@ -809,9 +778,11 @@ struct FinishStepFlow: View {
         saveFailed = false
         felt = answer
         Task {
-            let saved = switch subject {
-            case .step(let challenge): await model.complete(challenge, felt: answer)
-            case .own(let item): await model.finishOwnChallenge(id: item.id, felt: answer)
+            let saved = if let setup { await setup.save(answer) } else {
+                switch subject {
+                case .step(let challenge): await model.complete(challenge, felt: answer)
+                case .own(let item): await model.finishOwnChallenge(id: item.id, felt: answer)
+                }
             }
             guard saved else {
                 saving = false
@@ -819,20 +790,29 @@ struct FinishStepFlow: View {
                 return
             }
             sparks = opened?.sparks ?? sparksBefore
-            if case .ready(let profile) = model.launch {
+            if let profile = model.savedProfile {
                 daysInARow = model.daysInARow(for: profile)
                 let progress = profile.progress(for: path)
                 easierCount = progress.easierCount
                 if case .step(let challenge) = subject, let skill = challenge.skill {
                     timesPractised = model.curriculum?.timesPractised(skill, profile: profile) ?? 0
                 }
+                if first, case .step(let challenge) = subject {
+                    keptLine = model.curriculum?.chosenLine(for: challenge, profile: profile)
+                    tomorrow = model.curriculum?.resolved(profile: profile, path: path, day: progress.completedCount + 1)?.title
+                }
                 if subject.day != nil {
-                    choosesNext = (model.curriculum?.nextChoices(profile: profile, path: path).count ?? 0) > 1
+                    choosesNext = model.curriculum?.asksForNext(profile: profile, path: path) ?? false
                     lookBack = progress.completedCount == 7 ? progress.lookBack : nil
                 }
             }
             saving = false
-            withAnimation(Motion.crossFade) { page = .hold }
+            if setup?.lightsAtOnce == true {
+                page = .hold
+                light()
+            } else {
+                withAnimation(Motion.crossFade) { page = .hold }
+            }
         }
     }
 
@@ -882,10 +862,10 @@ struct FinishStepFlow: View {
                         Button("See how far you've come") { withAnimation(Motion.crossFade) { page = .lookBack } }
                             .buttonStyle(PrimaryFillStyle(path: path))
                     } else {
-                        Button(first && choosesNext ? "Pick tomorrow's" : "Back to my climb") { leave() }
+                        Button(first && choosesNext ? "Pick tomorrow's" : setup != nil ? "See my climb" : "Back to my climb") { leave() }
                             .buttonStyle(PrimaryFillStyle(path: path))
                     }
-                    memoryLink
+                    if setup == nil { memoryLink }
                 }
             }
             .padding(.horizontal, Inset.page)
@@ -934,6 +914,7 @@ struct FinishStepFlow: View {
         switch opened?.variant ?? variant {
         case .alternative: "You practised it. That's how it starts."
         case .gentle: "A smaller step still counts in full."
+        case .standard where firstStep != nil, nil where firstStep != nil: "You said it. That took courage."
         case .standard, nil:
             switch subject.scene {
             case .notice: subject.day == nil ? "You did what you kept putting off." : "You took a moment for this. That counts."
@@ -980,39 +961,65 @@ struct FinishStepFlow: View {
 
     private var result: some View {
         VStack(spacing: Space.beside) {
-            HStack(spacing: Space.close) {
-                SparkleShape().fill(Palette.gold).frame(width: 16, height: 16).accessibilityHidden(true)
-                Text(first ? "Your first spark" : sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.label).foregroundStyle(Palette.goldText)
-                    .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(sparks)))
-                if let days = daysInARowText(daysInARow) {
-                    Text(days).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        .accessibilityIdentifier("success.days")
+            // Without a guess the headline already says "Your first spark is lit".
+            if !first || outcome != nil {
+                HStack(spacing: Space.close) {
+                    SparkleShape().fill(Palette.gold).frame(width: 16, height: 16).accessibilityHidden(true)
+                    Text(first ? "Your first spark" : sparks == 1 ? "1 spark" : "\(sparks) sparks").typography(.label).foregroundStyle(Palette.goldText)
+                        .contentTransition(reduceMotion ? .opacity : .numericText(value: Double(sparks)))
+                    if let days = daysInARowText(daysInARow) {
+                        Text(days).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .accessibilityIdentifier("success.days")
+                    }
                 }
+                .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
+                .background(Palette.card, in: Capsule())
             }
-            .padding(.horizontal, Inset.chip).padding(.vertical, Space.close)
-            .background(Palette.card, in: Capsule())
             VStack(spacing: Space.close) {
                 if case .camp(let number) = celebration {
                     Text("Camp \(number) reached").typography(.caption).textCase(.uppercase).tracking(0.5)
                         .foregroundStyle(Palette.goldText)
                 }
                 headline.typography(.display).accessibilityAddTraits(.isHeader)
-                Text(detail).typography(.body).foregroundStyle(Palette.inkSecondary)
+                Text(did ?? detail).typography(.body).foregroundStyle(Palette.inkSecondary)
             }
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: Space.peer) {
+            VStack(spacing: first ? Space.beside : Space.peer) {
                 if let guessed, let felt { NervesSlide(guess: guessed, felt: felt, path: path) }
-                // The first time there's only the spark to take in.
-                if case .step(let challenge) = subject, let skill = challenge.skill, !first {
+                if case .step(let challenge) = subject, let skill = challenge.skill {
                     SkillRow(skill: skill, times: timesPractised)
-                    if felt == .very || outcome == .harder { hardLink(challenge) }
+                    if first {
+                        if let keptLine { KeptCard(title: "Yours to use", text: keptLine).accessibilityIdentifier("result.line") }
+                        if let tomorrow, !choosesNext { ahead(tomorrow) }
+                    } else if felt == .very || outcome == .harder { hardLink(challenge) }
                 }
                 if case .camp = celebration, let earlierNote { echo(earlierNote) }
             }
             .padding(.top, Space.close)
         }
         .transition(.opacity)
+    }
+
+    /// The next step by name: the first reason to come back.
+    private func ahead(_ title: String) -> some View {
+        VStack(spacing: Space.tight) {
+            Text(firstStep == nil ? "Tomorrow" : "Tomorrow builds on this.").typography(.label)
+            Text(title).typography(.body).foregroundStyle(Palette.inkSecondary)
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, Space.close)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("result.tomorrow")
+    }
+
+    /// One of the first steps from setup, also when it's done later on the climb.
+    private var firstStep: FirstStep? {
+        if case .step(let challenge) = subject { model.curriculum?.firstStep(id: challenge.id) } else { nil }
+    }
+    private var did: LocalizedStringKey? {
+        (setup?.did ?? firstStep?.did(opened?.variant ?? variant ?? .standard)).map { "\($0)" }
     }
 
     private var headline: Text {
@@ -1026,7 +1033,7 @@ struct FinishStepFlow: View {
         case .better: Text("Easier than you guessed")
         case .harder: Text("You did it anyway")
         case .asGuessed: Text("Just as you guessed")
-        case nil: first ? Text("Your first spark is lit") : Text("Step \(day), done.")
+        case nil: first && felt == .very ? Text("You did it anyway") : first ? Text("Your first spark is lit") : Text("Step \(day), done.")
         }
     }
 

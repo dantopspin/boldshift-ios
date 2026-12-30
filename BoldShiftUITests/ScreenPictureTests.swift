@@ -58,22 +58,15 @@ final class ScreenPictureTests: XCTestCase {
             place.lifetime = .keepAlways
             add(place)
         }
+        XCUIDevice.shared.appearance = .light
         var taken: [String: Pixels] = [:]
         for screen in Self.screens {
             let app = XCUIApplication()
-            app.launchArguments = ["-seed", screen.seed, "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + screen.arguments
-            XCUIDevice.shared.appearance = screen.dark ? .dark : .light
+            app.launchArguments = ["-seed", screen.seed, "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + (screen.dark ? ["-night"] : []) + screen.arguments
             app.launch()
             XCTAssertTrue(screen.open(app).waitForExistence(timeout: 10), screen.name)
             RunLoop.current.run(until: .now + 1.5) // the page has arrived and its words are typed out
-            var now = try XCTUnwrap(Pixels(app.screenshot().image, height: screen.height))
-            // A slow simulator can take a while to go dark, or miss the first request.
-            for _ in 0..<5 where screen.dark && !now.isDark {
-                XCUIDevice.shared.appearance = .light
-                XCUIDevice.shared.appearance = .dark
-                RunLoop.current.run(until: .now + 2)
-                now = try XCTUnwrap(Pixels(app.screenshot().image, height: screen.height))
-            }
+            let now = try XCTUnwrap(Pixels(app.screenshot().image, height: screen.height))
             app.terminate()
             taken[screen.name] = now
             attach(now, name: records ? "record-\(screen.name)" : "\(screen.name)-now")
@@ -89,7 +82,6 @@ final class ScreenPictureTests: XCTestCase {
             print("PICTURE \(screen.name) \(share)")
             XCTAssertLessThanOrEqual(share, Self.allowed, "\(screen.name) changed")
         }
-        XCUIDevice.shared.appearance = .light
         // The comparison itself has to notice a real difference.
         let day = try XCTUnwrap(taken["step"]), night = try XCTUnwrap(taken["step-dark"]), other = try XCTUnwrap(taken["lesson"])
         XCTAssertGreaterThan(day.difference(from: night), 10 * Self.allowed)
@@ -147,9 +139,6 @@ final class ScreenPictureTests: XCTestCase {
             }
             return result
         }
-
-        /// Judged by the bottom row, which is the page's own background.
-        var isDark: Bool { bytes.suffix(width * 4).enumerated().allSatisfy { $0.offset % 4 == 3 || $0.element < 128 } }
 
         /// The share of pixels that look different; antialiasing doesn't count.
         func difference(from other: Pixels) -> Double {

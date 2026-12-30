@@ -15,8 +15,8 @@ enum Motion {
     static let answerPause: Double = 0.18
     /// Pip thinks this long before answering in a lesson.
     static let replyPause: Double = 0.45
-    /// One line of the climb being made. Four lines and the pause around them take about four seconds.
-    static let makingLine: Double = 0.8
+    /// Between one fact about the finished climb and the next. The buttons never wait for them.
+    static let factPause: Double = 0.28
     static let hop = Animation.timingCurve(0.3, 0.1, 0.6, 1, duration: hopDuration)
     static let celebrate = Animation.spring(duration: 0.50, bounce: 0.15)
     /// The walked line growing to the next stop when a step is done (path draws itself).
