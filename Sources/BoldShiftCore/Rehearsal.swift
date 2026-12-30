@@ -1,5 +1,28 @@
 import Foundation
 
+/// A private rehearsal's explicit destination, never persisted. The home civil
+/// day and stable exercise identity prevent a stale rehearsal routing to a new step.
+public struct RehearsalStepTarget: Equatable, Sendable {
+    public let path: Path
+    public let challengeID: Int
+    public let number: Int
+    public let title: String
+    public let homeDay: Int
+
+    public init(challenge: Challenge, today: Int) {
+        path = challenge.path
+        challengeID = challenge.id
+        number = challenge.day
+        title = challenge.title
+        homeDay = today
+    }
+
+    public func matches(_ challenge: Challenge?, today: Int?) -> Bool {
+        guard let challenge, let today else { return false }
+        return homeDay == today && path == challenge.path && challengeID == challenge.id && number == challenge.day
+    }
+}
+
 public enum RehearsalError: Error, Equatable, Sendable {
     case invalidScript, staleAction, unavailableAction, invalidChoice
 }

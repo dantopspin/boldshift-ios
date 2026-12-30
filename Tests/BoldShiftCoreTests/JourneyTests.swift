@@ -126,6 +126,49 @@ private func date(_ s: String) throws -> Date {
     #expect(nextDay.gentleCount == 1 && nextDay.hardCount == 2)
 }
 
+@Test func rehearsalHandoffMatchesOnlyTheSameExercisePathAndHomeDay() throws {
+    let first = try challenge(1)
+    let otherDay = try challenge(2)
+    let otherPath = try challenge(1, path: .speaking)
+    let swappedObject: [String: Any] = [
+        "id": 1001, "day": 1, "title": "Another exercise", "description": "A small step",
+        "difficulty": "easy", "baseXP": 50, "category": "foundation", "proTip": "Practice",
+        "path": Path.social.rawValue, "gentle": "Smaller step", "alternative": "Private practice"
+    ]
+    let swapped = try JSONDecoder().decode(Challenge.self, from: JSONSerialization.data(withJSONObject: swappedObject))
+    let target = RehearsalStepTarget(challenge: first, today: 20)
+    #expect(target.matches(first, today: 20))
+    #expect(!target.matches(first, today: 21))
+    #expect(!target.matches(first, today: nil))
+    #expect(!target.matches(otherPath, today: 20))
+    #expect(!target.matches(otherDay, today: 20))
+    #expect(!target.matches(swapped, today: 20))
+    #expect(!target.matches(nil, today: 20))
+}
+
+@Test func weeklyNerveComparisonsRequireBothAnswersAndStayInTheWindow() throws {
+    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
+    let answers: [(Int, Nerves?, Nerves?)] = [
+        (9, .very, .calm), (10, .quite, .little), (11, nil, .quite),
+        (12, .very, nil), (14, .little, .quite), (16, .little, .little), (17, .very, .calm)
+    ]
+    for (index, answer) in answers.enumerated() {
+        let step = try challenge(index + 1)
+        try p.mutate(.social) {
+            try $0.begin(step, variant: .standard, today: answer.0, entitled: false, expected: answer.1)
+            try $0.complete(step, today: answer.0, entitled: false)
+            if let felt = answer.2 { try $0.recordNerves(challengeID: step.id, felt: felt) }
+        }
+    }
+    let before = p
+    let recap = p.progress(for: .social).weeklyRecap(endingAt: 16)
+    #expect(recap.pairedNervesCount == 3)
+    #expect(recap.lessNervousCount == 1 && recap.asNervousCount == 1 && recap.moreNervousCount == 1)
+    #expect(p.progress(for: .social).weeklyRecap(endingAt: 17).pairedNervesCount == 3)
+    #expect(p.progress(for: .speaking).weeklyRecap(endingAt: 16).pairedNervesCount == 0)
+    #expect(p == before)
+}
+
 @Test func duplicateCompletionAndBackdating() throws {
     var p = PathProgress()
     let first = try challenge(1)

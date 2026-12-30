@@ -1928,6 +1928,68 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app)
     }
 
+    private func finishRehearsal(_ app: XCUIApplication, opening: String, reply: String) {
+        for choice in [opening, reply] {
+            let button = app.buttons[choice]
+            reveal(button, in: app)
+            button.tap()
+            let submit = app.buttons["See how it might land"]
+            reveal(submit, in: app)
+            submit.tap()
+            let next = app.buttons["Continue"]
+            reveal(next, in: app)
+            next.tap()
+        }
+        let skip = app.buttons["Skip this part"]
+        reveal(skip, in: app)
+        skip.tap()
+        wait(for: app.staticTexts["Rehearsal done."])
+    }
+
+    func testRehearsalFromPracticeOpensMatchingStepWithoutStartingIt() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "practice"] + Self.tipsSeen)
+        let start = app.buttons["Practise with Pip"]
+        reveal(start, in: app)
+        start.tap()
+        finishRehearsal(app, opening: "Hi! How has your day been?", reply: "Not bad, thanks.")
+        let destination = app.staticTexts["rehearsal.target.title"]
+        reveal(destination, in: app)
+        let expectedTitle = destination.label
+        let next = app.buttons["Go to today's step"]
+        reveal(next, in: app)
+        next.tap()
+        let title = app.staticTexts["start.title"]
+        wait(for: title)
+        XCTAssertEqual(title.label, expectedTitle)
+        let line = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Hi! How has your day been?")).firstMatch
+        reveal(line, in: app)
+        XCTAssertTrue(app.buttons["Slide to start"].exists)
+        app.buttons["Not now"].tap()
+        wait(for: app.buttons["Start"])
+        XCTAssertFalse(app.buttons["I did it"].exists)
+    }
+
+    func testOwnChallengeRehearsalReturnsChosenLineWithoutStarting() throws {
+        continueAfterFailure = false
+        let app = launch("own", extraArguments: Self.tipsSeen)
+        let sign = app.buttons["own.sign"]
+        reveal(sign, in: app)
+        sign.tap()
+        let practice = app.buttons["Practise it first"]
+        reveal(practice, in: app)
+        practice.tap()
+        finishRehearsal(app, opening: "Hello, I'm calling to ask about your hours.", reply: "Could you tell me about Saturday?")
+        app.buttons["Back to my challenge"].tap()
+        wait(for: app.staticTexts["own.title"])
+        let line = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@", "Hello, I'm calling to ask about your hours.")).firstMatch
+        reveal(line, in: app)
+        XCTAssertTrue(app.buttons["Slide to start"].exists)
+        XCTAssertFalse(app.staticTexts["How nervous are you?"].exists)
+    }
+
     /// Mockup 40: with no step left today, the way back is a real button and the list is honest.
     func testRehearsalDone() throws {
         let app = launch("growthRecap", extraArguments: ["-speechCard"])
@@ -2094,6 +2156,10 @@ final class AccessibilityAuditTests: XCTestCase {
             XCTAssertTrue(copy.contains(expected), "Missing \(expected) in recap: \(copy)")
         }
         XCTAssertFalse(copy.contains("2 too hard"), "Older rating must not appear: \(copy)")
+        let nerves = growthElement("growth.recap.nerves", in: app).label
+        for expected in ["2 less nervous", "1 as nervous", "1 more nervous"] {
+            XCTAssertTrue(nerves.contains(expected), "Missing paired observation \(expected): \(nerves)")
+        }
     }
 
     private func capture(_ app: XCUIApplication, name: String) {

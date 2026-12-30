@@ -108,7 +108,7 @@ struct OwnChallengeFlow: View {
     @State private var saving = false
     @State private var committed = 0
     @State private var rehearsing = false
-    @State private var practisedLine: String?
+    @State private var practisedLine: (id: UUID, text: String)?
     @State private var removing = false
     /// Kept while finishing: once it's saved, the profile's copy is done and has moved on.
     @State private var finishing: PersonalPractice?
@@ -319,8 +319,8 @@ struct OwnChallengeFlow: View {
                     }
                 }
                 .fixedSize(horizontal: false, vertical: true)
-                if let practisedLine {
-                    SayCard(title: "The line you practised", text: practisedLine)
+                if let practisedLine, practisedLine.id == item.id {
+                    SayCard(title: "The line you practised", text: practisedLine.text)
                 } else {
                     TrueLine(text: "You picked this one yourself.")
                 }
@@ -360,7 +360,7 @@ struct OwnChallengeFlow: View {
     @ViewBuilder private var rehearsal: some View {
         if case .task(let id) = page, let situation = item(id)?.kind?.rehearsal {
             NavigationStack {
-                RehearsalView(situation: situation, path: path, backTitle: "Back to my challenge", onPractisedLine: { practisedLine = $0 })
+                RehearsalView(situation: situation, path: path, backTitle: "Back to my challenge", onPractisedLine: { practisedLine = (id, $0) })
             }
         }
     }

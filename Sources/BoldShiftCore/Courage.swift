@@ -117,7 +117,23 @@ public enum Encouragement: Equatable, Sendable {
     case lastTwoEasier, easier(Int), lastEasier, hardAndDone
 }
 
+/// Explicitly logged moments and completed own challenges on one path.
+public struct WeeklyPersonalActivity: Equatable, Sendable {
+    public let moments: Int
+    public let challenges: Int
+}
+
 extension Profile {
+    public func weeklyPersonalActivity(path: Path, endingAt today: Int) -> WeeklyPersonalActivity {
+        guard (-3_000_000...3_000_000).contains(today) else { return .init(moments: 0, challenges: 0) }
+        let week = (today - 6)...today
+        return .init(
+            moments: braveMoments.filter { $0.path == path && week.contains($0.day) }.count,
+            challenges: personalPractices.filter { item in
+                item.path == path && (item.completedDay.map(week.contains) ?? false)
+            }.count)
+    }
+
     /// Days in a row, up to today or yesterday, with a step on any path or of a repeat plan, a challenge of their own or a brave moment.
     /// Zero after a gap. It is only ever shown as a quiet extra, never as something to lose.
     public func daysInARow(today: Int) -> Int {

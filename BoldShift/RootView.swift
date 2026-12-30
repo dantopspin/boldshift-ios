@@ -139,7 +139,7 @@ struct MainView: View {
                     .overlay { if let trip = travel.trip { TrailTravelView(travel: travel, trip: trip).id(trip.id) } }
             } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
             Tab(value: MainTab.practice) {
-                PracticeView(model: model, preferred: profile.preferredSituation) { tab = .climb }
+                PracticeView(model: model, preferred: profile.preferredSituation)
             } label: { Label { Text("Practice") } icon: { BrandIcon.tabImage(.practice) } }
             Tab(value: MainTab.growth) {
                 GrowthView(model: model, profile: profile)

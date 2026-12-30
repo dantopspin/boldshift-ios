@@ -76,6 +76,26 @@ private func catalog() throws -> Curriculum {
     for key in ["personalPracticeRecords", "pickedDays"] { #expect(!String(decoding: plain, as: UTF8.self).contains(key)) }
 }
 
+@Test func weeklyPersonalActivityCountsOnlySavedMomentsAndFinishedOwnChallenges() throws {
+    var p = try profile()
+    let old = UUID(), done = UUID(), waiting = UUID(), future = UUID()
+    try p.addBraveMoment(path: .social, kind: .spokeUp, text: "", today: 9)
+    try p.addBraveMoment(path: .social, kind: .spokeUp, text: "", today: 10)
+    try p.addBraveMoment(path: .speaking, kind: .saidNo, text: "", today: 12)
+    try p.addBraveMoment(path: .social, kind: .startedChat, text: "", today: 17)
+    for (id, day) in [(old, 8), (done, 12), (waiting, 13), (future, 17)] {
+        try p.addOwnChallenge(kind: .call, words: "the office", path: .social, today: day, entitled: true, id: id)
+        try p.startOwnChallenge(id: id, today: day)
+        if id != waiting { try p.finishOwnChallenge(id: id, felt: nil, path: .social, today: day) }
+    }
+    let before = p
+    #expect(p.weeklyPersonalActivity(path: .social, endingAt: 16) == .init(moments: 1, challenges: 1))
+    #expect(p.weeklyPersonalActivity(path: .speaking, endingAt: 16) == .init(moments: 1, challenges: 0))
+    #expect(p.weeklyPersonalActivity(path: .social, endingAt: 17) == .init(moments: 1, challenges: 2))
+    #expect(p.weeklyPersonalActivity(path: .social, endingAt: Int.max) == .init(moments: 0, challenges: 0))
+    #expect(p == before)
+}
+
 @Test func tomorrowIsTheirsToPick() throws {
     let c = try catalog()
     var p = try profile()
