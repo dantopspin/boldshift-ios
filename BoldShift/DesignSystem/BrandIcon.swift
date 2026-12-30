@@ -133,7 +133,7 @@ struct IconTile: View {
 
     var body: some View {
         BrandIcon(kind: kind, size: 18)
-            .foregroundStyle(Palette.action(for: path))
+            .foregroundStyle(Palette.accent(for: path))
             .frame(width: Metrics.iconTile, height: Metrics.iconTile)
             .background(Palette.tint(for: path), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
             // Always beside a text label that says what it is, so VoiceOver skips it.
@@ -150,12 +150,6 @@ struct ScreenTitle<Trailing: View>: View {
     var subtitleAction: (() -> Void)? = nil
     @ViewBuilder var trailing: Trailing
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-
-    init(_ title: LocalizedStringKey, subtitle: String? = nil, @ViewBuilder trailing: () -> Trailing) {
-        self.title = title
-        self.subtitle = subtitle
-        self.trailing = trailing()
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: Space.tight) {

@@ -62,7 +62,7 @@ struct NervesScale: View {
                 } label: {
                     VStack(spacing: Space.tight) {
                         Text(value.short).typography(.label)
-                            .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
+                            .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
                             .choiceSurface(on, path: path)
@@ -91,7 +91,7 @@ struct NervesComparison: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Space.close) {
             row("Your guess", guess.long, Palette.ink)
-            row("Really", felt.long, Palette.action(for: path))
+            row("Really", felt.long, Palette.accent(for: path))
         }
     }
     private func row(_ title: LocalizedStringKey, _ value: String, _ color: Color) -> some View {
@@ -122,10 +122,13 @@ struct NervesCard: View {
     private var headline: String {
         let better = recent.count { $0.outcome == .better }
         if recent.count == 1 {
-            return better == 1 ? String(localized: "Your last step went better than you expected.")
-                : String(localized: "You weren't sure how it would go, and you did it.")
+            return switch recent[0].outcome {
+            case .better: String(localized: "Your last step went better than you expected.")
+            case .asGuessed: String(localized: "It felt just as you guessed, and you did it.")
+            case .harder: String(localized: "It was harder than you guessed, and you did it.")
+            }
         }
-        return better == 0 ? String(localized: "\(recent.count) steps you weren't sure about, and you did them all.")
+        return better == 0 ? String(localized: "Your last \(recent.count) steps: you did them all, however they felt.")
             : String(localized: "\(better) of your last \(recent.count) steps went better than you expected.")
     }
 
@@ -163,7 +166,7 @@ struct NervesCard: View {
             }
             .typography(.caption).foregroundStyle(Palette.inkSecondary)
             .padding(.leading, Self.labelWidth + Space.beside)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .combine)
             ForEach(recent) { check in
                 HStack(spacing: Space.beside) {
                     Text("Step \(check.step)").typography(.caption).foregroundStyle(Palette.inkSecondary)
@@ -182,7 +185,7 @@ struct NervesCard: View {
                 HStack(spacing: Space.close) { feltDot; Text("Really") }
             }
             .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            .accessibilityHidden(true)
+            .accessibilityElement(children: .combine)
         }
     }
 
@@ -193,7 +196,7 @@ struct NervesCard: View {
             .frame(width: Self.dot, height: Self.dot)
     }
     private var feltDot: some View {
-        Circle().fill(Palette.action(for: path)).frame(width: 10, height: 10).frame(width: Self.dot, height: Self.dot)
+        Circle().fill(Palette.accent(for: path)).frame(width: 10, height: 10).frame(width: Self.dot, height: Self.dot)
     }
 
     private func line(_ check: NerveCheck) -> some View {
@@ -298,7 +301,7 @@ struct BraveMomentSheet: View {
             withAnimation(Motion.choose(reduceMotion)) { kind = on ? nil : value }
         } label: {
             Text(value.title).typography(.label)
-                .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
+                .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, Inset.row)
                 .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight)
@@ -398,9 +401,8 @@ struct BraveMomentsView: View {
         .toolbar {
             ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
         }
-        .sheet(isPresented: $adding) { BraveMomentSheet(model: model, path: profile?.selectedPath ?? .social) }
-        .confirmationDialog("Remove this moment?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
-                            titleVisibility: .visible, presenting: removing) { moment in
+        .sheet(isPresented: $adding) { BraveMomentSheet(model: model, path: profile?.selectedPath ?? .social).holdClimbRoute(model) }
+        .alert("Remove this moment?", isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }), presenting: removing) { moment in
             Button("Remove", role: .destructive) { Task { await model.removeBraveMoment(id: moment.id) } }
             Button("Keep it", role: .cancel) {}
         } message: { _ in Text("Its spark goes with it. This can't be undone.") }
@@ -434,7 +436,7 @@ struct StepMemoryView: View {
         .floatingSheetStyle()
         .presentationDetents(dynamicTypeSize.isAccessibilitySize || height <= 0 ? [.large] : [.height(height)])
         .presentationDragIndicator(.visible)
-        .sheet(item: $editing) { ReflectionEditor(model: model, target: $0) }
+        .sheet(item: $editing) { ReflectionEditor(model: model, target: $0).holdClimbRoute(model) }
     }
 
     private func content(_ profile: Profile, _ done: Completion) -> some View {
@@ -448,11 +450,15 @@ struct StepMemoryView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             VStack(alignment: .leading, spacing: Space.beside) {
-                if let photo = model.photo(path: path, id: done.challengeID) {
+                SavedPhotoPreview(model: model, path: path, challengeID: done.challengeID, pixels: 1200) { photo, finished in
                     Color.clear.frame(height: 200)
-                        .overlay { Image(uiImage: photo).resizable().scaledToFill() }
+                        .overlay {
+                            if let photo {
+                                Image(uiImage: photo).resizable().scaledToFill()
+                                    .accessibilityLabel("Your photo from this step")
+                            } else { PhotoPreviewPlaceholder(finished: finished) }
+                        }
                         .clipShape(RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
-                        .accessibilityElement().accessibilityLabel("Your photo from this step").accessibilityAddTraits(.isImage)
                 }
                 if let note = done.reflection {
                     Text("\u{201C}\(note)\u{201D}").typography(.label).foregroundStyle(Palette.goldText)
@@ -504,6 +510,7 @@ struct CampFlagView: View {
     let camp: Int
     @State private var words = ""
     @State private var choosing = false
+    @State private var confirmingRemoval = false
     @State private var saving = false
     @FocusState private var writing: Bool
     @Environment(\.dismiss) private var dismiss
@@ -513,6 +520,7 @@ struct CampFlagView: View {
     private var profile: Profile? { if case .ready(let profile) = model.launch { profile } else { nil } }
     private var suggestions: [String] { CampFlag.suggestions(from: profile?.campNotes(path: path, camp: camp) ?? []) }
     private var clean: String { words.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var existingFlag: Bool { profile?.campFlag(path: path, camp: camp) != nil }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -536,9 +544,14 @@ struct CampFlagView: View {
             .scrollDismissesKeyboard(.interactively)
             if !writing {
                 VStack(spacing: Space.close) {
-                    Button(saving ? "Saving…" : "Plant it", action: plant)
+                    Button(saving ? "Saving…" : (existingFlag ? "Save words" : "Plant it"), action: plant)
                         .buttonStyle(PrimaryFillStyle(path: path))
-                        .disabled(saving || clean.isEmpty)
+                        .disabled(saving || clean.isEmpty || clean.utf8.count > 512)
+                    if existingFlag {
+                        Button("Remove flag", role: .destructive) { confirmingRemoval = true }
+                            .typography(.button).foregroundStyle(Palette.destructiveText)
+                            .frame(minHeight: Metrics.minTapTarget).disabled(saving)
+                    }
                     HStack {
                         if !choosing {
                             Button("Choose other words") { withAnimation(Motion.change(reduceMotion)) { choosing = true } }
@@ -556,6 +569,18 @@ struct CampFlagView: View {
         .foregroundStyle(Palette.ink)
         .background(LinearGradient(colors: [Palette.skyTop, Palette.goldTint], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
         .presentationDragIndicator(.visible)
+        .interactiveDismissDisabled(saving || confirmingRemoval)
+        .alert("Remove this flag?", isPresented: $confirmingRemoval) {
+            Button("Remove flag", role: .destructive) {
+                saving = true
+                Task {
+                    let removed = await model.removeFlag(path: path, camp: camp)
+                    saving = false
+                    if removed { dismiss() }
+                }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { Text("Your completed steps and journal stay unchanged.") }
         .onAppear {
             guard words.isEmpty else { return }
             words = profile?.campFlag(path: path, camp: camp)?.words ?? suggestions.first ?? ""
@@ -586,7 +611,7 @@ struct CampFlagView: View {
                 let on = line == clean
                 Button { withAnimation(Motion.choose(reduceMotion)) { words = line } } label: {
                     Text(line).typography(.label)
-                        .foregroundStyle(on ? Palette.action(for: path) : Palette.ink)
+                        .foregroundStyle(on ? Palette.accent(for: path) : Palette.ink)
                         .multilineTextAlignment(.leading)
                         .padding(Inset.row)
                         .frame(maxWidth: .infinity, minHeight: Metrics.primaryHeight, alignment: .leading)
@@ -606,7 +631,8 @@ struct CampFlagView: View {
                 .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.optionRadius))
                 .overlay(RoundedRectangle(cornerRadius: Metrics.optionRadius).strokeBorder(Palette.hairline, lineWidth: Stroke.outline))
                 .accessibilityIdentifier("flag.words")
-            Text("Up to \(CampFlag.maximumLength) characters.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+            Text(clean.utf8.count > 512 ? "Those words are too long. Shorten them to keep your flag." : "Up to \(CampFlag.maximumLength) characters.")
+                .typography(.caption).foregroundStyle(clean.utf8.count > 512 ? Palette.emberText : Palette.inkSecondary)
         }
     }
 

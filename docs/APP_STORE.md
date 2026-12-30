@@ -19,7 +19,7 @@ SEE HOW IT REALLY WENT
 Before a step, say how nervous you are. Afterwards, say how it was. Over time you can see how your guesses compare with what happened.
 
 REHEARSE FIRST
-Practise what to say with Pip, a small spark who grows with every step you take. Nothing is recorded or scored.
+Learn one idea in a minute, then practise what to say with Pip, a small flame who grows with every step you take. Say it out loud if you like. Nothing is saved or scored.
 
 KEEP YOUR BRAVE MOMENTS
 Spoke up in a meeting? Said no? Keep it. Add a note or a photo when you finish a step, and look back later.
@@ -31,7 +31,7 @@ PRIVATE
 No account, ads or tracking. Your progress stays on your iPhone, and you can lock the app.
 
 FREE AND PRO
-The first 7 steps of each path, your journal and every rehearsal are free. BoldShift Pro opens all 60 steps on every path, as a monthly subscription or a one-time purchase.
+The first 7 steps are free on two paths of your choice, and so are the lessons, your journal and every rehearsal. BoldShift Pro opens all 60 steps on all three paths, as a monthly subscription or a one-time purchase.
 
 BoldShift is communication skills practice, not therapy or medical care.
 
@@ -53,15 +53,15 @@ Use made-up progress only. The chart must match the text beside it.
 - **App privacy:** Data Not Collected. The app makes no network requests of its own.
 - **Encryption:** none beyond what iOS provides (`ITSAppUsesNonExemptEncryption` is false in Info.plist).
 - **Category:** Lifestyle.
-- **Notes for review:** No sign-in. Steps 1 to 7 of each path are free, one a day. Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
+- **Notes for review:** No sign-in. Steps 1 to 7 are free on two paths, one a day. The third path and doing an event's steps again come with Pro. The microphone and speech recognition are optional, run on the iPhone only, and are asked for on the first tap (journal and rehearsals). Pro is offered in You › See plans, in the camp guide from Camp 2, and after step 7. Restore and Manage are on the plans page. Privacy policy: You › About, and the plans page.
 
 ## Only the owner can do
 
 - [ ] Put `docs/PRIVACY_POLICY.md` on a public web page, with a date and support address, then set `ProLinks.privacy` and the same address in App Store Connect.
 - [ ] A support page address.
 - [ ] Paid Apps agreement, tax and banking.
-- [ ] Create both products (`docs/storekit-setup.md`) with prices, and submit them with the first version.
+- [ ] Create the three products (Monthly, Lifetime, and Lifetime at the welcome price) (`docs/storekit-setup.md`) with prices, and submit them with the first version.
 - [ ] Age rating questionnaire, and whether to offer the app to children.
-- [ ] Have a person read the 360 exercises.
+- [ ] Have a person read the 465 exercises, 42 lessons and 24 rehearsals.
 - [ ] Try it on a real iPhone (`docs/device-verification.md`): purchase and restore in the sandbox, Face ID, camera, dictation, reminder buttons, Lock Screen widgets, Live Activity.
 - [ ] Archive, upload to TestFlight, then submit.

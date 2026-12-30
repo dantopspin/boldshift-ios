@@ -1,8 +1,10 @@
 name: Core and app
 on:
   push:
-    branches: [main, "integration/**"]
+    # Integration branches are tested through their pull request; both would run everything twice.
+    branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -22,11 +24,13 @@ jobs:
       - run: python3 Scripts/content_lint.py --strict
   ios-app:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
       - run: xcodebuild -version
       - run: xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+      - name: Verify unsigned Release device bundle
+        run: sh Scripts/check_release.sh
       - name: Select available iPhone simulator
         id: simulator
         shell: bash
@@ -48,30 +52,16 @@ jobs:
               sys.exit("No available iPhone simulator with iOS 18 or newer")
           ')
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
-      - name: Run seeded UI smoke tests
+      - name: Run full UI regression suite
         run: |
           xcodebuild -project BoldShift.xcodeproj -scheme BoldShift -configuration Debug \
             -destination 'platform=iOS Simulator,id=${{ steps.simulator.outputs.udid }}' \
-            -parallel-testing-enabled NO -resultBundlePath Smoke.xcresult CODE_SIGNING_ALLOWED=NO \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingWelcomeLargeText \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testSupportTrayDefault \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testSupportTrayLargeText \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingCanSkipPrivatePractice \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testOnboardingBeginsOnlyPreviewedVariant \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testClimbLargeTextCanCompleteStep \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowth \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowthAX3Calendar \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testGrowthAX5Calendar \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testRecoveryDoesNotReset \
-            -only-testing:BoldShiftUITests/AccessibilityAuditTests/testStepCompletionPersistsAndGrowthUpdates \
-            -only-testing:BoldShiftUITests/StoreKitFlowTests/testLifetimePurchaseRefundAndFreeJournal \
-            -only-testing:BoldShiftUITests/StoreKitFlowTests/testMonthlyEntitlementRestoreAndExpiry test
-      - name: Verify unsigned Release device bundle
-        run: sh Scripts/check_release.sh
+            -parallel-testing-enabled NO -resultBundlePath Regression.xcresult CODE_SIGNING_ALLOWED=NO \
+            -skip-testing:BoldShiftUITests/BoldShiftPerformanceTests test
       - name: Preserve simulator test result
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: simulator-smoke-result
-          path: Smoke.xcresult
+          name: simulator-regression-result
+          path: Regression.xcresult
           if-no-files-found: warn

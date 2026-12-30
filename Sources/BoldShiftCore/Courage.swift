@@ -7,6 +7,17 @@ public enum Nerves: Int, Codable, CaseIterable, Comparable, Sendable {
     public static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
 }
 
+/// Day 1 and today, side by side, at the first camp.
+public struct LookBack: Equatable, Sendable {
+    public let first: Completion
+    public let latest: Completion
+    /// How nervous each one felt, only when the latest felt calmer: it never reads as a step back.
+    public var calmer: (first: Nerves, latest: Nerves)? {
+        guard let before = first.felt, let now = latest.felt, now < before else { return nil }
+        return (before, now)
+    }
+}
+
 /// One finished step where both questions were answered.
 public struct NerveCheck: Equatable, Identifiable, Sendable {
     public enum Outcome: Equatable, Sendable { case better, asGuessed, harder }
@@ -78,14 +89,41 @@ extension PathProgress {
             return NerveCheck(step: index + 1, guess: guess, felt: felt)
         }
     }
+
+    /// Their first step beside the latest one, once a whole camp lies between them.
+    public var lookBack: LookBack? {
+        guard completions.count >= 7, let first = completions.first, let latest = completions.last else { return nil }
+        return LookBack(first: first, latest: latest)
+    }
+
+    /// Steps that felt easier than guessed.
+    public var easierCount: Int { nerveChecks.count { $0.outcome == .better } }
+
+    /// One true thing to say before the next step, from their own answers. Nil when there is none.
+    public var encouragement: Encouragement? {
+        let checks = nerveChecks
+        guard let last = checks.last else { return nil }
+        if checks.count >= 2, checks.suffix(2).allSatisfy({ $0.outcome == .better }) { return .lastTwoEasier }
+        if easierCount >= 3 { return .easier(easierCount) }
+        return switch last.outcome {
+        case .better: .lastEasier
+        case .harder: .hardAndDone
+        case .asGuessed: nil
+        }
+    }
+}
+
+public enum Encouragement: Equatable, Sendable {
+    case lastTwoEasier, easier(Int), lastEasier, hardAndDone
 }
 
 extension Profile {
-    /// Days in a row, up to today or yesterday, with a step on any path or a brave moment.
+    /// Days in a row, up to today or yesterday, with a step on any path or of a repeat plan, a challenge of their own or a brave moment.
     /// Zero after a gap. It is only ever shown as a quiet extra, never as something to lose.
     public func daysInARow(today: Int) -> Int {
         guard (-3_000_000...3_000_000).contains(today) else { return 0 }
-        var days = Set(braveMoments.map(\.day))
+        var days = Set(braveMoments.map(\.day) + personalPractices.filter(\.litSpark).compactMap(\.completedDay)
+                       + repeatPlans.flatMap(\.doneDays))
         for path in Path.allCases { days.formUnion(progress(for: path).completions.map(\.dayOrdinal)) }
         var day = days.contains(today) ? today : today - 1
         var count = 0
@@ -93,9 +131,10 @@ extension Profile {
         return count
     }
 
-    /// One for each step and each brave moment on the path.
+    /// One for each step, each challenge of their own and each brave moment on the path.
     public func sparks(for path: Path) -> Int {
         progress(for: path).completedCount + braveMoments.count { $0.path == path }
+            + personalPractices.count { $0.path == path && $0.litSpark }
     }
 
     public func campFlag(path: Path, camp: Int) -> CampFlag? {

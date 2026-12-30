@@ -1,5 +1,11 @@
 import SwiftUI
 enum Metrics {
+    /// How far scrolled content takes to fade out under the clock.
+    static let topFade: CGFloat = 32
+    /// The person's picture on You, on the page that changes it, and as saved.
+    static let avatar: CGFloat = 84
+    static let avatarLarge: CGFloat = 104
+    static let avatarPixels: CGFloat = 640
     static let cardRadius: CGFloat = 24
     static let buttonRadius: CGFloat = 15
     static let minTapTarget: CGFloat = 44
@@ -15,7 +21,6 @@ enum Metrics {
     static let trayRadius: CGFloat = 36
     static let primaryHeight: CGFloat = 52
     static let brandGlyph: CGFloat = 32
-    static let trailAspect: CGFloat = 1.22
     static let posterWidth: CGFloat = 360
     static let posterHeight: CGFloat = 640
     static let posterPip: CGFloat = 232
@@ -29,7 +34,9 @@ enum Metrics {
     static let toastDismissDistance: CGFloat = 24
     static let toastFlickDistance: CGFloat = 56
     static let toastDragStart: CGFloat = 12
-    static let slideTrackInset: CGFloat = 4
+    static let slideTrackInset: CGFloat = 6
+    /// The button held to light a spark: taller, it's the page's one job.
+    static let holdHeight: CGFloat = 60
     static let recordMark: CGFloat = 12
 }
 

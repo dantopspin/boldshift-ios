@@ -28,7 +28,7 @@ Reference mockups: [BoldShift rebrand directions canvas](https://claude.ai/artif
 - **iOS 26+:** system Liquid Glass for the tab bar, sheets, toolbars and the view toggle.
 - **iOS 18–25:** the same shapes with `.regularMaterial` / white at 94% opacity. Layout never changes between OS versions; only the material does.
 - System chrome (navigation titles, alerts, share sheets, keyboards) stays native and uses SF. Our fonts are for our content.
-- Light theme ships first. Every colour is a named token with a light value now and a dark value later, so dark mode is a token change, never a layout change.
+- Light and dark, chosen by the phone. Every colour is a named token with a day and a night value (§28), so dark mode is a token change, never a layout change.
 
 ---
 
@@ -108,7 +108,7 @@ Every size is tied to a text style with `relativeTo:` so it scales with Dynamic 
 | `cardTitle` | Bricolage | 19–20 / 800 | −0.3 | 1.1 | Challenge name in the today bar and cards |
 | `numeral` | Bricolage | 16–22 / 800 | 0 | 1 | Ring numbers, prices, +XP badges |
 | `body` | Nunito Sans | 15 / 600 | 0 | 1.4 | Paragraphs, descriptions |
-| `bodyStrong` | Nunito Sans | 15–16 / 800 | 0 | 1.3 | Row titles, plan names, stat pills |
+| `bodyStrong` (`.label` in code) | Nunito Sans | 16 / 800 | 0 | 1.3 | Settings rows, row titles, plan names, stat pills |
 | `button` | Nunito Sans | 15–17 / 800 | 0 | 1 | All buttons |
 | `eyebrow` | Nunito Sans | 12 / 800, UPPERCASE | +0.4 to +0.6 | 1.2 | The line above a title: "TODAY · 2 MIN · +50 XP" |
 | `caption` | Nunito Sans | 12–13 / 700 | 0 | 1.35 | Speech bubbles, legal lines, helper text |
@@ -243,20 +243,33 @@ Platforms are ellipses with a side face of 6–12 pt, scaled by distance. Never 
 ## 7. Pip
 
 - **Pip is a spark: accumulated courage, alive.** There is exactly one Pip on any screen (friends appear as small gold sparks with their initial, never as a second Pip), and Pip only appears where progress is shown (journey, completion, paywall, streak screens, onboarding).
-- **Colour:** always gold (`#FFE7A8` → `#F8B23A` → `#E8890C` shading), on every path. Pip never takes the path colour.
-- **Size follows permanent completed stops:** 1 at 55%, 7 at 75%, 30 at 100%, 60 at 125%. Recent activity affects glow only.
-- **Expressions and when to use them:**
+- **Drawing:** a flat yellow flame (`#FFCF3D`) with a loose, slightly uneven slate outline (`#39435F`), big white eyes with moving pupils, and orange shoes. No gradient or shading. At night only, a soft gold glow sits behind it (§28). Pupils and mouths stay near-black (`#1B2440`). Pip never takes the path colour.
+- **Character:** nervous, but goes anyway. Pip feels what the user feels, and never mocks, scolds or sulks.
+- **Source:** the poses live in `Scripts/draw_pip.py`, which writes `PipPoses.swift`. Never edit that file by hand. Colours are `PipInk`, each one `Palette` token.
+- **Small sizes:** under 76 pt only the face, under 48 pt only dots and a smile. On the trail Pip keeps its whole body (`part: .whole`). Tinted system surfaces use the one-colour shape.
+- **Size on the Climb follows permanent completed stops**, growing gently (18% by step 60), so its raised hand stays clear of the bubble.
+- **Poses and when to use them:**
 
-| Expression | When |
+| Mood | When |
 |---|---|
-| Ready | Idle on today's stop |
-| Proud | Just finished a day, the Day 1 paywall |
-| Cheering | Hopping to the next stop, reaching a camp |
-| Sleepy (dimmed colours) | Resting until tomorrow's step |
-| Ready | Returning after a break; Pip retains its size |
+| Happy (also welcoming, encouraging; tilted for curious and listening) | Everyday, today's stop, returning after a break, practice |
+| Nervous | Before something hard: the plan, "What worries you most?", "How nervous are you?" |
+| Determined | While a step is under way; under the thumb on the slider |
+| Celebrating | Something was finished, reaching a camp, hopping to another trail |
+| Relieved | Asking how it felt, and after a step harder than guessed. Never cheer a hard moment |
+| Resting | Until tomorrow's step |
+| Hiding (behind the curtain) | "What's coming up?" only |
+| Speaking (at the microphone) | Saying the line only |
 
 - Pip's voice in bubbles is short, first person, encouraging, never guilt-tripping: "6 days. Still lit!", not "Don't let me die!".
-- Final art and animation are made in Rive by a character designer from the Q5 sheet. The SVG Pip in the mockups is a placeholder.
+
+### Launch
+
+- `LaunchScreen.storyboard` shows the logo's own scene close up: Pip in the corner, looking up at the name, with the sun by day and the moon by night (boards 140-141). `LaunchScene` draws the same picture in the app from the same four images, then Pip stretches up once. Change both together.
+- The sky fills the screen. The hills and Pip are full width and pinned to the bottom, so Pip is never cut on a shorter iPhone.
+- Opening never waits for the stretch. When the app is ready sooner, the picture simply fades into it. Reduce Motion: no stretch.
+- The pictures come from `python3 Scripts/render_launch_art.py` (needs Chrome). Sky and hills are 2x only, to keep them light to unpack.
+- The app icon is finished art from the owner, not drawn by the script: `AppIcon.png` (sun) for light and `AppIcon-Dark.png` (moon) for dark. iOS makes the tinted version.
 
 ---
 
@@ -294,7 +307,7 @@ At most one subtle ambient loop on screen at once. Idle hops and sparks are off 
 ### 8.3 Key sequences
 
 1. **Day complete:** platform flips to path colour with a check (`snappy`) → +XP badge pops (`celebrate`) → the streak number ticks up → Pip hops along a dotted arc to the next stop (`hop`) → the camera follows (`camera`) → the completion card rises (`celebrate`). Total under 1.6 s, and tapping skips to the end.
-2. **Camp reached (every 7th day):** the above, then one confetti burst and Pip cheering. Once per camp, never repeated on revisit.
+2. **Camp reached (every 7th day):** the above, then one confetti burst (64 pieces, 2.2 s) and Pip cheering. Once per camp, never repeated on revisit. Every other day gets eight small gold sparks and no confetti; the summit gets sixteen. None of it plays with Reduce Motion or Low Power Mode.
 3. **Nothing at risk:** the scene never darkens and Pip never looks sad because a day was missed.
 
 ### 8.4 Reduce Motion
@@ -361,14 +374,19 @@ Suggestions come only from what the user said or did, always say why in one line
 | Signal | Suggested version |
 |---|---|
 | Back after a break | Gentle |
-| Last rated step felt too hard | Gentle |
-| Last two rated steps felt too easy | Standard |
+| Last step felt very nerve-racking, with no rating | Gentle |
+| A rated step among the last three felt too hard, and none since felt better | Gentle |
 | Daily time is 2 minutes | Gentle |
+| Last two steps were both private and felt just right or too easy | Gentle, the small real-life step |
+| Last step was private | Private |
+| Last two steps both felt too easy | Standard |
 | Last two steps were gentle and felt just right or too easy | Standard |
 | Last step was gentle | Gentle |
 | None of these | Standard, with no message |
 
-- Every step has two exercises. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
+- Daily time has two answers, 2 minutes and 5 minutes or more, because only those change what Pip suggests.
+- "Start gently" after a break opens the step's page with the gentle version chosen; it never starts a step unseen. While a step is under way, "What to do" opens the same page, where it can also be stopped.
+- Every step has two exercises. In the first 14 steps of each path they're always different kinds (`scene`), such as one with people and one by message, or one out loud and one just noticing. "Show me the other exercise" switches between them until the step is started; the choice is saved with the profile.
 - The rehearsal offered on the step page and in Practice shares the step's subject (`RehearsalLibrary.situation(for:)`). Once today's step is done, Practice goes back to the situation chosen in onboarding.
 - Steps rated too hard can be tried again in private from Practice. This never changes progress.
 
@@ -386,10 +404,10 @@ Suggestions come only from what the user said or did, always say why in one line
 
 ### 10.4 Widgets, Live Activity and reminder (board 52)
 
-- **Widgets:** Pip, "One small step", "Open your climb", in small and medium, plus a round and a wide Lock Screen widget. Nothing personal appears. Where iOS tints widgets, Pip is one solid shape with the face cut out (`PipArt(silhouette:)`). A progress version needs an App Group and the owner's decision.
+- **Widgets (board 124):** `WidgetCard`, shared with the app. Medium: a big Pip on the left, words on the right. Small: Pip above the words. Three states: the shortcut everyone sees first ("One small step", "Open your climb"), waiting ("Ready when you are" and the sparks), and done (warm background, Pip asleep, "Done for today"). Sparks are opt-in. After midnight the done state ends by itself. Light or dark with the phone (§28). Lock Screen widgets, round and wide, never show progress. Where iOS tints widgets, Pip is one solid shape with the face cut out (`PipArt(silhouette:)`). Signed App Group provisioning is required.
 - **Live Activity:** only when someone keeps a step on the Lock Screen, never with app lock on. Shows Pip, the exercise's title and "I did it" / "See the step" on `Palette.ink`. Both are links into the app: "I did it" opens the finishing page and saves nothing by itself. Dynamic Island compact: Pip and "Step 12".
 - **Daily reminder:** one a day at a chosen time, quiet on days a step is done. iOS holds 14 one-off reminders (`ReminderPlan`), renewed each time the app opens, so they stop after two weeks away. Buttons: "Open my step" and "In an hour". Never contains progress.
-- **Offer (board 51):** once, after the first spark, with four times to pick from. iOS asks for permission only after a time is picked. Not offered if a reminder is set or notifications are off.
+- **Offer (board 51):** once, after the first spark and after tomorrow's step is picked (or after one of the next two steps, if that visit ended first), with four times to pick from. iOS asks for permission only after a time is picked. Not offered if a reminder is set or notifications are off.
 - Links: `boldshift://climb`, `boldshift://step`, `boldshift://finish`. They only open pages, wait for anything on screen to close, and expire after two minutes.
 
 ### 10.5 Onboarding
@@ -425,12 +443,15 @@ Interaction patterns we use, in BoldShift's own look and tone. Mockups 20–27 o
 
 - **Pip reflects answers back.** Between onboarding questions, one Pip line that repeats the choice in plain words ("Got it. We'll start with small, low-pressure conversations."). One line, one Continue, never a sales pitch.
 - **Time per day is a preference.** "How much time do you have on most days?" (2 / 5 / 10 min / It changes) sets the default version: 2 min → Gentle, 5 → Standard, 10 → Standard plus a suggested rehearsal. Never shown as a goal or a target to hit.
-- **The reveal previews the real first exercise.** Its title, native version menu and exact selected instruction come before the mountain summary. Default to the selected time preference; allow Standard, Gentle or private practice without changing that long-term preference. Start step 1 saves the profile and attempt together, while Start later saves the profile without starting an attempt. No XP until completion. A back button returns to the time preference; large-text welcome content scrolls instead of clipping. The reveal keeps the primary action pinned and the secondary action quiet.
+- **The reveal previews the real first exercise.** Its title, native version menu and exact selected instruction come before the mountain summary. Default to the selected time preference; allow Standard, Gentle or private practice without changing that long-term preference. Offer the slot’s other exercise before starting, and clear the optional nerves answer when the exercise or version changes. Start step 1 saves the exact previewed exercise and attempt together, while Start later saves the exercise choice without starting an attempt. No XP until completion. A back button returns to the time preference; large-text welcome content scrolls instead of clipping. The reveal keeps the primary action pinned and the secondary action quiet.
 - **Private comfort check-in.** A 1–5 comfort rating for the chosen situation at onboarding, offered again at each camp, always skippable ("Prefer not to say"). Growth may show how it shifts; it is never scored or compared.
 - **Speaking is optional and explained first.** Before the first spoken part, a card says why the microphone is needed and that speech stays on the iPhone; only then the system prompt. Every spoken part offers "Can't talk out loud right now", which switches to a silent or typed version with no penalty.
 - **Feedback slides up.** Rehearsal feedback is a gold sheet from the bottom: Pip, "How it might land", one or two sentences, an optional "Why this can work", then "Try another" and "Continue". No green/red, no "correct/incorrect", no sounds that signal failure.
-- **First spark, once.** After the very first completed step: "Light your first spark", hold to light Pip (or just Continue), two small stats and Share. Never repeated; later steps use the normal completion card.
-- **Widget offer, once.** After the first completed step, a preview of Pip's widget with "Add widget" and "Not now". Never shown again after "Not now"; available later from You.
+- **Sparks fly clear of Pip.** `SparkBurst.reach` sets how far they go; at 1 they stay behind a Pip of the same size.
+- **Questions before losing something** use `.alert`, never `.confirmationDialog`: on iOS 26 and later that one hides the cancel button.
+- **Nothing old comes back.** Closing the finishing page closes that day's completion card first, so it never shows behind the page.
+- **First spark, once (boards 122, 123).** After the very first completed step the finishing page itself asks: "Light your first spark". Holding the button for 0.9 s fills the ring; Pip lights up, the sparks fly and the count goes to 1. That is the celebration, so there is no second page, no Share and no stats. A short touch gets a hint; a second one lights it anyway, and so does VoiceOver. Later steps use the normal success page.
+- **Widget question, once (board 125).** On opening the app with the small or medium widget on the Home Screen and at least one spark: "Show your sparks on the widget?", with the real widget as the preview. Never with app lock on, never in the same visit as the reminder question, never while a step is under way. Afterwards it lives in You.
 - **Camp guide.** The map's camp banner opens a guide sheet: what the camp practises, three tips, "Got it".
 
 Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily quests, chests, leaderboards, timed events, streak goals with rewards, App Tracking Transparency, "How did you hear about us?", and plan choices during onboarding.
@@ -454,6 +475,8 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 - All text meets 4.5:1 against what it actually sits on, including scene chips. Check with the tokens in section 3, not by eye.
 - Dynamic Type up to AX5. Layout grows; text is never truncated in buttons.
 - **VoiceOver:** the scene is one element with a summary label ("Day 4 of 60. Days 1 to 3 done. Today: Visible Waiting."), plus a rotor or list of days so every stop can be reached without seeing it.
+- App lock covers the app in a window of its own and keeps what was open. It asks for Face ID once per opening; after a cancel, Unlock is there.
+- A page with an unsaved note or photo asks before it closes.
 - Colour is never the only signal: done stops have a check, locked stops have a lock, today has Pip.
 - Increase Contrast: the scene haze is removed, and chips and cards get a 1 pt `inkSecondary` border.
 
@@ -510,7 +533,7 @@ Not borrowed, on purpose: hearts or lives, combo counters, gems, shops, daily qu
 Follow BUILD_PLAN.md for approved release decisions. A climb is 60 completed stops at the user's pace, not a deadline. No destructive path switching or forced catch-up. Practice provides short scripted rehearsal, situational preparation and custom exercises. Growth contains journal, badges, camp posters and voluntary self-assessments, never inferred psychological scores. You holds independent saved paths, privacy, accessibility, export and reset. Rehearsal and speech, widgets and friend sync remain subject to the release gates. Prefer native tab bars and sheets. Keep personal data accessible after expiry.
 
 ## System surfaces (December revival)
-The widget uses native system typography and adaptive system backgrounds; Pip is the app's own drawing, shared through `PipArt` and `Palette`. It is a generic, privacy-safe shortcut, never a second progress writer. Live Activities use the native system configuration, show only the public curriculum title after explicit opt-in, and route into the app. They never expose journal notes, rehearsed lines, ratings or path data on the Lock Screen. No new permission is requested automatically. The start ritual starts at the slide after the challenge sheet, with the selected instruction and Pip tip visible above it. The optional Lock Screen cue can be enabled or removed both after start and from the active challenge sheet. Skip discards an unconfirmed difficulty rating; a loading memory photo can be cancelled without blocking completion. All existing typography, palettes and motion tokens remain the source of truth.
+The widget uses native system typography and adaptive system backgrounds; Pip is the app's own drawing, shared through `PipArt` and `Palette`. It is a generic, privacy-safe shortcut, never a second progress writer. Live Activities use the native system configuration, show only the public curriculum title after explicit opt-in, and route into the app. They never expose journal notes, rehearsed lines, ratings or path data on the Lock Screen. No new permission is requested automatically. Today's task is section 30. The optional Lock Screen cue is set and removed from "What to do" while a step is under way. A loading memory photo can be cancelled, and never blocks finishing a step. All existing typography, palettes and motion tokens remain the source of truth.
 
 ## 16. Growth accuracy
 - The selected path's stats use total steps, completed camps and steps in the last seven saved-calendar days; the last figure is a rolling observation, never a streak target. The latest journal preview matches the selected path; All entries still opens the cross-path journal.
@@ -518,8 +541,8 @@ The widget uses native system typography and adaptive system backgrounds; Pip is
 
 ## 17. Purchase states
 - Show checking access while the initial entitlement scan is unresolved, rather than a false locked state or premature upsell. Lapsed subscribers retain their earned steps and personal journal; the first-camp message only applies at exactly seven steps.
-- Keep monthly then lifetime ordering from the supported catalog, allow partial catalog reload, show StoreKit's actual localized prices, and omit unsupported value comparisons. The one comparison allowed is "Pays for itself in N months", worked out from both live prices in the same currency (`LifetimeValue`) and left out otherwise. Prevent plan switching during a pending operation. Restore, Manage and Terms stay reachable with 44 pt minimum height and stack at accessibility text sizes.
-- Plans page (board 49): the heading names the next camp, a short trail shows the next two camps and the rest (`TrailAhead`), then the plans, what is always free, and the links. The Privacy link appears once `ProLinks.privacy` is set.
+- Show Lifetime, then Monthly (section 26), allow partial catalog reload, show StoreKit's actual localized prices, and omit unsupported value comparisons. Prevent plan switching during a pending operation. Restore, Manage and Terms stay reachable with 44 pt minimum height and stack at accessibility text sizes.
+- Plans page: section 26.
 - Buying turns the page into a thank-you that leads to the next step (board 50). Opening plans while Pro is active shows the status page with Restore and Manage.
 - Pro comes up only where someone reaches for it (board 53): the camp guide from camp 2, the card after the free steps, and You. It never opens by itself. The full card shows on the day it first appears, then becomes one line. Don't promise that a step "opens tomorrow" when it needs Pro.
 
@@ -547,10 +570,12 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 ### 21.1 Before and after
 
 - One optional question before a step ("How nervous are you?": Calm, A little, Quite, Very) and the same one after, with the earlier answer marked "Your guess". Either can be skipped. `NervesScale`, `Nerves`.
-- The guess is saved with the attempt and can't change afterwards. A step is compared only when both answers exist.
-- Success page: "Better than you guessed", "Just as you guessed, and you did it" or "Harder than you guessed, and you did it". Harder is never a failure.
+- The guess is asked right after starting, saved with the attempt, and can't change afterwards (`recordGuess`). A step is compared only when both answers exist.
+- The result says "Easier than you guessed", "Just as you guessed" or "You did it anyway" (harder). Harder is never a failure.
 - Growth shows the last seven comparisons with a headline that says only what the numbers say. It is not a score, an average or a measure of anxiety, and it never uses clinical words.
-- "Very nervous" with no rating makes Pip suggest the gentle version next, like "Too hard".
+- "Very nervous" with no rating makes Pip suggest the gentle version next, like "Too hard", unless the last version was private practice. Private stays private after difficulty or a break; two consecutive positively rated private steps can suggest a small real-life step (never the full one). An unfinished explicitly selected version takes precedence, and every supported version remains available.
+- Rehearsal suggestions match the ready step, then an upcoming event on the current path, then a compatible situation preference or path default. A locked or completed-today step cannot be offered as today's hand-off. Onboarding offers compatible situations for the chosen path, while all remain available in Practice.
+- Finishing a private revisit sets a seven-day suggestion cooldown in the existing local display preferences. Explicit hides and longer remaining suppression are respected. Earned history remains manually accessible, no answer or rehearsal log is saved, and no extra award is granted.
 
 ### 21.2 Brave moments
 
@@ -559,6 +584,9 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 
 ### 21.3 The trail that remembers
 
+- The walked line ends under the bottom card. It never runs behind the tab bar, whose glass would light it up.
+- The "Next" label ends where the next platform begins; it never covers it.
+- One count everywhere: Climb shows the sparks of its path, You shows the sparks of all paths. Both count steps and brave moments.
 - The sparks chip opens the list of steps; a finished step opens its photo, words and comparison (`StepMemoryView`).
 - A reached camp can have a flag with up to 40 characters. Suggestions are whole sentences from the person's notes on the way to that camp, never reworded. It is offered once when the camp is reached, if there is something to suggest, and stays available in the camp's guide.
 
@@ -570,10 +598,188 @@ The reward is "I was nervous, I did it, and it went better than I feared", in th
 
 ## 22. Flow rules (December 29 review)
 
-- **Say it once.** The step sheet explains the step, its tip and its versions. The start page repeats only the chosen instruction, asks the one question and starts.
+- **Say it once.** The task's page has the title and nothing it doesn't need. The instruction, tip and rehearsal are behind "How to do it"; the versions behind "Make it easier".
 - **First launch asks it too.** "How nervous are you?" is on the page that starts step 1, so the first finished step can already show a comparison.
 - **One loud link.** In a list, only the newest entry asks for something in the path colour.
 - **A choice looks like a choice.** Rows that change something in place show a tick, never an arrow. Arrows mean another page.
 - **Every button shows its shape.** Secondary buttons use one fill, `control`, on the page and on cards. `test_controls_stand_out` fails if a control's fill fades into either.
 - Growth opens on this week; the month is one tap away. Journal filters appear from five entries.
 - You ends with About: privacy policy, terms and version. The policy text lives in `PrivacyPolicyView` and `docs/PRIVACY_POLICY.md`; change both together.
+
+## 23. Switching paths (boards 76–78, 134–135)
+
+Tapping another path asks first (`PathSwitchTray`): the step they'd be on, what stays saved, "Switch path" in the new path's colour and "Stay here". Nothing changes until they agree, and the trip starts once the sheet has closed.
+
+After "Switch path" the row lights up, then the app goes to that path's trail. The page slides off to the right and Pip hops from the profile picture to today's platform (`TrailTravel`, `Motion.hop`). On landing he says "A new climb. Let's start small." or "Welcome back. Last time: …". A tap skips the move. VoiceOver hears which path is on.
+
+- **Two paths are free, the third comes with Pro** (`Profile.access(to:entitled:)`). A path counts from its first finished step, so correcting a choice before that costs nothing. Moving between the two is always free.
+- The tray says it before it happens: "This is your free second path. The third comes with Pro." A locked path shows a small lock on You, and its tray says what stays free, with "See plans" and "Stay here".
+- When Pro ends with all three begun, nothing is lost. The path they're on stays, and the next one they switch to is the second they keep, said first.
+- An event whose steps are on a locked path can still be counted down for free.
+- Reduce Motion and accessibility text sizes: the page only fades.
+- `TrailTravel` times the move, never the view: switching tabs can rebuild the view and cancel its work.
+- `-slowTravel 8` (debug) slows the move so tests can act during it.
+
+## 24. One thing per screen
+
+A screen in a flow asks one question or asks for one action, never both. At most four answers, plus a quiet way out. Tapping an answer moves on, with Back always there. No typing unless the person chooses it. Everything already known is filled in or left out.
+
+### First launch with an event
+
+"What's coming up?" decides the way in (`ComingUp`). A situation with its own climb in `content.json` (`eventClimbs`: a presentation, a job interview, a meeting, a hard conversation or negotiation, meeting new people) goes to `EventSetupView`: when, what worries you, the plan, a guess, say it, how it felt, the win. Each page is an `AskPage`: Pip and the question above, `AnswerList` in reach of the thumb, a quiet way out below. A tapped answer shows as chosen for `Motion.answerPause`, then the page moves on.
+
+The climb is built in the core (`EventClimb.plan`): one step a day for the days left, the opening line first, the full run-through last to be dropped. Its steps take the next places on the path, so sparks, history, the free limit and backups follow the same rules. The setup and the first win are saved together, before the win is shown. Event steps carry the words to say (`SayCard`).
+
+**Making your climb** (`MakingClimbView`, boards 118–121) sits between the last question and the climb, with or without an event.
+
+- Each line is something the app really did with an answer, and turns from a task into that fact. No "analysing", no percentages. A line with nothing true to say is left out.
+- Each finished line lights a stone, and Pip hops onto it. The flag rises when the climb is ready.
+- One line every 0.8 s (`Motion.makingLine`), about four seconds in all. A tap skips it. It moves on by itself and is shown once: changing an answer goes straight to the new climb.
+- With VoiceOver or accessibility text sizes nothing is timed: all the facts are there at once, with a "See your climb" button.
+- Reduce Motion: Pip fades from stone to stone.
+
+## 25. You, as a profile (boards 130–132)
+
+- `ProfileCard`: picture, name, since when, "What I'm climbing for", then sparks, camps (or steps to Camp 1) and days in a row. Days show from two on; a missed day is never pointed out.
+- Nothing is asked during setup. Until something is added there is Pip's face, "Hello there" and one button.
+- `ProfileEditor`: picture, name (40 characters), goal (60). All optional, saved together. Stored as `Person` in the progress file; the picture is cropped to a square and kept beside step photos, so backup, restore and erase cover it. A replaced picture is deleted.
+- Name and picture never appear on widgets, the Lock Screen, posters or notifications.
+- You has one sheet, held as an enum. Pickers join the page on the first tap: attached from the start they stop a fitted sheet from growing.
+
+## 26. Plans page (boards 126–128)
+
+- `PlansTrail` shows their own place on the climb: path colour walked, gold ahead. It gives up height before the prices leave the screen.
+- One heading, up to three ticks, two plans side by side (stacked from extra-extra-large text), one pinned button with the renewal terms under it. Lifetime comes first and is chosen until they pick.
+- "4 of 7 felt easier than you guessed" shows only when better is the most common answer and there are at least two (`PlansFacts`). Never a made-up number.
+- No prices: say so, "Nothing was charged", and one "Try again".
+- **Opened from something (boards 182-184).** Only the first words change (`PlansReason`): their own result at Camp 1, the challenge that's still waiting, or the event and its days. The plans, prices and button never do. What stays free is always said.
+- **The welcome price (boards 186, 187).** Closing the plans without buying brings one small sheet with Lifetime at the welcome price. Three times at most, never twice in a day, never on a day a step felt very hard or harder than guessed, never on the day of their event, never while a purchase waits for approval (`WelcomeOffer`). The third says it's the last, and it is. No countdown. Both prices come from the App Store, and it only shows when the welcome price is really lower. "No thanks" is always in reach.
+- **A quiet week (board 185).** For seven days after closing the plans, the card at the end of the free steps shows what's free first, with one link to the plans, and Pip says "I'm here either way."
+
+## 27. The top edge (board 133)
+
+`clippedBelowStatusBar()` fades scrolled content over `Metrics.topFade` below the safe area, on every iPhone. At rest nothing fades.
+
+## 28. Night (boards 136-141)
+
+- The phone decides. No setting in You, and no view asks which mode it is in unless the drawing itself changes.
+- `Palette.color(day, night:)` gives a token both values. One value means it is the same day and night (gold, Pip, white on buttons).
+- Dark is the logo's navy: `ground` `#0F1B2A`, `card` `#1B2B3F`. Never black or neutral grey. Lists set `listRowBackground(Palette.card)`, because Apple's rows are grey.
+- `Palette.action(for:)` is a button or switch fill, under white. `Palette.accent(for:)` is path-coloured words, icons and lines. They match by day; at night `accent` is lighter so it can be read.
+- Cards get a thin `cardEdge` at night, where a shadow can't show.
+- On the trail the sun becomes the moon in the same place, with a few still stars (`NightSky`). Nothing twinkles.
+- When a tall card lifts the trail, sky settles over the moon and snow behind the title.
+- Pip keeps its colours and dark outline, with a soft gold glow behind.
+- **Widget (board 142):** a dark sky with a few still stars above the words, or warm brown fading to navy once the day is done. Pip glows (`PipGlow`, shared with the app). The app's preview is the same view. iOS adds its own light along the top of a dark widget; don't correct for it.
+- Lines beside Pip (the sleeping z's, speed lines, the floor) are `pipAir`, light at night, because they sit on the page and not on Pip.
+- Always light: the shared camp poster. Always dark: the Live Activity.
+- `Scripts/test_contrast.py` checks both modes; `testMainPagesAtNight` audits the four tabs.
+
+## 29. Counting down to the day (boards 145-154)
+
+Until a real event is over it names the Climb on its own path: "Your presentation", with the days left as the quiet line under it. The countdown stays small and grey; it informs, it never presses.
+
+- **The line opens one small sheet** (`EventSheet`): the days left as stones with a flag on the day, "Change the date", and a quiet "It's not happening", which asks first. While it does, the camp guide is reached from All steps, "Camps".
+- **Moving it** says what changes before it's saved: "10 days to go. 5 more small steps." If the new plan goes past the free steps, "The first 7 steps are free." is said there too.
+- **The rules are in the core** (`EventClimb.swift`). Finished steps stay finished, a step already begun stays next, and the rest are chosen again for the days left. Days without a step shorten the plan by themselves; the full run-through is the last to go. Nothing says a day was missed.
+- **On the day** the card asks for the opening line, once, out loud (`OpeningLineView`). It isn't a step: nothing is counted or saved, and it's free. Afterwards the ordinary step is there for whoever wants it.
+- **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back when no preparation remains. If steps are still pending, keep the quiet question so the user can move or close the event; never auto-present it after the first week. "It was moved" goes to the calendar.
+- At the two largest text sizes the title stops growing, because "presentation" would break in the middle.
+- **Added later, from You** (`AddEventView`, boards 150-154): one row, "Something coming up?", then what it is, when, what worries you, and the plan. All five kinds are always there; one whose steps are done offers them again (section 34). Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
+- **Without free steps** the same plan says its steps come with Pro. "Just count down the days" is free and keeps them on the path they're on; the day itself and the question after it then show on any path.
+- Buying from that plan leads back to it (`ProView.backTitle`), now open, instead of on to another step.
+- A second presentation offers only the steps they haven't done. With none left, the same steps can be done again (section 34); the days and the opening line stay free.
+- "Use another line" on the day is for that page only.
+- Debug seeds: `event`, `interview`, `eventDay`, `eventAfter`, `speakingLimit`.
+
+### Reliability and accessibility refinements
+
+- Both first-presentation nerves questions have a quiet Skip action. With either answer absent, the saved first win says "You did it." without inventing a comparison.
+- A custom opening line is limited to 140 extended grapheme clusters and 600 UTF-8 bytes after trimming. Keep oversized text visible with a short instruction and disable Use this line until it fits; never cut a grapheme or enter an empty rehearsal.
+- A private or Lock Screen widget uses the generic shortcut state for words, Pip pose and backdrop together. Optional progress is never fetched for an accessory family.
+- Optional sound cues use the ambient session, respect the silent switch and the user's sound preference throughout onboarding and the app. They are silent during recording and when inactive; the first uncached cue can be silent rather than arriving late. No animation or interaction waits on audio preparation.
+
+## 30. Today's task (boards 161-169)
+
+One question or one action a page. Every step, every day.
+
+| Page | What's on it | What moves on |
+|---|---|---|
+| The task | A small scene, the title, two links, at most one gold card | Slide to start (a "Start step" button at accessibility sizes) |
+| The guess | "How nervous are you?" and four answers | One tap, or Skip |
+| The climb | Pip runs in: "Here we go!", and the card says "Doing it now" | "I did it" |
+| How it felt | The same four answers, with "Your guess" marked | One tap, or Skip |
+| The spark | "Light today's spark" and one line about what they did | Holding for 0.9 s |
+| The result | Sparks, a headline, the spark sliding from guess to result, the skill they practised | "Back to my climb" |
+
+- **Scenes** (`TaskSceneView`): five kinds of step, each with one thing beside Pip. Noticing and talking: a bench under a tree. Asking: a market stall. Speaking: a microphone. Saying no: a pile of boxes. The kind is `scene` in `content.json`, and `content_lint.py` checks it. The land is the climb's own: hills, forest, then snow. A step's second exercise (`Curriculum.isSecond`) has a place of its own: flowers, a café table, a help point, a lectern, a door. Calls and messages, for their own challenges, show a phone. A presentation's steps show the microphone, meeting people the bench, and an interview, a meeting or a hard conversation the café table. Always decoration, hidden from VoiceOver.
+- **Titles are plain actions** in 30 characters or fewer: a verb first, what to do, no jargon. "Ask where something is", not "Ask a Practical Question".
+- **One card at most:** the words to say, or the line they practised, or the step's lesson, or an idea from an earlier lesson (section 33), or one true thing from their own answers (`PathProgress.encouragement`). With nothing true to say there is no card.
+- "What I'm climbing for" from You joins the small line above the title, if they wrote one.
+- **The slider is a piece of the trail:** stones light under the thumb and the page steps back. It still commits only past 85%, on release.
+- **Starting is saved at the end of the slide, finishing at the answer.** Closing the app on any later page loses nothing. The guess, the rating and a memory are added to what's already saved.
+- **The spark** is lit by holding, with taps that get firmer. A second short touch lights it too, and so does VoiceOver's activate. On the first step ever the words are about the first spark.
+- **The first step, right there (boards 178-180).** "Start step 1" in setup opens the step on one page, before the trail: the scene, the exact instruction, "I did it" and a quiet "Later" that leaves it under way. No slider and no second guess, because setup asked already. The result says "Your first spark" and "Pip will keep this one. You'll see it again at Camp 1.", asks for no rating, and leads to "Pick tomorrow's". The reminder question waits until tomorrow's step is picked.
+- **The look back (board 181).** After step 7, "See how far you've come" shows day 1 beside today. How nervous each one felt shows only when today was calmer (`LookBack.calmer`); otherwise the two titles stand alone. No price on it: "See what's next" opens the plans, "Back to my climb" doesn't. The camp flag is still offered afterwards.
+- **Not every result is a party.** Harder than guessed, or very nervous: nothing flies, Pip is relieved and the glow is warm. Confetti is for camps only.
+- "Add a photo or note" opens from the result and has its own Save. Leaving with something unsaved asks first.
+- Reduce Motion: pages fade, Pip doesn't run or grow, the spark appears at the result, and nothing flies.
+
+## 31. Their own challenges (boards 170-174)
+
+Something they keep putting off, done the way a step is done.
+
+- **Adding one:** "What do you keep putting off?" has four kinds and "Something else". The kind gives the verb and the scene; they type only the end of the sentence, up to 40 characters.
+- **Doing one:** the task page, slide, guess, spark and result of section 30, from the same views (`TaskPage`, `NervesQuestion`, `FinishStepFlow`). There are no versions, no rating and no photo. A call, a question and a no can be rehearsed first.
+- **The headline is what they did:** "You called the landlord". For "Something else" it's "You did it".
+- **One spark, on the climb they're on when it's done.** It counts for days in a row. It never moves the 60 steps, their dates or their awards.
+- **Waiting:** a small wooden sign beside the trail (`OwnSign`), with no date, count or reminder. The one under way shows first, otherwise the oldest. It stands on the right under Pip's bubble, and on the left once the day's step is done. At accessibility sizes it's a card under today's step.
+- **One waiting at a time is free, any number with Pro** (`Profile.canAddChallenge`). What's already there can always be opened, done or removed, also after Pro ends.
+- Added from Practice, where it's the card right under Pip's suggestion, from tomorrow's card, and from "Add another one" on the result.
+- Exercises typed into older versions open here as "Something else". The ones already ticked off keep no spark.
+- Debug seed: `own`.
+
+## 32. Tomorrow's step (boards 175-177)
+
+- After today's step the card asks "Which one tomorrow?" and shows the step's two exercises as two places, without Pip. One tap settles it (`pickNextExercise`). If they leave it, the step stays the one it would have been, and nothing asks again.
+- Then the card shows that step and **one true reason** from their own answers (`Curriculum.reason`): first about the same kind of step, then the skill Pip picked it for ("Something new to practise: Asking a question."), otherwise the line the task page would show. Each choice names its skill in one small line. With nothing true to say there's no reason.
+- The next day Pip says "You picked this one." until the step starts.
+- An event's steps are planned, so there's no choice; the card goes straight to the step.
+- Below it, two quiet links: a brave moment, and one of their own when none is waiting.
+
+## 33. Learning one skill at a time (boards 188-194)
+
+Every exercise practises one of 30 skills (`Skill`, `skill` in `content.json`). The first seven steps of each path have a lesson, one for each of the day's two exercises: 42 in all.
+
+- **The way in is one white card** on the step's page: "Learn it with Pip first". Slide to start still works at once; nobody has to learn before doing.
+- **Three pages, one thing each** (`LessonView`): the idea; three ways to try it with Pip; Pip's answer and why it works. No choice is better than another, nothing is scored, and Pip sometimes says no, kindly. "Skip to the step" and the close button lead back at any time.
+- **"Take this with me"** puts their choice on the step's page in gold: "Your line" for words to say, "Your plan" for something to do. It can be changed until the step is done.
+- **It comes back once it fits.** A later step on the same skill shows that lesson's idea with "You practised this on step 6". Only ideas they took with them come back.
+- **The result names the skill** and how many times it has been, in place of the difficulty question. After a harder one there's a quiet "This one was too hard", which makes Pip suggest the gentle version next time. Not on the first step ever. The rating itself stays on the Climb's card.
+- **Picking the next step** (`Curriculum.pick`): of the step's two exercises, the skill they've practised least, then the one practised longest ago; the seed settles a tie. Only finished steps count, so the pick never changes while it waits. Their own choice always wins.
+- Reduce Motion: the pages fade and Pip answers at once.
+
+## 34. An event's steps again
+
+For the next interview, or life after the summit. Only when the climb has no steps left for that kind of event.
+
+- Planned from the same row, with the same three questions. The plan says "The steps you know, once more" and that the climb and sparks stay as they are.
+- **Off the climb:** no spark, no camp, no place among the 60. They count for days in a row and for skills. One a day, one plan at a time, and a plan ends by itself after its day.
+- **The page is the task page** with the instruction on it. "Slide when it's done", then "Done for today". Stopping is a quiet link and asks once.
+- The row on You carries them; in Practice they come first while under way, and after a summit the row is there to plan one.
+- **Pro.** After Pro ends the steps say so, what was done stays, and stopping is always possible.
+- What the row opens hangs on the page, never on the row (`eventCover`): VoiceOver can't reach what's presented from inside a combined element.
+- Debug seed: `again`.
+
+## 35. Skills in Growth
+
+- One card, "Skills · last 30 days", on every path together: steps for real, steps in private, and the three most practised skills. "See all" lists every skill since the start with its last day.
+- The 30 days before are named only after 60 days, so two whole months are compared. No arrow, no percentage, no colour for more or less.
+- A month without steps says "Nothing new to name here. Everything you've practised is kept."
+
+## 36. Saying it out loud
+
+- On a rehearsal's own-words part, "Start speaking" shows their words as they say them (`SpeakAloudCard`). Up to a minute, then "Say it again" or "Clear my words". Nothing about how they said it.
+- Speech runs on the iPhone only, and the microphone is asked for on the first tap. The words are in memory until the part, the rehearsal or the app is left.
+- Without on-device speech the card isn't there. "I tried it" never depends on it.
+- The page checks for speech (`Dictation.checkAvailable`), not the card: a view that starts out empty never runs its own `.task`. Debug argument for looking at it on a simulator: `-speechCard`.

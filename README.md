@@ -9,12 +9,14 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 ## The product
 
 - **Three paths:** Social confidence, Public speaking and Assertiveness. You pick one in onboarding.
-- **The climb:** 60 steps per path drawn from 360 total exercises, 8 camps (one every 7 steps) and a summit. Every step has a gentle, a standard and an alternative version. The gentle version still counts.
+- **The climb:** 60 steps per path drawn from 360 everyday exercises, 8 camps (one every 7 steps) and a summit. Five event packs add 105 exercises: presentations, job interviews, networking, meetings and difficult conversations or negotiations. Every step has a gentle, a standard and an alternative version. The gentle version still counts.
 - **No streak punishment:** there are no deadlines and no missed-day counts. A quiet "3 days in a row" appears from the second day and is simply absent after a gap. Pip stands for accumulated courage, not for a streak. After a break, Pip welcomes you back and suggests the gentle version.
-- **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. There are no scores and nothing is recorded.
-- **Growth:** sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
-- **Pricing:** the first 7 steps of each path are free (to Camp 1). BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
-- **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`. Backup and restore use a versioned JSON file including attached memory photos. Older backups remain readable. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
+- **Learning:** every exercise practises one of 30 skills. The first week of each path has a one-minute lesson with Pip for both of the day's exercises (42), and what you take from it waits on the step's page. Pip picks the skill you've practised least and says so.
+- **Practice:** private rehearsals where Pip plays the other person. You choose replies, see how they might land, then try it for real. You can say it out loud and see your words, on iPhones that recognise speech by themselves. There are no scores and nothing is recorded.
+- **After the summit:** an event's steps can be done again for the next interview or talk, one a day (Pro), without a second award.
+- **Growth:** the skills you practised in the last 30 days, sparks, camps, a calendar of practice days, and a journal of notes and ratings, with optional "worth another try" revisits.
+- **Pricing:** the first 7 steps of each path are free (to Camp 1), on two paths of your choice. The third path comes with Pro. BoldShift Pro unlocks every step on every path, as a monthly plan or a Lifetime purchase, with no trial. Prices come from StoreKit.
+- **Privacy:** progress stays on the device in `Application Support/BoldShift/progress.json`, with an identical second copy (`progress-copy.json`) that opens if the first is damaged or missing. Both, and the photos, are part of the owner's iPhone backups. Backup and restore use a versioned JSON file including attached memory photos. Older backups remain readable. There's an optional Face ID / passcode lock, and erasing data requires a hold to confirm.
 - **Not therapy:** the app teaches skills, and links to support resources ("Need more support?").
 
 ## Screens
@@ -22,8 +24,8 @@ Native SwiftUI · iOS 18+ · Swift 6 · local-only data · no account
 | Area | What's there |
 | --- | --- |
 | Onboarding | Welcome; choose a path; Pip's reply; situation and time questions (each skippable); reveal of your climb |
-| Climb | The trail scene, whose landscape changes by camp; today's step and its versions; a two-page start (slide to start, off you go) and finish (rating, an optional photo and note, then a success that matches how it felt: confetti, a warm glow after "Too hard", or a camp moment that quotes your first note); first spark; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; welcome back; summit |
-| Practice | Suggested rehearsal and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
+| Climb | The trail scene, whose landscape changes by camp; today's task on one page with a small scene (slide to start, then one question); after it, one question, a spark lit by holding, and the result: easier, the same or harder than guessed, the skill they practised, an optional photo and note, and confetti at camps only; camp guide (tap the line under the title) and all 60 steps; Camp 1 reached; tomorrow's step to choose; one of their own on a sign by the trail; welcome back; summit |
+| Practice | Suggested rehearsal, their own challenges (one waiting at a time is free) and a grid of situations; the rehearsal flow (choose a reply, feedback, private practice, done) |
 | Growth | Stats, camps, calendar, "Where you were brave" photo prints, and journal |
 | You | Pro, reminders, haptics and sounds, privacy lock, backup and restore, support, erase data |
 
@@ -40,6 +42,8 @@ BoldShift/                 App target (SwiftUI)
   StepFlow.swift           Start and finish flows, slide to start, confetti
   PracticeGrowth.swift     Practice, Growth, journal, note editor
   RehearsalView.swift      Rehearsal flow on RehearsalSession
+  LessonView.swift         One-minute lessons, skill names
+  RepeatEvent.swift        An event's steps, done again
   PurchaseManager.swift    StoreKit 2 and the Pro screen
   Reminders.swift          Daily reminder and its primer
   PrivacyLock.swift        Face ID / passcode lock
@@ -63,7 +67,7 @@ Every screen uses the tokens in `BoldShift/DesignSystem`. `Scripts/design_lint.p
 - Haptics go through `.haptic`.
 - Use Buttons, not tap gestures.
 - No network calls anywhere, app or core: BoldShift is local-only (StoreKit, through Apple, is the one exception).
-- Pip (`PipView`) has seven moods: happy, welcoming, curious, listening, encouraging, celebrating and resting.
+- Pip (`PipView`) has twelve moods, listed with their moments in DESIGN.md.
 
 The full rules are in `DESIGN.md`. Icons are covered in `ICONS.md`.
 
@@ -107,7 +111,9 @@ xcrun simctl launch booted com.dantopspin.boldshift -seed campLimit
 | `campLimit` | Camp 1 reached, the free limit |
 | `campEve` | Six steps done and a note on step 2: the next finish is the Camp 1 moment |
 | `welcomeBack` | Back after a 10-day break |
+| `forest`, `snow` | 24 and 45 steps done, to see the higher parts of the trail |
 | `summit` | All 60 steps done |
+| `again` | Public speaking's summit, with the interview steps under way again |
 | `recovery` | The "couldn't open your climb" screen |
 
 Seeds write to `Application Support/BoldShift-debug/` and never touch real progress. Release builds don't contain this code.
@@ -116,11 +122,16 @@ Seeds write to `Application Support/BoldShift-debug/` and never touch real progr
 
 ### Content checks
 
-`Scripts/content_lint.py` reports pressure or streak words, clinical claims, the "practise" verb spelling, long titles and missing camp names in `Content/content.json`, for the curriculum review. `--strict` fails on any finding.
+`Scripts/content_lint.py` reports pressure or streak words, clinical claims, the "practise" verb spelling, long titles, missing camp names, exercises without a skill and lessons that don't fit in `Content/content.json`, for the curriculum review. `--strict` fails on any finding.
+
+### Snapshots
+
+- `Tests/BoldShiftCoreTests/Fixtures/suggestions.txt` is what Pip picks for nine made-up people over 21 steps, and why. After a wanted change, read the difference and run `RECORD_SUGGESTIONS=1 swift test --filter suggestionsMatch`.
+- `ScreenPictureTests` compares eight screens with reviewed pictures, for the simulators that have a folder in `BoldShiftUITests/ScreenPictures`. After a wanted change, look at it and run `sh Scripts/record_screens.sh <simulator id>`.
 
 ### Testing purchases
 
-Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $6.99 (auto-renewable) and Lifetime $39.99 (non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
+Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $14.99 (auto-renewable), Lifetime $79.99 and the welcome price for Lifetime, $49.99 (both non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
 
 ## Status
 

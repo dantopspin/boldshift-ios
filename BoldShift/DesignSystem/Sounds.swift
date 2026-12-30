@@ -10,7 +10,7 @@ extension EnvironmentValues {
     @Entry var soundsEnabled = true
 }
 
-enum SoundCue: CaseIterable {
+enum SoundCue: CaseIterable, Sendable {
     /// A soft wooden tick when choosing an option.
     case choose
     /// Two rising notes when committing to a step.
@@ -25,28 +25,59 @@ enum SoundCue: CaseIterable {
 final class SoundPlayer {
     static let shared = SoundPlayer()
     private var players: [SoundCue: AVAudioPlayer] = [:]
-    private var sessionReady = false
+    private var gate = AudioCueGate()
+    private var preparing = false
+
+    /// One shared audio session. An active recording owns it; stop any cue
+    /// before changing the category so it cannot be heard in the microphone.
+    func beginRecording(owner: UUID) -> Bool {
+        guard gate.beginRecording(owner: owner) else { return false }
+        for player in players.values { player.stop() }
+        return true
+    }
+
+    func endRecording(owner: UUID) {
+        gate.endRecording(owner: owner)
+    }
+
+    /// Generate the existing short cues off the main actor. The first instant
+    /// interaction may be silent; never queue a cue to play after the moment.
+    func prepare() async {
+        guard players.isEmpty, !preparing else { return }
+        preparing = true
+        defer { preparing = false }
+        let waves = await Task.detached(priority: .utility) {
+            Dictionary(uniqueKeysWithValues: SoundCue.allCases.map { ($0, Self.wav(for: $0)) })
+        }.value
+        // Only the bounded cue cache is installed even if the preference toggled
+        // during preparation; no cue is played by preparation.
+        for (cue, data) in waves {
+            if let player = try? AVAudioPlayer(data: data) { players[cue] = player }
+        }
+    }
 
     func play(_ cue: SoundCue) {
-        if !sessionReady {
-            try? AVAudioSession.sharedInstance().setCategory(.ambient, options: [.mixWithOthers])
-            sessionReady = true
+        guard gate.allowsCue, let player = players[cue] else { return }
+        let session = AVAudioSession.sharedInstance()
+        // Dictation and interruptions can change the category. Check the real
+        // session on each cue rather than trusting a process-lifetime flag.
+        do {
+            if session.category != .ambient || session.mode != .default {
+                try session.setCategory(.ambient, mode: .default)
+            }
+            player.currentTime = 0
+            player.play()
+        } catch {
+            // A cue is optional; never interfere with an unavailable session.
         }
-        if players[cue] == nil, let player = try? AVAudioPlayer(data: Self.wav(for: cue)) {
-            player.prepareToPlay()
-            players[cue] = player
-        }
-        guard let player = players[cue] else { return }
-        player.currentTime = 0
-        player.play()
     }
 
     // MARK: Synthesis
 
-    private static let rate = 44_100.0
+    nonisolated private static let rate = 44_100.0
 
     /// A note: frequency, start time, gain, decay time constant, and overtones (ratio, level).
-    private struct Note {
+    private struct Note: Sendable {
         let frequency: Double
         let start: Double
         var gain = 1.0
@@ -54,7 +85,7 @@ final class SoundPlayer {
         var overtones: [(Double, Double)] = [(2, 0.25), (3, 0.08)]
     }
 
-    private static func notes(for cue: SoundCue) -> (length: Double, peak: Double, notes: [Note]) {
+    nonisolated private static func notes(for cue: SoundCue) -> (length: Double, peak: Double, notes: [Note]) {
         let bell: [(Double, Double)] = [(2.76, 0.35), (5.4, 0.12)]
         switch cue {
         case .choose:
@@ -74,7 +105,7 @@ final class SoundPlayer {
         }
     }
 
-    static func wav(for cue: SoundCue) -> Data {
+    nonisolated static func wav(for cue: SoundCue) -> Data {
         let (length, peak, notes) = notes(for: cue)
         let count = Int(length * rate)
         var samples = [Double](repeating: 0, count: count)
@@ -112,12 +143,13 @@ final class SoundPlayer {
 
 private struct SoundModifier<Trigger: Equatable>: ViewModifier {
     @Environment(\.soundsEnabled) private var enabled
+    @Environment(\.scenePhase) private var scenePhase
     let cue: SoundCue
     let trigger: Trigger
     let condition: (Trigger, Trigger) -> Bool
     func body(content: Content) -> some View {
         content.onChange(of: trigger) { old, new in
-            if enabled && condition(old, new) { SoundPlayer.shared.play(cue) }
+            if enabled && scenePhase == .active && condition(old, new) { SoundPlayer.shared.play(cue) }
         }
     }
 }

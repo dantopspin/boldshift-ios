@@ -6,7 +6,12 @@ import StoreKit
 final class PurchaseManager {
     enum Operation: Equatable { case idle, loading, purchasing, restoring }
     private(set) var operation: Operation = .idle
+    /// What the plans page sells.
     private(set) var products: [Product] = []
+    /// The welcome price, only when it's really lower than Lifetime.
+    private(set) var welcome: Product?
+    /// A purchase is waiting for someone else's approval.
+    private(set) var awaitingApproval = false
     private(set) var grants: [ProGrant] = []
     private(set) var checked = false
     private(set) var message: String?
@@ -27,7 +32,7 @@ final class PurchaseManager {
     private static func grant(_ transaction: StoreKit.Transaction, graceUntil: Date? = nil) -> ProGrant? {
         guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
         switch (product, transaction.productType) {
-        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable): break
+        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable), (.welcome, .nonConsumable): break
         default: return nil
         }
         return ProGrant(product: product, expiration: transaction.expirationDate,
@@ -129,9 +134,10 @@ final class PurchaseManager {
         defer { operation = .idle }
         message = nil
         products = []
+        welcome = nil
         do {
             let found = try await Product.products(for: ProProduct.allCases.map(\.rawValue))
-            products = ProProduct.allCases.compactMap { kind in
+            products = ProProduct.plans.compactMap { kind in
                 found.first { product in
                     guard product.id == kind.rawValue else { return false }
                     return kind == .monthly
@@ -139,19 +145,21 @@ final class PurchaseManager {
                         : product.type == .nonConsumable
                 }
             }
-            if products.isEmpty {
-                message = String(localized: "Plans are currently unavailable. You can continue using free features.")
-            } else if products.count < ProProduct.allCases.count {
+            if let lifetime = products.first(where: { $0.id == ProProduct.lifetime.rawValue }) {
+                welcome = found.first { $0.id == ProProduct.welcome.rawValue && $0.type == .nonConsumable && $0.price < lifetime.price }
+            }
+            // With no plans at all, the page says so itself.
+            if !products.isEmpty, products.count < ProProduct.plans.count {
                 message = String(localized: "Some plans are unavailable right now. You can reload them.")
             }
         } catch {
-            message = String(localized: "Plans could not be loaded. Please try again.")
+            products = []
         }
     }
 
     func buy(_ product: Product) async {
         guard !forcesFreeTier, operation == .idle,
-              let selected = products.first(where: { $0.id == product.id }) else { return }
+              let selected = (products + [welcome].compactMap { $0 }).first(where: { $0.id == product.id }) else { return }
         operation = .purchasing
         defer { operation = .idle }
         message = nil
@@ -167,9 +175,11 @@ final class PurchaseManager {
                     message = String(localized: "The purchase could not be verified. No access has been granted.")
                     return
                 }
+                awaitingApproval = false
                 await reconcileVerified(transaction)
                 if !hasPro { message = String(localized: "Access is not active yet. You can try restoring purchases.") }
             case .pending:
+                awaitingApproval = true
                 message = String(localized: "The purchase is awaiting approval. Access will update when it is confirmed.")
             case .userCancelled: break
             @unknown default:
@@ -211,10 +221,22 @@ enum ProLinks {
 struct ProView: View {
     let model: AppModel
     let profile: Profile
+    /// Opened from a page that isn't saved yet: the thank-you leads back to it, not on to a step.
+    var backTitle: LocalizedStringKey? = nil
+    /// What they just tapped: the first words are about that (boards 182–184).
+    var reason = PlansReason.climb
+    /// Bought at the welcome price: straight to the thank-you.
+    var bought = false
     @Environment(\.dismiss) private var dismiss
     @State private var managing = false
     @State private var showingPrivacy = false
     @State private var chosenID: Product.ID?
+    /// The first request has come back, so an empty list means the prices didn't load.
+    @State private var asked = false
+    /// Measured so the picture gives way before the plans do: both prices are in view without scrolling.
+    @State private var pageHeight: CGFloat = 0
+    @State private var wordsHeight: CGFloat = 0
+    @State private var footerHeight: CGFloat = 0
     /// Plans were on offer here, so Pro turning on is news worth a page of its own.
     @State private var offered = false
     @State private var unlocked = false
@@ -222,19 +244,24 @@ struct ProView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var purchases: PurchaseManager { model.purchases }
+    private var thanking: Bool { (unlocked || bought) && purchases.hasPro }
     private var path: Path { profile.selectedPath }
     private var completed: Int { profile.progress(for: path).completedCount }
-    private var ahead: TrailAhead { TrailAhead(completed: completed) }
-    private var ordered: [Product] { purchases.products }
+    private var progress: PathProgress { profile.progress(for: path) }
+    private var facts: PlansFacts { PlansFacts(progress: progress) }
+    /// Lifetime first, and chosen until they pick: one payment, nothing to cancel.
+    private var ordered: [Product] {
+        purchases.products.filter { $0.type == .nonConsumable } + purchases.products.filter { $0.type != .nonConsumable }
+    }
     private var chosen: Product? { ordered.first { $0.id == chosenID } ?? ordered.first }
     private func campName(_ number: Int) -> String { model.curriculum?.campName(path: path, number: number) ?? String(localized: "Camp \(number)") }
 
     var body: some View {
         Group {
-            if unlocked && purchases.hasPro { thanks } else { plansPage }
+            if thanking { thanks } else { plansPage }
         }
         .foregroundStyle(Palette.ink)
-        .background((unlocked ? Palette.ground : Palette.card).ignoresSafeArea())
+        .background((thanking ? Palette.ground : Palette.card).ignoresSafeArea())
         .floatingSheetStyle()
         .manageSubscriptionsSheet(isPresented: $managing)
         .sheet(isPresented: $showingPrivacy) {
@@ -255,128 +282,175 @@ struct ProView: View {
         .task {
             await purchases.refresh()
             if !purchases.hasPro { await purchases.loadProducts() }
+            asked = true
         }
     }
 
     // MARK: Plans
 
+    private var selling: Bool { purchases.checked && !purchases.hasPro }
+    /// The button stays in view while the page scrolls; at accessibility sizes it scrolls with the rest.
+    private var pinsFooter: Bool { selling && !dynamicTypeSize.isAccessibilitySize }
+
+    /// Boards 126-128: the climb itself, what Pro opens, two plans, one button.
     private var plansPage: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Space.section) {
-                VStack(alignment: .leading, spacing: Space.beside) {
-                    HStack(alignment: .top) {
-                        PipView(size: PipSize.medium, mood: .celebrating)
-                        Spacer()
-                        CloseButton(label: "Not now") { dismiss() }
+            VStack(alignment: .leading, spacing: Space.close) {
+                PlansTrail(path: path, completed: completed, height: pictureHeight)
+                    .overlay(alignment: .topTrailing) {
+                        CloseButton(label: "Not now") { dismiss() }.padding(.top, Space.section).padding(.trailing, Inset.button)
                     }
-                    VStack(alignment: .leading, spacing: Space.close) {
-                        Text(completed == 7 && !purchases.hasPro ? String(localized: "Camp 1 reached · 7 free steps done") : String(localized: "BoldShift Pro"))
+                VStack(alignment: .leading, spacing: Inset.button) {
+                    VStack(alignment: .leading, spacing: Space.tight) {
+                        eyebrow
                             .typography(.caption).textCase(.uppercase).tracking(0.5).foregroundStyle(Palette.goldText)
-                        Text(heading).typography(.display).accessibilityAddTraits(.isHeader)
-                        if !purchases.hasPro {
-                            Text(summary).typography(.body).foregroundStyle(Palette.inkSecondary)
-                        }
+                        Text(heading).typography(.display)
+                            // Two lines, a little smaller on a narrow phone; at accessibility sizes it wraps freely.
+                            .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                            .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.75)
+                            .accessibilityAddTraits(.isHeader)
                     }
                     .fixedSize(horizontal: false, vertical: true)
-                }
-                if !purchases.checked {
-                    ProgressView("Checking access").frame(maxWidth: .infinity)
-                } else if purchases.hasPro {
-                    VStack(alignment: .leading, spacing: Space.peer) {
+                    if !purchases.checked {
+                        ProgressView("Checking access").frame(maxWidth: .infinity)
+                    } else if purchases.hasPro {
                         Label("Pro is active", systemImage: "checkmark.circle.fill")
-                            .typography(.label).foregroundStyle(Palette.action(for: path))
+                            .typography(.label).foregroundStyle(Palette.accent(for: path))
                         Button("Keep climbing") { dismiss() }
                             .buttonStyle(PrimaryFillStyle(path: path))
                         message
-                    }
-                } else {
-                    trail
-                    VStack(alignment: .leading, spacing: Space.peer) {
+                        links
+                    } else {
+                        reasons
                         plans
                         message
+                        if !pinsFooter { footer }
                     }
                 }
-                VStack(spacing: Space.close) {
-                    if !purchases.hasPro { alwaysFree }
-                    links
-                }
+                .padding(.horizontal, Inset.page)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { wordsHeight = $0 }
             }
-            .padding(.horizontal, Inset.page)
-            .padding(.top, Space.section)
-            .padding(.bottom, Space.section)
+            .padding(.bottom, Space.beside)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .ignoresSafeArea(edges: .top)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if pinsFooter {
+                footer
+                    .padding(.horizontal, Inset.page)
+                    .padding(.top, Space.beside)
+                    .background(Palette.card)
+                    .overlay(alignment: .top) { Rectangle().fill(Palette.hairline).frame(height: Stroke.hairline) }
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { footerHeight = $0 }
+            }
+        }
+        // The page's height without the home indicator.
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { pageHeight = $0 }
+    }
+
+    private var pictureHeight: CGFloat {
+        guard pinsFooter, pageHeight > 0 else { return PlansTrail.tallest }
+        let room = pageHeight - footerHeight - wordsHeight - Space.close - Space.beside
+        return min(PlansTrail.tallest, max(PlansTrail.shortest, room))
+    }
+
+    private var eyebrow: Text {
+        if purchases.hasPro { return Text("BoldShift Pro") }
+        switch reason {
+        case .own: return Text("BoldShift Pro · Your own challenges")
+        case .path(let path): return Text("BoldShift Pro · \(path.title)")
+        case .event(let situation, let days, _):
+            let name = EventPhase.counting(days: days ?? 0).heading(for: situation).title
+            return days.map { Text("\(Text(name)) · \(EventPhase.daysToGo($0))") } ?? Text("BoldShift Pro · \(Text(name))")
+        case .climb: return completed == 7 ? Text("Camp 1 reached") : Text("BoldShift Pro")
+        }
     }
 
     private var heading: String {
         if purchases.hasPro { return String(localized: "You're on BoldShift Pro.") }
-        guard completed >= 7 else { return String(localized: "Keep climbing with BoldShift Pro") }
-        guard let next = ahead.camps.first else { return String(localized: "Next up: the summit") }
-        return String(localized: "Next up: \(campName(next.number))")
+        switch reason {
+        case .own: return String(localized: "Keep every one you're putting off")
+        case .path: return String(localized: "Open all three paths")
+        case .event(let situation, _, _):
+            return switch situation {
+            case .presentation: String(localized: "A small step a day until your presentation")
+            case .interview: String(localized: "A small step a day until your interview")
+            case .group: String(localized: "A small step a day until your meeting")
+            case .conversation, .boundary, .call: String(localized: "A small step a day until you're ready")
+            }
+        case .climb: break
+        }
+        if completed == 60 { return String(localized: "You reached the summit.\nReady for another trail?") }
+        if completed == 7 { return String(localized: "You did 7 brave steps.\nReady for the next 7?") }
+        if completed > 7 { return String(localized: "You did \(completed) brave steps.\nReady for more?") }
+        return String(localized: "The first camp is free.\nPro opens the rest.")
     }
 
-    private var summary: String {
-        completed >= 7
-            ? String(localized: "\(60 - completed) more steps to the summit, one at a time, at your pace.")
-            : String(localized: "The first 7 steps of each path are free. Pro opens the other 53.")
-    }
-
-    /// The way up from here: the next camps by name, then the rest to the summit.
-    private var trail: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(ahead.camps.enumerated()), id: \.element.id) { index, camp in
-                stop(campName(camp.number), steps(camp.first, camp.last), current: index == 0 && completed >= 7) {
-                    Text("\(camp.number)").typography(.cardTitle)
+    /// Their own results first when there are good ones, then what Pro opens.
+    @ViewBuilder private var reasons: some View {
+        switch reason {
+        case .climb: climbReasons
+        case .own(let waiting):
+            VStack(alignment: .leading, spacing: Space.beside) {
+                if let waiting { fact("Still waiting, still free", Text(waiting)) }
+                self.reason("As many of your own as you like")
+                self.reason("53 more steps on every path")
+            }
+        case .path:
+            VStack(alignment: .leading, spacing: Space.beside) {
+                if let free = profile.freePaths, free.count == 2 {
+                    fact("Stays free", Text("\(free[0].title) and \(free[1].title)"))
                 }
+                self.reason("All 60 steps on every path")
+                self.reason("Switch paths any time")
             }
-            stop(ahead.moreCamps == 0 ? String(localized: "The summit")
-                 : ahead.moreCamps == 1 ? String(localized: "1 more camp, then the summit")
-                 : String(localized: "\(ahead.moreCamps) more camps, then the summit"),
-                 String(localized: "\(steps(ahead.restFirst, 60)), plus the other two paths"), last: true) {
-                BrandIcon(kind: .climb, size: 20)
+        case .event(_, _, let steps):
+            VStack(alignment: .leading, spacing: Space.beside) {
+                fact("Ready for you", Text(steps == 1 ? "1 step before the day" : "\(steps) steps before the day"))
+                self.reason("Counting down the days stays free")
             }
         }
-        .accessibilityElement(children: .contain)
     }
 
-    private func steps(_ first: Int, _ last: Int) -> String {
-        first == last ? String(localized: "Step \(first)") : String(localized: "Steps \(first)–\(last)")
-    }
-
-    private func stop<Mark: View>(_ title: String, _ detail: String, current: Bool = false, last: Bool = false,
-                                  @ViewBuilder mark: () -> Mark) -> some View {
-        HStack(alignment: .top, spacing: Space.beside) {
-            mark()
-                .foregroundStyle(current ? Palette.onAction : Palette.action(for: path))
-                .minimumScaleFactor(0.5)
-                .frame(width: Metrics.iconTile, height: Metrics.iconTile)
-                .background(current ? Palette.action(for: path) : Palette.tint(for: path), in: Circle())
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(title).typography(.label)
-                Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
-            }
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.bottom, last ? 0 : Space.peer)
+    private func fact(_ eyebrow: LocalizedStringKey, _ line: Text) -> some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Text(eyebrow).typography(.caption).textCase(.uppercase).tracking(0.5)
+                .foregroundStyle(Palette.goldText)
+            line.typography(.cardTitle)
         }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Inset.button)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(alignment: .topLeading) {
-            if !last {
-                DashedLine()
-                    .stroke(Palette.action(for: path).opacity(0.3),
-                            style: StrokeStyle(lineWidth: Stroke.selected, lineCap: .round, dash: [4, 5]))
-                    .frame(width: Metrics.iconTile)
-                    .padding(.top, Metrics.iconTile + Space.tight)
-                    .padding(.bottom, Space.tight)
-            }
-        }
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
         .accessibilityElement(children: .combine)
     }
 
-    private struct DashedLine: Shape {
-        func path(in rect: CGRect) -> SwiftUI.Path {
-            SwiftUI.Path { $0.move(to: CGPoint(x: rect.midX, y: rect.minY)); $0.addLine(to: CGPoint(x: rect.midX, y: rect.maxY)) }
+    private var climbReasons: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            if completed >= 7, let better = facts.wentBetter {
+                fact("What you found out", Text("\(better) of \(facts.guesses) felt easier than you guessed"))
+            } else {
+                reason(completed < 7 ? "53 more steps on every path"
+                       : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
+            }
+            if completed < 60 {
+                if let next = facts.nextCamp { reason("Next camp: \(campName(next))") } else { reason("Next stop: the summit") }
+            }
+            reason("Your journal and rehearsals stay free")
         }
+    }
+
+    private func reason(_ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Space.beside) {
+            Image(systemName: "checkmark").font(.caption2.weight(.black))
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
+                .foregroundStyle(Palette.accent(for: path))
+                .frame(width: 22, height: 22)
+                .background(Palette.tint(for: path), in: Circle())
+                .accessibilityHidden(true)
+            Text(text).typography(.label).fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     @ViewBuilder private var message: some View {
@@ -385,38 +459,57 @@ struct ProView: View {
         }
     }
 
-    private var alwaysFree: some View {
-        HStack(spacing: Space.beside) {
-            BrandIcon(kind: .lock).foregroundStyle(Palette.goldText)
-            Text("Always free: the first 7 steps of each path, your journal and every rehearsal.")
-                .typography(.caption).foregroundStyle(Palette.goldText)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
+    private var footer: some View {
+        VStack(spacing: Space.close) {
+            if let chosen {
+                let monthly = chosen.type == .autoRenewable
+                Button(monthly ? "Continue with Monthly" : "Continue with Lifetime") {
+                    Task { await purchases.buy(chosen) }
+                }
+                .buttonStyle(PrimaryFillStyle(path: path))
+                .disabled(purchases.operation != .idle)
+                terms(monthly ? "\(chosen.displayPrice) a month, renews automatically until cancelled. Cancel anytime in your Apple account settings."
+                      : "\(chosen.displayPrice) once. No subscription, nothing to cancel.")
+            } else if asked, purchases.operation != .loading {
+                Button("Try again") { Task { await purchases.loadProducts() } }
+                    .buttonStyle(PrimaryFillStyle(path: path))
+                    .disabled(purchases.operation != .idle)
+                terms("Your free steps still work.")
+            }
+            links
         }
-        .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
-        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+    }
+
+    private func terms(_ text: LocalizedStringKey) -> some View {
+        Text(text).typography(.caption).foregroundStyle(Palette.inkSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity)
     }
 
     private var links: some View {
         let layout = dynamicTypeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(spacing: Space.close))
-            : AnyLayout(HStackLayout(spacing: Space.peer))
+            : AnyLayout(HStackLayout(spacing: Space.beside))
         return layout {
-            Button("Restore") { Task { await purchases.restore() } }
+            Button { Task { await purchases.restore() } } label: { linkLabel("Restore") }
                 .disabled(purchases.operation != .idle)
-                .frame(minHeight: Metrics.minTapTarget)
-            Button("Manage") { managing = true }
+            Button { managing = true } label: { linkLabel("Manage") }
                 .disabled(purchases.operation != .idle)
-                .frame(minHeight: Metrics.minTapTarget)
-            Link("Terms", destination: ProLinks.terms)
-                .frame(minHeight: Metrics.minTapTarget)
-            Button("Privacy") { showingPrivacy = true }
-                .frame(minHeight: Metrics.minTapTarget)
+            Link(destination: ProLinks.terms) { linkLabel("Terms") }
+            Button { showingPrivacy = true } label: { linkLabel("Privacy") }
         }
-        .typography(.label)
+        .typography(.caption)
         .underline()
-        .foregroundStyle(Palette.action(for: path))
+        .foregroundStyle(Palette.inkSecondary)
         .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+    }
+
+    /// The word is small; what takes the tap is a full fingertip.
+    private func linkLabel(_ title: LocalizedStringKey) -> some View {
+        Text(title)
+            .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+            .contentShape(Rectangle())
     }
 
     // MARK: After buying
@@ -440,7 +533,7 @@ struct ProView: View {
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.center, for: .alignment)
             VStack(spacing: Space.section) {
-                if let next, !dynamicTypeSize.isAccessibilitySize {
+                if let next, backTitle == nil, !dynamicTypeSize.isAccessibilitySize {
                     HStack(spacing: Space.beside) {
                         IconTile(kind: .climb, path: path)
                         VStack(alignment: .leading, spacing: Space.tight) {
@@ -454,7 +547,10 @@ struct ProView: View {
                     .cardSurface()
                     .accessibilityElement(children: .combine)
                 }
-                if let next, ready {
+                if let backTitle {
+                    Button(backTitle) { dismiss() }
+                        .buttonStyle(PrimaryFillStyle(path: path))
+                } else if let next, ready {
                     Button("Go to step \(next.day)") {
                         model.request(.step)
                         dismiss()
@@ -470,72 +566,337 @@ struct ProView: View {
         .padding(.bottom, Space.beside)
     }
 
-    // MARK: Plan rows
+    // MARK: Plan cards
 
-    /// "Pays for itself in 6 months", only when both of the store's prices are here to prove it.
-    private var lifetimeDetail: String {
-        if let lifetime = ordered.first(where: { $0.id == ProProduct.lifetime.rawValue }),
-           let monthly = ordered.first(where: { $0.id == ProProduct.monthly.rawValue }),
-           lifetime.priceFormatStyle.currencyCode == monthly.priceFormatStyle.currencyCode,
-           let months = LifetimeValue.months(lifetime: lifetime.price, monthly: monthly.price) {
-            return String(localized: "Pays for itself in \(months) months")
-        }
-        return String(localized: "One-time purchase")
-    }
-
-    private var plans: some View {
-        VStack(alignment: .leading, spacing: Space.beside) {
-            if purchases.operation == .loading { ProgressView("Loading plans").frame(maxWidth: .infinity) }
-            ForEach(ordered) { product in
-                let on = product.id == chosen?.id
-                let monthly = product.type == .autoRenewable
-                Button { chosenID = product.id } label: {
-                    HStack(spacing: Space.beside) {
-                        ZStack {
-                            if on {
-                                Circle().fill(Palette.fill(for: path))
-                                Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
-                            } else {
-                                Circle().strokeBorder(Palette.disabledMark, lineWidth: Stroke.selected)
-                            }
-                        }
-                        .frame(width: 22, height: 22)
-                        .accessibilityHidden(true)
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            Text(monthly ? "Monthly" : "Lifetime").typography(.label)
-                            Text(monthly ? String(localized: "Cancel anytime") : lifetimeDetail)
-                                .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        }
-                        Spacer(minLength: 0)
-                        Text(product.displayPrice).typography(.cardTitle)
-                    }
-                    .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
-                    .foregroundStyle(Palette.ink)
-                    .choiceSurface(on, path: path)
+    @ViewBuilder private var plans: some View {
+        if ordered.isEmpty {
+            if asked, purchases.operation != .loading {
+                VStack(alignment: .leading, spacing: Space.tight) {
+                    Text("The prices didn't load").typography(.label)
+                    Text("Check your connection and try again. Nothing was charged.")
+                        .typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
-                .buttonStyle(PressableButtonStyle())
-                .accessibilityAddTraits(on ? .isSelected : [])
-                .accessibilityIdentifier("pro.plan.\(product.id)")
-                .disabled(purchases.operation != .idle)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(Inset.button)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Palette.ground, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+                .accessibilityElement(children: .combine)
+            } else {
+                ProgressView("Loading plans").frame(maxWidth: .infinity)
             }
-            if purchases.products.count < ProProduct.allCases.count && purchases.operation == .idle {
+        } else {
+            // Side by side while a price fits half the width.
+            let layout = dynamicTypeSize > .xLarge
+                ? AnyLayout(VStackLayout(spacing: Space.beside)) : AnyLayout(HStackLayout(spacing: Space.beside))
+            layout { ForEach(ordered) { plan($0) } }
+                .fixedSize(horizontal: false, vertical: true)
+            if ordered.count < ProProduct.plans.count {
                 Button("Reload plans") { Task { await purchases.loadProducts() } }
                     .buttonStyle(SecondaryFillStyle())
-            }
-            if let chosen {
-                let monthly = chosen.type == .autoRenewable
-                Button(monthly ? "Continue with Monthly" : "Continue with Lifetime") {
-                    Task { await purchases.buy(chosen) }
-                }
-                .buttonStyle(PrimaryFillStyle(path: path))
-                .disabled(purchases.operation != .idle)
-                .padding(.top, Space.close)
-                Text(monthly ? "\(chosen.displayPrice) a month, renews automatically until cancelled. Cancel anytime in your Apple account settings."
-                     : "\(chosen.displayPrice) once. No subscription, nothing to cancel.")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity)
+                    .disabled(purchases.operation != .idle)
             }
         }
+    }
+
+    private func plan(_ product: Product) -> some View {
+        let on = product.id == chosen?.id
+        let monthly = product.type == .autoRenewable
+        return Button { chosenID = product.id } label: {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: Space.close) {
+                    Text(monthly ? "Monthly" : "Lifetime").typography(.label)
+                    Spacer(minLength: 0)
+                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
+                        .foregroundStyle(on ? Palette.accent(for: path) : Palette.disabledMark)
+                        .accessibilityHidden(true)
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack(alignment: .firstTextBaseline, spacing: Space.tight) { price(product, monthly: monthly) }
+                    VStack(alignment: .leading, spacing: 0) { price(product, monthly: monthly) }
+                }
+                Text(monthly ? "Cancel anytime" : "Pay once, keep it")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .foregroundStyle(Palette.ink)
+            .choiceSurface(on, path: path)
+        }
+        .buttonStyle(PressableButtonStyle())
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("pro.plan.\(product.id)")
+        .disabled(purchases.operation != .idle)
+    }
+
+    @ViewBuilder private func price(_ product: Product, monthly: Bool) -> some View {
+        Text(product.displayPrice).typography(.title).lineLimit(1).minimumScaleFactor(0.7)
+        if monthly { Text("a month").typography(.caption).foregroundStyle(Palette.inkSecondary) }
+    }
+}
+
+/// Why the plans page opened. The plans, prices and button never change; only the first words do.
+enum PlansReason: Equatable {
+    case climb
+    /// A second challenge of their own: the title of the one that's waiting.
+    case own(String?)
+    case event(PracticeSituation, days: Int?, steps: Int)
+    /// A third path.
+    case path(Path)
+}
+
+/// Boards 186 and 187: the welcome price, once the plans have been closed.
+struct WelcomeOfferSheet: View {
+    let model: AppModel
+    let profile: Profile
+    var backTitle: LocalizedStringKey? = nil
+    /// Decided when it opened: the count has moved on by the time it's read.
+    let isLast: Bool
+    @State private var height: CGFloat = 0
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    private var purchases: PurchaseManager { model.purchases }
+    private var path: Path { profile.selectedPath }
+
+    var body: some View {
+        Group {
+            if purchases.hasPro {
+                ProView(model: model, profile: profile, backTitle: backTitle, bought: true)
+            } else { offer }
+        }
+        .presentationDetents(purchases.hasPro || dynamicTypeSize.isAccessibilitySize || height <= 0 ? [.large] : [.height(height)])
+        .interactiveDismissDisabled(purchases.operation == .purchasing)
+    }
+
+    private var offer: some View {
+        ScrollView {
+            VStack(spacing: Space.section) {
+                VStack(spacing: Space.close) {
+                    PipView(size: PipSize.medium, mood: isLast ? .relieved : .happy)
+                    Text(isLast ? "One last time, the welcome price" : "A welcome price for you")
+                        .typography(.display).accessibilityAddTraits(.isHeader)
+                    Text(isLast ? "After this I won't bring it up again. Your free steps stay free."
+                         : "All 60 steps on every path. Pay once and keep it.")
+                        .typography(.body).foregroundStyle(Palette.inkSecondary)
+                }
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                if let welcome = purchases.welcome { price(welcome) }
+                VStack(spacing: Space.close) {
+                    if let message = purchases.message {
+                        Text(message).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let welcome = purchases.welcome {
+                        Button("Get Lifetime for \(welcome.displayPrice)") { Task { await purchases.buy(welcome) } }
+                            .buttonStyle(PrimaryFillStyle(path: path))
+                            .disabled(purchases.operation != .idle || purchases.awaitingApproval)
+                    }
+                    QuietButton(title: "No thanks") { dismiss() }
+                        .disabled(purchases.operation == .purchasing)
+                    Text("No subscription, nothing to cancel.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, Inset.page)
+            .padding(.top, Space.section)
+            .padding(.bottom, Space.beside)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .foregroundStyle(Palette.ink)
+        .background(Palette.card.ignoresSafeArea())
+        .floatingSheetStyle()
+        .presentationDragIndicator(.visible)
+    }
+
+    /// Both prices come from the App Store.
+    private func price(_ welcome: Product) -> some View {
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.close)) : AnyLayout(HStackLayout(spacing: Space.beside))
+        return layout {
+            VStack(alignment: .leading, spacing: Space.tight) {
+                Text("Lifetime").typography(.label)
+                if let lifetime = purchases.products.first(where: { $0.id == ProProduct.lifetime.rawValue }) {
+                    Text("Regular price \(lifetime.displayPrice)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                }
+            }
+            if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            Text(welcome.displayPrice).typography(.display)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Inset.card)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("welcome.price")
+    }
+}
+
+/// The plans page as a sheet, then the welcome price if it's due. One sheet at a time.
+private struct PlansSheets: ViewModifier {
+    @Binding var isPresented: Bool
+    let model: AppModel
+    let profile: Profile
+    let reason: PlansReason
+    let backTitle: LocalizedStringKey?
+    let holdsRoute: Bool
+    let onDismiss: () -> Void
+    private enum Stage: Identifiable {
+        case plans, welcome(last: Bool)
+        var id: String { if case .plans = self { "plans" } else { "welcome" } }
+    }
+    @State private var stage: Stage?
+    @State private var plansOpen = false
+
+    func body(content: Content) -> some View {
+        content
+            .onChange(of: isPresented, initial: true) { _, shown in
+                if shown { if stage == nil { plansOpen = true; stage = .plans } } else { stage = nil }
+            }
+            .sheet(item: $stage, onDismiss: closed) { stage in
+                let sheet = Group {
+                    switch stage {
+                    case .plans: ProView(model: model, profile: profile, backTitle: backTitle, reason: reason)
+                    case .welcome(let last): WelcomeOfferSheet(model: model, profile: profile, backTitle: backTitle, isLast: last)
+                    }
+                }
+                if holdsRoute { sheet.holdClimbRoute(model) } else { sheet }
+            }
+    }
+
+    private func closed() {
+        if plansOpen {
+            plansOpen = false
+            if let last = model.plansClosed() { stage = .welcome(last: last); return }
+        }
+        isPresented = false
+        onDismiss()
+    }
+}
+
+extension View {
+    func plansSheet(isPresented: Binding<Bool>, model: AppModel, profile: Profile, reason: PlansReason = .climb,
+                    backTitle: LocalizedStringKey? = nil, holdsRoute: Bool = false, onDismiss: @escaping () -> Void = {}) -> some View {
+        modifier(PlansSheets(isPresented: isPresented, model: model, profile: profile, reason: reason,
+                             backTitle: backTitle, holdsRoute: holdsRoute, onDismiss: onDismiss))
+    }
+}
+
+/// The trail as a picture: the path colour is walked, gold is what's ahead, and Pip stands where
+/// they are. Drawn on a 390 x 270 board and scaled to the page's width. Decoration only: the
+/// words below it say the same.
+private struct PlansTrail: View {
+    let path: Path
+    let completed: Int
+    let height: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
+    /// At `shortest` Pip and the camps he has reached still fit; the summit goes first.
+    static let tallest: CGFloat = 270, shortest: CGFloat = 130
+
+    private enum Spot { case start, camp, summit }
+    private var spot: Spot { completed >= 60 ? .summit : completed >= 7 ? .camp : .start }
+    private var index: Int { switch spot { case .start: 0; case .camp: 1; case .summit: 5 } }
+    private var walked: CGFloat { switch spot { case .start: 0.2; case .camp: 0.37; case .summit: 0.92 } }
+
+    private static let board = CGSize(width: 390, height: 270)
+    private static let stops = [(62, 232), (140, 214), (196, 184), (232, 150), (262, 118), (290, 86)]
+        .map { CGPoint(x: $0.0, y: $0.1) }
+    private static let trail = SwiftUI.Path { p in
+        p.move(to: CGPoint(x: -6, y: 258))
+        var handle = CGPoint(x: 24, y: 246)
+        let ends = stops + [CGPoint(x: 314, y: 54)]
+        let handles = [(42, 238), (118, 222), (180, 196), (222, 162), (252, 130), (282, 98), (306, 66)]
+        for (end, second) in zip(ends, handles) {
+            let control = CGPoint(x: second.0, y: second.1)
+            p.addCurve(to: end, control1: handle, control2: control)
+            handle = CGPoint(x: end.x * 2 - control.x, y: end.y * 2 - control.y)
+        }
+    }
+
+    var body: some View {
+        Color.clear
+            .frame(height: height)
+            .overlay {
+                GeometryReader { geometry in
+                    // Wide enough to fill the page; what doesn't fit is cut from the top.
+                    let scale = geometry.size.width / Self.board.width
+                    scene
+                        .frame(width: Self.board.width, height: Self.board.height)
+                        .scaleEffect(scale, anchor: .topLeading)
+                        .offset(y: height - Self.board.height * scale)
+                }
+            }
+            .background(Palette.skyTop)
+            .clipped()
+            .dynamicTypeSize(.large) // a picture: its labels scale with the page, not the text
+            .accessibilityHidden(true)
+    }
+
+    private var scene: some View {
+        ZStack(alignment: .topLeading) {
+            LinearGradient(colors: [Palette.skyTop, Palette.skyBottom], startPoint: .top, endPoint: .bottom)
+            Canvas { context, _ in draw(context) }
+            let foot = Self.stops[index]
+            let size: CGFloat = spot == .summit ? 88 : 112
+            PipView(size: size, mood: spot == .start ? .happy : .celebrating, part: .whole)
+                .position(x: foot.x, y: foot.y - size * 0.45)
+            if spot == .start { chip("Camp 1 · free", Palette.card, Palette.ink).position(x: 206, y: 238) }
+            if completed == 7 { chip("Camp 2 · next", Palette.goldTint, Palette.goldText).position(x: 268, y: 206) }
+        }
+    }
+
+    private func chip(_ text: LocalizedStringKey, _ fill: Color, _ ink: Color) -> some View {
+        Text(text).typography(.caption).foregroundStyle(ink)
+            .fixedSize()
+            .padding(.horizontal, Inset.chip).padding(.vertical, Space.tight)
+            .background(fill, in: Capsule())
+            .elevation(.raised)
+    }
+
+    private func draw(_ context: GraphicsContext) {
+        let size = Self.board
+        if colorScheme == .dark { NightSky.draw(in: context, scale: 1) }
+        context.fill(SwiftUI.Path(ellipseIn: CGRect(x: 52, y: 58, width: 68, height: 68)), with: .color(Palette.sun))
+        context.fill(SwiftUI.Path { p in
+            p.move(to: CGPoint(x: 0, y: 290)); p.addLine(to: CGPoint(x: 0, y: 206))
+            p.addQuadCurve(to: CGPoint(x: 130, y: 160), control: CGPoint(x: 70, y: 178))
+            p.addQuadCurve(to: CGPoint(x: 236, y: 92), control: CGPoint(x: 190, y: 130))
+            p.addLine(to: CGPoint(x: 304, y: 44))
+            p.addQuadCurve(to: CGPoint(x: 324, y: 48), control: CGPoint(x: 314, y: 38))
+            p.addLine(to: CGPoint(x: 390, y: 104)); p.addLine(to: CGPoint(x: 390, y: 290))
+        }, with: .color(Palette.hillMid))
+        context.fill(SwiftUI.Path { p in
+            p.move(to: CGPoint(x: 0, y: 290)); p.addLine(to: CGPoint(x: 0, y: 262))
+            p.addQuadCurve(to: CGPoint(x: 226, y: 246), control: CGPoint(x: 120, y: 232))
+            p.addQuadCurve(to: CGPoint(x: 390, y: 212), control: CGPoint(x: 332, y: 260))
+            p.addLine(to: CGPoint(x: 390, y: 290))
+        }, with: .color(Palette.hillSlope))
+        // The hill melts into the page; the trail, stones and Pip above it stay crisp.
+        let fade = [(0, 0), (0.25, 0.1), (0.5, 0.4), (0.75, 0.8), (0.94, 1), (1, 1)]
+            .map { Gradient.Stop(color: Palette.card.opacity($0.1), location: $0.0) }
+        context.fill(SwiftUI.Path(CGRect(x: 0, y: 194, width: size.width, height: 76)),
+                     with: .linearGradient(Gradient(stops: fade), startPoint: CGPoint(x: 0, y: 194), endPoint: CGPoint(x: 0, y: 270)))
+        context.stroke(Self.trail, with: .color(Palette.road), style: StrokeStyle(lineWidth: 17, lineCap: .round))
+        context.stroke(Self.trail.trimmedPath(from: walked, to: 1), with: .color(Palette.gold),
+                       style: StrokeStyle(lineWidth: 6, lineCap: .round, dash: [5, 12]))
+        context.stroke(Self.trail.trimmedPath(from: 0, to: walked), with: .color(Palette.accent(for: path)),
+                       style: StrokeStyle(lineWidth: 6, lineCap: .round))
+        for (i, stop) in Self.stops.enumerated() {
+            let r = 17 - CGFloat(i) * 1.4, lit = i <= index
+            func stone(_ y: CGFloat, _ color: Color) {
+                context.fill(SwiftUI.Path(ellipseIn: CGRect(x: stop.x - r, y: y - r * 0.43, width: r * 2, height: r * 0.86)), with: .color(color))
+            }
+            stone(stop.y + 4, lit ? Palette.platformSide : Palette.stopSide)
+            stone(stop.y, lit ? Palette.gold : Palette.stone)
+        }
+        context.stroke(SwiftUI.Path { $0.move(to: CGPoint(x: 316, y: 56)); $0.addLine(to: CGPoint(x: 316, y: 14)) },
+                       with: .color(Palette.pole), style: StrokeStyle(lineWidth: 4, lineCap: .round))
+        let flag = SwiftUI.Path { p in
+            p.move(to: CGPoint(x: 316, y: 14)); p.addLine(to: CGPoint(x: 340, y: 23)); p.addLine(to: CGPoint(x: 316, y: 32)); p.closeSubpath()
+        }
+        context.fill(flag, with: .color(Palette.gold))
+        context.stroke(flag, with: .color(Palette.pole), style: StrokeStyle(lineWidth: 3, lineJoin: .round))
     }
 }

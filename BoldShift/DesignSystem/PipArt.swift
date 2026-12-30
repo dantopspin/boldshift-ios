@@ -1,132 +1,150 @@
 import SwiftUI
 
-/// The flame, belly, arms, feet and face, without the glow.
+/// The colours Pip's drawing names; each is one `Palette` token.
+enum PipInk {
+    case ink, outline, air, body, orange, white, sweat, curtain, fold
+
+    var color: Color {
+        switch self {
+        case .ink: Palette.pipInk
+        case .outline: Palette.pipOutline
+        case .air: Palette.pipAir
+        case .body: Palette.pipBody
+        case .orange: Palette.pipOrange
+        case .white: Palette.pipWhite
+        case .sweat: Palette.pipSweat
+        case .curtain: Palette.pipCurtain
+        case .fold: Palette.pipCurtainFold
+        }
+    }
+}
+
+/// One drawn pose: shapes from back to front on a page of its own size. `PipPoses.swift` lists them all.
+struct PipPose: Sendable {
+    struct Layer: Sendable {
+        let path: SwiftUI.Path
+        let fill: PipInk?
+        let stroke: PipInk?
+        let width: CGFloat
+        let opacity: Double
+        let clip: SwiftUI.Path?
+
+        init(_ path: String, fill: PipInk? = nil, stroke: PipInk? = nil, width: CGFloat = 0, opacity: Double = 1, clip: String? = nil) {
+            self.path = Self.parse(path)
+            self.fill = fill
+            self.stroke = stroke
+            self.width = width
+            self.opacity = opacity
+            self.clip = clip.map(Self.parse)
+        }
+
+        /// Only what `draw_pip.py` writes: absolute M, L, C and Z.
+        private static func parse(_ text: String) -> SwiftUI.Path {
+            var path = SwiftUI.Path()
+            var rest = Substring(text)
+            while let command = rest.popFirst() {
+                let end = rest.firstIndex(where: \.isLetter) ?? rest.endIndex
+                let n = rest[..<end].split(separator: " ").compactMap { Double($0) }
+                rest = rest[end...]
+                func point(_ i: Int) -> CGPoint { CGPoint(x: n[i], y: n[i + 1]) }
+                switch (command, n.count) {
+                case ("M", 2): path.move(to: point(0))
+                case ("L", 2): path.addLine(to: point(0))
+                case ("C", 6): path.addCurve(to: point(4), control1: point(0), control2: point(2))
+                case ("Z", 0): path.closeSubpath()
+                default: assertionFailure("Unreadable Pip path: \(command) with \(n.count) numbers")
+                }
+            }
+            return path
+        }
+    }
+
+    let page: CGRect
+    let layers: [Layer]
+
+    init(x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat, layers: [Layer]) {
+        page = CGRect(x: x, y: y, width: width, height: height)
+        self.layers = layers
+    }
+}
+
+/// Pip, drawn: a yellow flame with a loose outline, big eyes and orange shoes (DESIGN.md 7).
 struct PipArt: View {
-    /// Mockup 33: the six faces the rehearsal engine names, plus the everyday happy one.
-    enum Mood { case happy, welcoming, curious, listening, encouraging, celebrating, resting }
+    /// The six faces the rehearsal engine names, the everyday happy one, and what a page can ask for.
+    enum Mood {
+        case happy, welcoming, curious, listening, encouraging, celebrating, resting
+        /// Before something hard, going anyway, and after something harder than expected.
+        case nervous, determined, relieved
+        /// Whole scenes, for the top of a page: behind the curtain, and at the microphone.
+        case hiding, speaking
+    }
     var mood: Mood = .happy
+    /// How much of Pip to draw. When fitting, small Pips are only a face, which stays readable.
+    enum Part { case fitting, face, whole }
+    var part = Part.fitting
     /// One colour with the face cut out, for tinted Home Screens and the Lock Screen,
     /// where iOS keeps only the shape.
     var silhouette = false
+
+    /// Under these, a face, then only dots and a smile.
+    private static let bodyFrom: CGFloat = 76
+    private static let faceFrom: CGFloat = 48
+
+    private func pose(side: CGFloat) -> PipPose {
+        if silhouette || (part == .fitting && side < Self.faceFrom) { return .mini }
+        let face = part == .face || (part == .fitting && side < Self.bodyFrom)
+        return switch mood {
+        case .happy, .welcoming, .curious, .listening, .encouraging: face ? .happyFace : .happy
+        case .celebrating: face ? .proudFace : .proud
+        case .resting: face ? .sleepyFace : .sleepy
+        case .nervous: face ? .nervousFace : .nervous
+        case .determined: face ? .determinedFace : .determined
+        case .relieved: face ? .relievedFace : .relieved
+        case .hiding: face ? .nervousFace : .curtain
+        case .speaking: face ? .nervousFace : .microphone
+        }
+    }
+
     var body: some View {
         Canvas { context, bounds in
-            let unit = min(bounds.width, bounds.height) / 68
-            func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-                CGPoint(x: bounds.width / 2 + x * unit, y: bounds.height / 2 + (y + 24) * unit)
-            }
-            func ellipse(_ x: CGFloat, _ y: CGFloat, _ rx: CGFloat, _ ry: CGFloat) -> SwiftUI.Path {
-                SwiftUI.Path(ellipseIn: CGRect(x: p(x, y).x - rx * unit, y: p(x, y).y - ry * unit,
-                                               width: rx * 2 * unit, height: ry * 2 * unit))
-            }
-            var flame = SwiftUI.Path()
-            flame.move(to: p(0, -54))
-            flame.addCurve(to: p(22, -18), control1: p(10, -42), control2: p(22, -34))
-            flame.addCurve(to: p(0, 1), control1: p(22, -5), control2: p(12, 1))
-            flame.addCurve(to: p(-22, -18), control1: p(-12, 1), control2: p(-22, -5))
-            flame.addCurve(to: p(-8, -44), control1: p(-22, -30), control2: p(-12, -34))
-            flame.addCurve(to: p(0, -34), control1: p(-6, -36), control2: p(-2, -34))
-            flame.addCurve(to: p(0, -54), control1: p(2, -40), control2: p(-2, -46))
-            flame.closeSubpath()
-
-            var arms = SwiftUI.Path()
-            func arm(_ points: [(CGFloat, CGFloat)]) {
-                arms.move(to: p(points[0].0, points[0].1))
-                for point in points.dropFirst() { arms.addLine(to: p(point.0, point.1)) }
-            }
-            switch mood {
-            case .happy: arm([(-20, -14), (-28, -21)]); arm([(20, -14), (28, -23)])
-            case .welcoming: arm([(-20, -14), (-28, -21)]); arm([(19, -20), (25, -38)])
-            case .curious: arm([(-20, -12), (-27, -14)]); arm([(20, -16), (29, -27), (24, -35)])
-            case .listening: arm([(-20, -12), (-27, -14)]); arm([(19, -22), (26, -32)])
-            case .encouraging: arm([(-20, -14), (-28, -21)]); arm([(19, -18), (28, -30)])
-            case .celebrating: arm([(-19, -20), (-29, -34)]); arm([(19, -20), (29, -34)])
-            case .resting: arm([(-20, -10), (-26, -6)]); arm([(20, -10), (26, -6)])
-            }
-            let limbColor = mood == .resting ? Palette.pipDimShade : Palette.pipLimb
-            if silhouette {
-                let shape = GraphicsContext.Shading.color(Palette.card)
-                context.stroke(arms, with: shape, style: StrokeStyle(lineWidth: 4 * unit, lineCap: .round, lineJoin: .round))
-                context.fill(ellipse(-7, 1, 5, 2.6), with: shape)
-                context.fill(ellipse(7, 1, 5, 2.6), with: shape)
-                context.fill(flame, with: shape)
-                context.blendMode = .destinationOut
-                for x in [-7, 7] as [CGFloat] { context.fill(ellipse(x, -19, 3.2, 4), with: shape) }
-                var smile = SwiftUI.Path()
-                smile.move(to: p(-5, -11)); smile.addQuadCurve(to: p(5, -11), control: p(0, -5))
-                context.stroke(smile, with: shape, style: StrokeStyle(lineWidth: 2.6 * unit, lineCap: .round))
-                return
-            }
-            context.stroke(arms, with: .color(limbColor), style: StrokeStyle(lineWidth: 4 * unit, lineCap: .round, lineJoin: .round))
-            if mood == .welcoming { context.fill(ellipse(25, -38, 3.2, 3.2), with: .color(limbColor)) }
-            if mood == .curious { context.fill(ellipse(24, -35, 3, 3), with: .color(limbColor)) }
-            if mood == .listening { context.fill(ellipse(26, -32, 3, 3), with: .color(limbColor)) }
-            if mood == .encouraging { context.fill(ellipse(28, -30, 3.4, 3.4), with: .color(limbColor)) }
-            context.fill(ellipse(-7, 1, 5, 2.6), with: .color(limbColor))
-            context.fill(ellipse(7, 1, 5, 2.6), with: .color(limbColor))
-
-            let resting = mood == .resting
-            context.fill(flame, with: .radialGradient(
-                Gradient(stops: [.init(color: resting ? Palette.pipDimLight : Palette.pipLight, location: 0),
-                                 .init(color: resting ? Palette.pipDimMid : Palette.pipMid, location: 0.6),
-                                 .init(color: resting ? Palette.pipDimShade : Palette.pipShade, location: 1)]),
-                center: p(-4.4, -32), startRadius: 0, endRadius: 40 * unit))
-            context.fill(ellipse(0, -13, 12, 10), with: .color(Palette.pipBelly.opacity(0.9)))
-            var shine = SwiftUI.Path()
-            shine.move(to: p(-14, -30))
-            shine.addCurve(to: p(-6, -44), control1: p(-14, -38), control2: p(-9, -42))
-            context.stroke(shine, with: .color(Palette.card.opacity(0.55)),
-                           style: StrokeStyle(lineWidth: 2.4 * unit, lineCap: .round))
-
-            if mood == .resting {
-                // Closed eyes and a small round mouth: asleep until tomorrow.
-                var eyes = SwiftUI.Path()
-                eyes.move(to: p(-10, -18)); eyes.addLine(to: p(-4, -18))
-                eyes.move(to: p(4, -18)); eyes.addLine(to: p(10, -18))
-                context.stroke(eyes, with: .color(Palette.onGold), style: StrokeStyle(lineWidth: 2.2 * unit, lineCap: .round))
-                context.fill(ellipse(0, -10, 2.2, 1.6), with: .color(Palette.onGold))
-                return
-            }
-            let ink = Palette.onGold
-            let line = StrokeStyle(lineWidth: 2.2 * unit, lineCap: .round)
-            func openEyes(_ dx: CGFloat = 0) {
-                for x in [-7, 7] as [CGFloat] {
-                    context.fill(ellipse(x + dx, -19, 2.7, 3.5), with: .color(ink))
-                    context.fill(ellipse(x + dx + 0.8, -20.3, 1, 1), with: .color(Palette.card))
+            let pose = pose(side: min(bounds.width, bounds.height))
+            let scale = min(bounds.width / pose.page.width, bounds.height / pose.page.height)
+            context.translateBy(x: (bounds.width - pose.page.width * scale) / 2, y: (bounds.height - pose.page.height * scale) / 2)
+            context.scaleBy(x: scale, y: scale)
+            context.translateBy(x: -pose.page.minX, y: -pose.page.minY)
+            for (index, layer) in pose.layers.enumerated() {
+                var context = context
+                // The first layer of `mini` is the body; the face after it is cut out.
+                if silhouette && index > 0 { context.blendMode = .destinationOut }
+                if let clip = layer.clip { context.clip(to: clip) }
+                context.opacity = layer.opacity
+                if let fill = layer.fill {
+                    context.fill(layer.path, with: .color(silhouette ? Palette.pipWhite : fill.color))
+                }
+                if let stroke = layer.stroke {
+                    context.stroke(layer.path, with: .color(silhouette ? Palette.pipWhite : stroke.color),
+                                   style: StrokeStyle(lineWidth: layer.width, lineCap: .round, lineJoin: .round))
                 }
             }
-            func arcs(_ y: CGFloat, up: Bool, width: CGFloat = 2.2) {
-                var path = SwiftUI.Path()
-                for x in [-7, 7] as [CGFloat] {
-                    path.move(to: p(x - 3.5, y)); path.addQuadCurve(to: p(x + 3.5, y), control: p(x, up ? y - 5 : y + 4))
-                }
-                context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: width * unit, lineCap: .round))
-            }
-            func openMouth() {
-                var mouth = SwiftUI.Path()
-                mouth.move(to: p(-5, -11)); mouth.addQuadCurve(to: p(5, -11), control: p(0, -3)); mouth.closeSubpath()
-                context.fill(mouth, with: .color(ink))
-            }
-            func smile(_ depth: CGFloat = -7, half: CGFloat = 4) {
-                var path = SwiftUI.Path()
-                path.move(to: p(-half, -11)); path.addQuadCurve(to: p(half, -11), control: p(0, depth))
-                context.stroke(path, with: .color(ink), style: StrokeStyle(lineWidth: 1.9 * unit, lineCap: .round))
-            }
-            switch mood {
-            case .happy: openEyes(); smile()
-            case .welcoming: openEyes(); openMouth()
-            case .curious:
-                openEyes(1.5)
-                var brow = SwiftUI.Path(); brow.move(to: p(3, -25)); brow.addLine(to: p(9, -27))
-                context.stroke(brow, with: .color(ink), style: StrokeStyle(lineWidth: 1.6 * unit, lineCap: .round))
-                context.fill(ellipse(1, -10, 2, 2.4), with: .color(ink))
-            case .listening: arcs(-19, up: false); smile(-8, half: 3)
-            case .encouraging: openEyes(); arcs(-25, up: true, width: 1.6); smile(-6, half: 5)
-            case .celebrating: arcs(-18, up: true); openMouth()
-            case .resting: break
-            }
-            _ = line
-            for x in [-12, 12] as [CGFloat] {
-                context.fill(ellipse(x, -13, 2.2, 2.2), with: .color(Palette.pipCheek.opacity(0.45)))
+        }
+    }
+}
+
+/// At night Pip lights up what is around, so the dark outline doesn't sink into the page.
+/// Goes behind Pip, and is nothing by day.
+struct PipGlow: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        if colorScheme == .dark {
+            GeometryReader { geometry in
+                let side = min(geometry.size.width, geometry.size.height)
+                // Eased, so the light has no edge.
+                RadialGradient(stops: [.init(color: Palette.pipGlow.opacity(0.32), location: 0.2), .init(color: Palette.pipGlow.opacity(0.16), location: 0.48),
+                                       .init(color: Palette.pipGlow.opacity(0.05), location: 0.75), .init(color: Palette.pipGlow.opacity(0), location: 1)],
+                               center: .center, startRadius: 0, endRadius: side * 0.72)
+                    .frame(width: side * 1.44, height: side * 1.44)
+                    .position(x: geometry.size.width / 2, y: geometry.size.height / 2)
             }
         }
     }

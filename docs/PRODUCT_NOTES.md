@@ -55,7 +55,7 @@ Stats, a full month calendar, the photo row, then the journal. The calendar take
 
 ## 4. Interface details
 
-- **Dark mode:** the app forces light mode (`.preferredColorScheme(.light)`) and every `Palette` colour is a fixed hex. At night this is a bright screen. Worth a dark palette before release; the trail scene needs its own night colours.
+- **Dark mode:** built, following the phone (DESIGN.md §28). The widget follows too (board 142).
 - **Content under the tab bar:** on You, the "Need more support?" row was seen through the floating tab bar mid-scroll. Check that the last row on each tab can scroll fully clear of the bar.
 - **"Too hard" Pip:** the encouraging face's raised eyebrows can read as surprised on the success screen. A softer face (closed smiling eyes, as "listening") may land better after a hard step.
 - **Large text:** the step flows passed the accessibility audit but haven't been looked at by eye at the largest sizes (AX5). The success screen and the memory page are the ones to check.

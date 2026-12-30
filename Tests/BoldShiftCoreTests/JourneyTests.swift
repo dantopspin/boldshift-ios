@@ -63,7 +63,7 @@ private func date(_ s: String) throws -> Date {
     #expect(throws: JourneyError.invalidDate) { try apia.date(for: skipped) }
 }
 
-@Test func recentStepCountUsesSevenInclusiveDaysAndSelectedPath() throws {
+@Test func weeklyRecapUsesSevenInclusiveDaysAndSelectedPath() throws {
     var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
     for (step, day) in [10, 13, 16, 17, 21].enumerated() {
         let item = try challenge(step + 1)
@@ -73,14 +73,14 @@ private func date(_ s: String) throws -> Date {
         }
     }
     let social = profile.progress(for: .social)
-    #expect(social.recentStepCount(endingAt: 16) == 3)
-    #expect(social.recentStepCount(endingAt: 17) == 3)
-    #expect(social.recentStepCount(endingAt: 21) == 3)
-    #expect(social.recentStepCount(endingAt: 28) == 0)
-    #expect(social.recentStepCount(endingAt: 9) == 0)
-    #expect(profile.progress(for: .speaking).recentStepCount(endingAt: 21) == 0)
+    #expect(social.weeklyRecap(endingAt: 16).completedCount == 3)
+    #expect(social.weeklyRecap(endingAt: 17).completedCount == 3)
+    #expect(social.weeklyRecap(endingAt: 21).completedCount == 3)
+    #expect(social.weeklyRecap(endingAt: 28).completedCount == 0)
+    #expect(social.weeklyRecap(endingAt: 9).completedCount == 0)
+    #expect(profile.progress(for: .speaking).weeklyRecap(endingAt: 21).completedCount == 0)
     #expect(social.completedCount == 5)
-    #expect(social.recentStepCount(endingAt: Int.max) == 0)
+    #expect(social.weeklyRecap(endingAt: Int.max).completedCount == 0)
 }
 
 @Test func weeklyRecapCountsOnlyEarnedVariantsAndExplicitRatingsInWindow() throws {
@@ -120,7 +120,7 @@ private func date(_ s: String) throws -> Date {
     let edited = profile.progress(for: .social).weeklyRecap(endingAt: 16)
     #expect(edited.completedCount == 5)
     #expect(edited.ratedCount == 5 && edited.rightCount == 3)
-    #expect(profile.progress(for: .social).xp == before.progress(for: .social).xp)
+    #expect(profile.progress(for: .social).completions.map(\.xp) == before.progress(for: .social).completions.map(\.xp))
     let nextDay = profile.progress(for: .social).weeklyRecap(endingAt: 17)
     #expect(nextDay.completedCount == 5 && nextDay.privateCount == 2)
     #expect(nextDay.gentleCount == 1 && nextDay.hardCount == 2)
@@ -134,7 +134,7 @@ private func date(_ s: String) throws -> Date {
     let duplicate = try p.complete(first, today: 10, entitled: false)
     #expect(completed)
     #expect(!duplicate)
-    #expect(p.xp == 25)
+    #expect(p.completions.map(\.xp) == [25])
     let second = try challenge(2)
     #expect(throws: JourneyError.alreadyCompletedToday) {
         try p.begin(second, variant: .standard, today: 10, entitled: false)
@@ -162,23 +162,18 @@ private func date(_ s: String) throws -> Date {
     try p.complete(eighth, today: 8, entitled: true)
     #expect(p.completedCount == 8)
 }
-@Test func streakAndComeback() throws {
+@Test func comebackSuggestsTheGentleVersion() throws {
     var p = PathProgress()
     for day in 1...3 {
         let c = try challenge(day)
         try p.begin(c, variant: .standard, today: day, entitled: false)
         try p.complete(c, today: day, entitled: false)
     }
-    #expect(p.currentStreak(today: 4) == 3)
-    #expect(p.currentStreak(today: 5) == 0)
-    #expect(p.longestStreak == 3)
     #expect(p.recommendation(today: 5, preference: .stretch) == .gentle)
     let next = try challenge(4)
     try p.begin(next, variant: .gentle, today: 5, entitled: false)
     try p.complete(next, today: 5, entitled: false)
     #expect(p.completedCount == 4)
-    #expect(p.currentStreak(today: 5) == 1)
-    #expect(p.longestStreak == 3)
 }
 @Test func noInventedVariantsAndDefer() throws {
     var p = PathProgress()
@@ -223,8 +218,10 @@ private func date(_ s: String) throws -> Date {
     let reopened = try ProgressStore(url: url, initial: initial)
     let snapshot = await reopened.snapshot()
     #expect(snapshot.selectedPath == .speaking)
+    // With both copies damaged, it stops and touches nothing.
     let corrupt = Data("not json".utf8)
     try corrupt.write(to: url)
+    try corrupt.write(to: ProgressStore.secondCopyURL(for: url))
     #expect(throws: (any Error).self) { try ProgressStore(url: url, initial: initial) }
     #expect(try Data(contentsOf: url) == corrupt)
 }
@@ -318,7 +315,6 @@ private func date(_ s: String) throws -> Date {
             #expect(attempt.variant == variant)
             #expect(attempt.dayOrdinal == today)
             #expect(progress.completedCount == 0)
-            #expect(progress.xp == 0)
             #expect(Path.allCases.filter { $0 != path }.allSatisfy { snapshot.progress(for: $0).attempt == nil })
         }
     }
@@ -341,7 +337,6 @@ private func date(_ s: String) throws -> Date {
     let opened = try ProgressStore(url: url, curriculum: curriculum)
     let snapshot = await opened.snapshot()
     #expect(snapshot.progress(for: .social).attempt == nil)
-    #expect(snapshot.progress(for: .social).xp == 0)
     #expect(curriculum.resolved(profile: snapshot, path: .social, day: 1) == preview)
     let wrong = try #require(curriculum.candidates(path: .social, day: 1).first { $0.id != preview.id })
     #expect(throws: JourneyError.unavailable) {
@@ -380,7 +375,7 @@ private func date(_ s: String) throws -> Date {
     let after = await reopened.snapshot()
     #expect(after.progress(for: .social).completions.first?.reflection == nil)
     #expect(after.progress(for: .social).completedCount == 1)
-    #expect(after.progress(for: .social).xp == 50)
+    #expect(after.progress(for: .social).completions.map(\.xp) == [50])
 }
 @Test func invalidReflectionDoesNotMutateProgress() throws {
     var p = PathProgress()
@@ -434,33 +429,6 @@ private func date(_ s: String) throws -> Date {
     #expect(throws: JourneyError.unsupportedVersion) { try ProgressStore.validateBackup(future) }
 }
 
-@Test func calendarUsesActualCompletionsAndPreservesGaps() throws {
-    var p = PathProgress()
-    for (step, ordinal) in [(1, 100), (2, 103), (3, 104)] {
-        let c = try challenge(step)
-        try p.begin(c, variant: .standard, today: ordinal, entitled: false)
-        try p.complete(c, today: ordinal, entitled: false)
-    }
-    let days = p.recentActivity(endingAt: 105)
-    #expect(days.map(\.ordinal) == Array(78...105))
-    #expect(days.filter(\.completed).map(\.ordinal) == [100, 103, 104])
-    #expect(days.last?.completed == false)
-    #expect(p.recentActivity(endingAt: 140).allSatisfy { !$0.completed })
-    #expect(p.recentActivity(endingAt: Int.min).isEmpty)
-    #expect(p.recentActivity(endingAt: Int.max).isEmpty)
-}
-@Test func calendarIsPathSpecific() throws {
-    var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
-    let c = try challenge(1)
-    try profile.mutate(.social) {
-        try $0.begin(c, variant: .standard, today: 100, entitled: false)
-        try $0.complete(c, today: 100, entitled: false)
-    }
-    profile.selectedPath = .speaking
-    #expect(profile.progress(for: .speaking).recentActivity(endingAt: 100).allSatisfy { !$0.completed })
-    #expect(profile.progress(for: .social).recentActivity(endingAt: 100).last?.completed == true)
-}
-
 @Test func campBoundariesAreDerivedFromCompletedSteps() throws {
     var p = PathProgress()
     #expect(p.camps.map(\.lastStep) == [7,14,21,28,35,42,49,56,60])
@@ -471,7 +439,6 @@ private func date(_ s: String) throws -> Date {
         try p.begin(c, variant: .standard, today: step * 2, entitled: true)
         try p.complete(c, today: step * 2, entitled: true)
         #expect(p.currentCamp == min(step / 7 + 1, 9))
-        #expect(p.reachedHalfway == (step >= 30))
         #expect(p.reachedSummit == (step == 60))
         #expect(p.camps.reduce(0) { $0 + $1.completedSteps } == step)
         #expect(p.camps.filter(\.reached).count == (step == 60 ? 9 : step / 7))
@@ -536,20 +503,6 @@ private func date(_ s: String) throws -> Date {
     #expect(completion.mood == nil)
     #expect(completion.reflection == "Old note")
     #expect(completion.rating == .right)
-}
-
-@Test func trailWindowContainsNextStepAndNeverExceedsCurriculum() throws {
-    var progress = PathProgress()
-    for step in 0...60 {
-        #expect(progress.trailSteps.count == 7)
-        #expect(progress.trailSteps.allSatisfy { (1...60).contains($0) })
-        #expect(progress.trailSteps.contains(min(step + 1, 60)))
-        if step < 60 {
-            let next = try challenge(step + 1)
-            try progress.begin(next, variant: .standard, today: step + 1, entitled: true)
-            try progress.complete(next, today: step + 1, entitled: true)
-        }
-    }
 }
 
 @Test func privacySessionLocksAndRejectsStaleAuthentication() throws {
@@ -638,29 +591,10 @@ private func date(_ s: String) throws -> Date {
         try ProgressStore.recoverDamagedPrimary(at: url, from: backup, curriculum: catalog)
     }
     #expect(try Data(contentsOf: url) == future)
-    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 1)
+    // Only the file itself and its second copy: nothing was moved aside.
+    #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).count == 2)
 }
 
-@Test func personalPracticeDoesNotAffectJourneyAndIsIdempotent() throws {
-    var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
-    let id = UUID()
-    let before = p.paths
-    try p.addPersonalPractice(path: .social, title: " Ask a question ", today: 5, id: id)
-    #expect(p.personalPractices.first?.title == "Ask a question")
-    #expect(throws: JourneyError.invalidPractice) { try p.addPersonalPractice(path: .social, title: "duplicate", today: 5, id: id) }
-    #expect(throws: JourneyError.invalidDate) { try p.completePersonalPractice(id: id, today: 4) }
-    let first = try p.completePersonalPractice(id: id, today: 5)
-    let duplicate = try p.completePersonalPractice(id: id, today: 6)
-    #expect(first)
-    #expect(!duplicate)
-    #expect(p.personalPractices.first?.completedDay == 5)
-    #expect(p.paths == before)
-    try p.validate()
-    let restored = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(p))
-    #expect(restored == p)
-    try p.removePersonalPractice(id: id)
-    #expect(p.personalPractices.isEmpty)
-}
 @Test func skillCheckInsAreOptionalPathSpecificAndWeekly() throws {
     var p = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard)
     let before = p.paths
@@ -724,6 +658,10 @@ private func date(_ s: String) throws -> Date {
     #expect(!ProGrant(product: .lifetime, expiration: nil, upgraded: true).allowsAccess(at: now))
     #expect(!ProGrant(product: .lifetime, expiration: now).allowsAccess(at: now))
     #expect(ProGrant(product: .lifetime, expiration: nil).allowsAccess(at: now))
+    #expect(ProGrant(product: .welcome, expiration: nil).allowsAccess(at: now))
+    #expect(!ProGrant(product: .welcome, expiration: nil, revoked: true).allowsAccess(at: now))
+    #expect(!ProGrant(product: .welcome, expiration: now).allowsAccess(at: now))
+    #expect(ProProduct.plans == [.monthly, .lifetime], "The welcome price is never on the plans page")
     #expect(ProProduct(rawValue: "unknown") == nil)
 }
 @Test func transactionAcknowledgementRequiresVerifiedProductDelivery() {
@@ -740,6 +678,9 @@ private func date(_ s: String) throws -> Date {
     #expect(!lifetime.canFinish(after: [activeMonthly], at: now))
     #expect(activeMonthly.canFinish(after: [activeMonthly], at: now))
     #expect(lifetime.canFinish(after: [lifetime], at: now))
+    let welcome = ProGrant(product: .welcome, expiration: nil)
+    #expect(welcome.canFinish(after: [welcome], at: now))
+    #expect(!welcome.canFinish(after: [lifetime], at: now))
     #expect(!expired.canFinish(after: [expired], at: now))
     #expect(expired.canFinish(after: [grace], at: now))
     #expect(!expired.canFinish(after: [grace], at: now.addingTimeInterval(60)))
@@ -1005,6 +946,8 @@ private func date(_ s: String) throws -> Date {
         (1...60).compactMap { catalog.candidates(path: path, day: $0).last?.proTip }
     }
     #expect(Set(alternateTips).count == 180)
+    #expect(Set(options.map(\.proTip)).count == 360)
+    #expect(Set(options.map(\.description)).count == 360)
     for path in Path.allCases {
         for day in 1...60 {
             let choices = catalog.candidates(path: path, day: day)
@@ -1470,16 +1413,85 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     try check([], .standard, .usual)
     try check([], time: .gentle, .gentle, .dailyTime)
     try check([(.standard, .right)], .standard, .usual)
-    // A break comes before everything else.
+    // A break after full real-world practice suggests a gentle return.
     try check([(.standard, .easy), (.standard, .easy)], after: 2, .gentle, .returning)
     try check([(.standard, .hard)], .gentle, .feltHard)
     try check([(.gentle, .easy), (.gentle, .easy)], .standard, .feltEasy)
+    try check([(.gentle, .easy), (.gentle, .easy)], time: .gentle, .gentle, .dailyTime)
+    try check([(.standard, .hard), (.standard, nil)], .gentle, .recentHard)
+    try check([(.standard, .easy), (.standard, nil), (.standard, .easy)], .standard, .usual)
     try check([(.gentle, .right)], .gentle, .stayingGentle)
     try check([(.gentle, .right), (.gentle, .right)], .standard, .gentleGoingWell)
     try check([(.gentle, .right), (.gentle, nil)], .gentle, .stayingGentle)
     // Two minutes a day was a choice, so "just right" doesn't argue with it.
     try check([(.gentle, .right), (.gentle, .right)], time: .gentle, .gentle, .dailyTime)
+    // One private step stays private; two that went fine lead to the small real one, never the full step.
+    try check([(.alternative, .easy)], .alternative, .stayingPrivate)
+    try check([(.alternative, .easy), (.alternative, .easy)], .gentle, .privateGoingWell)
+    try check([(.alternative, .right), (.alternative, .easy)], .gentle, .privateGoingWell)
+    try check([(.alternative, .right), (.alternative, nil)], .alternative, .stayingPrivate)
+    try check([(.standard, .easy), (.alternative, .easy)], .alternative, .stayingPrivate)
+    try check([(.alternative, .hard)], .alternative, .stayingPrivate)
+    try check([(.alternative, .easy)], time: .gentle, .alternative, .stayingPrivate)
+    try check([(.alternative, .easy)], after: 3, .alternative, .returningPrivate)
+    try check([(.alternative, .easy), (.alternative, .easy)], after: 3, .alternative, .returningPrivate)
+    try check([(.alternative, .right), (.alternative, .right)], time: .gentle, .gentle, .privateGoingWell)
+    try check([(.alternative, .easy), (.alternative, .hard)], .alternative, .stayingPrivate)
+    try check([(.alternative, .easy), (.gentle, .easy)], .gentle, .stayingGentle)
 }
+@Test func privatePracticeRatedVeryNervousWithoutDifficultyRatingStaysPrivate() throws {
+    var progress = try practised([(.alternative, nil)])
+    let last = try #require(progress.completions.last)
+    try progress.recordNerves(challengeID: last.challengeID, felt: .very)
+    #expect(progress.suggestion(today: 2, preference: .standard) == VersionSuggestion(variant: .alternative, reason: .stayingPrivate))
+}
+
+@Test func adaptiveSuggestionPreservesExplicitUnfinishedChoiceAndIgnoresFutureEvidence() throws {
+    var progress = try practised([(.standard, .hard)])
+    let next = try challenge(2)
+    try progress.begin(next, variant: .alternative, today: 2, entitled: false)
+    #expect(progress.suggestion(today: 2, preference: .standard).reason == .continuingChoice)
+    #expect(progress.suggestion(today: 5, preference: .gentle) == VersionSuggestion(variant: .alternative, reason: .continuingChoice))
+    #expect(progress.suggestion(today: 0, preference: .standard) == VersionSuggestion(variant: .standard, reason: .usual))
+    progress.deferAttempt()
+    #expect(progress.suggestion(today: 5, preference: .standard) == VersionSuggestion(variant: .gentle, reason: .returning))
+    #expect(progress.completedCount == 1)
+}
+
+@Test func onboardingExplicitSwapSurvivesInitialWriteWithOrWithoutAttempt() async throws {
+    let curriculum = try bundledCurriculum()
+    let now = try date("2026-12-28T19:01:00Z")
+    for path in Path.allCases {
+        for seed in [nil, UInt64(42)] as [UInt64?] {
+            let offered = try #require(curriculum.offered(path: path, day: 1, seed: seed))
+            let other = try #require(curriculum.candidates(path: path, day: 1).first { $0.id != offered.id })
+            for variant in [nil, Variant.alternative] as [Variant?] {
+                let profile = try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,
+                    preference: .gentle, preferredSituation: nil, exerciseSeed: seed, preview: other,
+                    variant: variant, expected: variant == nil ? nil : .quite, useOtherExercise: true,
+                    curriculum: curriculum, now: now)
+                let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+                defer { try? FileManager.default.removeItem(at: folder) }
+                let url = folder.appendingPathComponent("progress.json")
+                _ = try ProgressStore(url: url, initial: profile, curriculum: curriculum)
+                let opened = try ProgressStore(url: url, curriculum: curriculum)
+                let snapshot = await opened.snapshot()
+                #expect(snapshot == profile)
+                #expect(curriculum.resolved(profile: snapshot, path: path, day: 1) == other)
+                let progress = snapshot.progress(for: path)
+                #expect(progress.attempt?.variant == variant)
+                #expect(progress.attempt?.expected == (variant == nil ? nil : .quite))
+                #expect(progress.completedCount == 0)
+            }
+            #expect(throws: JourneyError.unavailable) {
+                try Profile.startingJourney(timezoneID: "Asia/Aqtobe", selectedPath: path,
+                    preference: .standard, preferredSituation: nil, exerciseSeed: seed, preview: offered,
+                    variant: nil, useOtherExercise: true, curriculum: curriculum, now: now)
+            }
+        }
+    }
+}
+
 @Test func otherExerciseSwapsBackAndIsSettledByStarting() throws {
     let curriculum = try bundledCurriculum()
     var profile = try Profile(timezoneID: "Asia/Aqtobe", selectedPath: .social, preference: .standard, exerciseSeed: 7)
@@ -1525,4 +1537,59 @@ private func practised(_ steps: [(Variant, DifficultyRating?)]) throws -> PathPr
     profile.preference = .gentle
     let short = try RehearsalLibrary.recommendation(for: profile, today: 1, step: turn)
     #expect(short.script.steps.count == 1 && short.script.situation == .group && short.reason == .gentlerPractice)
+}
+
+@Test func personIsTidiedCheckedAndAbsentInOlderFiles() throws {
+    var profile = try Profile(timezoneID: "UTC", selectedPath: .social, preference: .standard)
+    let before = try JSONEncoder().encode(profile)
+    #expect(!String(decoding: before, as: UTF8.self).contains("person"))
+    #expect(try JSONDecoder().decode(Profile.self, from: before).person.isEmpty)
+    try profile.setPerson(Person(name: "  Sam \n Lee ", goal: "   "))
+    #expect(profile.person.name == "Sam Lee" && profile.person.goal == nil)
+    #expect(try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(profile)) == profile)
+    let kept = profile
+    #expect(throws: JourneyError.invalidState) { try profile.setPerson(Person(name: String(repeating: "a", count: 41))) }
+    #expect(throws: JourneyError.invalidState) { try profile.setPerson(Person(goal: String(repeating: "a", count: 61))) }
+    #expect(profile == kept)
+    try profile.setPerson(Person())
+    #expect(try JSONEncoder().encode(profile).count == before.count)
+}
+
+@Test func portraitIsBackedUpReplacedRemovedAndErased() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let other = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder); try? FileManager.default.removeItem(at: other) }
+    let source = folder.appendingPathComponent("progress.json"), target = other.appendingPathComponent("progress.json")
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let catalog = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    let initial = try Profile(timezoneID: "UTC", selectedPath: .social, preference: .standard)
+    let store = try ProgressStore(url: source, initial: initial, curriculum: catalog)
+    let bytes = try jpegFixture()
+    try await store.setPerson(name: "Sam", goal: "Speak up", portrait: .replace(bytes))
+    let first = try #require(await store.snapshot().person.photoID)
+    #expect(try ProgressStore.readPhoto(id: first, beside: source) == bytes)
+    // Editing the words keeps the picture.
+    try await store.setPerson(name: "Sam", goal: "", portrait: .keep)
+    #expect(await store.snapshot().person == Person(name: "Sam", photoID: first))
+    // A backup carries it to another phone.
+    let backup = try await store.exportBackup()
+    try ProgressStore.installBackup(at: target, from: backup, curriculum: catalog)
+    #expect(try ProgressStore.readPhoto(id: first, beside: target) == bytes)
+    // A bad picture changes nothing.
+    await #expect(throws: (any Error).self) { try await store.setPerson(name: "Other", goal: "", portrait: .replace(Data([1, 2]))) }
+    #expect(await store.snapshot().person.name == "Sam")
+    #expect(FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: first, beside: source).path))
+    // Replacing or removing deletes the old file.
+    try await store.setPerson(name: "Sam", goal: "", portrait: .replace(bytes))
+    let second = try #require(await store.snapshot().person.photoID)
+    #expect(second != first && !FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: first, beside: source).path))
+    try await store.setPerson(name: "Sam", goal: "", portrait: .remove)
+    #expect(await store.snapshot().person.photoID == nil)
+    #expect(!FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: second, beside: source).path))
+    // Restoring brings the backed-up picture back; erasing leaves nothing.
+    try await store.restoreBackup(backup)
+    let restored = try #require(await store.snapshot().person.photoID)
+    #expect(try ProgressStore.readPhoto(id: restored, beside: source) == bytes)
+    try await store.eraseLocalData()
+    #expect(!FileManager.default.fileExists(atPath: ProgressStore.photoURL(id: restored, beside: source).path))
 }

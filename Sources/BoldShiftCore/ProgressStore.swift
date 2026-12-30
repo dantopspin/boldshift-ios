@@ -1,4 +1,5 @@
 import Foundation
+import CryptoKit
 import ImageIO
 import CoreGraphics
 import UniformTypeIdentifiers
@@ -31,6 +32,7 @@ public actor ProgressStore {
     private static let maximumOriginalPhotoDimension = 6000
     private static let maximumProfileBytes = 8 * 1024 * 1024
     private enum RecoveryError: Error { case healthyPrimary }
+    private static let currentVersion = 5
     private struct Header: Decodable { let version: Int }
     private struct Envelope: Codable {
         let version: Int
@@ -42,6 +44,9 @@ public actor ProgressStore {
     private var profile: Profile
     private var erased = false
     public private(set) var legacyPhotoIssues = 0
+    /// The main file was missing or damaged at launch, and its second copy opened instead.
+    public private(set) var openedSecondCopy = false
+    public private(set) var recoveredMissingPortrait = false
 
     public init(url: URL, initial: Profile? = nil, curriculum: Curriculum? = nil) throws {
         self.url = url
@@ -50,6 +55,14 @@ public actor ProgressStore {
         do {
             data = try Self.boundedRead(at: url, limit: Self.maximumProfileBytes)
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // A missing file with a second copy beside it is a loss, never a first launch.
+            if let copy = try Self.secondCopy(of: url, curriculum: curriculum) {
+                try Self.save(copy.profile, to: url)
+                profile = copy.profile
+                recoveredMissingPortrait = copy.missingPortrait
+                openedSecondCopy = true
+                return
+            }
             guard let initial else { throw error }
             try initial.validate()
             try curriculum?.validateHistory(initial)
@@ -61,13 +74,39 @@ public actor ProgressStore {
         // No missing file after this point is treated as a first launch.
         do {
             try Self.prepareDirectory(for: url)
-            let envelope = try Self.decode(data, curriculum: curriculum, external: false)
+            Self.includeInDeviceBackup(url.deletingLastPathComponent().appendingPathComponent("photos", isDirectory: true))
+            let envelope: Envelope
+            do {
+                envelope = try Self.decode(data, curriculum: curriculum, external: false)
+            } catch JourneyError.unsupportedVersion {
+                // A newer app wrote this. It isn't damaged, so nothing may replace it.
+                throw JourneyError.unsupportedVersion
+            } catch {
+                guard let copy = try? Self.secondCopy(of: url, curriculum: curriculum) else { throw error }
+                // Keep the unreadable bytes before anything takes their place.
+                try Self.writeProtected(data, to: url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(UUID())))
+                try Self.save(copy.profile, to: url)
+                profile = copy.profile
+                recoveredMissingPortrait = copy.missingPortrait
+                openedSecondCopy = true
+                return
+            }
             var loaded = envelope.profile
             if envelope.version == 1 {
                 let migrated = try Self.migrateLegacyPhotos(loaded, at: url)
                 loaded = migrated.profile
                 legacyPhotoIssues = migrated.skipped
                 try Self.save(loaded, to: url)
+            } else if envelope.version < Self.currentVersion {
+                // V4 protects event plans and personal profile fields from V3 readers, and V5
+                // earlier events, repeat plans and lesson lines from V4 readers,
+                // that would silently discard the fields.
+                // Everything is already read, so a full disk only delays this to the next save.
+                try? Self.save(loaded, to: url)
+            } else {
+                // Repair a missing, stale or interrupted second copy using the authoritative bytes.
+                // This also handles older versions that did not mark a failed copy refresh.
+                Self.repairSecondCopy(data, beside: url)
             }
             profile = loaded
         } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
@@ -114,6 +153,24 @@ public actor ProgressStore {
         }
     }
 
+    public enum PortraitChange: Sendable { case keep, remove, replace(Data) }
+
+    /// Saves the name, the goal and the picture together or not at all. A picture that was
+    /// replaced or removed is deleted once the change is safely saved.
+    public func setPerson(name: String, goal: String, portrait: PortraitChange) throws {
+        let old = profile.person.photoID
+        var bytes: Data?
+        if case .replace(let data) = portrait { bytes = data }
+        try transactionWithPhoto(bytes) { profile, id in
+            var kept: UUID?
+            if case .keep = portrait { kept = old }
+            try profile.setPerson(Person(name: name, goal: goal, photoID: id ?? kept))
+        }
+        if let old, !profile.photoIDs.contains(old) {
+            try? FileManager.default.removeItem(at: Self.photoURL(id: old, beside: url))
+        }
+    }
+
     /// Export the authoritative snapshot and all its referenced memory photos.
     /// Exported files contain private, unencrypted data.
     public func exportBackup() throws -> Data {
@@ -133,7 +190,7 @@ public actor ProgressStore {
             guard total <= maximumBackupBytes * 3 / 4 - maximumProfileBytes else { throw JourneyError.invalidState }
             photos[id.uuidString] = data
         }
-        let data = try JSONEncoder().encode(Envelope(version: 2, profile: profile, photos: photos))
+        let data = try JSONEncoder().encode(Envelope(version: currentVersion, profile: profile, photos: photos))
         guard data.count <= maximumBackupBytes else { throw JourneyError.invalidState }
         return data
     }
@@ -142,7 +199,7 @@ public actor ProgressStore {
         jpegThumbnail(data, limit: limit, maximumDimension: maximumDimension) != nil
     }
 
-    private static func jpegThumbnail(_ data: Data, limit: Int, maximumDimension: Int) -> CGImage? {
+    private static func jpegThumbnail(_ data: Data, limit: Int, maximumDimension: Int, pixels: Int = ProgressStore.maximumNewPhotoDimension) -> CGImage? {
         guard (4...limit).contains(data.count), data.starts(with: [0xff, 0xd8]),
               data.suffix(2).elementsEqual([0xff, 0xd9]),
               let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
@@ -156,7 +213,7 @@ public actor ProgressStore {
         // Force a bounded decoder to read the image rather than accepting marker-only bytes.
         let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: maximumNewPhotoDimension,
+            kCGImageSourceThumbnailMaxPixelSize: min(max(1, pixels), maximumNewPhotoDimension),
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true
         ] as CFDictionary)
@@ -172,9 +229,9 @@ public actor ProgressStore {
     }
 
     /// Bounded display thumbnail, validated and decoded once.
-    public static func photoPreview(id: UUID, beside primary: URL) -> CGImage? {
+    public static func photoPreview(id: UUID, beside primary: URL, pixels: Int = 1600) -> CGImage? {
         guard let data = try? boundedRead(at: photoURL(id: id, beside: primary), limit: maximumLegacyPhotoBytes) else { return nil }
-        return jpegThumbnail(data, limit: maximumLegacyPhotoBytes, maximumDimension: maximumLegacyPhotoDimension)
+        return jpegThumbnail(data, limit: maximumLegacyPhotoBytes, maximumDimension: maximumLegacyPhotoDimension, pixels: pixels)
     }
 
     public static func photoURL(id: UUID, beside primary: URL) -> URL {
@@ -298,7 +355,7 @@ public actor ProgressStore {
         guard data.count <= maximumBackupBytes else { throw JourneyError.invalidState }
         let decoder = JSONDecoder()
         let header = try decoder.decode(Header.self, from: data)
-        guard header.version == 1 || header.version == 2 else { throw JourneyError.unsupportedVersion }
+        guard (1...currentVersion).contains(header.version) else { throw JourneyError.unsupportedVersion }
         let envelope = try decoder.decode(Envelope.self, from: data)
         try envelope.profile.validate()
         try curriculum?.validateHistory(envelope.profile)
@@ -372,22 +429,48 @@ public actor ProgressStore {
         let data = try retainedRecoveryData(id: id)
         guard file.requiresLocalPhotos else { return try restoreBackup(data) }
         let envelope = try Self.decode(data, curriculum: curriculum, external: false)
-        guard envelope.version == 2 else { throw JourneyError.invalidState }
-        let count = envelope.profile.photoIDs.reduce(0) { total, photoID in
+        guard (2...Self.currentVersion).contains(envelope.version) else { throw JourneyError.invalidState }
+        // A picture they have since replaced is gone for good; without this the profile would
+        // point at a missing file and no backup could be made.
+        var restored = envelope.profile
+        if let id = restored.person.photoID, (try? Self.readPhoto(id: id, beside: url)) == nil {
+            try restored.setPerson(Person(name: restored.person.name ?? "", goal: restored.person.goal ?? ""))
+        }
+        let count = restored.photoIDs.reduce(0) { total, photoID in
             total + ((try? Self.readPhoto(id: photoID, beside: url)) == nil ? 1 : 0)
         }
         let local = try retainCurrent()
-        try Self.save(envelope.profile, to: url)
-        profile = envelope.profile
+        try Self.save(restored, to: url)
+        profile = restored
         return RestoreOutcome(retainedLocalManifest: local, unavailablePhotoCount: count)
     }
 
     /// Recovery for an unreadable *existing* primary file. The original is
     /// retained in a protected sibling file before any replacement. Never use
-    /// this for permission failures, missing files, or a healthy profile.
+    /// this for permission failures, ordinary first launch, or a healthy profile.
+    /// A missing primary with a pending recovery fence is also recoverable here.
     public static func recoverDamagedPrimary(at url: URL, from backup: Data, curriculum: Curriculum) throws -> URL {
         let envelope = try decode(backup, curriculum: curriculum, external: true)
-        let original = try boundedRead(at: url, limit: maximumProfileBytes)
+        let original: Data
+        do {
+            original = try boundedRead(at: url, limit: maximumProfileBytes)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            // A pending fence means missing progress is a recovery, not onboarding.
+            // The user explicitly selected a valid portable backup; keep any stale
+            // bytes as diagnostic recovery material, never restore them automatically.
+            guard FileManager.default.fileExists(atPath: pendingCopyURL(for: url).path) else { throw error }
+            if let bytes = try? boundedRead(at: secondCopyURL(for: url), limit: maximumProfileBytes) {
+                original = bytes
+            } else {
+                original = try boundedRead(at: pendingCopyURL(for: url), limit: maximumProfileBytes)
+            }
+            let retained = url.deletingLastPathComponent().appendingPathComponent(Self.retainedName(UUID()))
+            try prepareDirectory(for: url)
+            try writeProtected(original, to: retained)
+            let installed = try installPhotos(envelope, at: url)
+            try save(installed, to: url)
+            return retained
+        }
         do {
             _ = try decode(original, curriculum: curriculum, external: false)
             throw RecoveryError.healthyPrimary
@@ -467,12 +550,14 @@ public actor ProgressStore {
             guard values.isDirectory == true, values.isSymbolicLink != true else { throw JourneyError.invalidState }
             try FileManager.default.removeItem(at: photos)
         }
-        if let primary = entries.first(where: { $0.lastPathComponent == url.lastPathComponent }) {
-            let values = try primary.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        // The second copy goes before the main file, or an interrupted erase would bring it back.
+        for name in [secondCopyURL(for: url).lastPathComponent, pendingCopyURL(for: url).lastPathComponent, url.lastPathComponent] {
+            guard let file = entries.first(where: { $0.lastPathComponent == name }) else { continue }
+            let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
             guard values.isRegularFile == true, values.isSymbolicLink != true else {
                 throw JourneyError.invalidState
             }
-            try FileManager.default.removeItem(at: primary)
+            try FileManager.default.removeItem(at: file)
         }
     }
 
@@ -491,7 +576,7 @@ public actor ProgressStore {
     }
 
     private static func manifestData(_ profile: Profile) throws -> Data {
-        let data = try JSONEncoder().encode(Envelope(version: 2, profile: profile))
+        let data = try JSONEncoder().encode(Envelope(version: currentVersion, profile: profile))
         guard data.count <= maximumProfileBytes else { throw JourneyError.invalidState }
         return data
     }
@@ -499,20 +584,107 @@ public actor ProgressStore {
     private static func save(_ profile: Profile, to url: URL) throws {
         let data = try manifestData(profile)
         try prepareDirectory(for: url)
-        try writeProtected(data, to: url)
+        // Fence recovery before committing the authoritative write. If the second
+        // copy cannot be refreshed, its old bytes must never be opened automatically.
+        let pending = pendingCopyURL(for: url)
+        let hadPrimary = FileManager.default.fileExists(atPath: url.path)
+        let hadCopy = FileManager.default.fileExists(atPath: secondCopyURL(for: url).path)
+        let hadPending = FileManager.default.fileExists(atPath: pending.path)
+        try writeProtected(Data(SHA256.hash(data: data)), to: pending)
+        do {
+            try writeProtected(data, to: url)
+        } catch {
+            // A failed first-ever save must remain retryable. Existing data, and
+            // the fence on an interrupted existing save, are never discarded.
+            if !hadPrimary && !hadCopy && !hadPending { try? FileManager.default.removeItem(at: pending) }
+            throw error
+        }
+        // Progress is already committed; a failed copy refresh is not a failed
+        // mutation. Leave the digest in place until the exact bytes are available.
+        do {
+            try writeProtected(data, to: secondCopyURL(for: url))
+            try? FileManager.default.removeItem(at: pending)
+        } catch {}
+    }
+
+    /// The fence contains only a digest of the intended manifest, never user data.
+    static func pendingCopyURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-copy-pending")
+    }
+
+    static func secondCopyURL(for url: URL) -> URL {
+        url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + "-copy.json")
+    }
+
+    private static func pendingDigest(beside url: URL) throws -> Data? {
+        do {
+            let data = try boundedRead(at: pendingCopyURL(for: url), limit: 32)
+            guard data.count == 32 else { throw JourneyError.invalidState }
+            return data
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            return nil
+        }
+    }
+
+    private static func repairSecondCopy(_ data: Data, beside url: URL) {
+        let copy = secondCopyURL(for: url)
+        let pending = pendingCopyURL(for: url)
+        do {
+            if (try? boundedRead(at: copy, limit: maximumProfileBytes)) != data {
+                // A valid primary allows us to replace a stale fence too.
+                try writeProtected(Data(SHA256.hash(data: data)), to: pending)
+                try writeProtected(data, to: copy)
+            }
+            // A failed cleanup is harmless: a matching digest also permits recovery.
+            try? FileManager.default.removeItem(at: pending)
+        } catch {
+            // The primary is already committed; the fence prevents stale recovery.
+        }
+    }
+
+    /// Nil only for a truly absent copy with no evidence of an interrupted write.
+    private static func secondCopy(of url: URL, curriculum: Curriculum?) throws -> (profile: Profile, missingPortrait: Bool)? {
+        let pending = try pendingDigest(beside: url)
+        let data: Data
+        do {
+            data = try boundedRead(at: secondCopyURL(for: url), limit: maximumProfileBytes)
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+            if pending != nil { throw JourneyError.invalidState }
+            return nil
+        }
+        if let pending, pending != Data(SHA256.hash(data: data)) { throw JourneyError.invalidState }
+        let envelope = try decode(data, curriculum: curriculum, external: false)
+        guard (2...currentVersion).contains(envelope.version) else { throw JourneyError.invalidState }
+        // Before V4 there was no fence. A replaced portrait may be missing from
+        // an older second copy. Keep the person's name/goal, not a broken reference.
+        var restored = envelope.profile
+        if let id = restored.person.photoID {
+            do { _ = try readPhoto(id: id, beside: url) }
+            catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+                try restored.setPerson(Person(name: restored.person.name ?? "", goal: restored.person.goal ?? ""))
+            } catch JourneyError.invalidState {
+                // Corrupt JPEG bytes are not a usable portrait.
+                try restored.setPerson(Person(name: restored.person.name ?? "", goal: restored.person.goal ?? ""))
+            }
+        }
+        return (restored, restored.person.photoID != envelope.profile.person.photoID)
     }
 
     private static func prepareDirectory(for url: URL) throws {
         let directoryURL = url.deletingLastPathComponent()
         try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        #if os(iOS)
-        var directory = directoryURL
-        // The product promises local-only storage; explicit exported backups
-        // remain the user's choice. Apply only to the app-owned data directory.
+        includeInDeviceBackup(directoryURL)
+    }
+
+    /// Progress belongs in the owner's own iPhone backup, so it follows them to a new phone.
+    /// Earlier versions left the folder out, and that mark stays on the folder until it's cleared.
+    private static func includeInDeviceBackup(_ folder: URL) {
+        var folder = folder
+        guard (try? folder.resourceValues(forKeys: [.isExcludedFromBackupKey]))?.isExcludedFromBackup == true else { return }
         var values = URLResourceValues()
-        values.isExcludedFromBackup = true
-        try directory.setResourceValues(values)
-        #endif
+        values.isExcludedFromBackup = false
+        // Saving matters more than the mark, so a failure here never stops a save.
+        try? folder.setResourceValues(values)
     }
 
     private static func writeProtected(_ data: Data, to url: URL) throws {

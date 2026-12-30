@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="23504" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="lau-vc-001">
+    <dependencies><plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="23506"/><capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/></dependencies>
+    <scenes><scene sceneID="lau-sc-001"><objects>
+        <viewController id="lau-vc-001" sceneMemberID="viewController">
+            <view key="view" contentMode="scaleToFill" id="roo-vw-001">
+                <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                <subviews>
+                    <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleAspectFill" clipsSubviews="YES" image="LaunchSky" translatesAutoresizingMaskIntoConstraints="NO" id="sky-im-001"/>
+                    <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchHills" translatesAutoresizingMaskIntoConstraints="NO" id="hil-im-001"><constraints><constraint firstAttribute="width" secondItem="hil-im-001" secondAttribute="height" multiplier="390:460" id="hil-ar-001"/></constraints></imageView>
+                    <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchPip" translatesAutoresizingMaskIntoConstraints="NO" id="pip-im-001"><constraints><constraint firstAttribute="width" secondItem="pip-im-001" secondAttribute="height" multiplier="390:460" id="pip-ar-001"/></constraints></imageView>
+                    <imageView opaque="NO" userInteractionEnabled="NO" contentMode="center" image="LaunchName" translatesAutoresizingMaskIntoConstraints="NO" id="nam-im-001"/>
+                </subviews>
+                <color key="backgroundColor" name="LaunchBackground"/>
+                <constraints>
+                    <constraint firstItem="sky-im-001" firstAttribute="top" secondItem="roo-vw-001" secondAttribute="top" id="sky-c0-001"/>
+                    <constraint firstItem="sky-im-001" firstAttribute="leading" secondItem="roo-vw-001" secondAttribute="leading" id="sky-c1-001"/>
+                    <constraint firstItem="sky-im-001" firstAttribute="trailing" secondItem="roo-vw-001" secondAttribute="trailing" id="sky-c2-001"/>
+                    <constraint firstItem="sky-im-001" firstAttribute="bottom" secondItem="roo-vw-001" secondAttribute="bottom" id="sky-c3-001"/>
+                    <constraint firstItem="hil-im-001" firstAttribute="leading" secondItem="roo-vw-001" secondAttribute="leading" id="hil-c0-001"/>
+                    <constraint firstItem="hil-im-001" firstAttribute="trailing" secondItem="roo-vw-001" secondAttribute="trailing" id="hil-c1-001"/>
+                    <constraint firstItem="hil-im-001" firstAttribute="bottom" secondItem="roo-vw-001" secondAttribute="bottom" id="hil-c2-001"/>
+                    <constraint firstItem="pip-im-001" firstAttribute="leading" secondItem="roo-vw-001" secondAttribute="leading" id="pip-c0-001"/>
+                    <constraint firstItem="pip-im-001" firstAttribute="trailing" secondItem="roo-vw-001" secondAttribute="trailing" id="pip-c1-001"/>
+                    <constraint firstItem="pip-im-001" firstAttribute="bottom" secondItem="roo-vw-001" secondAttribute="bottom" id="pip-c2-001"/>
+                    <constraint firstItem="nam-im-001" firstAttribute="centerX" secondItem="roo-vw-001" secondAttribute="centerX" id="nam-cx-001"/>
+                    <constraint firstItem="nam-im-001" firstAttribute="centerY" secondItem="roo-vw-001" secondAttribute="centerY" multiplier="0.52" id="nam-cy-001"/>
+                </constraints>
+            </view>
+        </viewController>
+        <placeholder placeholderIdentifier="IBFirstResponder" id="lau-fr-001" userLabel="First Responder" sceneMemberID="firstResponder"/>
+    </objects></scene></scenes>
+    <resources>
+        <image name="LaunchSky" width="390" height="844"/><image name="LaunchHills" width="390" height="460"/><image name="LaunchPip" width="390" height="460"/><image name="LaunchName" width="260" height="60"/>
+        <namedColor name="LaunchBackground"><color red="0.93333333333333335" green="0.95686274509803921" blue="0.9882352941176471" alpha="1" colorSpace="custom" customColorSpace="sRGB"/></namedColor>
+    </resources>
+</document>

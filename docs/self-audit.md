@@ -7,7 +7,7 @@ Baseline 6156f2d: both automatic CI jobs passed. This was a source-level review 
 - P1: paid operations could overlap during StoreKit entitlement lookup; busy gate now acquired before await, canonical challenge verified and cancellation checked.
 - P1: profile mutation allowed replacement of a completed path; require same identity and immutable completion prefix at both path mutation and store transaction boundaries. Reject altered pending award/unsupported pending variant against curriculum.
 - P1: unbounded reads before validation; bound reads and export at 8 MiB. Oversized corrupt primary stays untouched.
-- P1: local-only promise did not exclude automatic device backups; exclude app-owned directory, explain manual export. Verify platform behavior.
+- P1: local-only promise did not exclude automatic device backups; exclude app-owned directory, explain manual export. Verify platform behavior. **Reversed 2026-12-29 by the owner:** progress is included, so a new phone doesn't mean starting over.
 - P2: stale reminder refresh could overwrite newer scheduling UI; serialize refresh and display denied authorization.
 - P2: cached purchase products and startup lock state; clear stale products, refresh on active, check active entitlement before purchasing, show checking state.
 - P2: paid attempt could not be deferred after expiry; expose stop action.

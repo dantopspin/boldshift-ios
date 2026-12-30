@@ -43,9 +43,18 @@ struct SecondaryFillStyle: ButtonStyle {
 /// The mockups' primary button in the path colour, with its 4 pt lip.
 struct PrimaryFillStyle: ButtonStyle {
     let path: Path
-    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        configuration.label.modifier(PrimaryFill(path: path, pressed: configuration.isPressed))
+    }
+}
+
+/// How the primary button looks, for the one that is held instead of tapped.
+struct PrimaryFill: ViewModifier {
+    let path: Path
+    let pressed: Bool
+    @Environment(\.isEnabled) private var enabled
+    func body(content: Content) -> some View {
+        content
             .typography(.button)
             .multilineTextAlignment(.center)
             .foregroundStyle(enabled ? Palette.onAction : Palette.inkSecondary)
@@ -57,10 +66,28 @@ struct PrimaryFillStyle: ButtonStyle {
                     .fill(enabled ? Palette.actionDeep(for: path) : Palette.hairline).offset(y: Metrics.buttonLip)
             }
             .padding(.bottom, Metrics.buttonLip)
-            .modifier(PressFeedback(pressed: configuration.isPressed))
+            .modifier(PressFeedback(pressed: pressed))
     }
 }
 
 extension Array {
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
+}
+
+/// A secondary action beside another one, under the page's one big button.
+struct SideButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Space.close) {
+                Image(systemName: symbol).font(.subheadline.weight(.bold)).accessibilityHidden(true)
+                Text(title).typography(.button)
+            }
+            .foregroundStyle(Palette.inkSecondary)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+        }
+        .buttonStyle(PressableButtonStyle())
+    }
 }

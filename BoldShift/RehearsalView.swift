@@ -3,7 +3,7 @@ import SwiftUI
 /// Rehearse with Pip, as in mockups 11–15 and 24: one shell for every part (close, three-part
 /// bar, Pip's prompt as a bubble, choices as cards, one pinned button), feedback in a gold sheet,
 /// a done screen that hands off to today's step, and a tray before leaving. Driven by the
-/// core `RehearsalSession`; nothing is scored, recorded or saved.
+/// core `RehearsalSession`; no response is scored, recorded or saved.
 struct RehearsalView: View {
     let situation: PracticeSituation
     let path: Path
@@ -17,12 +17,15 @@ struct RehearsalView: View {
     /// Given the opening line you chose, when you go on to today's step. Held in memory by the
     /// caller, never saved: rehearsals record nothing.
     var onPractisedLine: ((String) -> Void)?
+    /// Optional, device-only suggestion cooldown; never saves the rehearsal itself.
+    var onRevisitPractised: (() -> Void)?
     @State private var openingLine: String?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var session: RehearsalSession?
     @State private var leaving = false
     @State private var unavailable = false
+    @State private var canSpeak = false
     /// Parts passed with "Skip this part", so the done screen only lists what was practised.
     @State private var skippedParts: Set<Int> = []
 
@@ -59,6 +62,7 @@ struct RehearsalView: View {
                 unavailable = true
             }
         }
+        .task { canSpeak = await Dictation.checkAvailable() }
         .traySheet(isPresented: $leaving) { leaveTray }
         .onChange(of: session?.phase) { _, phase in
             if phase == .ended { dismiss() }
@@ -73,7 +77,7 @@ struct RehearsalView: View {
         let guided = step?.format == .guidedPractice
         let inFeedback: Bool = {
             switch session.phase {
-            case .feedback, .compositionFeedback: true
+            case .feedback: true
             default: false
             }
         }()
@@ -113,7 +117,7 @@ struct RehearsalView: View {
             }
         }
         .animation(Motion.change(reduceMotion), value: inFeedback)
-        .haptic(.choose, trigger: session.selectedChoice?.id)
+        .haptic(.choose, trigger: session.selectedChoice?.id) { _, new in new != nil }
     }
 
     @ViewBuilder private func content(_ step: RehearsalStep, session: RehearsalSession, locked: Bool) -> some View {
@@ -129,24 +133,10 @@ struct RehearsalView: View {
                     }
                 }
             }
-        case .composition(let parts):
-            VStack(alignment: .leading, spacing: Space.peer) {
-                ForEach(Array(parts.enumerated()), id: \.element.id) { index, part in
-                    VStack(alignment: .leading, spacing: Space.beside) {
-                        Eyebrow(LocalizedStringKey(part.label))
-                        ForEach(part.options) { option in
-                            let selected = session.compositionSelections[safe: index]??.id == option.id
-                            ChoiceRow(title: option.text, selected: selected, path: path) {
-                                act(expected: session.token) { try $0.selectPart(part.id, choiceID: option.id, expected: session.token) }
-                            }
-                            .disabled(locked)
-                        }
-                    }
-                }
-            }
         case .guidedPractice:
-            Label { Text("Nothing is recorded or saved.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
+            Label { Text(onRevisitPractised == nil ? "Nothing is recorded or saved." : "Nothing you say is recorded. Trying it pauses this suggestion for a week.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
+            if canSpeak, !locked { SpeakAloudCard().id(session.completedParts) }
         }
     }
 
@@ -162,8 +152,7 @@ struct RehearsalView: View {
                 .opacity(session.canSubmit ? 1 : 0.5)
             if guided && session.script.steps.count > 1 {
                 Button("Skip this part") {
-                    skippedParts.insert(session.completedParts)
-                    act(expected: session.token) { try $0.submit(expected: session.token) }
+                    act(expected: session.token, skipping: true) { try $0.submit(expected: session.token) }
                 }
                     .typography(.button).foregroundStyle(Palette.inkSecondary)
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
@@ -175,13 +164,12 @@ struct RehearsalView: View {
 
     /// Mockup 24: "How it might land" slides up in gold. No green or red, no right answer.
     private func feedbackSheet(_ session: RehearsalSession) -> some View {
-        let lines = session.perspective.map { [$0] } ?? session.compositionPerspectives
-        return VStack(alignment: .leading, spacing: Space.beside) {
+        VStack(alignment: .leading, spacing: Space.beside) {
             HStack(spacing: Space.beside) {
-                PipView(size: PipSize.mini, mood: .encouraging, glow: false)
+                PipView(size: PipSize.mini, mood: .encouraging)
                 Text("How it might land").typography(.title).foregroundStyle(Palette.onGold)
             }
-            ForEach(lines, id: \.self) { line in
+            if let line = session.perspective {
                 TypewriterText(text: line)
                     .typography(.body).foregroundStyle(Palette.onGold)
                     .fixedSize(horizontal: false, vertical: true)
@@ -224,9 +212,7 @@ struct RehearsalView: View {
                     VStack(spacing: Space.close) {
                         PipView(size: PipSize.hero, mood: .celebrating)
                         Text("Rehearsal done.").typography(.display).accessibilityAddTraits(.isHeader)
-                        Text(session.script.steps.count == 1
-                             ? String(localized: "You finished one private practice part. That counts.")
-                             : String(localized: "You finished all \(session.script.steps.count) parts. That counts."))
+                        Text(completionMessage(session))
                             .typography(.body).foregroundStyle(Palette.inkSecondary)
                     }
                     .multilineTextAlignment(.center)
@@ -258,6 +244,13 @@ struct RehearsalView: View {
         .haptic(.finish, trigger: true)
     }
 
+    private func completionMessage(_ session: RehearsalSession) -> String {
+        let count = session.script.steps.count - skippedParts.count
+        if count == 0 { return String(localized: "You explored this rehearsal. Come back any time.") }
+        if count == 1 { return String(localized: "You finished one private practice part. That counts.") }
+        return String(localized: "You finished \(count) private practice parts. That counts.")
+    }
+
     private func todayCard(_ today: (number: Int, title: String)) -> some View {
         VStack(alignment: .leading, spacing: Space.beside) {
             Eyebrow("Ready for the real thing?")
@@ -285,7 +278,7 @@ struct RehearsalView: View {
                     ForEach(kinds, id: \.self) { kind in
                         HStack(spacing: Space.beside) {
                             Image(systemName: "checkmark").font(.footnote.weight(.heavy))
-                                .foregroundStyle(Palette.action(for: path))
+                                .foregroundStyle(Palette.accent(for: path))
                                 .frame(width: Metrics.stepMark, height: Metrics.stepMark)
                                 .background(Palette.tint(for: path), in: Circle())
                                 .accessibilityHidden(true)
@@ -308,7 +301,6 @@ struct RehearsalView: View {
             case .responseSelection: String(localized: "Chose a reply")
             case .dialogue: String(localized: "Kept the talk going")
             case .guidedPractice: String(localized: "Practised it your way")
-            case .composition: String(localized: "Built your own line")
             }
             if !kinds.contains(kind) { kinds.append(kind) }
         }
@@ -319,7 +311,7 @@ struct RehearsalView: View {
 
     private var leaveTray: some View {
         VStack(alignment: .leading, spacing: Space.beside) {
-            PipView(size: PipSize.small, mood: .resting, glow: false, idle: false)
+            PipView(size: PipSize.small, mood: .resting, idle: false)
             Text("Leave this rehearsal?").typography(.title)
             Text("Nothing is saved. You can start again any time.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
@@ -356,11 +348,17 @@ struct RehearsalView: View {
     }
 
     /// Every action carries the session's token, so a late or repeated tap can't apply twice.
-    private func act(expected: RehearsalSession.Token, _ change: (inout RehearsalSession) throws -> Void) {
+    private func act(expected: RehearsalSession.Token, skipping: Bool = false, _ change: (inout RehearsalSession) throws -> Void) {
         guard var current = session, current.token == expected else { return }
         do {
+            let wasCompleted = current.phase == .completed
+            let previousPart = current.completedParts
             try change(&current)
+            if skipping { skippedParts.insert(previousPart) }
             withAnimation(Motion.change(reduceMotion)) { session = current }
+            if !wasCompleted, current.phase == .completed, skippedParts.count < current.script.steps.count {
+                onRevisitPractised?()
+            }
         } catch {
             // Stale or unavailable: the screen already reflects the latest state.
         }

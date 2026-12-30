@@ -73,7 +73,7 @@ public enum RehearsalLibrary {
             practice = "Rehearse a small boundary privately. Consider context and shared obligations; disengage if a situation becomes unsafe."
         case .interview:
             title = "Prepare for an interview"
-            first = "Imagine an interviewer asking about a skill you have practiced. How might you begin?"
+            first = "Imagine an interviewer asking about a skill you have practised. How might you begin?"
             options = [
                 c("example", "One example is a project where I…", "A relevant example can support your answer."),
                 c("clarify", "Could you tell me which part you'd like me to focus on?", "Clarifying a broad question may help you give a useful answer."),
@@ -134,91 +134,6 @@ public enum RehearsalLibrary {
         }
     }
 
-    /// A two-part message builder. Each combination is grammatical and
-    /// intentionally context-dependent rather than graded.
-    public static func composition(for situation: PracticeSituation) throws -> RehearsalScript {
-        func c(_ id: String, _ text: String, _ perspective: String) -> RehearsalChoice {
-            RehearsalChoice(id: id, text: text, perspective: perspective)
-        }
-        let title: String, prompt: String
-        let first: [RehearsalChoice], second: [RehearsalChoice]
-        switch situation {
-        case .conversation:
-            title = "Build a conversation opener"
-            prompt = "Imagine greeting a receptive person in a familiar setting. Choose an opening and a follow-up."
-            first = [c("hello", "Hi!", "A brief greeting can be enough."), c("nice", "Nice to see you.", "A warm acknowledgment can open a conversation.")]
-            second = [c("day", "How has your day been?", "This invites an answer without demanding one."), c("setting", "Have you been here before?", "A shared setting offers a practical topic.")]
-        case .group:
-            title = "Build a contribution"
-            prompt = "In a friendly group discussing a shared activity, combine an opening and a next sentence."
-            first = [c("add", "I'd like to add something.", "This signals an intention to contribute."), c("question", "Can I share a thought?", "A request for space can fit a busy discussion.")]
-            second = [c("example", "One option might be to start earlier.", "A concrete suggestion invites discussion."), c("clarify", "What time would work for everyone?", "A question can make room for other views.")]
-        case .call:
-            title = "Build a practical request"
-            prompt = "Imagine contacting an office about opening hours. Build a short request."
-            first = [c("hello", "Hello.", "A simple greeting is sufficient."), c("thanks", "Thanks for taking my call.", "A courteous opening may suit the context.")]
-            second = [c("hours", "Could you tell me your opening hours?", "A specific question makes the purpose clear."), c("weekend", "Are you open this weekend?", "A focused question is useful when you need one detail.")]
-        case .presentation:
-            title = "Build a clear opening"
-            prompt = "Prepare the beginning of a short explanation of a familiar topic."
-            first = [c("today", "Today I'd like to share one idea.", "A clear intention helps orient listeners."), c("example", "I'd like to start with an example.", "An example can introduce a concept.")]
-            second = [c("summary", "I'll explain the main point first.", "A signpost can organize expectations."), c("questions", "We can discuss questions afterward.", "A suggested structure can help when appropriate.")]
-        case .boundary:
-            title = "Build a respectful boundary"
-            prompt = "An optional request does not fit your plans. Combine a response with an appropriate next step."
-            first = [c("limit", "I'm not available today.", "A clear statement communicates your limit."), c("time", "I need time to consider that.", "Taking time avoids an immediate commitment.")]
-            second = [c("alternative", "Could we discuss another option?", "An alternative may help if you genuinely want to negotiate."), c("thanks", "Thanks for understanding.", "A courteous closing can be useful, without guaranteeing agreement.")]
-        case .interview:
-            title = "Build an interview response"
-            prompt = "Imagine being asked about a genuine example of a skill. Choose an opening and a way to continue."
-            first = [c("example", "I can share an example from a project.", "A relevant example can support your answer."), c("think", "Let me think of a relevant example.", "A pause can help you choose accurately.")]
-            second = [c("role", "I'll explain my role and what I learned.", "Describing your actual contribution provides context."), c("detail", "I'll focus on one specific experience.", "A focused example can be easier to follow.")]
-        }
-        let parts = [CompositionPart(id: "opening", label: "Opening", options: first),
-                     CompositionPart(id: "next", label: "Next sentence", options: second)]
-        return try RehearsalScript(id: "compose." + situation.rawValue + ".v1", situation: situation, title: title, steps: [
-            RehearsalStep(id: "compose", prompt: prompt, format: .composition(parts)),
-            RehearsalStep(id: "private", prompt: "Try the message in your preferred communication style, or adapt it privately. Stop whenever you want.", format: .guidedPractice)
-        ])
-    }
-
-    public static func situationAnalysis(for situation: PracticeSituation) throws -> RehearsalScript {
-        func c(_ id: String, _ text: String, _ perspective: String) -> RehearsalChoice {
-            RehearsalChoice(id: id, text: text, perspective: perspective)
-        }
-        let title: String, prompt: String, choices: [RehearsalChoice]
-        switch situation {
-        case .conversation:
-            title = "Explore a short reply"
-            prompt = "Someone you know answers your greeting briefly and looks at their bag."
-            choices = [c("view1", "They may be busy.", "A practical distraction could explain a short reply."), c("view2", "They may prefer quiet.", "Respecting someone's wish for space is appropriate."), c("view3", "There isn't enough information to know.", "You do not need to resolve another person's motives.")]
-        case .group:
-            title = "Explore a quiet group"
-            prompt = "You offer an idea in a familiar group and no one responds immediately."
-            choices = [c("view1", "They may be considering it.", "A pause can be part of a discussion."), c("view2", "They may have missed it.", "A brief clarification might help if the setting is welcoming."), c("view3", "They may disagree.", "A different view is possible; agreement is not required.")]
-        case .call:
-            title = "Explore a request to repeat"
-            prompt = "During a routine call, the listener asks you to repeat a question."
-            choices = [c("view1", "The connection may be unclear.", "Technical conditions can affect communication."), c("view2", "They may need a detail.", "Repeating the key point may help."), c("view3", "I cannot tell from that alone.", "You can ask what needs clarification.")]
-        case .presentation:
-            title = "Explore a follow-up question"
-            prompt = "A willing listener asks a follow-up after your short explanation."
-            choices = [c("view1", "They may be interested.", "A question can reflect interest."), c("view2", "They may need clarification.", "A concise example might help."), c("view3", "They may have another view.", "You can acknowledge a difference without assuming criticism.")]
-        case .boundary:
-            title = "Explore an unexpected reply"
-            prompt = "After you decline an optional request, the other person pauses."
-            choices = [c("view1", "They may need time to adjust.", "A pause does not require you to change your response."), c("view2", "They may have another option.", "You can let them suggest one if appropriate."), c("view3", "I don't need to interpret the pause.", "You can leave the answer as it stands.")]
-        case .interview:
-            title = "Explore a request for detail"
-            prompt = "An imagined interviewer asks for more detail about your example."
-            choices = [c("view1", "They may want to understand my role.", "Specific details can clarify your contribution."), c("view2", "They may be checking a requirement.", "Asking what they want to know may help."), c("view3", "The reason is uncertain.", "You can answer accurately without guessing their motives.")]
-        }
-        return try RehearsalScript(id: "perspective." + situation.rawValue + ".v1", situation: situation, title: title, steps: [
-            RehearsalStep(id: "consider", prompt: prompt + " Which interpretation might fit? More than one can be reasonable.", format: .responseSelection(choices)),
-            RehearsalStep(id: "reflect", prompt: "Consider another possible explanation. You can also leave the situation unresolved.", format: .guidedPractice)
-        ])
-    }
-
     /// One authored response for onboarding, independent of journey rewards.
     /// Explicit situational preference takes precedence over the selected path.
     public static func activationScript(path: Path, preferred: PracticeSituation?) throws -> RehearsalScript {
@@ -228,17 +143,11 @@ public enum RehearsalLibrary {
                                    title: source.title, steps: Array(source.steps.prefix(1)))
     }
 
-    public static func introduction(for path: Path) throws -> RehearsalScript {
-        let situation = defaultSituation(for: path)
-        let source = try script(for: situation)
-        return try RehearsalScript(id: "intro." + path.rawValue + ".v1", situation: situation,
-                                   title: source.title, steps: Array(source.steps.prefix(2)))
-    }
 }
 
 public struct PracticeRecommendation: Equatable, Sendable {
     public enum Reason: Equatable, Sendable {
-        case preferredSituation, pathDefault, gentlerPractice, returning
+        case preferredSituation, upcomingEvent, pathDefault, gentlerPractice, returning
     }
     public let script: RehearsalScript
     public let reason: Reason
@@ -246,38 +155,75 @@ public struct PracticeRecommendation: Equatable, Sendable {
     public let step: Challenge?
 }
 public extension RehearsalLibrary {
-    /// The situation closest to a step's subject. Both exercises of a step share one subject,
-    /// so this goes by day; days not listed use the path's own situation.
-    static func situation(for step: Challenge) -> PracticeSituation {
-        switch (step.path, step.day) {
-        case (.social, 39), (.social, 46): .group
-        case (.social, 37), (.social, 43): .boundary
-        case (.speaking, 7), (.speaking, 32), (.speaking, 40), (.speaking, 45), (.speaking, 48), (.speaking, 53): .interview
-        case (.speaking, 47): .group
-        case (.assertiveness, 31...33), (.assertiveness, 36), (.assertiveness, 40), (.assertiveness, 54): .group
-        default: defaultSituation(for: step.path)
+    static func compatibleSituation(_ preferred: PracticeSituation?, for path: Path) -> PracticeSituation? {
+        guard let preferred else { return nil }
+        switch (path, preferred) {
+        case (.social, .conversation), (.social, .group), (.social, .call),
+             (.speaking, .presentation), (.speaking, .group), (.speaking, .call), (.speaking, .interview),
+             (.assertiveness, .boundary), (.assertiveness, .group), (.assertiveness, .call):
+            return preferred
+        default: return nil
+        }
+    }
+
+    /// Match the exercise by stable identity, not its position. A broad exercise can
+    /// use the situation chosen by the person; an explicit subject takes precedence.
+    static func situation(for step: Challenge, preferred: PracticeSituation? = nil) -> PracticeSituation {
+        // Event steps carry their situation; their place on the path says nothing about it.
+        if step.say != nil, let situation = PracticeSituation(rawValue: step.category) { return situation }
+        switch (step.path, step.id) {
+        case (.social, 46), (.social, 1046): return .group
+        case (.social, 31...32), (.social, 37), (.social, 43), (.social, 54),
+             (.social, 1031...1032), (.social, 1037), (.social, 1043), (.social, 1054): return .boundary
+        case (.speaking, 132), (.speaking, 140), (.speaking, 145), (.speaking, 148), (.speaking, 153),
+             (.speaking, 1132), (.speaking, 1140), (.speaking, 1145), (.speaking, 1148), (.speaking, 1153):
+            // Question-and-answer exercises fit an interview if the person chose one.
+            // Otherwise they support speaking in front of an audience.
+            return preferred == .interview ? .interview : .presentation
+        case (.speaking, 147), (.speaking, 1147): return .group
+        // Explicit talks and presentations are not generic phone calls or interviews.
+        case (.speaking, 118), (.speaking, 130), (.speaking, 134), (.speaking, 150...151), (.speaking, 160),
+             (.speaking, 1118), (.speaking, 1130), (.speaking, 1134), (.speaking, 1150...1151), (.speaking, 1160): return .presentation
+        case (.assertiveness, 231...233), (.assertiveness, 236), (.assertiveness, 240), (.assertiveness, 254),
+             (.assertiveness, 1231...1233), (.assertiveness, 1236), (.assertiveness, 1240), (.assertiveness, 1254): return .group
+        case (.assertiveness, 211...224), (.assertiveness, 227...229), (.assertiveness, 246), (.assertiveness, 252),
+             (.assertiveness, 1211...1224), (.assertiveness, 1227...1229), (.assertiveness, 1246), (.assertiveness, 1252): return .boundary
+        default:
+            return compatibleSituation(preferred, for: step.path) ?? defaultSituation(for: step.path)
         }
     }
 
     /// Today's step, when it's still ahead, picks the situation; otherwise the
-    /// explicit situation preference wins over a path default. A gentle
-    /// starting preference or last hard rating suggests a shorter rehearsal,
+    /// active upcoming event wins over an explicit compatible preference and
+    /// the path default. A gentle starting preference or last hard rating suggests a shorter rehearsal,
     /// never a mandatory change to difficulty or a journey award.
     static func recommendation(for profile: Profile, today: Int? = nil, step: Challenge? = nil) throws -> PracticeRecommendation {
-        let situation = step.map { self.situation(for: $0) } ?? profile.preferredSituation ?? defaultSituation(for: profile.selectedPath)
+        let matchedStep = step.flatMap { $0.path == profile.selectedPath ? $0 : nil }
+        let preferred = compatibleSituation(profile.preferredSituation, for: profile.selectedPath)
+        let eventContext: PracticeSituation? = {
+            guard let today, let event = profile.event, event.path == profile.selectedPath,
+                  let phase = profile.eventPhase(today: today) else { return nil }
+            switch phase {
+            case .counting, .today, .unscheduled: return event.situation
+            case .after: return nil
+            }
+        }()
+        let context = eventContext ?? preferred
+        let situation = matchedStep.map { self.situation(for: $0, preferred: context) } ?? context ?? defaultSituation(for: profile.selectedPath)
         let progress = profile.progress(for: profile.selectedPath)
         let source = try script(for: situation)
-        let returning = today.map { day in
-            (-3_000_000...3_000_000).contains(day) &&
-            (progress.completions.last.map { day - $0.dayOrdinal > 1 } ?? false)
-        } ?? false
-        let recentRating = progress.completions.reversed().compactMap(\.rating).first
-        if returning || profile.preference == .gentle || recentRating == .hard {
+        let suggestion = progress.suggestion(today: today ?? Int.max, preference: profile.preference)
+        // An explicit private or gentle pace, a break or recent expressed difficulty
+        // can offer one shorter part. An abandoned attempt is not a difficulty rating.
+        let returning = suggestion.reason == .returning || suggestion.reason == .returningPrivate
+        if suggestion.variant != .standard {
             let guided = try RehearsalScript(id: "short." + situation.rawValue + ".v1",
                 situation: situation, title: source.title, steps: Array(source.steps.suffix(1)))
-            return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice, step: step)
+            return PracticeRecommendation(script: guided, reason: returning ? .returning : .gentlerPractice, step: matchedStep)
         }
-        return PracticeRecommendation(script: source, reason: situation == profile.preferredSituation ? .preferredSituation : .pathDefault, step: step)
+        let reason: PracticeRecommendation.Reason = situation == eventContext ? .upcomingEvent
+            : situation == preferred ? .preferredSituation : .pathDefault
+        return PracticeRecommendation(script: source, reason: reason, step: matchedStep)
     }
 
     /// After the summit, unassigned bank exercises can be practised privately.
@@ -302,7 +248,7 @@ public extension RehearsalLibrary {
               let alternative = challenge.text(for: .alternative)
         else { throw JourneyError.unavailable }
         return try RehearsalScript(id: "revisit." + path.rawValue + "." + String(challengeID),
-            situation: defaultSituation(for: path), title: challenge.title, steps: [
+            situation: situation(for: challenge, preferred: compatibleSituation(profile.preferredSituation, for: path)), title: challenge.title, steps: [
                 RehearsalStep(id: "private", prompt: alternative, format: .guidedPractice)
             ])
     }
@@ -382,7 +328,12 @@ public enum PrepareLibrary {
                          cue: "A simple greeting is enough. Offer a specific invitation without assuming availability.", prompt: "You want to reconnect with an acquaintance you have not spoken to for a while. What could you say?",
                          first: ("Hi, it's been a while. How have you been?", "This leaves the other person room to respond without pressure.", "Good to hear from you! I've been busy lately.", "No worries. Hope things are going well.", "Would you like to catch up another time?"),
                          second: ("Would you like to grab a coffee sometime? No pressure.", "A clear invitation lets them decide whether it works.", "Thanks for asking. I can't this week.", "Of course. Let me know if another time suits you.", "No problem. Take care!"),
-                         practice: "Rehearse a greeting and a response to a declined invitation. You do not need to send a message.")
+                         practice: "Rehearse a greeting and a response to a declined invitation. You do not need to send a message."),
+                try make(situation: situation, id: "conversation.keep-going", title: "Keep a chat going",
+                         cue: "Pick up one word they said and ask about it. A short pause is fine.", prompt: "You're chatting with a neighbour, and they say they spent the weekend in the garden. What could you say next?",
+                         first: ("The garden? What are you growing?", "Asking about their own word shows you were listening.", "Mostly tomatoes. They're not doing very well this year.", "That's a pity. What do you think went wrong?", "I've never grown anything. Is it hard to start?"),
+                         second: ("That sounds nice. I mostly stayed in and read.", "Sharing something small gives them something to ask about too.", "Oh, what were you reading?", "A detective story. I'm halfway through.", "Nothing special, but I enjoyed it. Do you read much?"),
+                         practice: "Take one word from a recent chat and practise a question about it. You don't need to use it.")
             ]
         case .group:
             return [
@@ -395,7 +346,12 @@ public enum PrepareLibrary {
                          cue: "Acknowledge the idea, explain your concern, then offer an alternative if you have one.", prompt: "A group is choosing an optional plan. You see a practical drawback. How might you contribute?",
                          first: ("I see the benefit. I'm concerned about the timing.", "Separating the idea from the person can keep the discussion focused.", "What timing would work better?", "Could we try a later start?", "Could we check everyone's availability first?"),
                          second: ("I have a different view. Can we consider another option?", "An invitation to compare options leaves space for discussion.", "We don't have much time to decide.", "Could we agree on the most important constraint first?", "I can share my concern briefly and leave the decision to the group."),
-                         practice: "Try stating a concern without assigning blame. If the situation is unsafe, you can disengage.")
+                         practice: "Try stating a concern without assigning blame. If the situation is unsafe, you can disengage."),
+                try make(situation: situation, id: "group.missed-it", title: "Say you missed something",
+                         cue: "Name the last part you followed, then ask for the next one. Most people are glad to repeat it.", prompt: "In a group discussion, everyone moves on and you didn't follow the last point. What could you say?",
+                         first: ("Sorry, I lost you after the first part. Could you go back a step?", "Saying where you got lost makes it quick to help.", "Sure. We're choosing between two dates.", "Thanks. Which one suits most people?", "Got it. The second one works for me."),
+                         second: ("Can I check what we just agreed?", "A quick summary often helps other people as well.", "We said we'd decide by Thursday.", "Great, I'll have an answer by then.", "Thanks. Who should I send it to?"),
+                         practice: "Practise naming the last thing you understood, then asking for the next part.")
             ]
         case .call:
             return [
@@ -408,7 +364,12 @@ public enum PrepareLibrary {
                          cue: "Have your reference or notes ready. Ask for one detail at a time and repeat important information.", prompt: "During a routine call, you missed part of an explanation. What could you say?",
                          first: ("Could you repeat the last part, please?", "A specific request makes it easier to repeat the relevant detail.", "Certainly. The form is due on Friday.", "Thanks, so Friday is the deadline?", "Where can I find the form?"),
                          second: ("Could I check that I've understood correctly?", "Summarizing can help reveal misunderstandings.", "Of course, what did you understand?", "I understood that I need to send the form first.", "I'm not sure about the next step. Could you explain it again?"),
-                         practice: "Privately rehearse a clarification and a short summary. Use written notes or an accessible contact method.")
+                         practice: "Privately rehearse a clarification and a short summary. Use written notes or an accessible contact method."),
+                try make(situation: situation, id: "call.message", title: "Leave a short message",
+                         cue: "Your name, one reason for calling, and how to reach you. Writing it down first is fine.", prompt: "You call an office and reach their voicemail. How could your message start?",
+                         first: ("Hello, my name is Sam. I'm calling about my appointment.", "Your name and reason first help them call back prepared.", "(Beep. They call back later.) Hello Sam, how can we help?", "I'd like to move it to another day, please.", "Thanks for calling back. Is there a later time free?"),
+                         second: ("Hello, could you call me back when you have a moment? It isn't urgent.", "Saying how urgent it is lets them plan.", "(They call back later.) Hello, you left us a message.", "Yes, thank you. I have one short question.", "Thanks. Is now a good time for you?"),
+                         practice: "Privately practise a message of two or three sentences. Use a made-up name and number if you like.")
             ]
         case .presentation:
             return [
@@ -421,7 +382,12 @@ public enum PrepareLibrary {
                          cue: "Listen to the whole question. Pause, answer what you know, and acknowledge uncertainty.", prompt: "After a practice presentation, a listener asks a question you did not anticipate. How might you respond?",
                          first: ("That's a useful question. Let me think for a moment.", "A pause gives you time to formulate an accurate answer.", "Sure. I'm interested in the practical example.", "I can explain the example I used.", "I may need to check the details before answering fully."),
                          second: ("I don't know that detail yet, but I can explain what I do know.", "Being clear about limits avoids making up an answer.", "Could you tell me which part you are confident about?", "I can explain the part I researched.", "I can share the source I used if that helps."),
-                         practice: "Practise one answer you know and one response for a question you cannot answer.")
+                         practice: "Practise one answer you know and one response for a question you cannot answer."),
+                try make(situation: situation, id: "presentation.lost-place", title: "Find your way back",
+                         cue: "Stop, look at your notes, and say the last thing you remember. A pause feels longer to you than to them.", prompt: "Halfway through a practice talk, your next point disappears. What could you say?",
+                         first: ("Let me check my notes for a second.", "Saying it plainly is calmer than hiding it, for you and for them.", "Take your time.", "Thanks. I was talking about the second example.", "Here it is. The next part is shorter."),
+                         second: ("So, the main point so far is this one.", "Repeating your main point gives you time, and helps people remember it.", "Could you say how it connects to the next part?", "Yes. It explains why we changed the plan.", "I'll come to that in a moment."),
+                         practice: "Say one point out loud, stop on purpose, then find your way back with your notes.")
             ]
         case .boundary:
             return [
@@ -434,7 +400,12 @@ public enum PrepareLibrary {
                          cue: "Describe the specific behavior, its effect and a reasonable request. Choose a safe setting.", prompt: "In a low-stakes shared project, a repeated interruption makes it difficult to finish explaining your idea. How might you raise it?",
                          first: ("Could I finish my point before we discuss it?", "A specific request focuses on what would help right now.", "Oh, sorry. Go ahead.", "Thanks. I'll keep it brief.", "Thanks, I'd like to finish this example."),
                          second: ("I've noticed I sometimes lose my turn. Could we take turns?", "Describing the pattern and a request can support a practical discussion.", "I didn't realize that was happening.", "Thanks for listening. Taking turns would help.", "Could we try leaving a pause before the next person speaks?"),
-                         practice: "Rehearse a specific request privately. If raising the issue could be unsafe, seek support or choose another option.")
+                         practice: "Rehearse a specific request privately. If raising the issue could be unsafe, seek support or choose another option."),
+                try make(situation: situation, id: "boundary.middle-way", title: "Look for a middle way",
+                         cue: "Say what matters to you, ask what matters to them, then offer one option you can live with.", prompt: "You and a flatmate want the living room on the same evening. How could you begin?",
+                         first: ("I'd like it for a call at seven. What do you need it for?", "Saying your need and asking about theirs gives you both something to work with.", "I have a friend coming over at eight.", "I can be done by eight. Would that work?", "Could you start in the kitchen until I finish?"),
+                         second: ("Could we split the evening?", "A clear first offer is easy to accept or change.", "Maybe. I need it for about two hours.", "I could take the first hour and then move.", "Two hours is long for me. Could we swap days?"),
+                         practice: "Write down one thing you need and one thing you could change. Keep any limit that matters to you.")
             ]
         case .interview:
             return [
@@ -447,7 +418,12 @@ public enum PrepareLibrary {
                          cue: "Prepare one question about the work and one about expectations. Ask for clarification when needed.", prompt: "Near the end of an interview, you are invited to ask a question. How might you respond?",
                          first: ("What would success look like in the first few months?", "This can help clarify expectations and priorities.", "We would expect you to learn the team's main processes.", "What support is available during that period?", "Which processes would I focus on first?"),
                          second: ("Could you tell me more about how the team works together?", "A question about collaboration may help you assess the role.", "We work closely with several other teams.", "How are responsibilities usually divided?", "What does a typical project look like?"),
-                         practice: "Privately prepare two questions relevant to your actual situation. Avoid sharing confidential details.")
+                         practice: "Privately prepare two questions relevant to your actual situation. Avoid sharing confidential details."),
+                try make(situation: situation, id: "interview.setback", title: "Talk about something that went wrong",
+                         cue: "One true example: what happened, what you did next, and what you do differently now.", prompt: "An interviewer asks about a time something didn't go to plan. How could you start?",
+                         first: ("A project ran late because I asked for help too late.", "Owning one specific thing is clear and honest.", "What did you do when you noticed?", "I told the team and we agreed on a smaller first version.", "I asked a colleague to look at it with me the same day."),
+                         second: ("Could I take a moment to pick a good example?", "Asking for a moment is normal, and leads to a clearer answer.", "Of course, take your time.", "Thank you. I'm thinking of a deadline I missed.", "Thanks. There's one from my last course."),
+                         practice: "Prepare one real example you're comfortable sharing. Leave out names and confidential details.")
             ]
         }
     }

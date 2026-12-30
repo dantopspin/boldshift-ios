@@ -7,6 +7,17 @@ enum Motion {
     static let camera = Animation.spring(duration: 0.60, bounce: 0)
     /// The road gliding toward you when a new step arrives (path idea 1).
     static let glide = Animation.spring(duration: 0.9, bounce: 0)
+    /// Pip hopping from one trail to another. Quick at both ends, so it reads as a jump.
+    static let hopDuration: Double = 0.85
+    /// How long the system takes to fade from one tab to another.
+    static let tabFade: Double = 0.16
+    /// A tapped answer shows as chosen this long before the next question.
+    static let answerPause: Double = 0.18
+    /// Pip thinks this long before answering in a lesson.
+    static let replyPause: Double = 0.45
+    /// One line of the climb being made. Four lines and the pause around them take about four seconds.
+    static let makingLine: Double = 0.8
+    static let hop = Animation.timingCurve(0.3, 0.1, 0.6, 1, duration: hopDuration)
     static let celebrate = Animation.spring(duration: 0.50, bounce: 0.15)
     /// The walked line growing to the next stop when a step is done (path draws itself).
     static let walk = Animation.spring(duration: 0.8, bounce: 0)
@@ -19,6 +30,13 @@ enum Motion {
     static func change(_ reduceMotion: Bool) -> Animation { reduceMotion ? crossFade : smooth }
     /// Something was finished.
     static func finish(_ reduceMotion: Bool) -> Animation { reduceMotion ? crossFade : celebrate }
+    /// Bounded celebration artwork. Daily steps use the small local spark;
+    /// full-screen confetti is a camp milestone only.
+    static let sparkCount = 8
+    static let summitSparkCount = 16
+    static let campConfettiCount = 64
+    static let campBurstDuration: Double = 2.2
+    static let celebrationFrameInterval: Double = 1 / 30
     /// A transient notice stays longer at accessibility sizes; a live drag
     /// pauses the timer in the toast view.
     static let toastDuration: Double = 2.4
@@ -26,6 +44,9 @@ enum Motion {
     /// Hold-to-confirm: the fill runs linearly for the whole hold.
     static let holdDuration: Double = 1.6
     static let hold = Animation.linear(duration: holdDuration)
+    /// Lighting the first spark: long enough to feel meant, short enough never to be a chore.
+    static let lightDuration: Double = 0.9
+    static let light = Animation.linear(duration: lightDuration)
     /// Pip's words appearing: a steady pace across the whole line, so the reading rhythm is even.
     static func reveal(_ duration: Double) -> Animation { .linear(duration: duration) }
 }

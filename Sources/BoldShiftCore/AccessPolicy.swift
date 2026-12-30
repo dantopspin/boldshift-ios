@@ -5,6 +5,42 @@ import Foundation
 public enum ProProduct: String, CaseIterable, Sendable {
     case monthly = "com.dantopspin.boldshift.pro.monthly"
     case lifetime = "com.dantopspin.boldshift.pro.lifetime"
+    /// The same lifetime access at the welcome price. Never listed on the plans page.
+    case welcome = "com.dantopspin.boldshift.pro.lifetime.welcome"
+    /// What the plans page sells.
+    public static let plans: [ProProduct] = [.monthly, .lifetime]
+}
+
+/// The welcome price: after the plans are closed without buying, on three different days at
+/// most, then never again.
+public struct WelcomeOffer: Equatable, Sendable {
+    public static let limit = 3
+    public let shown: Int
+    public let lastDay: Int?
+    public init(shown: Int, lastDay: Int?) {
+        self.shown = max(shown, 0)
+        self.lastDay = lastDay
+    }
+    /// The one about to show, or on screen, is the last.
+    public var isLast: Bool { shown == Self.limit - 1 }
+    /// Never twice a day, on the day of their event, or on a day something felt hard.
+    public func canShow(to profile: Profile, today: Int) -> Bool {
+        guard shown < Self.limit, lastDay.map({ $0 < today }) ?? true else { return false }
+        return profile.eventPhase(today: today) != .today && !profile.feltHard(on: today)
+    }
+}
+
+extension Profile {
+    /// Something done that day was very nerve-racking, or harder than they guessed.
+    func feltHard(on day: Int) -> Bool {
+        let steps = Path.allCases.flatMap { progress(for: $0).completions }
+            .contains { $0.dayOrdinal == day && Self.hard(felt: $0.felt, guess: $0.expected) }
+        return steps || personalPractices.contains { $0.completedDay == day && Self.hard(felt: $0.felt, guess: $0.expected) }
+    }
+    private static func hard(felt: Nerves?, guess: Nerves?) -> Bool {
+        guard let felt else { return false }
+        return felt == .very || (guess.map { felt > $0 } ?? false)
+    }
 }
 public struct ProGrant: Equatable, Sendable {
     public let product: ProProduct
@@ -22,7 +58,7 @@ public struct ProGrant: Equatable, Sendable {
     private var hasExpectedShape: Bool {
         switch product {
         case .monthly: expiration != nil
-        case .lifetime: expiration == nil && gracePeriodExpiration == nil
+        case .lifetime, .welcome: expiration == nil && gracePeriodExpiration == nil
         }
     }
     public func allowsAccess(at date: Date) -> Bool {
@@ -31,7 +67,7 @@ public struct ProGrant: Equatable, Sendable {
         case .monthly:
             guard let expiration else { return false }
             return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
-        case .lifetime: return expiration == nil && gracePeriodExpiration == nil
+        case .lifetime, .welcome: return expiration == nil && gracePeriodExpiration == nil
         }
     }
 
@@ -63,52 +99,132 @@ public struct ReminderTime: Equatable, Sendable {
 public enum ReminderPlan {
     public static let days = 14
 
-    public static func dates(at time: ReminderTime, now: Date, calendar: Calendar, doneToday: Bool) -> [Date] {
+    /// A small, generic copy rotation: no notification-open tracking, no
+    /// progress or path content, and no change to the chosen reminder time.
+    public enum Tone: Int, CaseIterable, Hashable, Sendable {
+        case smallStep, privatePractice, welcome, ownPace
+    }
+
+    /// Stable over renewals, DST changes and relaunches. Rotate by the local
+    /// civil day, not request index, so rescheduling doesn't restart the sequence.
+    public static func tone(for date: Date, calendar: Calendar) -> Tone {
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        guard let anchor = gregorian.date(from: DateComponents(year: 2001, month: 1, day: 1)),
+              let day = gregorian.dateComponents([.day], from: anchor, to: gregorian.startOfDay(for: date)).day
+        else { return .smallStep }
+        let choices = Tone.allCases
+        return choices[(day % choices.count + choices.count) % choices.count]
+    }
+
+    public static func dates(at time: ReminderTime, now: Date, calendar: Calendar, doneToday: Bool,
+                             quietUntil: Date? = nil) -> [Date] {
         let today = calendar.startOfDay(for: now)
         // One spare day, for when today's time has passed or today's step is done.
-        let candidates = (0...days).compactMap { offset -> Date? in
-            guard !(offset == 0 && doneToday),
+        let candidates = (0...(days + 1)).compactMap { offset -> Date? in
+            guard !(offset == 0 && doneToday && quietUntil == nil),
                   let day = calendar.date(byAdding: .day, value: offset, to: today),
                   // A time skipped by a clock change moves to the next valid minute that day.
                   let date = calendar.date(bySettingHour: time.hour, minute: time.minute, second: 0, of: day),
-                  date > now else { return nil }
+                  date > now, quietUntil.map({ date >= $0 }) ?? true else { return nil }
             return date
         }
         return Array(candidates.prefix(days))
     }
 }
 
-/// What Pro opens next on a path: up to two camps by number, then everything up to the summit.
-public struct TrailAhead: Equatable, Sendable {
-    public struct Camp: Equatable, Sendable, Identifiable {
-        public let number: Int, first: Int, last: Int
-        public var id: Int { number }
+/// Two disjoint sets of notification IDs let the app stage a replacement
+/// before cancelling the last known good plan. At most 28 daily requests exist.
+public enum ReminderBank: String, CaseIterable, Sendable {
+    case a, b
+    public var other: ReminderBank { self == .a ? .b : .a }
+    public var dailyIDs: [String] { (0..<ReminderPlan.days).map { "\(ReminderTime.requestID).\(rawValue).\($0)" } }
+    public var snoozeID: String { "\(ReminderTime.requestID).\(rawValue).later" }
+    public var allIDs: [String] { dailyIDs + [snoozeID] }
+    /// What to cancel once this bank holds the new plan. Renewing in the background keeps an
+    /// "In an hour" the person asked for, whichever bank it's in; choosing a new time ends it.
+    public func retiredIDs(keepingSnooze: Bool) -> [String] {
+        Self.legacyIDs + other.dailyIDs + (keepingSnooze ? [] : Self.allCases.map(\.snoozeID))
     }
-    public let camps: [Camp]
-    /// Camps after the ones listed, before the summit.
-    public let moreCamps: Int
-    /// First step of the last stretch; it always ends at 60.
-    public let restFirst: Int
+    public static var legacyIDs: [String] {
+        [ReminderTime.requestID, "\(ReminderTime.requestID).later"] + (0..<ReminderPlan.days).map { "\(ReminderTime.requestID).\($0)" }
+    }
+    public static var ownedIDs: [String] { legacyIDs + allCases.flatMap(\.allIDs) }
+}
 
-    public init(completed: Int) {
-        // The first camp is free, so Pro always starts at camp 2.
-        let done = min(max(completed, 7), 59)
-        let next = done / 7 + 1
-        camps = next > 8 ? [] : (next...min(next + 1, 8)).map {
-            Camp(number: $0, first: max(done + 1, $0 * 7 - 6), last: $0 * 7)
+/// Two paths are free, the third comes with Pro. A path counts from its first finished step, so
+/// correcting a choice before that costs nothing.
+public enum PathAccess: Equatable, Sendable {
+    /// Theirs already, or nothing has been finished yet.
+    case open
+    /// Would be their second free path.
+    case second
+    /// Pro ended with all three begun: this would be the second one they keep.
+    case keep
+    case locked
+}
+
+extension Profile {
+    public static let freePathLimit = 2
+    /// Paths with at least one finished step.
+    public var begunPaths: [Path] { Path.allCases.filter { progress(for: $0).completedCount > 0 } }
+    /// The free paths, when there's no room for another.
+    public var freePaths: [Path]? {
+        let begun = begunPaths
+        return begun.count > Self.freePathLimit ? keptPaths : begun.count == Self.freePathLimit ? begun : nil
+    }
+
+    public func access(to path: Path, entitled: Bool) -> PathAccess {
+        if entitled || path == selectedPath { return .open }
+        if let freePaths { return freePaths.contains(path) ? .open : .locked }
+        let begun = begunPaths
+        if begun.count > Self.freePathLimit { return .keep }
+        return begun.isEmpty || begun.contains(path) ? .open : .second
+    }
+
+    /// Changes path, or refuses. Nothing on any path is ever lost.
+    public mutating func switchPath(to path: Path, entitled: Bool) throws {
+        switch access(to: path, entitled: entitled) {
+        case .locked: throw JourneyError.locked
+        case .keep: keptPaths = [selectedPath, path]
+        case .open, .second: if entitled { keptPaths = nil }
         }
-        moreCamps = max(0, 8 - (camps.last?.number ?? 8))
-        restFirst = (camps.last?.last ?? done) + 1
+        selectedPath = path
     }
 }
 
-/// How soon one lifetime payment costs less than paying monthly, from the store's own prices.
-public enum LifetimeValue {
-    public static func months(lifetime: Decimal, monthly: Decimal) -> Int? {
-        guard lifetime > 0, monthly > 0 else { return nil }
-        var ratio = lifetime / monthly, rounded = Decimal()
-        NSDecimalRound(&rounded, &ratio, 0, .up)
-        let months = NSDecimalNumber(decimal: rounded).intValue
-        return (2...24).contains(months) ? months : nil
+/// What the plans page can truthfully say about someone's own climb.
+public struct PlansFacts: Equatable, Sendable {
+    /// The camp Pro opens next. The first camp is free, so never below 2; nil past the last camp.
+    public let nextCamp: Int?
+    /// "4 of 7 went better than you guessed": only when better is the most common outcome.
+    public let wentBetter: Int?
+    public let guesses: Int
+
+    public init(progress: PathProgress) {
+        let next = max(2, progress.completedCount / 7 + 1)
+        nextCamp = next > 8 ? nil : next
+        let checks = progress.nerveChecks
+        guesses = checks.count
+        let better = checks.count { $0.outcome == .better }
+        wentBetter = better >= 2 && better * 2 > checks.count ? better : nil
+    }
+}
+
+/// The shared local audio session has one recording owner. Optional playback
+/// never interrupts a recording, and a late teardown cannot release another owner.
+public struct AudioCueGate: Sendable {
+    private var owner: UUID?
+    public init() {}
+    public var allowsCue: Bool { owner == nil }
+
+    public mutating func beginRecording(owner token: UUID) -> Bool {
+        guard owner == nil else { return false }
+        owner = token
+        return true
+    }
+
+    public mutating func endRecording(owner token: UUID) {
+        if owner == token { owner = nil }
     }
 }

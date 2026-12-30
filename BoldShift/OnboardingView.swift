@@ -1,26 +1,19 @@
 import SwiftUI
 
-/// Three optional setup questions, a private one-response rehearsal before the
+/// What's coming up decides the way in. A planned event gets its own climb (`EventSetupView`).
+/// Otherwise: optional setup questions, a private one-response rehearsal before the
 /// time preference, and the climb reveal. The rehearsal never awards progress.
 private enum SetupStep: Int, Comparable {
-    case welcome, path, situation, practice, time, reveal
+    case welcome, comingUp, event, path, situation, practice, time, making, reveal
     static func < (a: Self, b: Self) -> Bool { a.rawValue < b.rawValue }
     /// Segments filled and the one in progress, for the three-part bar.
     var progress: (done: Int, current: Int) {
         switch self {
-        case .welcome, .path: (0, 0)
+        case .welcome, .comingUp, .event, .path: (0, 0)
         case .situation: (1, 1)
         case .practice: (2, 2)
         case .time: (2, 2)
-        case .reveal: (3, 3)
-        }
-    }
-    var question: Int? {
-        switch self {
-        case .path: 1
-        case .situation: 2
-        case .time: 3
-        default: nil
+        case .making, .reveal: (3, 3)
         }
     }
 }
@@ -45,11 +38,16 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AccessibilityFocusState private var questionFocused: Bool
     @State private var path: Path = .social
+    /// Set when the first question already gave the path and the situation.
+    @State private var comingUp: ComingUp?
     @State private var situation: PracticeSituation?
     @State private var preference: StartingPreference = .standard
     @State private var firstVariant: Variant = .standard
     @State private var firstGuess: Nerves?
+    @State private var useOtherFirstExercise = false
     @State private var saving = false
+    /// The climb is shown being made once, not again after going back.
+    @State private var made = false
     @State private var showingSupport = false
     @State private var introSession: RehearsalSession?
 
@@ -58,6 +56,20 @@ struct OnboardingView: View {
             switch step {
             // A screen fading out takes no taps, so a quick second tap can't land on it.
             case .welcome: welcome.transition(.opacity).allowsHitTesting(step == .welcome)
+            case .comingUp: comingUpQuestion.transition(.opacity).allowsHitTesting(step == .comingUp)
+            case .event:
+                if let comingUp {
+                    EventSetupView(model: model, situation: comingUp.situation, path: comingUp.path, exerciseSeed: exerciseSeed) { move(to: .comingUp) }
+                        .id(comingUp)
+                        .transition(.opacity).allowsHitTesting(step == .event)
+                }
+            case .making:
+                MakingClimbView(path: path, lines: MakingLine.lines(path: path, situation: situation, preference: preference, firstStep: firstStep)) {
+                    guard step == .making else { return }
+                    made = true
+                    move(to: .reveal)
+                }
+                .transition(.opacity).allowsHitTesting(step == .making)
             case .reveal: reveal.transition(.opacity).allowsHitTesting(step == .reveal)
             case .practice: practiceScreen.transition(.opacity).allowsHitTesting(step == .practice)
             default: questionScreen.transition(.opacity).allowsHitTesting(step == .path || step == .situation || step == .time)
@@ -65,9 +77,14 @@ struct OnboardingView: View {
         }
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
-        .tint(Palette.action(for: path))
+        .tint(Palette.accent(for: path))
         .disabled(model.busy || inspectingBackup || saving)
         .onChange(of: step) { _, _ in questionFocused = true }
+        .onChange(of: path) { _, newPath in
+            useOtherFirstExercise = false
+            firstGuess = nil
+            situation = RehearsalLibrary.compatibleSituation(situation, for: newPath)
+        }
         .supportTray(isPresented: $showingSupport)
         .fileImporter(isPresented: $importingBackup, allowedContentTypes: [.json]) { result in
             guard case .success(let url) = result, let curriculum = model.curriculum else { return }
@@ -90,7 +107,7 @@ struct OnboardingView: View {
             inspectionTask = nil
             inspectingBackup = false
         }
-        .confirmationDialog("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), titleVisibility: .visible, presenting: setupBackup) { candidate in
+        .alert("Restore your backup?", isPresented: Binding(get: { setupBackup != nil }, set: { if !$0 { setupBackup = nil } }), presenting: setupBackup) { candidate in
             Button("Restore progress") {
                 setupBackup = nil
                 Task { _ = await model.importOnboardingBackup(candidate.data) }
@@ -139,11 +156,11 @@ struct OnboardingView: View {
                             promise(.lock, "Private, saved on this iPhone")
                         }
                         .padding(.top, Space.tight)
-                        PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .path) }
+                        PrimaryButton(title: String(localized: "Get started"), path: path) { move(to: .comingUp) }
                             .padding(.top, Space.close)
                         Button("Restore a backup") { importingBackup = true }
                             .typography(.button)
-                            .foregroundStyle(Palette.action(for: path))
+                            .foregroundStyle(Palette.accent(for: path))
                             .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
                         footnote
                     }
@@ -186,9 +203,29 @@ struct OnboardingView: View {
         Button("Need more support?") { showingSupport = true }
             .fontWeight(.heavy)
             .underline()
-            .foregroundStyle(Palette.action(for: path))
+            .foregroundStyle(Palette.accent(for: path))
             .frame(minHeight: Metrics.minTapTarget)
             .contentShape(Rectangle())
+    }
+
+    // MARK: What's coming up (board 79)
+
+    private var comingUpQuestion: some View {
+        AskPage(done: 0, total: 3, path: path, onBack: { move(to: .welcome) }, mood: .hiding, pipSize: PipSize.medium) {
+            AnyView(Text("What's coming up?").typography(.display).accessibilityAddTraits(.isHeader))
+        } answers: {
+            AnswerList(options: ComingUp.allCases.map { ($0, $0.title) }, selected: comingUp, path: path) { answer in
+                comingUp = answer
+                path = answer.path
+                situation = answer.situation
+                if model.curriculum?.hasClimb(for: answer.situation) == true { move(to: .event) } else { enterPractice() }
+            }
+            QuietButton(title: "Nothing yet") {
+                comingUp = nil
+                situation = nil
+                move(to: .path)
+            }
+        }
     }
 
     // MARK: Questions (mockups 9, 20, 21)
@@ -356,7 +393,7 @@ struct OnboardingView: View {
     }
 
     private func enterPractice() {
-        guard step == .situation else { return }
+        guard step == .situation || step == .comingUp else { return }
         introSession = (try? RehearsalLibrary.activationScript(path: path, preferred: situation))
             .map { RehearsalSession(script: $0) }
         move(to: .practice)
@@ -373,12 +410,12 @@ struct OnboardingView: View {
             PipBubble("Which situation would you like to prepare for first?")
                 .accessibilityFocused($questionFocused)
                 .padding(.bottom, Space.tight)
-            ForEach(PracticeSituation.allCases, id: \.self) { item in
+            ForEach(PracticeSituation.allCases.filter { RehearsalLibrary.compatibleSituation($0, for: path) != nil }, id: \.self) { item in
                 ChoiceRow(title: item.title, selected: situation == item, path: path) {
                     situation = situation == item ? nil : item
                 }
             }
-            Text("Optional. It shapes the practice ideas you see first.")
+            Text("Optional. It shapes the practice ideas you see first on this path.")
                 .typography(.caption)
                 .foregroundStyle(Palette.inkSecondary)
         }
@@ -391,10 +428,8 @@ struct OnboardingView: View {
                 .padding(.bottom, Space.tight)
             TimeOption(bars: 1, title: "2 minutes", detail: "Gentle versions to start",
                        selected: preference == .gentle, path: path) { preference = .gentle }
-            TimeOption(bars: 2, title: "5 minutes", detail: "Standard steps",
-                       selected: preference == .standard, path: path) { preference = .standard }
-            TimeOption(bars: 3, title: "10 minutes", detail: "Standard steps, with time to practise",
-                       selected: preference == .stretch, path: path) { preference = .stretch }
+            TimeOption(bars: 3, title: "5 minutes or more", detail: "Standard steps",
+                       selected: preference != .gentle, path: path) { preference = .standard }
             Text("A preference, not a target. You can change any step's version before you start.")
                 .typography(.caption)
                 .foregroundStyle(Palette.inkSecondary)
@@ -422,7 +457,7 @@ struct OnboardingView: View {
                     VStack(alignment: .leading, spacing: Space.tight) {
                         Text("Your climb is ready")
                             .typography(.caption).textCase(.uppercase).tracking(0.5)
-                            .foregroundStyle(Palette.action(for: path))
+                            .foregroundStyle(Palette.accent(for: path))
                         Text("\(path.title), one step at a time")
                             .typography(.display)
                             .accessibilityAddTraits(.isHeader)
@@ -478,6 +513,19 @@ struct OnboardingView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("onboarding.firstExerciseInstruction")
             }
+            if otherFirstExercise != nil {
+                Button("Show me the other exercise") {
+                    useOtherFirstExercise.toggle()
+                    firstGuess = nil
+                    if firstStep?.supports(firstVariant) != true {
+                        firstVariant = preference == .gentle && firstStep?.supports(.gentle) == true ? .gentle : .standard
+                    }
+                }
+                .typography(.button)
+                .foregroundStyle(Palette.accent(for: path))
+                .frame(minHeight: Metrics.minTapTarget)
+                .accessibilityIdentifier("onboarding.swapFirstExercise")
+            }
             VStack(alignment: .leading, spacing: Space.beside) {
                 Text("How nervous are you?").typography(.label)
                 NervesScale(selection: $firstGuess, path: path)
@@ -507,7 +555,11 @@ struct OnboardingView: View {
 
     private func versionChip(_ variant: Variant) -> some View {
         let on = variant == firstVariant
-        return Button { firstVariant = variant } label: {
+        return Button {
+            guard firstVariant != variant else { return }
+            firstVariant = variant
+            firstGuess = nil
+        } label: {
             Text(variant.title).typography(.caption).fontWeight(.heavy)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, Inset.chip)
@@ -528,14 +580,20 @@ struct OnboardingView: View {
         .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
     }
 
-    private var firstStep: Challenge? { model.curriculum?.offered(path: path, day: 1, seed: exerciseSeed) }
+    private var offeredFirstExercise: Challenge? { model.curriculum?.offered(path: path, day: 1, seed: exerciseSeed) }
+    private var otherFirstExercise: Challenge? {
+        guard let first = offeredFirstExercise else { return nil }
+        return model.curriculum?.candidates(path: path, day: 1).first { $0.id != first.id }
+    }
+    private var firstStep: Challenge? { useOtherFirstExercise ? otherFirstExercise : offeredFirstExercise }
 
     // MARK: Navigation
 
     private func advance() {
         guard !model.busy else { return }
         switch step {
-        case .welcome: move(to: .path)
+        case .welcome: move(to: .comingUp)
+        case .comingUp, .event, .making: break
         case .path: move(to: .situation)
         case .situation: enterPractice()
         case .practice: leavePractice()
@@ -556,10 +614,10 @@ struct OnboardingView: View {
 
     private func back() {
         switch step {
-        case .path: move(to: .welcome)
+        case .path: move(to: .comingUp)
         case .situation: move(to: .path)
-        case .practice: introSession = nil; move(to: .situation)
-        case .time: move(to: .situation)
+        case .practice: introSession = nil; move(to: comingUp == nil ? .situation : .comingUp)
+        case .time: move(to: comingUp == nil ? .situation : .comingUp)
         default: break
         }
     }
@@ -571,19 +629,20 @@ struct OnboardingView: View {
 
     private func enterReveal() {
         guard step == .time else { return }
+        firstGuess = nil
         firstVariant = preference == .gentle && firstStep?.supports(.gentle) == true ? .gentle : .standard
-        move(to: .reveal)
+        move(to: made ? .reveal : .making)
     }
 
     /// The previewed version and setup are persisted together, or nothing is saved.
     private func finish(startNow: Bool) {
         guard step == .reveal, !saving, !model.busy, let preview = firstStep,
-              !startNow || preview.supports(firstVariant) else { return }
+              preview.supports(firstVariant) else { return }
         saving = true
-        let variant: Variant? = startNow ? firstVariant : nil
+        let variant = firstVariant, useOther = useOtherFirstExercise
         Task {
             await model.finishOnboarding(path: path, situation: situation, preference: preference,
-                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, expected: startNow ? firstGuess : nil)
+                                         exerciseSeed: exerciseSeed, preview: preview, variant: variant, startNow: startNow, expected: startNow ? firstGuess : nil, useOtherExercise: useOther)
             saving = false
         }
     }
@@ -625,7 +684,7 @@ struct PipBubble: View {
     init(text: String, mood: PipView.Mood = .happy) { self.text = text; self.mood = mood }
     var body: some View {
         HStack(alignment: .bottom, spacing: Space.beside) {
-            PipView(size: PipSize.small, mood: mood, glow: false, idle: false)
+            PipView(size: PipSize.small, mood: mood, idle: false)
             TypewriterText(text: text)
                 .typography(.button)
                 .fixedSize(horizontal: false, vertical: true)
@@ -643,16 +702,20 @@ struct PipBubble: View {
 struct SelectionMark: View {
     let selected: Bool
     let path: Path
+    /// Grows with the text, up to a size that leaves the words their room.
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = 22
+    private var size: CGFloat { min(scaled, 34) }
     var body: some View {
         ZStack {
             if selected {
                 Circle().fill(Palette.fill(for: path))
-                Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
+                Image(systemName: "checkmark").resizable().scaledToFit().fontWeight(.black)
+                    .foregroundStyle(Palette.onAction).frame(width: size * 0.48)
             } else {
                 Circle().strokeBorder(Palette.disabledMark, lineWidth: Stroke.selected)
             }
         }
-        .frame(width: 22, height: 22)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }
@@ -704,6 +767,7 @@ struct ChoiceRow: View {
     let title: String
     let selected: Bool
     let path: Path
+    var note: String?
     let action: () -> Void
     var body: some View {
         SelectableCard(selected: selected, path: path, action: action) {
@@ -711,6 +775,7 @@ struct ChoiceRow: View {
                 SelectionMark(selected: selected, path: path)
                 Text(title).typography(.button)
                 Spacer(minLength: 0)
+                if let note { Text(note).typography(.label).foregroundStyle(Palette.goldText) }
             }
         }
     }
@@ -770,10 +835,10 @@ private struct RevealMountain: View {
                     for t in turns.dropFirst() { trail.addLine(to: p(t.0, t.1)) }
                     let road = StrokeStyle(lineWidth: 13 * s, lineCap: .round, lineJoin: .round)
                     context.stroke(trail.offsetBy(dx: 0, dy: 3 * s), with: .color(Palette.roadCurb), style: road)
-                    context.stroke(trail, with: .color(Palette.card), style: road)
+                    context.stroke(trail, with: .color(Palette.road), style: road)
                     for t in turns.dropFirst().dropLast() {
                         let stop = SwiftUI.Path(ellipseIn: CGRect(x: (t.0 - 9) * s, y: (t.1 - 4) * s, width: 18 * s, height: 8 * s))
-                        context.fill(stop, with: .color(Palette.card))
+                        context.fill(stop, with: .color(Palette.stone))
                         context.stroke(stop, with: .color(Palette.hairline), lineWidth: Stroke.hairline)
                     }
                     var pole = SwiftUI.Path(); pole.move(to: p(177, 56)); pole.addLine(to: p(177, 36))
@@ -782,7 +847,7 @@ private struct RevealMountain: View {
                     context.fill(SwiftUI.Path(ellipseIn: CGRect(x: 46 * s, y: 227 * s, width: 28 * s, height: 10 * s)),
                                  with: .color(Palette.gold))
                 }
-                PipView(size: 58 * s, glow: false)
+                PipView(size: 58 * s, part: .whole)
                     .position(x: 60 * s, y: 212 * s)
                 Text("You start here")
                     .typography(.caption)

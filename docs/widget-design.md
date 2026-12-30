@@ -1,16 +1,12 @@
 # Widget design
 
-**Status, 2026-12-29:** the generic widget is built in small, medium and two Lock Screen sizes (DESIGN.md 10.4). The progress version below still needs the owner to register an App Group.
+**Status, 2026-12-29:** optional progress projection implemented. Signed App Group provisioning and physical-device verification remain release gates.
 
-## Decision
-Use one small Home Screen widget with a generic practice prompt by default. No lock-screen widget initially. An opt-in progress variant can be considered later; never reveal the chosen path, mood, notes, personal exercises, check-ins, entitlement or exact timestamps.
-
-## Implementation boundary
-- WidgetKit target and app-group identifiers require verified developer-team ownership, capability provisioning and signing configuration. No group identifier has been registered and no extension has been added.
-- First version can use a static timeline and open the app through its normal launch path. No access to ProgressStore, no duplicate writer, no entitlement or authentication bypass.
-- If progress is enabled later, use a versioned minimal snapshot containing only an opt-in flag and bounded completion count, published after durable save by the app. Default to generic content on absent/invalid/stale snapshot. Never store the main profile in the group.
-- On app-lock enable, explicit erasure or opt-out, invalidate the snapshot before requesting WidgetCenter reload. OS-managed cached widget images may persist; do not promise immediate redaction. A generic-only widget avoids this disclosure risk.
-- No completion from widget in v1. Opening the app respects authentication and current StoreKit/clock state.
-- Verify signed extension, snapshots on Home Screen, lock/app restart, erase, stale timeline, deep-link handling, AX and small layouts. No external dependencies.
-
-Owner decision needed before adding provisioning: actual Apple developer team and intended app group. No need to delay primary app development.
+- Native small and medium Home Screen and circular/rectangular Lock Screen widgets. Default is the generic Pip shortcut. The Lock Screen always stays generic.
+- You → Preferences → Sparks on the widget is opt-in, and the app asks about it once. The main app is the sole writer of a bounded versioned snapshot shared through `group.com.dantopspin.boldshift`. It contains generation time, saved home-day boundary, the number of sparks (steps and brave moments), and whether a step was completed today. No path, exercise identity, notes, photos, ratings, entitlement or profile.
+- Snapshot file is atomically written, protected and excluded from backups. The app publishes after durable profile updates and refreshes when returning to foreground. Home-day completion state expires at the saved day's boundary; all personalisation expires after 48 hours. Missing, invalid, future-generated or expired file renders generic.
+- If the snapshot can't be written, the widget goes back to the generic shortcut, the person's choice is kept, and the app tries again at the next saved step or opening. It says so once.
+- Opt-out, app-lock enable and erase invalidate the snapshot and request a WidgetKit reload. Cached images can temporarily persist; the settings and privacy copy disclose that. Re-enabling app lock later never automatically opts the person back in.
+- No background progress writes or purchase/authentication bypass. Tap opens the protected application through the existing deep link.
+- Register/enable `group.com.dantopspin.boldshift` on Apple developer team 4FUGKH9SC7 for both app and widget App IDs, then regenerate signing profiles. A missing container makes the toggle unavailable; signed app/extension builds must be tested.
+- Device checklist: generic before opt-in; opt-in progress at 0/1/180 sparks; complete in app; midnight, expiry, reboot, lock enabled, opt-out, erase, redaction, VoiceOver, large text, light/dark/tinted Home Screen, the one-time question after adding the widget. Check cached snapshot timing and open into the locked app. No package dependencies.

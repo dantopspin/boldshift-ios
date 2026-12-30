@@ -20,16 +20,17 @@ enum Elevation {
 extension View {
     @ViewBuilder func elevation(_ level: Elevation) -> some View {
         switch level {
-        case .rest: shadow(color: Palette.ink.opacity(0.05), radius: 12, y: 8)
-        case .raised: shadow(color: Palette.ink.opacity(0.10), radius: 6, y: 4)
-        case .floating: shadow(color: Palette.ink.opacity(0.14), radius: 16, y: 6)
+        case .rest: shadow(color: Palette.shade.opacity(0.05), radius: 12, y: 8)
+        case .raised: shadow(color: Palette.shade.opacity(0.10), radius: 6, y: 4)
+        case .floating: shadow(color: Palette.shade.opacity(0.14), radius: 16, y: 6)
         }
     }
 
-    /// The white card surface.
+    /// The card surface: white by day, and with a thin edge at night.
     func cardSurface(_ level: Elevation = .rest) -> some View {
         background {
-            RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(Palette.card).elevation(level)
+            RoundedRectangle(cornerRadius: Metrics.cardRadius).fill(Palette.card)
+                .strokeBorder(Palette.cardEdge, lineWidth: Stroke.hairline).elevation(level)
         }
     }
 
@@ -60,7 +61,7 @@ struct CloseButton: View {
                 .foregroundStyle(overPhoto ? Palette.onAction : Palette.inkSecondary)
                 .dynamicTypeSize(...DynamicTypeSize.xxxLarge) // the symbol stays inside its circle
                 .frame(width: Metrics.minTapTarget, height: Metrics.minTapTarget)
-                .background { Circle().fill(overPhoto ? Palette.ink.opacity(0.6) : Palette.card).elevation(.raised) }
+                .background { Circle().fill(overPhoto ? Palette.shade.opacity(0.6) : Palette.card).elevation(.raised) }
                 .contentShape(Circle())
         }
         .buttonStyle(PressableButtonStyle())
@@ -74,6 +75,11 @@ extension View {
     /// A compact native decision sheet, with a full-height scrolling fallback.
     func traySheet<Content: View>(isPresented: Binding<Bool>, @ViewBuilder content: @escaping () -> Content) -> some View {
         sheet(isPresented: isPresented) { TrayContainer(content: content) }
+    }
+    /// The same for a page with more than one: an enum means two can never be up at once.
+    func traySheet<Item: Identifiable, Content: View>(item: Binding<Item?>, onDismiss: (() -> Void)? = nil,
+                                                      @ViewBuilder content: @escaping (Item) -> Content) -> some View {
+        sheet(item: item, onDismiss: onDismiss) { value in TrayContainer { content(value) } }
     }
 
     /// Use the OS sheet surface and corner geometry, not a second floating card
@@ -89,15 +95,15 @@ extension View {
     }
 }
 
-private struct TrayContainer<Content: View>: View {
+struct TrayContainer<Content: View>: View {
     @ViewBuilder var content: () -> Content
     @State private var height: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private var detents: Set<PresentationDetent> {
-        if dynamicTypeSize.isAccessibilitySize { return [.large] }
-        return height > 0 ? [.height(height)] : [.medium]
+    private var detent: PresentationDetent {
+        if dynamicTypeSize.isAccessibilitySize { return .large }
+        return height > 0 ? .height(height) : .medium
     }
 
     var body: some View {
@@ -107,9 +113,11 @@ private struct TrayContainer<Content: View>: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
+        // A page's own margins would otherwise reach the sheets it opens.
+        .contentMargins(.all, 0, for: .scrollContent)
         .scrollBounceBehavior(.basedOnSize)
         .foregroundStyle(Palette.ink)
-        .presentationDetents(detents)
+        .presentationDetents([detent])
         .presentationBackground(Palette.card)
         .presentationDragIndicator(dynamicTypeSize.isAccessibilitySize ? .visible : .automatic)
         .floatingSheetStyle()
@@ -213,7 +221,7 @@ private struct ToastView: View {
                     .padding(.vertical, expanded ? Space.beside : 0)
                     .frame(minWidth: 126, minHeight: 38)
                     .frame(maxWidth: expanded ? proxy.size.width - 2 * Inset.page : nil)
-                    .background(Palette.ink, in: Capsule())
+                    .background(Palette.panel, in: Capsule())
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
                         if !wide && width > 180 { wide = true }
                     }
@@ -356,9 +364,11 @@ struct CampFireworks: View {
     let trigger: Int
     @State private var start: Date?
     private let duration = 2.2
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(paused: start == nil)) { context in
+        TimelineView(.animation(minimumInterval: Motion.celebrationFrameInterval, paused: start == nil || scenePhase != .active || reduceMotion)) { context in
             Canvas { canvas, size in
                 guard let start else { return }
                 let elapsed = context.date.timeIntervalSince(start)
@@ -385,7 +395,11 @@ struct CampFireworks: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onChange(of: trigger) { _, _ in start = .now }
+        .onChange(of: trigger) { _, _ in
+            if scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled { start = .now }
+        }
+        .onChange(of: scenePhase) { _, phase in if phase != .active { start = nil } }
+        .onChange(of: reduceMotion) { _, reduced in if reduced { start = nil } }
         .task(id: start) {
             guard start != nil else { return }
             do { try await Task.sleep(for: .seconds(duration)) } catch { return }
@@ -451,7 +465,7 @@ private struct CoachMarkOverlay: View {
                 shape.addRect(CGRect(origin: CGPoint(x: -100, y: -200), size: CGSize(width: size.width + 200, height: size.height + 400)))
                 shape.addRoundedRect(in: hole, cornerSize: CGSize(width: Metrics.chipCardRadius, height: Metrics.chipCardRadius))
             }
-            .fill(Palette.ink.opacity(0.6), style: FillStyle(eoFill: true))
+            .fill(Palette.shade.opacity(0.6), style: FillStyle(eoFill: true))
             .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Space.close) {
                 Text(mark.title).typography(.cardTitle)
@@ -482,37 +496,60 @@ private struct CoachMarkOverlay: View {
 extension View {
     /// "Need more support?" (DESIGN.md 10.8): honest about what BoldShift is, in a tray.
     func supportTray(isPresented: Binding<Bool>) -> some View {
-        traySheet(isPresented: isPresented) {
-            VStack(alignment: .leading, spacing: Space.beside) {
-                HStack(spacing: Space.beside) {
-                    PipView(size: PipSize.small, glow: false, idle: false)
-                    Text("Need more support?").typography(.title)
-                }
-                Text("BoldShift is practice for everyday conversations, not therapy or crisis support.")
-                    .typography(.body).fixedSize(horizontal: false, vertical: true)
-                Text("If things feel heavy, talk to someone you trust, your doctor or a local helpline. If you or someone else is in danger, call your local emergency number now.")
-                    .typography(.caption).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
-                Button("Got it") { isPresented.wrappedValue = false }
-                    .buttonStyle(PrimaryFillStyle(path: .social))
+        traySheet(isPresented: isPresented) { SupportTray { isPresented.wrappedValue = false } }
+    }
+}
+
+struct SupportTray: View {
+    let onClose: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: Space.beside) {
+            HStack(spacing: Space.beside) {
+                PipView(size: PipSize.small, idle: false)
+                Text("Need more support?").typography(.title)
             }
+            Text("BoldShift is practice for everyday conversations, not therapy or crisis support.")
+                .typography(.body).fixedSize(horizontal: false, vertical: true)
+            Text("If things feel heavy, talk to someone you trust, your doctor or a local helpline. If you or someone else is in danger, call your local emergency number now.")
+                .typography(.caption).foregroundStyle(Palette.inkSecondary).fixedSize(horizontal: false, vertical: true)
+            Button("Got it", action: onClose)
+                .buttonStyle(PrimaryFillStyle(path: .social))
         }
     }
 }
 
 // MARK: - Status bar
 
-/// Everything below the top safe area; the other edges stay open for bars and shadows.
-private struct BelowStatusBar: Shape {
-    func path(in rect: CGRect) -> SwiftUI.Path {
-        let reach: CGFloat = 400
-        return SwiftUI.Path(CGRect(x: rect.minX - reach, y: rect.minY, width: rect.width + reach * 2, height: rect.height + reach))
+/// Everything below the top safe area; the other edges stay open for bars and shadows. Scrolled
+/// content fades out over the last points instead of being cut. At rest nothing fades, so a
+/// title at the top is always crisp.
+private struct BelowStatusBar: ViewModifier {
+    /// 0 at rest, 1 once the page has scrolled the height of the fade.
+    @State private var strength: CGFloat = 0
+    private static let reach: CGFloat = 400
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: CGFloat.self) { scroll in
+                min(1, max(0, (scroll.contentOffset.y + scroll.contentInsets.top) / Metrics.topFade))
+            } action: { strength = $1 }
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.black.opacity(1 - strength), .black],  // design-lint: ignore -- a mask's alpha, never seen as a colour
+                                   startPoint: .top, endPoint: .bottom)
+                        .frame(height: Metrics.topFade)
+                    Rectangle()
+                }
+                .padding(.horizontal, -Self.reach)
+                .padding(.bottom, -Self.reach)
+            }
     }
 }
 
 extension View {
     /// Keeps scrolled text from running under the clock on pages without a navigation bar.
-    /// A clip rather than a cover, so VoiceOver has no extra element to land on.
-    func clippedBelowStatusBar() -> some View { clipShape(BelowStatusBar()) }
+    /// A mask rather than a cover, so VoiceOver has no extra element to land on.
+    func clippedBelowStatusBar() -> some View { modifier(BelowStatusBar()) }
 }
 
 /// "1 completed step", "4 completed steps".

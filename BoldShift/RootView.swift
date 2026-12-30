@@ -30,15 +30,6 @@ extension PracticeSituation {
         }
     }
 }
-extension StartingPreference {
-    var title: String {
-        switch self {
-        case .gentle: String(localized: "Tiny and gentle")
-        case .standard: String(localized: "Small but real")
-        case .stretch: String(localized: "A little stretch")
-        }
-    }
-}
 extension Variant {
     var title: String {
         switch self {
@@ -52,17 +43,13 @@ extension Variant {
 struct RootView: View {
     @Bindable var model: AppModel
     @State private var toasts = ToastCenter()
+    @AppStorage("soundsEnabled") private var soundsEnabled = true
+    private var isLoading: Bool { if case .loading = model.launch { true } else { false } }
     var body: some View {
-        Group {
+        ZStack {
             switch model.launch {
             case .loading:
-                // On brand while the climb opens: Pip on the ground colour, never a white screen.
-                VStack(spacing: Space.beside) {
-                    PipView(size: PipSize.large)
-                    Text("Opening BoldShift").typography(.label).foregroundStyle(Palette.inkSecondary)
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Palette.ground.ignoresSafeArea())
+                LaunchScene().transition(.opacity)
             case .onboarding:
                 OnboardingView(model: model)
             case .ready(let profile):
@@ -71,7 +58,13 @@ struct RootView: View {
                 RecoveryView(model: model)
             }
         }
+        // The launch picture fades into the app instead of being swapped for it.
+        .animation(Motion.crossFade, value: isLoading)
         .toastHost(toasts)
+        .environment(\.soundsEnabled, soundsEnabled)
+        .task(id: soundsEnabled) {
+            if soundsEnabled { await SoundPlayer.shared.prepare() }
+        }
         .task {
             if case .loading = model.launch { await model.load() }
         }
@@ -133,13 +126,17 @@ struct MainView: View {
         return .climb
     }
     @State private var showingPro = false
+    @State private var plansReason = PlansReason.climb
+    /// Going to another path's trail, from You.
+    @State private var travel = TrailTravel()
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("soundsEnabled") private var soundsEnabled = true
 
     var body: some View {
         TabView(selection: $tab) {
             Tab(value: MainTab.climb) {
-                ClimbView(model: model, profile: profile, isActive: tab == .climb && !showingPro) { tab = .practice }
+                ClimbView(model: model, profile: profile, isActive: tab == .climb && !showingPro && model.routeHolds.isEmpty) { tab = .practice }
+                    .overlay { if let trip = travel.trip { TrailTravelView(travel: travel, trip: trip).id(trip.id) } }
             } label: { Label { Text("Climb") } icon: { BrandIcon.tabImage(.climb) } }
             Tab(value: MainTab.practice) {
                 PracticeView(model: model, preferred: profile.preferredSituation) { tab = .climb }
@@ -148,19 +145,54 @@ struct MainView: View {
                 GrowthView(model: model, profile: profile)
             } label: { Label { Text("Growth") } icon: { BrandIcon.tabImage(.growth) } }
             Tab(value: MainTab.you) {
-                NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro) }
+                NavigationStack { YouView(model: model, profile: profile, showingPro: $showingPro, plansReason: $plansReason, travel: travel) { tab = .climb } }
             } label: { Label { Text("You") } icon: { BrandIcon.tabImage(.you) } }
         }
-        .onChange(of: climbRequest) { _, _ in tab = .climb }
-        .tint(Palette.action(for: profile.selectedPath))
+        .environment(travel)
+        .onChange(of: tab) { _, tab in
+            guard tab != .climb else { return }
+            // Leaving mid-move ends it; Pip is on the new trail when they come back.
+            if let trip = travel.trip { travel.land(trip.id) }
+            travel.stopGreeting()
+        }
+        .haptic(.commit, trigger: travel.landings)
+        .onChange(of: climbRequest) { _, _ in model.request(.climb) }
+        .tint(Palette.accent(for: profile.selectedPath))
         .environment(\.hapticsEnabled, hapticsEnabled)
         .environment(\.soundsEnabled, soundsEnabled)
-        .onChange(of: model.climbRequest?.id, initial: true) { _, id in
-            guard id != nil else { return }
-            showingPro = false
-            tab = .climb
+        .onChange(of: model.climbRequest?.id, initial: true) { _, _ in routePending() }
+        .onChange(of: model.routeHolds.isEmpty) { _, _ in routePending() }
+        .onChange(of: model.busy) { _, _ in routePending() }
+        .plansSheet(isPresented: $showingPro, model: model, profile: profile, reason: plansReason, holdsRoute: true) {
+            plansReason = .climb
+            routePending()
         }
-        .sheet(isPresented: $showingPro) { ProView(model: model, profile: profile) }
+        .environment(model)
+    }
+
+    private func routePending() {
+        guard let request = model.climbRequest else { return }
+        guard !request.expired else { model.clearRequest(); return }
+        guard !showingPro, !model.busy, model.routeHolds.isEmpty else { return }
+        tab = .climb
+    }
+}
+
+/// A presented surface may have unsaved text or an active interaction. The
+/// root waits until it disappears; an incoming link never dismisses it.
+private struct ClimbRouteHold: ViewModifier {
+    let model: AppModel?
+    @State private var id = UUID()
+    func body(content: Content) -> some View {
+        content
+            .onAppear { model?.holdRoute(id) }
+            .onDisappear { model?.releaseRoute(id) }
+    }
+}
+
+extension View {
+    func holdClimbRoute(_ model: AppModel?) -> some View {
+        modifier(ClimbRouteHold(model: model))
     }
 }
 
@@ -170,14 +202,43 @@ private struct YouView: View {
     let model: AppModel
     let profile: Profile
     @Binding var showingPro: Bool
+    @Binding var plansReason: PlansReason
+    let travel: TrailTravel
+    let onTravel: () -> Void
+    private enum Sheet: Identifiable {
+        case switching(Path), profile, support
+        var id: String {
+            switch self {
+            case .switching(let path): "switching-\(path.rawValue)"
+            case .profile: "profile"
+            case .support: "support"
+            }
+        }
+    }
+    @State private var sheet: Sheet?
+    /// The path they said yes to, until the sheet has closed.
+    @State private var agreed: Path?
+    /// "See plans" on a locked path: the plans open once the tray has closed.
+    @State private var wants: Path?
+    private func access(_ item: Path) -> PathAccess { profile.access(to: item, entitled: model.purchases.hasPro) }
+    @State private var eventCover: EventCover?
+    /// The countdown of the event on the climb.
+    @State private var showingEvent = false
+    @State private var eventSheetHeight: CGFloat = 0
+    @State private var picture = PagePicture.Source()
+    /// The picture on the profile card, in window space: where Pip hops from to a new trail.
+    @State private var pipFrame: CGRect = .zero
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
     @AppStorage("soundsEnabled") private var soundsEnabled = true
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
-    @State private var showingSupport = false
-    @Environment(ToastCenter.self) private var toasts
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
+    @Environment(PrivacyLock.self) private var privacy
     private var path: Path { profile.selectedPath }
+    /// Its steps under way again, when nothing is counting down on the climb.
+    private var again: RepeatPlan? { eventPhase == nil ? model.day(for: profile).flatMap { profile.openRepeat(today: $0) } : nil }
+    private var eventPhase: EventPhase? { model.day(for: profile).flatMap { profile.eventPhase(today: $0) } }
 
     /// Dot, title, count and a tick on the current one in one row; at accessibility sizes the
     /// title takes its own line and the rest sits under it, so nothing breaks mid-word.
@@ -187,15 +248,17 @@ private struct YouView: View {
             .background(Palette.tint(for: item), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
         let title = Text(item.title).typography(.label).foregroundStyle(Palette.ink)
         let current = Text("Current").typography(.caption)
-            .foregroundStyle(Palette.action(for: item))
+            .foregroundStyle(Palette.accent(for: item))
             .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
             .background(Palette.tint(for: item), in: Capsule())
         let count = Text("\(profile.progress(for: item).completedCount)/60").typography(.label).foregroundStyle(Palette.inkSecondary)
+        let locked = model.purchases.checked && access(item) == .locked
         if dynamicTypeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: Space.tight) {
                 title.fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: Space.close) {
                     if item == path { current }
+                    if locked { Text("With Pro").typography(.caption).foregroundStyle(Palette.goldText) }
                     count
                 }
             }
@@ -207,142 +270,214 @@ private struct YouView: View {
                 Spacer(minLength: 0)
                 count
                 // Tapping chooses the path right here, so it shows a choice, not an arrow to another page.
-                Image(systemName: item == path ? "checkmark.circle.fill" : "circle").font(.title3)
-                    .foregroundStyle(item == path ? Palette.action(for: item) : Palette.disabledMark)
+                Image(systemName: item == path ? "checkmark.circle.fill" : locked ? "lock.fill" : "circle").font(locked ? .body : .title3)
+                    .foregroundStyle(item == path ? Palette.accent(for: item) : locked ? Palette.goldText : Palette.disabledMark)
+                    .frame(width: 24)
                     .accessibilityHidden(true)
             }
             .frame(minHeight: Metrics.minTapTarget)
         }
     }
-    private var courage: Int { Path.allCases.reduce(0) { $0 + profile.progress(for: $1).completedCount } }
+    /// Lights the row, switches, then goes to the new trail: Pip leaves this page and lands there.
+    private func go(to item: Path) {
+        guard travel.choose(item) else { return }
+        Task {
+            guard await model.select(item) else { travel.cancel(); return }
+            // Long enough to see the choice land before the page moves.
+            do { try await Task.sleep(for: .seconds(0.12)) } catch { travel.cancel(); return }
+            // At accessibility sizes the Climb has no trail to land on, so the page only fades.
+            let fades = reduceMotion || dynamicTypeSize.isAccessibilitySize
+            // Their own photo stays on the page; Pip's face leaves it.
+            let staysPut = fades || profile.person.photoID != nil
+            travel.leave(for: item, page: picture.take(removing: staysPut ? .null : pipFrame), start: pipFrame, fades: fades)
+            onTravel()
+            AccessibilityNotification.Announcement(String(localized: "You're on \(item.title). Your other paths are kept.")).post()
+        }
+    }
 
     var body: some View {
         Form {
-            Section {
-                VStack(alignment: .leading, spacing: Space.peer) {
-                    // The list row clips at its edge; the heavy "Y" leans past it.
-                    ScreenTitle("You").padding(.leading, Space.tight)
-                    HStack(spacing: Space.beside) {
-                        PipView(size: PipSize.small, glow: false)
-                        VStack(alignment: .leading, spacing: Space.tight) {
-                            Text(courage == 1 ? "1 step of courage" : "\(courage) steps of courage").typography(.cardTitle)
-                            Text("Pip grows with every step you take.").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(Inset.card)
-                    .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                    .accessibilityElement(children: .combine)
-                    if !model.purchases.checked {
-                        ProgressView("Checking access").frame(maxWidth: .infinity)
-                    } else if !model.purchases.hasPro {
-                        // Button beside the text, or below it at accessibility sizes.
-                        let proLayout = dynamicTypeSize.isAccessibilitySize
-                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.beside))
-                            : AnyLayout(HStackLayout(spacing: Space.beside))
-                        proLayout {
-                            VStack(alignment: .leading, spacing: Space.tight) {
-                                Text("BoldShift Pro").typography(.caption).textCase(.uppercase).foregroundStyle(Palette.goldText)
-                                Text("All 60 steps, every path").typography(.cardTitle)
-                                Text("Free plan: the first 7 steps of each path.").typography(.caption).foregroundStyle(Palette.inkSecondary)
-                            }
-                            Spacer(minLength: 0)
-                            Button("See plans") { showingPro = true }
-                                .buttonStyle(PrimaryFillStyle(path: path))
-                                .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
-                        }
-                        .padding(Inset.card)
-                        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
-                        .overlay(RoundedRectangle(cornerRadius: Metrics.cardRadius).strokeBorder(Palette.goldLine, lineWidth: Stroke.outline))
-                    }
-                }
-                .listRowInsets(EdgeInsets())
-                .listRowBackground(Color.clear)
-            }
-            if model.purchases.hasPro {
-                // Pro owners keep a way back to their plan: Manage and Restore live on that sheet.
+            Group {
                 Section {
-                    Button { showingPro = true } label: {
-                        HStack(spacing: Space.beside) {
-                            RowLabel(kind: .tent, path: path, title: "BoldShift Pro")
-                            Spacer(minLength: 0)
-                            Text("Active").typography(.caption).foregroundStyle(Palette.goldText)
-                            Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
-                                .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: Space.peer) {
+                        // The list row clips at its edge; the heavy "Y" leans past it.
+                        ScreenTitle("You").padding(.leading, Space.tight)
+                        ProfileCard(model: model, profile: profile, onAvatar: { pipFrame = $0 }) { sheet = .profile }
+                        EventRow(profile: profile, phase: eventPhase, again: again, today: model.day(for: profile) ?? 0) {
+                            if eventPhase == nil { eventCover = EventCover(again: again) } else { showingEvent = true }
+                        }
+                        .disabled(model.busy)
+                        if !model.purchases.checked {
+                            ProgressView("Checking access").frame(maxWidth: .infinity)
+                        } else if !model.purchases.hasPro {
+                            // Button beside the text, or below it at accessibility sizes.
+                            let proLayout = dynamicTypeSize.isAccessibilitySize
+                                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Space.beside))
+                                : AnyLayout(HStackLayout(spacing: Space.beside))
+                            proLayout {
+                                VStack(alignment: .leading, spacing: Space.tight) {
+                                    Text("BoldShift Pro").typography(.cardTitle)
+                                    Text("All 60 steps, every path").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                                }
+                                Spacer(minLength: 0)
+                                Button("See plans") { showingPro = true }
+                                    .buttonStyle(PrimaryFillStyle(path: path))
+                                    .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
+                            }
+                            .padding(Inset.card)
+                            .background(Palette.card, in: RoundedRectangle(cornerRadius: Metrics.cardRadius))
                         }
                     }
-                    .foregroundStyle(Palette.ink)
-                    .accessibilityIdentifier("you.pro.active")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
                 }
-            }
-            Section {
-                ForEach(Path.allCases, id: \.self) { item in
-                    Button {
-                        guard item != path else { return }
-                        Task {
-                            await model.select(item)
-                            toasts.show(String(localized: "You're on \(item.title). Your other paths are kept."))
+                if model.purchases.hasPro {
+                    // Pro owners keep a way back to their plan: Manage and Restore live on that sheet.
+                    Section {
+                        Button { showingPro = true } label: {
+                            HStack(spacing: Space.beside) {
+                                RowLabel(kind: .tent, path: path, title: "BoldShift Pro")
+                                Spacer(minLength: 0)
+                                Text("Active").typography(.caption).foregroundStyle(Palette.goldText)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.bold)).foregroundStyle(Palette.disabledMark)
+                                    .accessibilityHidden(true)
+                            }
                         }
-                    } label: {
-                        pathRow(item)
+                        .foregroundStyle(Palette.ink)
+                        .accessibilityIdentifier("you.pro.active")
                     }
-                    .accessibilityValue(item == path ? "Current path" : "")
+                }
+                Section {
+                    ForEach(Path.allCases, id: \.self) { item in
+                        Button {
+                            guard item != path else { return }
+                            sheet = .switching(item)
+                        } label: {
+                            pathRow(item)
+                                .background {
+                                    if travel.isLit(item) {
+                                        RoundedRectangle(cornerRadius: Metrics.optionRadius).fill(Palette.tint(for: item))
+                                            .strokeBorder(Palette.fill(for: item), lineWidth: Stroke.selected)
+                                            .padding(.horizontal, -Space.beside)
+                                            .transition(.opacity)
+                                    }
+                                }
+                        }
+                        .accessibilityHint(item == path ? "" : access(item) == .locked ? "Shows what's free and what comes with Pro." : "Asks before switching to this path.")
+                        .accessibilityValue(item == path ? "Current path" : access(item) == .locked ? "With Pro" : "")
+                        // Until the App Store has answered, a path that may be theirs isn't called locked.
+                        .disabled(model.busy || (!model.purchases.checked && access(item) != .open))
+                    }
+                } header: { Eyebrow(model.purchases.checked && !model.purchases.hasPro ? "Paths · two are free" : "Paths · tap to switch") }
+                Section {
+                    NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
+                        RowLabel(kind: .bell, path: path, title: "Daily reminder")
+                    }
+                    // Older setups may have saved "10 minutes", which always gave the same steps as 5.
+                    Picker(selection: Binding(get: { profile.preference == .gentle ? .gentle : .standard },
+                                              set: { value in Task { await model.setPreference(value) } })) {
+                        Text("2 minutes").tag(StartingPreference.gentle)
+                        Text("5 or more").tag(StartingPreference.standard)
+                    } label: {
+                        RowLabel(kind: .clock, path: path, title: "Daily time")
+                    }
                     .disabled(model.busy)
-                }
-            } header: { Eyebrow("Paths · tap to switch") }
-            Section {
-                NavigationLink { ReminderSettingsView(manager: model.reminders, model: model) } label: {
-                    RowLabel(kind: .bell, path: path, title: "Daily reminder")
-                }
-                Picker(selection: Binding(get: { profile.preference },
-                                          set: { value in Task { await model.setPreference(value) } })) {
-                    Text("2 minutes").tag(StartingPreference.gentle)
-                    Text("5 minutes").tag(StartingPreference.standard)
-                    Text("10 minutes").tag(StartingPreference.stretch)
-                } label: {
-                    RowLabel(kind: .clock, path: path, title: "Daily time")
-                }
-                .disabled(model.busy)
-                .accessibilityHint("2 minutes suggests the gentle version of each step first.")
-                Toggle(isOn: $hapticsEnabled) {
-                    RowLabel(kind: .haptic, path: path, title: "Haptics")
-                }
-                Toggle(isOn: $soundsEnabled) {
-                    RowLabel(kind: .sound, path: path, title: "Sounds")
-                }
-                .accessibilityHint("Quiet sounds when you start and finish a step. They follow the silent switch.")
-                LabeledContent {
-                    Text(MainView.dayStart(for: profile.timezoneID)).typography(.caption).foregroundStyle(Palette.inkSecondary)
-                } label: {
-                    RowLabel(kind: .clock, path: path, title: "New day starts")
-                }
-            } header: { Eyebrow("Preferences") }
-            PrivacySettings()
-            Section {
-                NavigationLink { BackupView(model: model) } label: {
-                    LabeledContent {
-                        Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(.relative(presentation: .named))
-                                            : String(localized: "Not yet"))
-                            .typography(.caption)
-                            .foregroundStyle(lastExport > 0 ? Palette.inkSecondary : Palette.goldText)
-                    } label: {
-                        RowLabel(kind: .backup, path: path, title: "Backup and restore")
+                    .accessibilityHint("2 minutes suggests the gentle version of each step first.")
+                    Toggle(isOn: $hapticsEnabled) {
+                        RowLabel(kind: .haptic, path: path, title: "Haptics")
                     }
+                    .tint(Palette.action(for: path))
+                    Toggle(isOn: $soundsEnabled) {
+                        RowLabel(kind: .sound, path: path, title: "Sounds")
+                    }
+                    .tint(Palette.action(for: path))
+                    .accessibilityHint("Quiet sounds when you start and finish a step. They follow the silent switch.")
+                    if model.widgetProgressAvailable {
+                        Toggle(isOn: Binding(get: { model.widgetProgressEnabled && !privacy.enabled },
+                                             set: { model.setWidgetProgress($0) })) {
+                            RowLabel(kind: .climb, path: path, title: "Sparks on the widget")
+                        }
+                        .tint(Palette.action(for: path))
+                        .disabled(privacy.enabled || model.busy)
+                        .accessibilityIdentifier("you.widget.progress")
+                        Text(privacy.enabled ? "App lock keeps the widget private."
+                             : "Shows how many sparks you have and whether today's step is done. Lock Screen widgets stay private.")
+                            .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    LabeledContent {
+                        Text(MainView.dayStart(for: profile.timezoneID)).typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    } label: {
+                        RowLabel(kind: .clock, path: path, title: "New day starts")
+                    }
+                } header: { Eyebrow("Preferences") }
+                PrivacySettings(path: path)
+                Section {
+                    NavigationLink { BackupView(model: model) } label: {
+                        LabeledContent {
+                            Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(.relative(presentation: .named))
+                                                : String(localized: "Not yet"))
+                                .typography(.caption)
+                                .foregroundStyle(Palette.inkSecondary)
+                        } label: {
+                            RowLabel(kind: .backup, path: path, title: "Backup and restore")
+                        }
+                    }
+                    NavigationLink { RecoveryCopiesView(model: model) } label: {
+                        RowLabel(kind: .lock, path: path, title: "Recovery copies")
+                    }
+                    EraseDataControl(model: model)
+                } header: { Eyebrow("Your data") }
+                Section {
+                    Button { sheet = .support } label: { RowLabel(kind: .practice, path: path, title: "Need more support?") }
+                        .foregroundStyle(Palette.ink)
+                    Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
-                NavigationLink { RecoveryCopiesView(model: model) } label: {
-                    RowLabel(kind: .lock, path: path, title: "Recovery copies")
-                }
-                EraseDataControl(model: model)
-            } header: { Eyebrow("Your data") }
-            Section {
-                Button { showingSupport = true } label: { RowLabel(kind: .practice, path: path, title: "Need more support?") }
-                    .foregroundStyle(Palette.ink)
-                Text("BoldShift is communication skills practice, not therapy.").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                AboutSection(path: path)
             }
-            AboutSection(path: path)
+            .listRowBackground(Palette.card)
         }
         .scrollContentBackground(.hidden)
-        .supportTray(isPresented: $showingSupport)
+        .background { PagePicture(source: picture) }
+        .animation(Motion.choose(reduceMotion), value: travel.isLit(path))
+        // The trip starts once the sheet is gone, so Pip leaves from a page that is in view.
+        .traySheet(item: $sheet, onDismiss: {
+            if let wanted = wants {
+                wants = nil
+                plansReason = .path(wanted)
+                showingPro = true
+                return
+            }
+            guard let path = agreed else { return }
+            agreed = nil
+            go(to: path)
+        }) { shown in
+            Group {
+                switch shown {
+                case .switching(let new):
+                    PathSwitchTray(model: model, profile: profile, path: new, access: access(new),
+                                   onSwitch: { agreed = new; sheet = nil }, onStay: { sheet = nil },
+                                   onPlans: { wants = new; sheet = nil })
+                case .profile:
+                    ProfileEditor(model: model, person: profile.person, path: path) { sheet = nil }
+                case .support:
+                    SupportTray { sheet = nil }
+                }
+            }
+            .holdClimbRoute(model)
+        }
+        .eventCover($eventCover, model: model) { destination in
+            if path == destination { onTravel() } else { go(to: destination) }
+        }
+        .sheet(isPresented: $showingEvent) {
+            if let today = model.day(for: profile), let event = profile.event {
+                EventSheet(model: model, profile: profile, today: today,
+                           page: event.eventDay.map { $0 < today } ?? false ? .after : .days, onHeight: { eventSheetHeight = $0 })
+                    .presentationDetents(dynamicTypeSize.isAccessibilitySize || eventSheetHeight <= 0
+                                         ? [.large] : [.height(eventSheetHeight)])
+                    .holdClimbRoute(model)
+            }
+        }
         .listSectionSpacing(Space.peer)
         .contentMargins(.top, Space.close, for: .scrollContent)
         .contentMargins(.horizontal, Inset.page, for: .scrollContent)
@@ -370,8 +505,8 @@ private struct BackupDocument: FileDocument {
 private struct BackupView: View {
     let model: AppModel
     @Environment(ToastCenter.self) private var toasts
-    /// When a backup was last exported (seconds since 1970; 0 = never). Device backups skip
-    /// BoldShift, so this is the only copy that moves to a new phone.
+    /// When a backup was last exported (seconds since 1970; 0 = never). iPhone
+    /// backups carry progress to a new phone; this is an extra copy, so "Not yet" is no warning.
     @AppStorage("backup.lastExport") private var lastExport: Double = 0
     private var backupPath: Path {
         if case .ready(let profile) = model.launch { return profile.selectedPath }
@@ -392,38 +527,41 @@ private struct BackupView: View {
 
     var body: some View {
         Form {
-            Section("Export") {
-                Text("Automatic device backups are excluded for BoldShift progress. Export a copy to move to another phone or recover after deleting the app. New backups include progress, reflections and saved memory photos. Exported files contain private data and are not encrypted by BoldShift.")
-                    .typography(.body)
-                LabeledContent("Last backup") {
-                    Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)
-                                        : String(localized: "Not yet"))
-                        .foregroundStyle(lastExport > 0 ? Palette.inkSecondary : Palette.goldText)
-                }
-                .typography(.label)
-                Button("Export backup") {
-                    flow = .preparing
-                    Task {
-                        do {
-                            document = BackupDocument(data: try await model.exportBackup())
-                            flow = .exporting
-                        } catch {
-                            flow = .idle
-                            status = "Could not prepare a complete backup. A memory photo may be missing, unreadable or too large."
+            Group {
+                Section("Export") {
+                    Text("Your progress is part of your iPhone backups, so it moves with you to a new phone. A backup file is an extra copy, for when you don't use iPhone backups or want to delete the app. It holds your progress, reflections and photos, and your name and picture if you added them. It's private and isn't encrypted by BoldShift.")
+                        .typography(.body)
+                    LabeledContent("Last backup") {
+                        Text(lastExport > 0 ? Date(timeIntervalSince1970: lastExport).formatted(date: .abbreviated, time: .omitted)
+                                            : String(localized: "Not yet"))
+                            .foregroundStyle(Palette.inkSecondary)
+                    }
+                    .typography(.label)
+                    Button("Export backup") {
+                        flow = .preparing
+                        Task {
+                            do {
+                                document = BackupDocument(data: try await model.exportBackup())
+                                flow = .exporting
+                            } catch {
+                                flow = .idle
+                                status = "Could not prepare a complete backup. A memory photo may be missing, unreadable or too large."
+                            }
                         }
                     }
-                }
-                .buttonStyle(PrimaryFillStyle(path: backupPath))
-                .listRowSeparator(.hidden)
-            }
-            Section("Restore") {
-                Text("Restoring replaces current progress and memory photos. Your current data is kept in Recovery copies. If a full archive cannot be made, its progress and local photo references are retained on this device. Older backups may not contain photos.")
-                    .typography(.body)
-                Button("Choose backup file") { flow = .importing }
-                    .buttonStyle(SecondaryFillStyle())
+                    .buttonStyle(PrimaryFillStyle(path: backupPath))
                     .listRowSeparator(.hidden)
+                }
+                Section("Restore") {
+                    Text("Restoring replaces current progress and memory photos. Your current data is kept in Recovery copies. If a full archive cannot be made, its progress and local photo references are retained on this device. Older backups may not contain photos.")
+                        .typography(.body)
+                    Button("Choose backup file") { flow = .importing }
+                        .buttonStyle(SecondaryFillStyle())
+                        .listRowSeparator(.hidden)
+                }
+                if let status { Text(status).typography(.caption) }
             }
-            if let status { Text(status).typography(.caption) }
+            .listRowBackground(Palette.card)
         }
         .disabled(flow != .idle || model.busy)
         .navigationTitle("Backup and restore")
@@ -466,7 +604,7 @@ private struct BackupView: View {
                 if flow == .preparing { flow = .idle }
             }
         }
-        .confirmationDialog("Replace current progress?", isPresented: binding(.confirming), titleVisibility: .visible) {
+        .alert("Replace current progress?", isPresented: binding(.confirming)) {
             Button("Replace progress", role: .destructive) {
                 guard let data = pendingData else { return }
                 pendingData = nil
@@ -497,7 +635,7 @@ private struct RecoveryView: View {
         // the backup as the second, and erase as a quiet link behind a hold.
         ScrollView {
             VStack(alignment: .leading, spacing: Space.peer) {
-                PipView(size: PipSize.medium, mood: .listening, glow: false)
+                PipView(size: PipSize.medium, mood: .listening)
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.close) {
                     Text("Your progress is safe").typography(.caption).textCase(.uppercase).tracking(0.5)
@@ -556,7 +694,7 @@ private struct RecoveryView: View {
             inspectionTask = nil
             inspecting = false
         }
-        .confirmationDialog("Recover from this backup?", isPresented: $confirm, titleVisibility: .visible) {
+        .alert("Recover from this backup?", isPresented: $confirm) {
             Button("Recover progress") {
                 guard let data = candidate else { return }
                 candidate = nil
@@ -581,58 +719,60 @@ private struct RecoveryCopiesView: View {
 
     var body: some View {
         List {
-            Section {
-                Text("Recovery copies keep earlier progress. Local-only copies depend on photo files still on this iPhone, so some photos may be unavailable. Copies may contain private information.")
-                    .typography(.body)
-            }
-            Section("Retained copies") {
-                if loading {
-                    ProgressView()
-                } else if failed {
-                    Text("Could not read recovery copies.")
-                    Button("Try again") { Task { await refresh() } }
-                } else if files.isEmpty {
-                    Text("No recovery copies are stored.")
-                } else {
-                    ForEach(files) { file in
-                        HStack {
-                            VStack(alignment: .leading, spacing: Space.tight) {
-                                Text(file.requiresLocalPhotos ? "Local progress copy" : "Recovery copy")
-                                if file.requiresLocalPhotos {
-                                    Text("Some photos may be unavailable").typography(.caption)
-                                        .foregroundStyle(Palette.inkSecondary)
-                                }
-                                if let date = file.modifiedAt {
-                                    Text(date.formatted(date: .abbreviated, time: .shortened))
+            Group {
+                Section {
+                    Text("Recovery copies keep earlier progress. Local-only copies depend on photo files still on this iPhone, so some photos may be unavailable. Copies may contain private information.")
+                        .typography(.body)
+                }
+                Section("Retained copies") {
+                    if loading {
+                        ProgressView()
+                    } else if failed {
+                        Text("Could not read recovery copies.")
+                        Button("Try again") { Task { await refresh() } }
+                    } else if files.isEmpty {
+                        Text("No recovery copies are stored.")
+                    } else {
+                        ForEach(files) { file in
+                            HStack {
+                                VStack(alignment: .leading, spacing: Space.tight) {
+                                    Text(file.requiresLocalPhotos ? "Local progress copy" : "Recovery copy")
+                                    if file.requiresLocalPhotos {
+                                        Text("Some photos may be unavailable").typography(.caption)
+                                            .foregroundStyle(Palette.inkSecondary)
+                                    }
+                                    if let date = file.modifiedAt {
+                                        Text(date.formatted(date: .abbreviated, time: .shortened))
+                                            .typography(.caption)
+                                    }
+                                    Text(ByteCountFormatter.string(fromByteCount: Int64(file.byteCount), countStyle: .file))
                                         .typography(.caption)
                                 }
-                                Text(ByteCountFormatter.string(fromByteCount: Int64(file.byteCount), countStyle: .file))
-                                    .typography(.caption)
-                            }
-                            Spacer()
-                            Button("Restore") { toRestore = file }
-                                .buttonStyle(.bordered)
+                                Spacer()
+                                Button("Restore") { toRestore = file }
+                                    .buttonStyle(.bordered)
+                                    .disabled(model.busy)
+                                Button(role: .destructive) {
+                                    pending = file
+                                    confirming = true
+                                } label: {
+                                    Image(systemName: "trash")
+                                        .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
+                                        .accessibilityLabel("Delete recovery copy")
+                                }
+                                .buttonStyle(.borderless)
                                 .disabled(model.busy)
-                            Button(role: .destructive) {
-                                pending = file
-                                confirming = true
-                            } label: {
-                                Image(systemName: "trash")
-                                    .frame(minWidth: Metrics.minTapTarget, minHeight: Metrics.minTapTarget)
-                                    .accessibilityLabel("Delete recovery copy")
                             }
-                            .buttonStyle(.borderless)
-                            .disabled(model.busy)
                         }
                     }
                 }
             }
+            .listRowBackground(Palette.card)
         }
         .navigationTitle("Recovery copies")
         .brandPage()
         .task { await refresh() }
-        .confirmationDialog("Restore this copy?", isPresented: Binding(get: { toRestore != nil }, set: { if !$0 { toRestore = nil } }),
-                            titleVisibility: .visible, presenting: toRestore) { file in
+        .alert("Restore this copy?", isPresented: Binding(get: { toRestore != nil }, set: { if !$0 { toRestore = nil } }), presenting: toRestore) { file in
             Button("Restore copy") {
                 toRestore = nil
                 Task {
@@ -648,7 +788,7 @@ private struct RecoveryCopiesView: View {
                  ? "This copy depends on local photo files; any unavailable photos remain unavailable. Your current progress is kept as a new copy."
                  : "It replaces your current progress, which is kept as a new copy.")
         }
-        .confirmationDialog("Permanently delete this recovery copy?", isPresented: $confirming, titleVisibility: .visible) {
+        .alert("Permanently delete this recovery copy?", isPresented: $confirming) {
             Button("Delete copy", role: .destructive) {
                 guard let id = pending?.id else { return }
                 pending = nil
@@ -687,14 +827,14 @@ private struct EraseDataControl: View {
     var body: some View {
         Button("Erase local data", role: .destructive) { confirming = true }
             .typography(.label)
-            .foregroundStyle(Palette.destructive)
+            .foregroundStyle(Palette.destructiveText)
             .frame(minHeight: Metrics.minTapTarget)
             .disabled(model.busy || model.reminders.busy || privacy.authenticating || model.purchases.operation != .idle)
             // CDialog: destructive actions confirm with a hold, in a tray.
             .traySheet(isPresented: $confirming) {
                 VStack(alignment: .leading, spacing: Space.beside) {
                     Text("Erase all BoldShift data on this device?").typography(.title)
-                    Text("This permanently removes saved progress, reflections, photos, brave moments, personal exercises, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
+                    Text("This permanently removes saved progress, reflections, photos, brave moments, your own challenges, skill check-ins and recovery copies. Reminders and app lock will be turned off. Exported files, older iPhone backups and Apple purchases are not deleted, and subscriptions are not cancelled. Export a backup first if you want to keep your progress.")
                         .typography(.caption).foregroundStyle(Palette.inkSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     HoldToConfirmButton(title: "Hold to erase") {

@@ -41,7 +41,7 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
 @Test func veryNervousSuggestsGentleUnlessTheRatingSaysOtherwise() throws {
     var value = try profile(steps: 1)
     try value.mutate(.social) { try $0.recordNerves(challengeID: 101, felt: .very) }
-    #expect(value.progress(for: .social).suggestion(today: 101, preference: .standard) == VersionSuggestion(variant: .gentle, reason: .feltHard))
+    #expect(value.progress(for: .social).suggestion(today: 101, preference: .standard) == VersionSuggestion(variant: .gentle, reason: .feltNervous))
     try value.mutate(.social) { try $0.rate(challengeID: 101, rating: .right) }
     #expect(value.progress(for: .social).suggestion(today: 101, preference: .standard).variant == .standard)
 }
@@ -98,4 +98,212 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     let lines = CampFlag.suggestions(from: ["Old note.", "Sat in the café for ten long minutes with my coat on. Nobody even looked up."])
     #expect(lines == ["Nobody even looked up.", "Old note."])
     #expect(CampFlag.suggestions(from: [String(repeating: "word ", count: 30)]).isEmpty)
+}
+
+@Test func versionTwoMigratesWithoutLosingCourageData() async throws {
+    struct V2: Encodable { let version = 2; let profile: Profile }
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let url = directory.appendingPathComponent("progress.json")
+    var original = try profile(steps: 7)
+    try original.plantFlag(path: .social, camp: 1, words: "Kept going")
+    try original.addBraveMoment(path: .speaking, kind: .spokeUp, text: "", today: 106)
+    try original.mutate(.social) { try $0.recordNerves(challengeID: 101, felt: .little) }
+    let legacy = try JSONEncoder().encode(V2(profile: original))
+    try legacy.write(to: url)
+    let migrated = try ProgressStore(url: url)
+    #expect(await migrated.snapshot() == original)
+    let manifest = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+    #expect(manifest["version"] as? Int == 5)
+    #expect(try ProgressStore.validateBackup(legacy) == original)
+    let portable = try await migrated.exportBackup()
+    #expect(try ProgressStore.validateBackup(portable) == original)
+    try await migrated.transaction { try $0.removeFlag(path: .social, camp: 1) }
+    let after = await migrated.snapshot()
+    #expect(after.campFlags.isEmpty)
+    #expect(after.braveMoments == original.braveMoments)
+    #expect(after.progress(for: .social) == original.progress(for: .social))
+}
+
+@Test func repeatedStartCannotReplaceGuessAndActivityIdentity() throws {
+    var progress = PathProgress()
+    let challenge = try step(1)
+    try progress.begin(challenge, variant: .standard, today: 100, entitled: false, expected: .quite)
+    let first = try #require(progress.attempt)
+    try progress.begin(challenge, variant: .standard, today: 100, entitled: false, expected: .calm)
+    #expect(progress.attempt == first)
+    #expect(throws: JourneyError.unavailable) {
+        try progress.begin(challenge, variant: .gentle, today: 100, entitled: false)
+    }
+    progress.deferAttempt()
+    try progress.begin(challenge, variant: .gentle, today: 100, entitled: false, expected: .little)
+    let second = try #require(progress.attempt)
+    #expect(second.activityKey(path: .social) != first.activityKey(path: .social))
+    #expect(second.expected == .little)
+}
+
+@Test func plansPageSaysOnlyWhatIsTrue() throws {
+    // The free camp comes first, so Pro always opens camp 2 or later, and nothing past the last camp.
+    #expect(PlansFacts(progress: try profile().progress(for: .social)).nextCamp == 2)
+    #expect(PlansFacts(progress: try profile(steps: 7).progress(for: .social)).nextCamp == 2)
+    #expect(PlansFacts(progress: try profile(steps: 23).progress(for: .social)).nextCamp == 4)
+    #expect(PlansFacts(progress: try profile(steps: 57).progress(for: .social)).nextCamp == nil)
+
+    func facts(_ felt: [Nerves]) throws -> PlansFacts {
+        var value = try profile()
+        for (index, nerves) in felt.enumerated() {
+            try value.mutate(.social) {
+                try $0.begin(step(index + 1), variant: .standard, today: 100 + index, entitled: true, expected: .quite)
+                try $0.complete(step(index + 1), today: 100 + index, entitled: true)
+                try $0.recordNerves(challengeID: 101 + index, felt: nerves)
+            }
+        }
+        return PlansFacts(progress: value.progress(for: .social))
+    }
+    let good = try facts([.calm, .little, .quite])
+    #expect(good.wentBetter == 2 && good.guesses == 3)
+    // One good answer proves nothing, and half isn't most.
+    #expect(try facts([.calm]).wentBetter == nil)
+    #expect(try facts([.calm, .calm, .quite, .very]).wentBetter == nil)
+    #expect(try facts([]).wentBetter == nil)
+}
+
+@Test func guessAfterStartingIsGivenOnce() throws {
+    var value = try profile()
+    #expect(throws: (any Error).self) { try value.mutate(.social) { try $0.recordGuess(challengeID: 101, .quite) } }
+    try value.mutate(.social) {
+        try $0.begin(step(1), variant: .standard, today: 100, entitled: false)
+        try $0.recordGuess(challengeID: 101, .quite)
+    }
+    #expect(value.progress(for: .social).attempt?.expected == .quite)
+    #expect(throws: (any Error).self) { try value.mutate(.social) { try $0.recordGuess(challengeID: 101, .calm) } }
+    #expect(throws: (any Error).self) { try value.mutate(.social) { try $0.recordGuess(challengeID: 102, .calm) } }
+    try value.mutate(.social) {
+        try $0.complete(step(1), today: 100, entitled: false)
+        try $0.recordNerves(challengeID: 101, felt: .calm)
+    }
+    #expect(value.progress(for: .social).easierCount == 1)
+}
+
+@Test func encouragementSaysOnlyWhatTheirAnswersSay() throws {
+    func line(_ felt: [Nerves?]) throws -> Encouragement? {
+        var value = try profile()
+        try value.mutate(.social) { progress in
+            for (index, answer) in felt.enumerated() {
+                try progress.begin(step(index + 1), variant: .standard, today: 100 + index, entitled: true, expected: .quite)
+                try progress.complete(step(index + 1), today: 100 + index, entitled: true)
+                if let answer { try progress.recordNerves(challengeID: 101 + index, felt: answer) }
+            }
+        }
+        return value.progress(for: .social).encouragement
+    }
+    #expect(try line([]) == nil)
+    #expect(try line([nil]) == nil)
+    #expect(try line([.quite]) == nil)
+    #expect(try line([.calm]) == .lastEasier)
+    #expect(try line([.calm, .little]) == .lastTwoEasier)
+    #expect(try line([.very]) == .hardAndDone)
+    #expect(try line([.calm, .calm, .little, .very]) == .easier(3))
+}
+
+@Test func goalReadsNaturallyAfterFor() {
+    #expect(Person(goal: "Speaking up in meetings").goalNeedsFor)
+    #expect(!Person(goal: "To say what I think").goalNeedsFor)
+    #expect(!Person(goal: "I\u{2019}m tired of hiding").goalNeedsFor)
+    #expect(!Person().goalNeedsFor)
+}
+
+@Test func lookBackWaitsForACampAndShowsNervesOnlyWhenCalmer() throws {
+    #expect(try profile(steps: 6).progress(for: .social).lookBack == nil)
+    var value = try profile(steps: 7)
+    let plain = try #require(value.progress(for: .social).lookBack)
+    #expect(plain.first.challengeID == 101 && plain.latest.challengeID == 107)
+    #expect(plain.calmer == nil)
+    try value.mutate(.social) {
+        try $0.recordNerves(challengeID: 101, felt: .little)
+        try $0.recordNerves(challengeID: 107, felt: .quite)
+    }
+    #expect(value.progress(for: .social).lookBack?.calmer == nil)
+    try value.mutate(.social) { try $0.recordNerves(challengeID: 107, felt: .calm) }
+    let calmer = try #require(value.progress(for: .social).lookBack?.calmer)
+    #expect(calmer.first == .little && calmer.latest == .calm)
+}
+
+@Test func welcomeOfferShowsThreeTimesOnDifferentDaysAndNeverAfterAHardOne() throws {
+    let calm = try profile(steps: 2)   // days 100 and 101
+    #expect(WelcomeOffer(shown: 0, lastDay: nil).canShow(to: calm, today: 101))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 101).canShow(to: calm, today: 101))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 103).canShow(to: calm, today: 102), "The clock went back")
+    #expect(WelcomeOffer(shown: 1, lastDay: 101).canShow(to: calm, today: 102))
+    #expect(!WelcomeOffer(shown: 1, lastDay: 101).isLast)
+    #expect(WelcomeOffer(shown: 2, lastDay: 102).isLast)
+    #expect(!WelcomeOffer(shown: 3, lastDay: 102).canShow(to: calm, today: 200))
+    var hard = try profile(steps: 1)
+    try hard.mutate(.social) { try $0.recordNerves(challengeID: 101, felt: .very) }
+    #expect(!WelcomeOffer(shown: 0, lastDay: nil).canShow(to: hard, today: 100))
+    #expect(WelcomeOffer(shown: 0, lastDay: nil).canShow(to: hard, today: 101))
+    var harder = try profile()
+    try harder.mutate(.social) {
+        try $0.begin(step(1), variant: .standard, today: 100, entitled: false, expected: .calm)
+        try $0.complete(step(1), today: 100, entitled: false)
+        try $0.recordNerves(challengeID: 101, felt: .little)
+    }
+    #expect(!WelcomeOffer(shown: 0, lastDay: nil).canShow(to: harder, today: 100))
+}
+
+/// Three begun paths can only come from Pro, so the fixture is built with it.
+private func begun(_ paths: [BoldShiftCore.Path], selected: BoldShiftCore.Path) throws -> Profile {
+    let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    let curriculum = try Curriculum.load(Data(contentsOf: root.appendingPathComponent("Content/content.json")))
+    var value = try Profile(timezoneID: "UTC", selectedPath: selected, preference: .standard)
+    for path in paths {
+        let first = try #require(curriculum.challenge(path: path, day: 1))
+        try value.mutate(path) {
+            try $0.begin(first, variant: .standard, today: 100, entitled: true)
+            try $0.complete(first, today: 100, entitled: true)
+        }
+    }
+    return value
+}
+
+@Test func twoPathsAreFreeAndTheThirdComesWithPro() throws {
+    // Nothing finished: correcting the choice is free, as often as they like.
+    var value = try begun([], selected: .social)
+    for path in [BoldShiftCore.Path.speaking, .assertiveness, .social] {
+        #expect(value.access(to: path, entitled: false) == .open)
+        try value.switchPath(to: path, entitled: false)
+    }
+    // One begun: the next is their second. Looking at it uses nothing up.
+    value = try begun([.social], selected: .social)
+    #expect(value.access(to: .speaking, entitled: false) == .second)
+    try value.switchPath(to: .speaking, entitled: false)
+    #expect(value.access(to: .assertiveness, entitled: false) == .second)
+    #expect(value.access(to: .social, entitled: false) == .open)
+    // Two begun: back and forth is free, the third is refused and changes nothing.
+    value = try begun([.social, .speaking], selected: .speaking)
+    #expect(value.freePaths.map(Set.init) == [.social, .speaking])
+    try value.switchPath(to: .social, entitled: false)
+    let before = value
+    #expect(value.access(to: .assertiveness, entitled: false) == .locked)
+    #expect(throws: JourneyError.locked) { try value.switchPath(to: .assertiveness, entitled: false) }
+    #expect(value == before)
+    try value.switchPath(to: .assertiveness, entitled: true)
+    #expect(value.selectedPath == .assertiveness)
+}
+
+@Test func afterProEndsTheyChooseTheTwoPathsToKeep() throws {
+    var value = try begun([.social, .speaking, .assertiveness], selected: .social)
+    #expect(value.freePaths == nil)
+    #expect(value.access(to: .social, entitled: false) == .open)
+    #expect(value.access(to: .speaking, entitled: false) == .keep)
+    try value.switchPath(to: .speaking, entitled: false)
+    #expect(value.access(to: .social, entitled: false) == .open)
+    #expect(value.access(to: .assertiveness, entitled: false) == .locked)
+    #expect(value.progress(for: .assertiveness).completedCount == 1, "Nothing is lost")
+    let saved = try JSONDecoder().decode(Profile.self, from: JSONEncoder().encode(value))
+    #expect(saved == value)
+    // Pro again: everything opens, and a later end asks afresh.
+    try value.switchPath(to: .assertiveness, entitled: true)
+    #expect(value.access(to: .social, entitled: false) == .keep)
 }
