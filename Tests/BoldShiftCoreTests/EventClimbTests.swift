@@ -423,7 +423,7 @@ private func upcoming(_ profile: Profile, _ c: Curriculum) -> [String] {
     let store = try ProgressStore(url: url, curriculum: c)
     #expect(await store.snapshot() == profile)
     let json = try #require(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
-    #expect(json["version"] as? Int == 5)
+    #expect(json["version"] as? Int == 6)
     #expect(try ProgressStore.validateBackup(old, curriculum: c) == profile)
     let archive = try await store.exportBackup()
     #expect(try ProgressStore.validateBackup(archive, curriculum: c) == profile)

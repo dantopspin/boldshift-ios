@@ -32,7 +32,7 @@ public actor ProgressStore {
     private static let maximumOriginalPhotoDimension = 6000
     private static let maximumProfileBytes = 8 * 1024 * 1024
     private enum RecoveryError: Error { case healthyPrimary }
-    private static let currentVersion = 5
+    private static let currentVersion = 6
     private struct Header: Decodable { let version: Int }
     private struct Envelope: Codable {
         let version: Int
@@ -99,8 +99,8 @@ public actor ProgressStore {
                 try Self.save(loaded, to: url)
             } else if envelope.version < Self.currentVersion {
                 // V4 protects event plans and personal profile fields from V3 readers, and V5
-                // earlier events, repeat plans and lesson lines from V4 readers,
-                // that would silently discard the fields.
+                // earlier events, repeat plans and lesson lines from V4 readers. V6
+                // protects flexible preparation programs from readers that would lose their type.
                 // Everything is already read, so a full disk only delays this to the next save.
                 try? Self.save(loaded, to: url)
             } else {
@@ -357,6 +357,9 @@ public actor ProgressStore {
         let header = try decoder.decode(Header.self, from: data)
         guard (1...currentVersion).contains(header.version) else { throw JourneyError.unsupportedVersion }
         let envelope = try decoder.decode(Envelope.self, from: data)
+        guard header.version >= 6 || !envelope.profile.repeatPlans.contains(where: { $0.programLength != nil }) else {
+            throw JourneyError.invalidState
+        }
         try envelope.profile.validate()
         try curriculum?.validateHistory(envelope.profile)
         if external {
