@@ -1126,12 +1126,6 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Slide to start"])
     }
 
-    /// Closing the plans leads to the welcome price when an earlier test left products in the simulator's store.
-    private func declineWelcomePrice(in app: XCUIApplication) {
-        let noThanks = app.buttons["No thanks"]
-        if noThanks.waitForExistence(timeout: 2) { noThanks.tap() }
-    }
-
     func testLinksWaitForRootPlansToClose() {
         continueAfterFailure = false
         let app = launch("ready", extraArguments: ["-tab", "you"])
@@ -1144,7 +1138,7 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: close)
         XCTAssertTrue(close.isHittable)
         close.tap()
-        declineWelcomePrice(in: app)  // the link still waits behind it
+        XCTAssertFalse(app.buttons["No thanks"].waitForExistence(timeout: 2))
         wait(for: app.buttons["Slide to start"])
     }
 
@@ -1352,7 +1346,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Add a challenge"].tap()
         wait(for: app.buttons["Restore"])
         app.buttons["Not now"].firstMatch.tap()
-        declineWelcomePrice(in: app)
+        XCTAssertFalse(app.buttons["No thanks"].waitForExistence(timeout: 2))
         // The sign by the trail.
         app.tabBars.buttons["Climb"].tap()
         let sign = app.buttons["own.sign"]
@@ -1848,6 +1842,14 @@ final class AccessibilityAuditTests: XCTestCase {
         let plans = app.buttons["See plans"]
         reveal(plans, in: app)
         XCTAssertTrue(plans.isHittable)
+        if !largeText {
+            plans.tap()
+            wait(for: app.staticTexts["Prepare at your own pace"])
+            XCTAssertFalse(app.staticTexts["Counting down the days stays free"].exists)
+            app.buttons["Not now"].firstMatch.tap()
+            XCTAssertFalse(app.buttons["No thanks"].waitForExistence(timeout: 2))
+            wait(for: app.staticTexts["14 practice days"])
+        }
         let cancel = app.buttons["Not now"]
         reveal(cancel, in: app)
         cancel.tap()
@@ -2819,6 +2821,20 @@ final class StoreKitFlowTests: XCTestCase {
         openAndClosePlans(app, from: "Camp 2 with Pro")
         wait(app.staticTexts["What's free today"])
         XCTAssertFalse(app.staticTexts["A welcome price for you"].waitForExistence(timeout: 3), "Once a day")
+    }
+
+    func testBrowsingPlansAtAnEarnedCampReturnsWithoutAnotherOffer() throws {
+        let session = try session()
+        let app = launchOffer(["-tab", "you"])
+        defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
+        reveal(app.buttons["See plans"], in: app)
+        openAndClosePlans(app, from: "See plans")
+        XCTAssertFalse(app.buttons["No thanks"].waitForExistence(timeout: 3))
+        wait(app.buttons["See plans"])
+        // Browsing did not consume the welcome offer.
+        app.tabBars.buttons["Climb"].tap()
+        openAndClosePlans(app, from: "Camp 2 with Pro")
+        wait(app.staticTexts["A welcome price for you"])
     }
 
     /// Board 187, and the purchase itself.

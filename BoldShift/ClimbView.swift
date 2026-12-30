@@ -371,7 +371,7 @@ struct ClimbView: View {
     private func sheetDismissed() {
         if plansOpen, sheet == nil {
             plansOpen = false
-            if let last = model.plansClosed() { sheet = .welcome(last: last); return }
+            if let last = model.plansClosed(reason: .climb) { sheet = .welcome(last: last); return }
         }
         if let next = coverAfterSheet { coverAfterSheet = nil; cover = next }
         else { presentPendingMoment() }

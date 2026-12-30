@@ -11,8 +11,18 @@ public enum ProProduct: String, CaseIterable, Sendable {
     public static let plans: [ProProduct] = [.monthly, .lifetime]
 }
 
-/// The welcome price: after the plans are closed without buying, on three different days at
-/// most, then never again.
+/// The user's explicit reason for opening plans. No data is persisted or sent.
+public enum PlansReason: Equatable, Sendable {
+    case climb
+    case browse
+    case own(String?)
+    case event(PracticeSituation, days: Int?, steps: Int)
+    case preparation(PracticeSituation, length: PreparationLength, remaining: Int)
+    case path(Path)
+}
+
+/// The welcome price: after an earned climb continuation is closed without buying,
+/// on three different days at most, then never again.
 public struct WelcomeOffer: Equatable, Sendable {
     public static let limit = 3
     public let shown: Int
@@ -23,8 +33,17 @@ public struct WelcomeOffer: Equatable, Sendable {
     }
     /// The one about to show, or on screen, is the last.
     public var isLast: Bool { shown == Self.limit - 1 }
+    /// Only after the free camp is earned, on the selected climb, and only
+    /// when the user explicitly opened plans to continue that climb.
+    public func canFollowPlans(reason: PlansReason, to profile: Profile, today: Int) -> Bool {
+        let progress = profile.progress(for: profile.selectedPath)
+        guard reason == .climb, progress.completedCount >= 7, !progress.reachedSummit else { return false }
+        return canShow(to: profile, today: today)
+    }
+
     /// Never twice a day, on the day of their event, or on a day something felt hard.
-    public func canShow(to profile: Profile, today: Int) -> Bool {
+    /// Internal to keep the entry-context check at the app boundary.
+    func canShow(to profile: Profile, today: Int) -> Bool {
         guard shown < Self.limit, lastDay.map({ $0 < today }) ?? true else { return false }
         let repeatEventToday = profile.repeatPlans.contains { $0.eventDay == today && $0.stoppedDay == nil }
         return profile.eventPhase(today: today) != .today && !repeatEventToday && !profile.feltHard(on: today)
@@ -227,17 +246,10 @@ extension Profile {
 public struct PlansFacts: Equatable, Sendable {
     /// The camp Pro opens next. The first camp is free, so never below 2; nil past the last camp.
     public let nextCamp: Int?
-    /// "4 of 7 went better than you guessed": only when better is the most common outcome.
-    public let wentBetter: Int?
-    public let guesses: Int
 
     public init(progress: PathProgress) {
         let next = max(2, progress.completedCount / 7 + 1)
         nextCamp = next > 8 ? nil : next
-        let checks = progress.nerveChecks
-        guesses = checks.count
-        let better = checks.count { $0.outcome == .better }
-        wentBetter = better >= 2 && better * 2 > checks.count ? better : nil
     }
 }
 

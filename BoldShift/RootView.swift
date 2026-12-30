@@ -126,7 +126,7 @@ struct MainView: View {
         return .climb
     }
     @State private var showingPro = false
-    @State private var plansReason = PlansReason.climb
+    @State private var plansReason = PlansReason.browse
     /// Going to another path's trail, from You.
     @State private var travel = TrailTravel()
     @AppStorage("hapticsEnabled") private var hapticsEnabled = true
@@ -164,7 +164,7 @@ struct MainView: View {
         .onChange(of: model.routeHolds.isEmpty) { _, _ in routePending() }
         .onChange(of: model.busy) { _, _ in routePending() }
         .plansSheet(isPresented: $showingPro, model: model, profile: profile, reason: plansReason, holdsRoute: true) {
-            plansReason = .climb
+            plansReason = .browse
             routePending()
         }
         .environment(model)
@@ -325,7 +325,7 @@ private struct YouView: View {
                                     Text("All 60 steps, every path").typography(.caption).foregroundStyle(Palette.inkSecondary)
                                 }
                                 Spacer(minLength: 0)
-                                Button("See plans") { showingPro = true }
+                                Button("See plans") { plansReason = .browse; showingPro = true }
                                     .buttonStyle(PrimaryFillStyle(path: path))
                                     .fixedSize(horizontal: !dynamicTypeSize.isAccessibilitySize, vertical: false)
                             }
@@ -339,7 +339,7 @@ private struct YouView: View {
                 if model.purchases.hasPro {
                     // Pro owners keep a way back to their plan: Manage and Restore live on that sheet.
                     Section {
-                        Button { showingPro = true } label: {
+                        Button { plansReason = .browse; showingPro = true } label: {
                             HStack(spacing: Space.beside) {
                                 RowLabel(kind: .tent, path: path, title: "BoldShift Pro")
                                 Spacer(minLength: 0)
