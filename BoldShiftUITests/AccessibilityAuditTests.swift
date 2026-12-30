@@ -1658,7 +1658,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testPractice() throws {
         let app = launch("ready")
         app.tabBars.buttons["Practice"].tap()
-        wait(for: app.buttons["Start rehearsal"])
+        wait(for: app.buttons["Practise with Pip"])
         try audit(app)
     }
 
@@ -1677,7 +1677,10 @@ final class AccessibilityAuditTests: XCTestCase {
         let arguments = ["-tab", "practice"] + (largeText
             ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
         let app = launch("lessonReview", extraArguments: arguments)
-        wait(for: app.buttons["Start rehearsal"])
+        wait(for: app.buttons["Practise with Pip"])
+        if largeText { capture(app, name: "Practice-AX5") }
+        openMorePractice(app)
+        if largeText { capture(app, name: "Practice-more-AX5") }
         let card = element("practice.lessonIdeas", in: app)
         reveal(card, in: app)
         card.tap()
@@ -1696,6 +1699,14 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit(app, types: largeText ? .sufficientElementDescription : .all)
     }
 
+    /// Situations, hard steps, lesson ideas and past plans are one page away from Practice.
+    private func openMorePractice(_ app: XCUIApplication) {
+        let more = element("practice.more", in: app)
+        reveal(more, in: app)
+        more.tap()
+        wait(for: app.navigationBars["More to practise"])
+    }
+
     func testProgramHistoryAndStoppingStayFreeAfterProEnds() throws {
         continueAfterFailure = false
         let app = launch("preparation", extraArguments: ["-tab", "practice"])
@@ -1708,8 +1719,11 @@ final class AccessibilityAuditTests: XCTestCase {
         stop.tap()
         wait(for: app.buttons["Stop them"])
         app.buttons["Stop them"].tap()
-        let history = app.buttons["Program history"]
+        openMorePractice(app)
+        let history = element("practice.prepared", in: app)
         reveal(history, in: app)
+        capture(app, name: "Practice-more")
+        try audit(app)
         history.tap()
         let retained = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "1 of 14 practices")).firstMatch
@@ -1723,7 +1737,7 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = false
         let app = launch("preparation", extraArguments: ["-tab", "you"])
         wait(for: app.buttons["event.steps"])
-        XCTAssertTrue(app.buttons["event.steps"].label.contains("14 practice days"))
+        XCTAssertTrue(app.buttons["event.steps"].label.contains("Day 2 of 14"))
         let add = app.buttons["you.event"]
         reveal(add, in: app)
         capture(app, name: "Program-and-event")
@@ -1736,6 +1750,33 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Skip"].tap()
         wait(for: app.buttons["Start climbing"])
         capture(app, name: "Program-and-event-plan")
+    }
+
+    /// The free way: one rehearsal, picked in three taps, then straight back to Practice.
+    func testGettingReadyWithOneRehearsal() throws {
+        continueAfterFailure = false
+        let app = launch("ready", extraArguments: ["-tab", "practice"])
+        let coming = element("practice.comingUp", in: app)
+        wait(for: coming)
+        coming.tap()
+        // A call has rehearsals but no steps of its own, so it skips the question.
+        let call = app.buttons["A phone call"]
+        reveal(call, in: app)
+        call.tap()
+        wait(for: app.staticTexts["Which one is closest?"])
+        capture(app, name: "Get-ready-which")
+        try audit(app)
+        app.buttons["Back"].firstMatch.tap()
+        reveal(app.buttons["A job interview"], in: app)
+        app.buttons["A job interview"].tap()
+        wait(for: element("ready.once", in: app))
+        element("ready.once", in: app).tap()
+        wait(for: app.staticTexts["Which one is closest?"])
+        app.scrollViews.buttons.element(boundBy: 0).tap()
+        wait(for: app.buttons["Leave rehearsal"])
+        app.buttons["Leave rehearsal"].tap()
+        if app.buttons["Leave"].waitForExistence(timeout: 2) { app.buttons["Leave"].tap() }
+        wait(for: coming)
     }
 
     func testPreparationProgramPreview() throws {
@@ -1751,13 +1792,18 @@ final class AccessibilityAuditTests: XCTestCase {
         let args = ["-tab", "practice"] + (largeText
             ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
         let app = launch("ready", extraArguments: args)
-        wait(for: app.buttons["Start rehearsal"])
-        let programs = element("practice.programs", in: app)
+        wait(for: app.buttons["Practise with Pip"])
+        let programs = element("practice.comingUp", in: app)
         reveal(programs, in: app)
         programs.tap()
         let presentation = app.buttons["A presentation"]
         reveal(presentation, in: app)
         presentation.tap()
+        let daily = element("ready.daily", in: app)
+        reveal(daily, in: app)
+        capture(app, name: largeText ? "Get-ready-AX5" : "Get-ready")
+        if !largeText { try audit(app) }
+        daily.tap()
         let length = app.buttons["14 practice days"]
         reveal(length, in: app)
         length.tap()
@@ -1778,7 +1824,8 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(cancel, in: app)
         cancel.tap()
         reveal(programs, in: app)
-        XCTAssertFalse(app.buttons["Program history"].exists)
+        openMorePractice(app)
+        XCTAssertFalse(element("practice.prepared", in: app).exists)
     }
 
     func testPreparedConversationFeedbackAndRetry() throws {
@@ -1794,10 +1841,11 @@ final class AccessibilityAuditTests: XCTestCase {
         let arguments = ["-tab", "practice"] + (largeText
             ? ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"] : [])
         let app = launch("ready", extraArguments: arguments)
-        wait(for: app.buttons["Start rehearsal"])
-        let prepare = app.buttons["Choose a situation"]
-        reveal(prepare, in: app)
-        prepare.tap()
+        wait(for: app.buttons["Practise with Pip"])
+        openMorePractice(app)
+        let situation = element("practice.situation.conversation", in: app)
+        reveal(situation, in: app)
+        situation.tap()
         let scenario = element("prepare.scenario.prepare.conversation.leave-chat.v1", in: app)
         reveal(scenario, in: app)
         scenario.tap()
@@ -1845,7 +1893,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testRehearsal() throws {
         let app = launch("ready")
         app.tabBars.buttons["Practice"].tap()
-        let start = app.buttons["Start rehearsal"]
+        let start = app.buttons["Practise with Pip"]
         wait(for: start)
         start.tap()
         wait(for: app.buttons["See how it might land"])
@@ -1857,8 +1905,8 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = launch("growthRecap", extraArguments: ["-speechCard"])
         app.tabBars.buttons["Practice"].tap()
         let done = app.staticTexts["Rehearsal done."]
-        wait(for: app.buttons["Start rehearsal"])
-        app.buttons["Start rehearsal"].tap()
+        wait(for: app.buttons["Practise with Pip"])
+        app.buttons["Practise with Pip"].tap()
         for _ in 0..<12 where !done.exists {
             let submit = app.buttons["See how it might land"], tried = app.buttons["I tried it"], next = app.buttons["Continue"]
             if next.exists, next.isHittable {
@@ -1881,7 +1929,7 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "rehearsal-done")
         try audit(app)
         app.buttons["Back to Practice"].tap()
-        wait(for: app.buttons["Start rehearsal"])
+        wait(for: app.buttons["Practise with Pip"])
     }
 
     /// Mockups 39 and 42: versions are in view, and the guide's tips belong to the chosen path.
@@ -1946,8 +1994,10 @@ final class AccessibilityAuditTests: XCTestCase {
     /// Mockup 46: a step rated too hard can be tried again from Practice, full screen.
     func testPracticeTryAgain() throws {
         let app = launch("growthRecap", extraArguments: ["-tab", "practice"])
-        wait(for: app.buttons["Start rehearsal"])
+        wait(for: app.buttons["Practise with Pip"])
         capture(app, name: "practice")
+        openMorePractice(app)
+        element("practice.again", in: app).tap()
         let again = app.buttons.matching(NSPredicate(format: "label CONTAINS 'felt too hard'")).firstMatch
         reveal(again, in: app)
         capture(app, name: "practice-lower")
@@ -2478,7 +2528,10 @@ final class StoreKitFlowTests: XCTestCase {
         defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
         let row = app.buttons["event.steps"]
         wait(row)
-        XCTAssertTrue(row.label.contains("Step 2 of"), row.label)
+        XCTAssertEqual(row.label, "Start day 2")
+        let day = app.staticTexts.matching(NSPredicate(format: "label ==[c] %@", "Your interview · Day 2 of 7")).firstMatch
+        XCTAssertTrue(day.exists)
+        XCTAssertTrue(app.buttons["practice.rehearsal"].exists)
         keep(app, "Again-practice")
         row.tap()
         wait(app.staticTexts["repeat.title"])
@@ -2491,7 +2544,10 @@ final class StoreKitFlowTests: XCTestCase {
         keep(app, "Again-done")
         app.buttons["Done"].tap()
         wait(row)
+        // The main card is Pip's suggestion again; what they're getting ready for is a row.
         XCTAssertTrue(row.label.contains("Done for today"), row.label)
+        XCTAssertTrue(app.buttons["Practise with Pip"].exists)
+        keep(app, "Again-practice-done")
     }
 
     /// Bought on the way to a presentation: back to that plan, which is now open, then its first step.

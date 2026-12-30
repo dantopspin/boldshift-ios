@@ -275,7 +275,7 @@ private struct AddedPlanPage: View {
 struct EventRow: View {
     let profile: Profile
     let phase: EventPhase?
-    /// Its steps under way again, off the climb.
+    /// Getting ready a little every day, off the climb.
     let again: RepeatPlan?
     let today: Int
     let action: () -> Void
@@ -284,7 +284,7 @@ struct EventRow: View {
     private var detail: String {
         if let again {
             return again.doneToday(today) ? String(localized: "Done for today. The next one is ready tomorrow.")
-                : String(localized: "Step \(again.doneDays.count + 1) of \(again.stepIDs.count) is ready")
+                : String(localized: "Day \(again.doneDays.count + 1) of \(again.stepIDs.count) is ready")
         }
         guard let phase, let event = profile.event else { return String(localized: "Plan a climb for an upcoming event") }
         guard case .counting = phase, let day = profile.event?.eventDay else { return phase == .today ? String(localized: "It's today") : phase.heading(for: event.situation).line }
@@ -307,11 +307,7 @@ struct EventRow: View {
                     .background(Palette.tint(for: path), in: RoundedRectangle(cornerRadius: Metrics.iconTileRadius))
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: Space.tight) {
-                    if let again, let length = again.programLength {
-                        Text("\(length.rawValue) practice days: \(again.situation.title)").typography(.cardTitle)
-                    } else {
-                        Text(again.map { EventPhase.unscheduled.heading(for: $0.situation).title } ?? (phase == nil ? "Something coming up?" : EventPhase.unscheduled.heading(for: profile.event?.situation ?? .presentation).title)).typography(.cardTitle)
-                    }
+                    Text(again.map { EventPhase.unscheduled.heading(for: $0.situation).title } ?? (phase == nil ? "Something coming up?" : EventPhase.unscheduled.heading(for: profile.event?.situation ?? .presentation).title)).typography(.cardTitle)
                     Text(detail).typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
                 .multilineTextAlignment(.leading)

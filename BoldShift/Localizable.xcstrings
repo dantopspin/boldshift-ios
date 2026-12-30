@@ -165,7 +165,7 @@
     "A preference, not a target. You can change any step's version before you start." : {
 
     },
-    "A rehearsal for your current path. Nothing is recorded or saved." : {
+    "A rehearsal for your current path." : {
 
     },
     "A room on your own is a good first stage. Recording yourself is optional." : {
@@ -1040,9 +1040,6 @@
 
     },
     "Prepare" : {
-
-    },
-    "Prepare now" : {
 
     },
     "Preparing for an interview" : {

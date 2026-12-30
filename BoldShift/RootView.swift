@@ -236,7 +236,7 @@ private struct YouView: View {
 
     @Environment(PrivacyLock.self) private var privacy
     private var path: Path { profile.selectedPath }
-    /// A program or an event's steps again, under way beside the climb.
+    /// Getting ready a little every day, beside the climb.
     private var again: RepeatPlan? { model.day(for: profile).flatMap { profile.openRepeat(today: $0) } }
     private var eventPhase: EventPhase? { model.day(for: profile).flatMap { profile.eventPhase(today: $0) } }
 
@@ -307,7 +307,7 @@ private struct YouView: View {
                             EventRow(profile: profile, phase: nil, again: again, today: model.day(for: profile) ?? 0) { eventCover = .steps(again) }
                                 .disabled(model.busy)
                         }
-                        // Always its own row: a real event can come up while a program is running.
+                        // Always its own row: a real event can come up in the meantime.
                         EventRow(profile: profile, phase: eventPhase, again: nil, today: model.day(for: profile) ?? 0) {
                             if eventPhase == nil { eventCover = .add } else { showingEvent = true }
                         }
