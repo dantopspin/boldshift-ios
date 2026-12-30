@@ -1,0 +1,130 @@
+import UIKit
+import XCTest
+
+/// Key screens against reviewed pictures, so an accidental change in layout or colour is noticed.
+/// It adds to the audits and flows and replaces none of them. Plain XCTest: no package.
+@MainActor
+final class ScreenPictureTests: XCTestCase {
+    nonisolated private static let width = 201
+    /// More than this share of the pixels differing means the screen changed. Two runs of the same build stay
+    /// under a tenth of it.
+    private static let allowed = 0.01
+
+    private struct Screen {
+        let name: String, seed: String
+        var arguments: [String] = []
+        var dark = false
+        /// The part of the screen compared, from the top. Dates further down change every day.
+        var height = 1.0
+        var open: (XCUIApplication) -> XCUIElement
+    }
+
+    private static let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+    private static let screens: [Screen] = [
+        Screen(name: "step", seed: "ready") { tap($0, "Start"); return $0.buttons["Slide to start"] },
+        Screen(name: "step-dark", seed: "ready", dark: true) { tap($0, "Start"); return $0.buttons["Slide to start"] },
+        Screen(name: "step-largest-text", seed: "ready", arguments: largest) { tap($0, "Start"); return $0.buttons["Start step"] },
+        Screen(name: "lesson", seed: "ready") { tap($0, "Start"); tap($0, "start.lesson"); return $0.buttons["Try it with Pip"] },
+        Screen(name: "practice", seed: "ready", arguments: ["-tab", "practice"]) { $0.buttons["Start rehearsal"] },
+        Screen(name: "rehearsal", seed: "ready", arguments: ["-tab", "practice"]) { tap($0, "Start rehearsal"); return $0.buttons["See how it might land"] },
+        Screen(name: "growth", seed: "growthRecap", arguments: ["-tab", "growth"], height: 0.6) { $0.buttons["See all"] },
+        Screen(name: "again", seed: "again", arguments: ["-tab", "practice"]) { tap($0, "you.event"); return $0.staticTexts["These steps come with Pro"] }
+    ]
+
+    private static func tap(_ app: XCUIApplication, _ id: String) {
+        let button = app.buttons[id]
+        XCTAssertTrue(button.waitForExistence(timeout: 10), id)
+        button.tap()
+    }
+
+    func testKeyScreensMatchTheirPictures() throws {
+        let records = ProcessInfo.processInfo.environment["RECORD_SCREENS"] == "1"
+        let screen = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage), version = ProcessInfo.processInfo.operatingSystemVersion
+        let folder = "\(version.majorVersion)-\(version.minorVersion)-\(screen.width)x\(screen.height)"
+        let pictures = Bundle(for: Self.self).url(forResource: "ScreenPictures", withExtension: nil)?.appendingPathComponent(folder)
+        guard records || pictures.map({ FileManager.default.fileExists(atPath: $0.path) }) == true else {
+            throw XCTSkip("No reviewed pictures for \(folder).")
+        }
+        if records {
+            let place = XCTAttachment(string: folder)
+            place.name = "folder-\(folder)"
+            place.lifetime = .keepAlways
+            add(place)
+        }
+        var taken: [String: Pixels] = [:]
+        for screen in Self.screens {
+            let app = XCUIApplication()
+            app.launchArguments = ["-seed", screen.seed, "-freeTier", "-AppleLanguages", "(en)", "-AppleLocale", "en_US"] + screen.arguments
+            XCUIDevice.shared.appearance = screen.dark ? .dark : .light
+            app.launch()
+            XCTAssertTrue(screen.open(app).waitForExistence(timeout: 10), screen.name)
+            RunLoop.current.run(until: .now + 1.5) // the page has arrived and its words are typed out
+            let now = try XCTUnwrap(Pixels(app.screenshot().image, height: screen.height))
+            app.terminate()
+            taken[screen.name] = now
+            attach(now, name: records ? "record-\(screen.name)" : "\(screen.name)-now")
+            guard !records else { continue }
+            let file = try XCTUnwrap(pictures).appendingPathComponent("\(screen.name).png")
+            let reviewed = try XCTUnwrap(UIImage(contentsOfFile: file.path).flatMap { Pixels($0, height: 1) }, "No picture for \(screen.name)")
+            let share = now.difference(from: reviewed)
+            print("PICTURE \(screen.name) \(share)")
+            XCTAssertLessThanOrEqual(share, Self.allowed, "\(screen.name) changed")
+        }
+        XCUIDevice.shared.appearance = .light
+        // The comparison itself has to notice a real difference.
+        let day = try XCTUnwrap(taken["step"]), night = try XCTUnwrap(taken["step-dark"]), other = try XCTUnwrap(taken["lesson"])
+        XCTAssertGreaterThan(day.difference(from: night), 10 * Self.allowed)
+        XCTAssertGreaterThan(day.difference(from: other), Self.allowed)
+    }
+
+    private func attach(_ pixels: Pixels, name: String) {
+        guard let image = pixels.image else { return }
+        let attachment = XCTAttachment(image: image)
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+
+    /// A small copy without the status bar and Home indicator, which aren't ours.
+    private struct Pixels {
+        let width: Int, height: Int
+        var bytes: [UInt8]
+
+        init?(_ source: UIImage, height share: Double) {
+            guard let picture = source.cgImage else { return nil }
+            let isReviewed = picture.width == ScreenPictureTests.width
+            let scale = Double(ScreenPictureTests.width) / Double(picture.width)
+            let full = Double(picture.height) * scale
+            let top = isReviewed ? 0 : (full * 0.07).rounded(), bottom = isReviewed ? full : (full * 0.96 * share).rounded()
+            width = ScreenPictureTests.width
+            height = Int(bottom - top)
+            bytes = [UInt8](repeating: 255, count: width * height * 4)
+            let (width, height) = (width, height)
+            let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+                guard let context = CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                                              space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+                context.interpolationQuality = isReviewed ? .none : .high
+                context.draw(picture, in: CGRect(x: 0, y: Double(height) + top - full, width: Double(width), height: full))
+                return true
+            }
+            guard drawn else { return nil }
+        }
+
+        var image: UIImage? {
+            var copy = bytes
+            return copy.withUnsafeMutableBytes { buffer in
+                CGContext(data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8, bytesPerRow: width * 4,
+                          space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)?.makeImage().map(UIImage.init(cgImage:))
+            }
+        }
+
+        /// The share of pixels that look different; antialiasing doesn't count.
+        func difference(from other: Pixels) -> Double {
+            guard width == other.width, height == other.height else { return 1 }
+            var changed = 0
+            for index in stride(from: 0, to: bytes.count, by: 4)
+            where (0..<3).contains(where: { abs(Int(bytes[index + $0]) - Int(other.bytes[index + $0])) > 24 }) { changed += 1 }
+            return Double(changed) / Double(width * height)
+        }
+    }
+}

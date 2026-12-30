@@ -217,12 +217,12 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
     }
 }
 
-@Test func prepareLibraryHasEighteenUniqueScenariosAndQuickModes() throws {
+@Test func prepareLibraryHasTwentyFourUniqueScenariosAndQuickModes() throws {
     var fullIDs = Set<String>()
     var quickIDs = Set<String>()
     for situation in PracticeSituation.allCases {
         let scenarios = try PrepareLibrary.scenarios(for: situation)
-        #expect(scenarios.count == 3)
+        #expect(scenarios.count == 4)
         #expect(scenarios.first?.script == (try RehearsalLibrary.script(for: situation)))
         for scenario in scenarios {
             let quick = try scenario.quickScript()
@@ -235,8 +235,8 @@ private func rehearsalTestChallenge(_ day: Int, path: Path = .social) throws -> 
             #expect(quickIDs.insert(quick.id).inserted)
         }
     }
-    #expect(fullIDs.count == 18)
-    #expect(quickIDs.count == 18)
+    #expect(fullIDs.count == 24)
+    #expect(quickIDs.count == 24)
     #expect(fullIDs.isDisjoint(with: quickIDs))
 }
 

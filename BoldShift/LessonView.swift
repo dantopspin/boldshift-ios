@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One minute with Pip before a step (DESIGN.md 32, boards 188–194): an idea, three ways to try it,
+/// One minute with Pip before a step (DESIGN.md 33, boards 188–194): an idea, three ways to try it,
 /// and why it works. One thing a page, nothing scored, and the step is always one tap away.
 
 extension Skill {

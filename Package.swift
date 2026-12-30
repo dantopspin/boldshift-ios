@@ -6,6 +6,6 @@ let package = Package(
     products: [.library(name: "BoldShiftCore", targets: ["BoldShiftCore"])],
     targets: [
         .target(name: "BoldShiftCore"),
-        .testTarget(name: "BoldShiftCoreTests", dependencies: ["BoldShiftCore"])
+        .testTarget(name: "BoldShiftCoreTests", dependencies: ["BoldShiftCore"], exclude: ["Fixtures"])
     ]
 )

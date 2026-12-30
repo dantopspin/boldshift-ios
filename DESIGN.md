@@ -685,10 +685,10 @@ Until a real event is over it names the Climb on its own path: "Your presentatio
 - **On the day** the card asks for the opening line, once, out loud (`OpeningLineView`). It isn't a step: nothing is counted or saved, and it's free. Afterwards the ordinary step is there for whoever wants it.
 - **The day after** asks "How did it go?" by itself once. The line under the title keeps the question for a week, then the Climb takes its everyday title back when no preparation remains. If steps are still pending, keep the quiet question so the user can move or close the event; never auto-present it after the first week. "It was moved" goes to the calendar.
 - At the two largest text sizes the title stops growing, because "presentation" would break in the middle.
-- **Added later, from You** (`AddEventView`, boards 150-154): one row, "Something coming up?", then what it is, when, what worries you, and the plan. A kind of event that can't be planned now is left out, with a line saying why. Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
+- **Added later, from You** (`AddEventView`, boards 150-154): one row, "Something coming up?", then what it is, when, what worries you, and the plan. All five kinds are always there; one whose steps are done offers them again (section 34). Nothing is saved or switched before the last button. The plan names its path, what stays saved and how many steps are free.
 - **Without free steps** the same plan says its steps come with Pro. "Just count down the days" is free and keeps them on the path they're on; the day itself and the question after it then show on any path.
 - Buying from that plan leads back to it (`ProView.backTitle`), now open, instead of on to another step.
-- A second presentation offers only the steps they haven't done. With none left, the days and the opening line remain.
+- A second presentation offers only the steps they haven't done. With none left, the same steps can be done again (section 34); the days and the opening line stay free.
 - "Use another line" on the day is for that page only.
 - Debug seeds: `event`, `interview`, `eventDay`, `eventAfter`, `speakingLimit`.
 
@@ -710,11 +710,11 @@ One question or one action a page. Every step, every day.
 | The climb | Pip runs in: "Here we go!", and the card says "Doing it now" | "I did it" |
 | How it felt | The same four answers, with "Your guess" marked | One tap, or Skip |
 | The spark | "Light today's spark" and one line about what they did | Holding for 0.9 s |
-| The result | Sparks, a headline, the spark sliding from guess to result, one optional rating | "Back to my climb" |
+| The result | Sparks, a headline, the spark sliding from guess to result, the skill they practised | "Back to my climb" |
 
 - **Scenes** (`TaskSceneView`): five kinds of step, each with one thing beside Pip. Noticing and talking: a bench under a tree. Asking: a market stall. Speaking: a microphone. Saying no: a pile of boxes. The kind is `scene` in `content.json`, and `content_lint.py` checks it. The land is the climb's own: hills, forest, then snow. A step's second exercise (`Curriculum.isSecond`) has a place of its own: flowers, a café table, a help point, a lectern, a door. Calls and messages, for their own challenges, show a phone. A presentation's steps show the microphone, meeting people the bench, and an interview, a meeting or a hard conversation the café table. Always decoration, hidden from VoiceOver.
 - **Titles are plain actions** in 30 characters or fewer: a verb first, what to do, no jargon. "Ask where something is", not "Ask a Practical Question".
-- **One gold card at most:** the words to say, or the line they practised, or one true thing from their own answers (`PathProgress.encouragement`). With nothing true to say there is no card.
+- **One card at most:** the words to say, or the line they practised, or the step's lesson, or an idea from an earlier lesson (section 33), or one true thing from their own answers (`PathProgress.encouragement`). With nothing true to say there is no card.
 - "What I'm climbing for" from You joins the small line above the title, if they wrote one.
 - **The slider is a piece of the trail:** stones light under the thumb and the page steps back. It still commits only past 85%, on release.
 - **Starting is saved at the end of the slide, finishing at the answer.** Closing the app on any later page loses nothing. The guess, the rating and a memory are added to what's already saved.
@@ -742,7 +742,44 @@ Something they keep putting off, done the way a step is done.
 ## 32. Tomorrow's step (boards 175-177)
 
 - After today's step the card asks "Which one tomorrow?" and shows the step's two exercises as two places, without Pip. One tap settles it (`pickNextExercise`). If they leave it, the step stays the one it would have been, and nothing asks again.
-- Then the card shows that step and **one true reason** from their own answers (`Curriculum.reason`): first about the same kind of step, otherwise the line the task page would show. With nothing true to say there's no reason.
+- Then the card shows that step and **one true reason** from their own answers (`Curriculum.reason`): first about the same kind of step, then the skill Pip picked it for ("Something new to practise: Asking a question."), otherwise the line the task page would show. Each choice names its skill in one small line. With nothing true to say there's no reason.
 - The next day Pip says "You picked this one." until the step starts.
 - An event's steps are planned, so there's no choice; the card goes straight to the step.
 - Below it, two quiet links: a brave moment, and one of their own when none is waiting.
+
+## 33. Learning one skill at a time (boards 188-194)
+
+Every exercise practises one of 30 skills (`Skill`, `skill` in `content.json`). The first seven steps of each path have a lesson, one for each of the day's two exercises: 42 in all.
+
+- **The way in is one white card** on the step's page: "Learn it with Pip first". Slide to start still works at once; nobody has to learn before doing.
+- **Three pages, one thing each** (`LessonView`): the idea; three ways to try it with Pip; Pip's answer and why it works. No choice is better than another, nothing is scored, and Pip sometimes says no, kindly. "Skip to the step" and the close button lead back at any time.
+- **"Take this with me"** puts their choice on the step's page in gold: "Your line" for words to say, "Your plan" for something to do. It can be changed until the step is done.
+- **It comes back once it fits.** A later step on the same skill shows that lesson's idea with "You practised this on step 6". Only ideas they took with them come back.
+- **The result names the skill** and how many times it has been, in place of the difficulty question. After a harder one there's a quiet "This one was too hard", which makes Pip suggest the gentle version next time. Not on the first step ever. The rating itself stays on the Climb's card.
+- **Picking the next step** (`Curriculum.pick`): of the step's two exercises, the skill they've practised least, then the one practised longest ago; the seed settles a tie. Only finished steps count, so the pick never changes while it waits. Their own choice always wins.
+- Reduce Motion: the pages fade and Pip answers at once.
+
+## 34. An event's steps again
+
+For the next interview, or life after the summit. Only when the climb has no steps left for that kind of event.
+
+- Planned from the same row, with the same three questions. The plan says "The steps you know, once more" and that the climb and sparks stay as they are.
+- **Off the climb:** no spark, no camp, no place among the 60. They count for days in a row and for skills. One a day, one plan at a time, and a plan ends by itself after its day.
+- **The page is the task page** with the instruction on it. "Slide when it's done", then "Done for today". Stopping is a quiet link and asks once.
+- The row on You carries them; in Practice they come first while under way, and after a summit the row is there to plan one.
+- **Pro.** After Pro ends the steps say so, what was done stays, and stopping is always possible.
+- What the row opens hangs on the page, never on the row (`eventCover`): VoiceOver can't reach what's presented from inside a combined element.
+- Debug seed: `again`.
+
+## 35. Skills in Growth
+
+- One card, "Skills · last 30 days", on every path together: steps for real, steps in private, and the three most practised skills. "See all" lists every skill since the start with its last day.
+- The 30 days before are named only after 60 days, so two whole months are compared. No arrow, no percentage, no colour for more or less.
+- A month without steps says "Nothing new to name here. Everything you've practised is kept."
+
+## 36. Saying it out loud
+
+- On a rehearsal's own-words part, "Start speaking" shows their words as they say them (`SpeakAloudCard`). Up to a minute, then "Say it again" or "Clear my words". Nothing about how they said it.
+- Speech runs on the iPhone only, and the microphone is asked for on the first tap. The words are in memory until the part, the rehearsal or the app is left.
+- Without on-device speech the card isn't there. "I tried it" never depends on it.
+- The page checks for speech (`Dictation.checkAvailable`), not the card: a view that starts out empty never runs its own `.task`. Debug argument for looking at it on a simulator: `-speechCard`.

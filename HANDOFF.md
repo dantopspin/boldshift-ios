@@ -1,5 +1,7 @@
 # Handoff: design/final-screens (updated 2026-12-15)
 
+Newest: `docs/DEC30_LEARNING_HANDOFF.md` (2026-12-30: lessons, skills, repeat events). What follows is older.
+
 Branch `design/final-screens`, fast-forwarded into `main` on every push. Claude builds UI here; ChatGPT owns the backend on `feat/product-foundation`. Commits carry `[skip ci]`. Mockups: the "BoldShift final screens" canvas artifact (boards 1–36).
 
 Before finishing any change: `Scripts/check.sh` (lint, lint tests, content lint, contrast, `swift test` with 69 tests, and the app build); add `--audit` for the accessibility audit (11 screens and the six step-flow pages), and set `BOLDSHIFT_DESTINATION="id=<UDID>"` to pick a simulator.

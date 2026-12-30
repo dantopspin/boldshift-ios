@@ -250,7 +250,6 @@ struct DictationButton: View {
 /// Asks for the microphone only when they start. The words live in memory until this part, the
 /// rehearsal or the app is left. Without on-device speech the card isn't there and the part works as before.
 struct SpeakAloudCard: View {
-    let path: Path
     @State private var dictation = Dictation(limit: 60)
     @State private var heard: String?
     /// Stopped with nothing understood: said once, without blame.

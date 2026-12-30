@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Doing an event's steps again, for the next interview or after the summit (DESIGN.md 33).
+/// Doing an event's steps again, for the next interview or after the summit (DESIGN.md 34).
 /// They take no place on the climb: no sparks, no camp, one small step a day.
 
 extension ComingUp {

@@ -136,7 +136,7 @@ struct RehearsalView: View {
         case .guidedPractice:
             Label { Text(onRevisitPractised == nil ? "Nothing is recorded or saved." : "Nothing you say is recorded. Trying it pauses this suggestion for a week.") } icon: { BrandIcon(kind: .lock, size: 14, showsAccent: false) }
                 .typography(.caption).foregroundStyle(Palette.inkSecondary)
-            if canSpeak, !locked { SpeakAloudCard(path: path).id(session.completedParts) }
+            if canSpeak, !locked { SpeakAloudCard().id(session.completedParts) }
         }
     }
 

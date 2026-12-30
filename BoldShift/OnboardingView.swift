@@ -702,16 +702,20 @@ struct PipBubble: View {
 struct SelectionMark: View {
     let selected: Bool
     let path: Path
+    /// Grows with the text, up to a size that leaves the words their room.
+    @ScaledMetric(relativeTo: .body) private var scaled: CGFloat = 22
+    private var size: CGFloat { min(scaled, 34) }
     var body: some View {
         ZStack {
             if selected {
                 Circle().fill(Palette.fill(for: path))
-                Image(systemName: "checkmark").font(.caption2.weight(.black)).foregroundStyle(Palette.onAction)
+                Image(systemName: "checkmark").resizable().scaledToFit().fontWeight(.black)
+                    .foregroundStyle(Palette.onAction).frame(width: size * 0.48)
             } else {
                 Circle().strokeBorder(Palette.disabledMark, lineWidth: Stroke.selected)
             }
         }
-        .frame(width: 22, height: 22)
+        .frame(width: size, height: size)
         .accessibilityHidden(true)
     }
 }

@@ -412,3 +412,27 @@ The first spark and the widgets (boards 122 to 125):
 | 313 | Written: Pip sometimes says no, kindly | Pip always says yes | Hearing no is part of the practice, and it's honest |
 | 314 | Written: for quiet steps, the three choices are things to do, not lines to say | Skip the lesson on those steps | Every first-week step works the same way |
 | 315 | Written: a lesson for both exercises of each day | One lesson per day | The lesson always matches the exercise they picked |
+| 316 | Built (188): the way into a lesson is a white card on the step's page | A gold card; a page before the step | Gold is for what's already theirs: the line they took |
+| 317 | Built (190): "Any of these is fine." and "Try this one" | "No wrong answers." and "Say it to Pip", as drawn | A third of the choices are things to do, not lines to say |
+| 318 | Built (191): "You" and Pip talk in bubbles, and Pip answers after a short pause | The answer at once; a gold sheet from below | It feels like a chat. With Reduce Motion there's no pause |
+| 319 | Built (192): "Your line" or "Your plan", depending on what they chose | "Your line" for everything | "In a café" isn't a line |
+| 320 | Built (194): the idea comes back with its headline and step | Quote the line they chose, as drawn | A line written for one step often doesn't fit another; the idea does |
+| 321 | Built (194): an idea comes back only if they took something from that lesson | Every lesson they opened | It's then really theirs |
+| 322 | Built (193): "This one was too hard" appears only after a hard step | Drop the rating completely; keep it for everyone | Pip needs to hear it, and nobody else has to answer |
+| 323 | Built: with no rating, "calm" or "a little" nervous counts as a step that went fine | Count only ratings | Otherwise dropping the question would have stopped Pip from ever suggesting more |
+| 324 | Built: Pip picks the skill practised least, then longest ago | By difficulty; at random; a memory model | One rule that can be said in a sentence, and it's honest |
+| 325 | Built: each of tomorrow's two choices names its skill | A "New" badge; the reason under each | Enough to choose by, and still quiet |
+| 326 | Built: an event's steps again give no spark and no camp | A spark each; a second climb | A spark stands for a new brave thing, and 60 stays 60 |
+| 327 | Built: doing them again comes with Pro | Free; one free time | The climb is free to its limit, and this gives a reason to stay after the summit. Rehearsals stay free |
+| 328 | Built: all five kinds of event are always offered | Hide the ones without steps, with a line saying why | No dead end |
+| 329 | Built: "Slide when it's done" | "I did it" button | Only one a day, so a stray tap shouldn't use it up |
+| 330 | Built: in Practice an event's steps come above Pip's suggestion while under way | Below it; only on You | They're for a day that's coming |
+| 331 | Built: Growth counts "for real" and "in private" side by side | One total; a chart | Both count, and it's good to see which |
+| 332 | Built: the month before is named only after 60 days | Always; never | Two weeks against nothing would look like progress it isn't |
+| 333 | Built: tap to start speaking, tap to stop | Hold, like the journal's microphone | Nobody should hold a button while practising a talk |
+| 334 | Built: a minute at most, with the words shown as they come | No limit; words only at the end | Long enough for an answer, and it shows that it's listening |
+| 335 | Built: "No words came through. That's okay." | An error; silence | It's the microphone's miss, not theirs |
+| 336 | Built: the version chosen before "Start later" waits on the step's page | Pip suggests again | They already decided |
+| 337 | Built: six more rehearsals, one per situation, for skills the others didn't cover | More of the same kinds; none | One each is easy to find and quick to review |
+| 338 | Not built: a yearly plan | Build it with a made-up price | The price and the product are the owner's decision |
+| 339 | Built: screen pictures are compared by a small test of our own | swift-snapshot-testing; AccessibilitySnapshot | Eight real screens in a minute, and no package to keep up with |

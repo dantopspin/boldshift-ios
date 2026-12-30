@@ -427,3 +427,18 @@ Checked public repository documentation instead of importing frameworks. No code
 | [SnapshotTesting](https://github.com/pointfreeco/swift-snapshot-testing) | Retain XCUITest accessibility audits and screenshots for now. A test-only image comparison package would require a baseline approval flow and simulator verification. |
 
 Do not pursue gamification frameworks, health scores, remote analytics, alternative StoreKit SDKs or new widget state stores. They would duplicate current features or compromise the local-first architecture.
+
+## December 30: the learning brief
+
+Nothing was added to the app or its tests: still no packages. The licences are the ones named in the brief; the sources weren't downloaded or copied, so there are no notices to carry.
+
+| Project | Decision |
+| --- | --- |
+| swift-snapshot-testing (MIT), AccessibilitySnapshot (Apache-2.0) | Not added. `ScreenPictureTests` compares eight real screens with the simulator's own pictures in about 150 lines, and the audits already read every page the way VoiceOver does. |
+| swift-custom-dump (MIT), swift-clocks (MIT) | Not added. Swift Testing says which line changed, and every date in the core is already passed in. |
+| SwiftFormat | Not added. `design_lint.py` holds the rules that matter, and a reformat would bury the history. |
+| FSRS and other memory models | Not used. Confidence isn't recall; "least practised, then longest ago" can be explained to the person. |
+| SwiftInk (MIT) | Reference only, as before. The typed rehearsals already branch on the reply. |
+| WhisperKit, whisper.cpp, MLX | Not needed. Apple's on-device recognition is enough for showing someone their own words. |
+| RevenueCat, TelemetryDeck | Not used. StoreKit 2 is in place, and the app sends nothing. |
+| xcstrings-tool (MIT), KSCrash (MIT), ZIPFoundation (MIT) | Later, if a second language, a crash that Xcode's organizer can't explain, or a too large backup ever asks for them. |

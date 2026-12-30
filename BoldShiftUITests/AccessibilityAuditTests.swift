@@ -534,6 +534,38 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "Again-plan")
     }
 
+    /// The lesson, the steps done again and the skills at the largest text size: every button can be reached.
+    func testLearningAtLargestText() throws {
+        continueAfterFailure = false
+        let largest = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var app = launch("ready", extraArguments: largest)
+        reveal(app.buttons["Start"], in: app)
+        app.buttons["Start"].tap()
+        reveal(element("start.lesson", in: app), in: app)
+        element("start.lesson", in: app).tap()
+        wait(for: element("lesson.idea", in: app))
+        capture(app, name: "Largest-lesson-idea")
+        app.buttons["Try it with Pip"].tap()
+        reveal(element("lesson.choice.2", in: app), in: app)
+        element("lesson.choice.2", in: app).tap()
+        capture(app, name: "Largest-lesson-try")
+        app.buttons["Try this one"].tap()
+        wait(for: app.buttons["Try another"])
+        RunLoop.current.run(until: .now + 1.5)
+        capture(app, name: "Largest-lesson-why")
+        try audit(app)
+        app.terminate()
+        app = launch("growthRecap", extraArguments: ["-tab", "growth"] + largest)
+        reveal(element("growth.skills", in: app).buttons["See all"], in: app)
+        capture(app, name: "Largest-skills")
+        app.terminate()
+        app = launch("again", extraArguments: ["-tab", "practice"] + largest)
+        reveal(app.buttons["you.event"], in: app)
+        app.buttons["you.event"].tap()
+        reveal(app.buttons["Stop these steps"], in: app)
+        capture(app, name: "Largest-again")
+    }
+
     /// The microphone is really there once the iPhone can listen by itself.
     func testJournalOffersDictation() throws {
         continueAfterFailure = false
@@ -1084,6 +1116,12 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Slide to start"])
     }
 
+    /// Closing the plans leads to the welcome price when an earlier test left products in the simulator's store.
+    private func declineWelcomePrice(in app: XCUIApplication) {
+        let noThanks = app.buttons["No thanks"]
+        if noThanks.waitForExistence(timeout: 2) { noThanks.tap() }
+    }
+
     func testLinksWaitForRootPlansToClose() {
         continueAfterFailure = false
         let app = launch("ready", extraArguments: ["-tab", "you"])
@@ -1096,6 +1134,7 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: close)
         XCTAssertTrue(close.isHittable)
         close.tap()
+        declineWelcomePrice(in: app)  // the link still waits behind it
         wait(for: app.buttons["Slide to start"])
     }
 
@@ -1256,7 +1295,8 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertEqual(choices.count, 2)
         RunLoop.current.run(until: .now + 1)
         try audit(app)
-        let picked = choices.element(boundBy: 1).label
+        // The title, without the skill named under it.
+        let picked = String(choices.element(boundBy: 1).label.prefix { $0 != "," })
         choices.element(boundBy: 1).tap()
         wait(for: app.buttons["Did something brave?"])
         RunLoop.current.run(until: .now + 1)
@@ -1302,6 +1342,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Add a challenge"].tap()
         wait(for: app.buttons["Restore"])
         app.buttons["Not now"].firstMatch.tap()
+        declineWelcomePrice(in: app)
         // The sign by the trail.
         app.tabBars.buttons["Climb"].tap()
         let sign = app.buttons["own.sign"]

@@ -328,7 +328,12 @@ public enum PrepareLibrary {
                          cue: "A simple greeting is enough. Offer a specific invitation without assuming availability.", prompt: "You want to reconnect with an acquaintance you have not spoken to for a while. What could you say?",
                          first: ("Hi, it's been a while. How have you been?", "This leaves the other person room to respond without pressure.", "Good to hear from you! I've been busy lately.", "No worries. Hope things are going well.", "Would you like to catch up another time?"),
                          second: ("Would you like to grab a coffee sometime? No pressure.", "A clear invitation lets them decide whether it works.", "Thanks for asking. I can't this week.", "Of course. Let me know if another time suits you.", "No problem. Take care!"),
-                         practice: "Rehearse a greeting and a response to a declined invitation. You do not need to send a message.")
+                         practice: "Rehearse a greeting and a response to a declined invitation. You do not need to send a message."),
+                try make(situation: situation, id: "conversation.keep-going", title: "Keep a chat going",
+                         cue: "Pick up one word they said and ask about it. A short pause is fine.", prompt: "You're chatting with a neighbour, and they say they spent the weekend in the garden. What could you say next?",
+                         first: ("The garden? What are you growing?", "Asking about their own word shows you were listening.", "Mostly tomatoes. They're not doing very well this year.", "That's a pity. What do you think went wrong?", "I've never grown anything. Is it hard to start?"),
+                         second: ("That sounds nice. I mostly stayed in and read.", "Sharing something small gives them something to ask about too.", "Oh, what were you reading?", "A detective story. I'm halfway through.", "Nothing special, but I enjoyed it. Do you read much?"),
+                         practice: "Take one word from a recent chat and practise a question about it. You don't need to use it.")
             ]
         case .group:
             return [
@@ -341,7 +346,12 @@ public enum PrepareLibrary {
                          cue: "Acknowledge the idea, explain your concern, then offer an alternative if you have one.", prompt: "A group is choosing an optional plan. You see a practical drawback. How might you contribute?",
                          first: ("I see the benefit. I'm concerned about the timing.", "Separating the idea from the person can keep the discussion focused.", "What timing would work better?", "Could we try a later start?", "Could we check everyone's availability first?"),
                          second: ("I have a different view. Can we consider another option?", "An invitation to compare options leaves space for discussion.", "We don't have much time to decide.", "Could we agree on the most important constraint first?", "I can share my concern briefly and leave the decision to the group."),
-                         practice: "Try stating a concern without assigning blame. If the situation is unsafe, you can disengage.")
+                         practice: "Try stating a concern without assigning blame. If the situation is unsafe, you can disengage."),
+                try make(situation: situation, id: "group.missed-it", title: "Say you missed something",
+                         cue: "Name the last part you followed, then ask for the next one. Most people are glad to repeat it.", prompt: "In a group discussion, everyone moves on and you didn't follow the last point. What could you say?",
+                         first: ("Sorry, I lost you after the first part. Could you go back a step?", "Saying where you got lost makes it quick to help.", "Sure. We're choosing between two dates.", "Thanks. Which one suits most people?", "Got it. The second one works for me."),
+                         second: ("Can I check what we just agreed?", "A quick summary often helps other people as well.", "We said we'd decide by Thursday.", "Great, I'll have an answer by then.", "Thanks. Who should I send it to?"),
+                         practice: "Practise naming the last thing you understood, then asking for the next part.")
             ]
         case .call:
             return [
@@ -354,7 +364,12 @@ public enum PrepareLibrary {
                          cue: "Have your reference or notes ready. Ask for one detail at a time and repeat important information.", prompt: "During a routine call, you missed part of an explanation. What could you say?",
                          first: ("Could you repeat the last part, please?", "A specific request makes it easier to repeat the relevant detail.", "Certainly. The form is due on Friday.", "Thanks, so Friday is the deadline?", "Where can I find the form?"),
                          second: ("Could I check that I've understood correctly?", "Summarizing can help reveal misunderstandings.", "Of course, what did you understand?", "I understood that I need to send the form first.", "I'm not sure about the next step. Could you explain it again?"),
-                         practice: "Privately rehearse a clarification and a short summary. Use written notes or an accessible contact method.")
+                         practice: "Privately rehearse a clarification and a short summary. Use written notes or an accessible contact method."),
+                try make(situation: situation, id: "call.message", title: "Leave a short message",
+                         cue: "Your name, one reason for calling, and how to reach you. Writing it down first is fine.", prompt: "You call an office and reach their voicemail. How could your message start?",
+                         first: ("Hello, my name is Sam. I'm calling about my appointment.", "Your name and reason first help them call back prepared.", "(Beep. They call back later.) Hello Sam, how can we help?", "I'd like to move it to another day, please.", "Thanks for calling back. Is there a later time free?"),
+                         second: ("Hello, could you call me back when you have a moment? It isn't urgent.", "Saying how urgent it is lets them plan.", "(They call back later.) Hello, you left us a message.", "Yes, thank you. I have one short question.", "Thanks. Is now a good time for you?"),
+                         practice: "Privately practise a message of two or three sentences. Use a made-up name and number if you like.")
             ]
         case .presentation:
             return [
@@ -367,7 +382,12 @@ public enum PrepareLibrary {
                          cue: "Listen to the whole question. Pause, answer what you know, and acknowledge uncertainty.", prompt: "After a practice presentation, a listener asks a question you did not anticipate. How might you respond?",
                          first: ("That's a useful question. Let me think for a moment.", "A pause gives you time to formulate an accurate answer.", "Sure. I'm interested in the practical example.", "I can explain the example I used.", "I may need to check the details before answering fully."),
                          second: ("I don't know that detail yet, but I can explain what I do know.", "Being clear about limits avoids making up an answer.", "Could you tell me which part you are confident about?", "I can explain the part I researched.", "I can share the source I used if that helps."),
-                         practice: "Practise one answer you know and one response for a question you cannot answer.")
+                         practice: "Practise one answer you know and one response for a question you cannot answer."),
+                try make(situation: situation, id: "presentation.lost-place", title: "Find your way back",
+                         cue: "Stop, look at your notes, and say the last thing you remember. A pause feels longer to you than to them.", prompt: "Halfway through a practice talk, your next point disappears. What could you say?",
+                         first: ("Let me check my notes for a second.", "Saying it plainly is calmer than hiding it, for you and for them.", "Take your time.", "Thanks. I was talking about the second example.", "Here it is. The next part is shorter."),
+                         second: ("So, the main point so far is this one.", "Repeating your main point gives you time, and helps people remember it.", "Could you say how it connects to the next part?", "Yes. It explains why we changed the plan.", "I'll come to that in a moment."),
+                         practice: "Say one point out loud, stop on purpose, then find your way back with your notes.")
             ]
         case .boundary:
             return [
@@ -380,7 +400,12 @@ public enum PrepareLibrary {
                          cue: "Describe the specific behavior, its effect and a reasonable request. Choose a safe setting.", prompt: "In a low-stakes shared project, a repeated interruption makes it difficult to finish explaining your idea. How might you raise it?",
                          first: ("Could I finish my point before we discuss it?", "A specific request focuses on what would help right now.", "Oh, sorry. Go ahead.", "Thanks. I'll keep it brief.", "Thanks, I'd like to finish this example."),
                          second: ("I've noticed I sometimes lose my turn. Could we take turns?", "Describing the pattern and a request can support a practical discussion.", "I didn't realize that was happening.", "Thanks for listening. Taking turns would help.", "Could we try leaving a pause before the next person speaks?"),
-                         practice: "Rehearse a specific request privately. If raising the issue could be unsafe, seek support or choose another option.")
+                         practice: "Rehearse a specific request privately. If raising the issue could be unsafe, seek support or choose another option."),
+                try make(situation: situation, id: "boundary.middle-way", title: "Look for a middle way",
+                         cue: "Say what matters to you, ask what matters to them, then offer one option you can live with.", prompt: "You and a flatmate want the living room on the same evening. How could you begin?",
+                         first: ("I'd like it for a call at seven. What do you need it for?", "Saying your need and asking about theirs gives you both something to work with.", "I have a friend coming over at eight.", "I can be done by eight. Would that work?", "Could you start in the kitchen until I finish?"),
+                         second: ("Could we split the evening?", "A clear first offer is easy to accept or change.", "Maybe. I need it for about two hours.", "I could take the first hour and then move.", "Two hours is long for me. Could we swap days?"),
+                         practice: "Write down one thing you need and one thing you could change. Keep any limit that matters to you.")
             ]
         case .interview:
             return [
@@ -393,7 +418,12 @@ public enum PrepareLibrary {
                          cue: "Prepare one question about the work and one about expectations. Ask for clarification when needed.", prompt: "Near the end of an interview, you are invited to ask a question. How might you respond?",
                          first: ("What would success look like in the first few months?", "This can help clarify expectations and priorities.", "We would expect you to learn the team's main processes.", "What support is available during that period?", "Which processes would I focus on first?"),
                          second: ("Could you tell me more about how the team works together?", "A question about collaboration may help you assess the role.", "We work closely with several other teams.", "How are responsibilities usually divided?", "What does a typical project look like?"),
-                         practice: "Privately prepare two questions relevant to your actual situation. Avoid sharing confidential details.")
+                         practice: "Privately prepare two questions relevant to your actual situation. Avoid sharing confidential details."),
+                try make(situation: situation, id: "interview.setback", title: "Talk about something that went wrong",
+                         cue: "One true example: what happened, what you did next, and what you do differently now.", prompt: "An interviewer asks about a time something didn't go to plan. How could you start?",
+                         first: ("A project ran late because I asked for help too late.", "Owning one specific thing is clear and honest.", "What did you do when you noticed?", "I told the team and we agreed on a smaller first version.", "I asked a colleague to look at it with me the same day."),
+                         second: ("Could I take a moment to pick a good example?", "Asking for a moment is normal, and leads to a clearer answer.", "Of course, take your time.", "Thank you. I'm thinking of a deadline I missed.", "Thanks. There's one from my last course."),
+                         practice: "Prepare one real example you're comfortable sharing. Leave out names and confidential details.")
             ]
         }
     }
