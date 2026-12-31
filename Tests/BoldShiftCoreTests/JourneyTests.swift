@@ -641,10 +641,13 @@ private func date(_ s: String) throws -> Date {
     #expect(ProGrant(product: .welcome, expiration: nil).allowsAccess(at: now))
     #expect(!ProGrant(product: .welcome, expiration: nil, revoked: true).allowsAccess(at: now))
     #expect(!ProGrant(product: .welcome, expiration: now).allowsAccess(at: now))
-    #expect(ProGrant(product: .launch, expiration: nil).allowsAccess(at: now))
-    #expect(!ProGrant(product: .launch, expiration: nil, revoked: true).allowsAccess(at: now))
-    #expect(!ProGrant(product: .launch, expiration: now).allowsAccess(at: now))
-    #expect(ProProduct.plans == [.monthly, .lifetime], "The launch price only ever stands in for Lifetime")
+    #expect(ProGrant(product: .weekly, expiration: now.addingTimeInterval(1)).allowsAccess(at: now))
+    #expect(ProGrant(product: .weekly, expiration: now, gracePeriodExpiration: now.addingTimeInterval(1)).allowsAccess(at: now))
+    #expect(!ProGrant(product: .weekly, expiration: now).allowsAccess(at: now))
+    #expect(!ProGrant(product: .weekly, expiration: nil).allowsAccess(at: now))
+    #expect(!ProGrant(product: .weekly, expiration: now.addingTimeInterval(1), upgraded: true).allowsAccess(at: now))
+    #expect(ProProduct.plans == [.monthly, .weekly, .lifetime], "The welcome price is never on the plans page")
+    #expect(ProProduct.allCases.filter(\.isSubscription) == [.monthly, .weekly])
     #expect(ProProduct(rawValue: "unknown") == nil)
 }
 @Test func transactionAcknowledgementRequiresVerifiedProductDelivery() {

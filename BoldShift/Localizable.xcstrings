@@ -23,19 +23,6 @@
     "%@ comes with Pro" : {
 
     },
-    "%@ once. Less than %lld months of Monthly." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ once. Less than %2$lld months of Monthly."
-          }
-        }
-      }
-    },
-    "%@ once. No subscription, nothing to cancel." : {
-
-    },
     "%@ stays saved" : {
 
     },
@@ -1213,6 +1200,9 @@
     "Five more minutes." : {
 
     },
+    "For one big moment" : {
+
+    },
     "For practice only. Your climb and sparks stay as they are." : {
 
     },
@@ -1233,6 +1223,9 @@
       }
     },
     "For the conversations you want to practise: %@." : {
+
+    },
+    "For the whole climb" : {
 
     },
     "For today's step" : {
@@ -1460,6 +1453,9 @@
     "I tried it" : {
 
     },
+    "I'll do it later" : {
+
+    },
     "I'm going in" : {
 
     },
@@ -1494,9 +1490,6 @@
 
     },
     "In your iPhone backups, which Apple or your computer keeps for you, and when you send something yourself: a backup file, your journal as text, a picture of your progress, or a message asking a friend to do a step with you. Backup files and journal text aren't encrypted by BoldShift, so keep them somewhere you trust. If you share analytics with app developers in iOS Settings, Apple may send us crash reports without your notes." : {
-
-    },
-    "Instead of %@" : {
 
     },
     "Is there a hard conversation coming up?" : {
@@ -1659,9 +1652,6 @@
 
     },
     "Later, or not sure" : {
-
-    },
-    "Launch offer" : {
 
     },
     "Learn it with Pip first" : {
@@ -2139,6 +2129,9 @@
     "One stone for each day, then the flag" : {
 
     },
+    "One thing left" : {
+
+    },
     "Only for you. It helps Pip choose tomorrow's size." : {
 
     },
@@ -2193,6 +2186,12 @@
     "Or in your own words" : {
 
     },
+    "Or pay once" : {
+
+    },
+    "Or pay once: Lifetime" : {
+
+    },
     "Other" : {
 
     },
@@ -2222,6 +2221,9 @@
 
     },
     "Paths · two are free" : {
+
+    },
+    "Pay once instead: %@" : {
 
     },
     "Pay once. Nothing to cancel." : {
@@ -2578,6 +2580,9 @@
     "Renews at %@ a month until you cancel in Apple settings. Your steps and journal stay yours." : {
 
     },
+    "Renews at %@ a week until you cancel in Apple settings. Your steps and journal stay yours." : {
+
+    },
     "Replace current progress?" : {
 
     },
@@ -2627,6 +2632,12 @@
 
     },
     "Save" : {
+
+    },
+    "Save %lld%%" : {
+
+    },
+    "Save %lld%% compared with paying weekly" : {
 
     },
     "Save check-in" : {
@@ -3099,6 +3110,9 @@
     "Subscribe for %@ a month" : {
 
     },
+    "Subscribe for %@ a week" : {
+
+    },
     "Suggest again in a week" : {
 
     },
@@ -3529,6 +3543,12 @@
     "Try one small thing with Pip now. It takes about two minutes." : {
 
     },
+    "Turn off Monthly" : {
+
+    },
+    "Turn off Weekly" : {
+
+    },
     "Turn off reminder" : {
 
     },
@@ -3593,6 +3613,9 @@
 
     },
     "We did it!" : {
+
+    },
+    "Weekly" : {
 
     },
     "Welcome back!" : {
@@ -3947,6 +3970,12 @@
     "Your Camp %lld flag" : {
 
     },
+    "Your Monthly plan still renews. Turn it off so you don't pay twice." : {
+
+    },
+    "Your Weekly plan still renews. Turn it off so you don't pay twice." : {
+
+    },
     "Your access has been restored." : {
 
     },
@@ -4207,6 +4236,9 @@
 
     },
     "a month" : {
+
+    },
+    "a week" : {
 
     },
     "an old friend" : {

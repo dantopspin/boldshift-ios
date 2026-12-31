@@ -8,12 +8,11 @@ final class PurchaseManager {
     private(set) var operation: Operation = .idle
     /// What the plans page sells.
     private(set) var products: [Product] = []
-    /// Lifetime at its regular price, only while the lower launch price has its place in `products`.
-    private(set) var regular: Product?
-    /// Lifetime as it's sold now: at the launch price, or the regular one.
-    var lifetime: Product? { products.first { $0.type == .nonConsumable } }
-    /// The welcome price, only when it's really lower than Lifetime as it's sold now.
+    var lifetime: Product? { product(.lifetime) }
+    /// The welcome price, only when it's really lower than Lifetime.
     private(set) var welcome: Product?
+    /// The subscription Apple will still renew, for someone who also owns Lifetime.
+    private(set) var renewing: ProProduct?
     /// A purchase is waiting for someone else's approval.
     private(set) var awaitingApproval = false
     private(set) var grants: [ProGrant] = []
@@ -32,13 +31,17 @@ final class PurchaseManager {
     }
 
     var hasPro: Bool { !forcesFreeTier && grants.contains { $0.allowsAccess(at: .now) } }
+    /// Paid once: there's nothing more to sell them.
+    var ownsLifetime: Bool { !forcesFreeTier && Self.hasLifetime(grants) }
+
+    private static func hasLifetime(_ grants: [ProGrant]) -> Bool {
+        grants.contains { !$0.product.isSubscription && $0.allowsAccess(at: .now) }
+    }
+    func product(_ kind: ProProduct) -> Product? { products.first { $0.id == kind.rawValue } }
 
     private static func grant(_ transaction: StoreKit.Transaction, graceUntil: Date? = nil) -> ProGrant? {
-        guard let product = ProProduct(rawValue: transaction.productID) else { return nil }
-        switch (product, transaction.productType) {
-        case (.monthly, .autoRenewable), (.lifetime, .nonConsumable), (.welcome, .nonConsumable), (.launch, .nonConsumable): break
-        default: return nil
-        }
+        guard let product = ProProduct(rawValue: transaction.productID),
+              transaction.productType == (product.isSubscription ? .autoRenewable : .nonConsumable) else { return nil }
         return ProGrant(product: product, expiration: transaction.expirationDate,
                         revoked: transaction.revocationDate != nil, upgraded: transaction.isUpgraded,
                         gracePeriodExpiration: graceUntil)
@@ -53,7 +56,7 @@ final class PurchaseManager {
             guard case .verified(let transaction) = value,
                   let grant = Self.grant(transaction) else { continue }
             result.append(grant)
-            if grant.product == .monthly, !grant.revoked, !grant.upgraded,
+            if grant.product.isSubscription, !grant.revoked, !grant.upgraded,
                grant.expiration != nil, !grant.allowsAccess(at: .now) {
                 graceCandidates.insert(transaction.id)
             }
@@ -63,24 +66,37 @@ final class PurchaseManager {
         // A status lookup alone cannot resurrect a refunded or absent grant.
         guard !graceCandidates.isEmpty, !Task.isCancelled else { return result }
         do {
-            let monthly = try await Product.products(for: [ProProduct.monthly.rawValue]).first
-            if let subscription = monthly?.subscription {
-                for status in try await subscription.status {
-                    guard status.state == .inGracePeriod,
-                          case .verified(let transaction) = status.transaction,
-                          case .verified(let renewal) = status.renewalInfo,
-                          graceCandidates.contains(transaction.id),
-                          transaction.productID == ProProduct.monthly.rawValue,
-                          renewal.currentProductID == transaction.productID,
-                          let expiration = renewal.gracePeriodExpirationDate,
-                          let grant = Self.grant(transaction, graceUntil: expiration) else { continue }
-                    result.append(grant)
-                }
+            for status in try await Self.subscriptionStatuses() {
+                guard status.state == .inGracePeriod,
+                      case .verified(let transaction) = status.transaction,
+                      case .verified(let renewal) = status.renewalInfo,
+                      graceCandidates.contains(transaction.id),
+                      renewal.currentProductID == transaction.productID,
+                      let expiration = renewal.gracePeriodExpirationDate,
+                      let grant = Self.grant(transaction, graceUntil: expiration), grant.product.isSubscription else { continue }
+                result.append(grant)
             }
         } catch {
             // No unverified extension to a subscription's expiration.
         }
         return result
+    }
+
+    /// Monthly and Weekly share one group, so either product knows the status of both.
+    private static func subscriptionStatuses() async throws -> [Product.SubscriptionInfo.Status] {
+        let ids = ProProduct.allCases.filter(\.isSubscription).map(\.rawValue)
+        return try await Product.products(for: ids).first?.subscription?.status ?? []
+    }
+
+    /// Lifetime doesn't stop a subscription, and only Apple's page can. Says which one is still on.
+    func checkRenewal() async {
+        guard ownsLifetime else { renewing = nil; return }
+        guard let statuses = try? await Self.subscriptionStatuses(), !Task.isCancelled else { return }
+        renewing = statuses.lazy.compactMap { status -> ProProduct? in
+            guard [.subscribed, .inGracePeriod, .inBillingRetryPeriod].contains(status.state),
+                  case .verified(let renewal) = status.renewalInfo, renewal.willAutoRenew else { return nil }
+            return ProProduct(rawValue: renewal.autoRenewPreference ?? renewal.currentProductID)
+        }.first
     }
 
     /// A single process-level refresh owner. If a purchase/update/foreground
@@ -138,7 +154,6 @@ final class PurchaseManager {
         defer { operation = .idle }
         message = nil
         products = []
-        regular = nil
         welcome = nil
         #if DEBUG
         // Lets a test see the page without prices, whatever store the simulator remembers.
@@ -149,38 +164,23 @@ final class PurchaseManager {
             products = ProProduct.plans.compactMap { kind in
                 found.first { product in
                     guard product.id == kind.rawValue else { return false }
-                    return kind == .monthly
-                        ? product.type == .autoRenewable && product.subscription?.subscriptionPeriod.unit == .month && product.subscription?.subscriptionPeriod.value == 1
-                        : product.type == .nonConsumable
+                    guard kind.isSubscription else { return product.type == .nonConsumable }
+                    guard product.type == .autoRenewable, let period = product.subscription?.subscriptionPeriod else { return false }
+                    // The App Store may call a week seven days.
+                    return kind == .monthly ? period.unit == .month && period.value == 1
+                        : (period.unit == .week && period.value == 1) || (period.unit == .day && period.value == 7)
                 }
-            }
-            if let index = products.firstIndex(where: { $0.id == ProProduct.lifetime.rawValue }),
-               let launch = found.first(where: { $0.id == ProProduct.launch.rawValue && $0.type == .nonConsumable }),
-               !hidesLaunchPrice,
-               PlansComparison.isReduced(from: products[index].price, currency: products[index].priceFormatStyle.currencyCode,
-                                         to: launch.price, launchCurrency: launch.priceFormatStyle.currencyCode) {
-                regular = products[index]
-                products[index] = launch
             }
             if let lifetime {
                 welcome = found.first { $0.id == ProProduct.welcome.rawValue && $0.type == .nonConsumable && $0.price < lifetime.price }
             }
             // With no plans at all, the page says so itself.
-            if !products.isEmpty, products.count < ProProduct.plans.count {
+            if !hasPro, !products.isEmpty, products.count < ProProduct.plans.count {
                 message = String(localized: "Some plans are unavailable right now. You can reload them.")
             }
         } catch {
             products = []
         }
-    }
-
-    private var hidesLaunchPrice: Bool {
-        #if DEBUG
-        // Lets a test see the regular price: the local store always has the launch price.
-        return ProcessInfo.processInfo.arguments.contains("-noLaunchPrice")
-        #else
-        return false
-        #endif
     }
 
     func buy(_ product: Product) async {
@@ -192,7 +192,8 @@ final class PurchaseManager {
         do {
             let current = await refresh()
             guard !Task.isCancelled else { return }
-            if current.contains(where: { $0.allowsAccess(at: .now) }) { message = String(localized: "You already have active BoldShift Pro access."); return }
+            // A subscriber may still buy Lifetime. Nobody pays for the same thing twice.
+            if Self.hasLifetime(current) || (selected.type != .nonConsumable && hasPro) { message = String(localized: "You already have active BoldShift Pro access."); return }
             switch try await selected.purchase() {
             case .success(let verification):
                 guard case .verified(let transaction) = verification,
@@ -203,6 +204,7 @@ final class PurchaseManager {
                 }
                 awaitingApproval = false
                 await reconcileVerified(transaction)
+                await checkRenewal()
                 if !hasPro { message = String(localized: "Access is not active yet. You can try restoring purchases.") }
             case .pending:
                 awaitingApproval = true
@@ -241,8 +243,8 @@ enum ProLinks {
     static let privacy: URL? = nil
 }
 
-/// Plans, as on boards 49 and 50: Pip, what comes next on this path, Monthly and Lifetime as
-/// selectable rows, one Continue button with its terms, what stays free, then the links.
+/// Plans, as on boards 283-289: the climb, what Pro opens, Monthly and Weekly side by side with
+/// Lifetime as a line below, then one button with its terms and the links.
 /// Buying here turns the page into a thank-you that leads to the next step.
 struct ProView: View {
     let model: AppModel
@@ -275,11 +277,10 @@ struct ProView: View {
     private var completed: Int { profile.progress(for: path).completedCount }
     private var progress: PathProgress { profile.progress(for: path) }
     private var facts: PlansFacts { PlansFacts(progress: progress) }
-    /// Lifetime first, and chosen until they pick: one payment, nothing to cancel.
-    private var ordered: [Product] {
-        purchases.products.filter { $0.type == .nonConsumable } + purchases.products.filter { $0.type != .nonConsumable }
+    /// Monthly is chosen until they pick. Never Weekly by itself, unless it's all there is.
+    private var chosen: Product? {
+        purchases.products.first { $0.id == chosenID } ?? purchases.product(.monthly) ?? purchases.lifetime ?? purchases.products.first
     }
-    private var chosen: Product? { ordered.first { $0.id == chosenID } ?? ordered.first }
     private func campName(_ number: Int) -> String { model.curriculum?.campName(path: path, number: number) ?? String(localized: "Camp \(number)") }
 
     var body: some View {
@@ -307,8 +308,12 @@ struct ProView: View {
         }
         .task {
             await purchases.refresh()
-            if !purchases.hasPro { await purchases.loadProducts() }
+            await purchases.checkRenewal()
+            if !purchases.ownsLifetime { await purchases.loadProducts() }
             asked = true
+        }
+        .onChange(of: managing) { _, open in
+            if !open { Task { await purchases.checkRenewal() } }
         }
     }
 
@@ -321,7 +326,7 @@ struct ProView: View {
     /// A 4.7-inch iPhone. What the picture already says steps aside there, so both prices stay in view.
     private var isShort: Bool { pinsFooter && pageHeight > 0 && pageHeight < 700 }
 
-    /// Boards 126-128: the climb itself, what Pro opens, two plans, one button.
+    /// Boards 126-128: the climb itself, what Pro opens, the plans, one button.
     private var plansPage: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Space.close) {
@@ -329,7 +334,7 @@ struct ProView: View {
                     .overlay(alignment: .topTrailing) {
                         CloseButton(label: "Not now") { dismiss() }.padding(.top, Space.section).padding(.trailing, Inset.button)
                     }
-                VStack(alignment: .leading, spacing: Inset.button) {
+                VStack(alignment: .leading, spacing: isShort ? Space.close : Inset.button) {
                     VStack(alignment: .leading, spacing: Space.tight) {
                         if !isShort {
                             eyebrow
@@ -347,8 +352,22 @@ struct ProView: View {
                     } else if purchases.hasPro {
                         Label("Pro is active", systemImage: "checkmark.circle.fill")
                             .typography(.label).foregroundStyle(Palette.accent(for: path))
+                        if purchases.renewing != nil { stillRenews }
                         Button("Keep climbing") { dismiss() }
                             .buttonStyle(PrimaryFillStyle(path: path))
+                        if let renewing = purchases.renewing {
+                            turnOff(renewing).buttonStyle(SecondaryFillStyle())
+                        } else if !purchases.ownsLifetime, let lifetime = purchases.lifetime {
+                            Button("Pay once instead: \(lifetime.displayPrice)") {
+                                Task {
+                                    await purchases.buy(lifetime)
+                                    if purchases.ownsLifetime { withAnimation(Motion.change(reduceMotion)) { unlocked = true } }
+                                }
+                            }
+                            .buttonStyle(SecondaryFillStyle())
+                            .disabled(purchases.operation != .idle)
+                            .accessibilityIdentifier("pro.lifetime")
+                        }
                         message
                         links
                     } else {
@@ -497,7 +516,8 @@ struct ProView: View {
                        : completed < 60 ? "\(60 - completed) more steps to the summit" : "Every step on all three paths")
             }
             if completed < 60, next == nil, !isShort { nextCamp }
-            reason(.journal, "Your journal and rehearsals stay free")
+            // With a step to name there's no room for this one; the terms say their steps and journal stay.
+            if next == nil { reason(.journal, "Your journal and rehearsals stay free") }
         }
     }
 
@@ -518,20 +538,21 @@ struct ProView: View {
     private var footer: some View {
         VStack(spacing: Space.close) {
             if let chosen {
-                let monthly = chosen.type == .autoRenewable
-                Button(monthly ? "Subscribe for \(chosen.displayPrice) a month" : "Get Lifetime for \(chosen.displayPrice)") {
+                let kind = ProProduct(rawValue: chosen.id)
+                Button(kind == .monthly ? "Subscribe for \(chosen.displayPrice) a month"
+                       : kind == .weekly ? "Subscribe for \(chosen.displayPrice) a week" : "Get Lifetime for \(chosen.displayPrice)") {
                     Task { await purchases.buy(chosen) }
                 }
                 .buttonStyle(PrimaryFillStyle(path: path))
                 .disabled(purchases.operation != .idle)
-                if monthly {
+                if kind == .monthly {
                     terms("Renews at \(chosen.displayPrice) a month until you cancel in Apple settings. Your steps and journal stay yours.")
-                } else if purchases.regular != nil {
-                    terms("Pay once. Nothing to cancel.")
-                } else if let months = monthsAboveLifetime {
-                    terms("\(chosen.displayPrice) once. Less than \(months) months of Monthly.")
+                } else if kind == .weekly {
+                    terms("Renews at \(chosen.displayPrice) a week until you cancel in Apple settings. Your steps and journal stay yours.")
                 } else {
-                    terms("\(chosen.displayPrice) once. No subscription, nothing to cancel.")
+                    terms("Pay once. Nothing to cancel.")
+                        // As tall as a subscription's terms, so choosing a plan never moves the page.
+                        .lineLimit(2...)
                 }
             } else if asked, purchases.operation != .loading {
                 Button("Try again") { Task { await purchases.loadProducts() } }
@@ -543,10 +564,10 @@ struct ProView: View {
         }
     }
 
-    private var monthsAboveLifetime: Int? {
-        let lifetime = purchases.lifetime, monthly = ordered.first { $0.type == .autoRenewable }
-        return PlansComparison.monthsAbove(lifetime: lifetime?.price, currency: lifetime?.priceFormatStyle.currencyCode,
-                                           monthly: monthly?.price, monthlyCurrency: monthly?.priceFormatStyle.currencyCode)
+    private var monthlySaving: Int? {
+        let monthly = purchases.product(.monthly), weekly = purchases.product(.weekly)
+        return PlansComparison.monthlySaving(monthly: monthly?.price, currency: monthly?.priceFormatStyle.currencyCode,
+                                             weekly: weekly?.price, weeklyCurrency: weekly?.priceFormatStyle.currencyCode)
     }
 
     private func terms(_ text: LocalizedStringKey) -> some View {
@@ -583,6 +604,26 @@ struct ProView: View {
 
     // MARK: After buying
 
+    /// Board 287: Lifetime doesn't stop a subscription, so say it before they pay twice.
+    private var stillRenews: some View {
+        VStack(alignment: .leading, spacing: Space.tight) {
+            Text("One thing left").typography(.label)
+            Text(purchases.renewing == .weekly ? "Your Weekly plan still renews. Turn it off so you don't pay twice."
+                 : "Your Monthly plan still renews. Turn it off so you don't pay twice.").typography(.body)
+        }
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(Inset.button)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Palette.goldTint, in: RoundedRectangle(cornerRadius: Metrics.chipCardRadius))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pro.renewing")
+    }
+
+    /// Opens Apple's page; only that can end it.
+    private func turnOff(_ plan: ProProduct) -> some View {
+        Button(plan == .weekly ? "Turn off Weekly" : "Turn off Monthly") { managing = true }
+    }
+
     private var thanks: some View {
         let next = model.next(for: profile)
         let ready = model.day(for: profile).map { profile.availability(on: path, today: $0, entitled: true) } == .ready
@@ -602,7 +643,9 @@ struct ProView: View {
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.center, for: .alignment)
             VStack(spacing: Space.section) {
-                if let next, backTitle == nil, !dynamicTypeSize.isAccessibilitySize {
+                if purchases.renewing != nil {
+                    stillRenews
+                } else if let next, backTitle == nil, !dynamicTypeSize.isAccessibilitySize {
                     HStack(spacing: Space.beside) {
                         IconTile(kind: .climb, path: path)
                         VStack(alignment: .leading, spacing: Space.tight) {
@@ -616,7 +659,12 @@ struct ProView: View {
                     .cardSurface()
                     .accessibilityElement(children: .combine)
                 }
-                if let backTitle {
+                if let renewing = purchases.renewing {
+                    VStack(spacing: Space.close) {
+                        turnOff(renewing).buttonStyle(PrimaryFillStyle(path: path))
+                        QuietButton(title: "I'll do it later") { dismiss() }
+                    }
+                } else if let backTitle {
                     Button(backTitle) { dismiss() }
                         .buttonStyle(PrimaryFillStyle(path: path))
                 } else if let next, ready {
@@ -638,7 +686,7 @@ struct ProView: View {
     // MARK: Plan cards
 
     @ViewBuilder private var plans: some View {
-        if ordered.isEmpty {
+        if purchases.products.isEmpty {
             if asked, purchases.operation != .loading {
                 VStack(alignment: .leading, spacing: Space.tight) {
                     Text("The prices didn't load").typography(.label)
@@ -657,11 +705,16 @@ struct ProView: View {
             // Side by side while a price fits half the width.
             let layout = dynamicTypeSize > .xLarge
                 ? AnyLayout(VStackLayout(spacing: Space.beside)) : AnyLayout(HStackLayout(spacing: Space.beside))
-            layout { ForEach(ordered) { plan($0) } }
+            VStack(spacing: Space.close) {
+                layout {
+                    ForEach(purchases.products.filter { $0.type == .autoRenewable || dynamicTypeSize.isAccessibilitySize }) { plan($0) }
+                }
                 .fixedSize(horizontal: false, vertical: true)
-                // Room for the part of the tag that sits above the card.
-                .padding(.top, purchases.regular == nil ? 0 : dynamicTypeSize.isAccessibilitySize ? Space.hero : Space.close)
-            if ordered.count < ProProduct.plans.count {
+                if !dynamicTypeSize.isAccessibilitySize, let lifetime = purchases.lifetime { lifetimeRow(lifetime) }
+            }
+            // Room for the part of the tag that sits above the card.
+            .padding(.top, monthlySaving == nil ? 0 : dynamicTypeSize.isAccessibilitySize ? Space.hero : Space.close)
+            if purchases.products.count < ProProduct.plans.count {
                 Button("Reload plans") { Task { await purchases.loadProducts() } }
                     .buttonStyle(SecondaryFillStyle())
                     .disabled(purchases.operation != .idle)
@@ -669,30 +722,65 @@ struct ProView: View {
         }
     }
 
-    private func plan(_ product: Product) -> some View {
+    private func mark(_ on: Bool) -> some View {
+        Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
+            .foregroundStyle(on ? Palette.accent(for: path) : Palette.disabledMark)
+            .accessibilityHidden(true)
+    }
+
+    /// Lifetime as one line under the two plans. At accessibility sizes it's a card like them.
+    private func lifetimeRow(_ product: Product) -> some View {
         let on = product.id == chosen?.id
-        let monthly = product.type == .autoRenewable
-        return Button { chosenID = product.id } label: {
+        return choice(product, on: on) {
+            HStack(spacing: Space.close) {
+                mark(on)
+                Text("Or pay once: Lifetime").typography(.label)
+                Spacer(minLength: Space.close)
+                Text(product.displayPrice).typography(.label)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, Inset.button)
+            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+            .foregroundStyle(Palette.ink)
+            .contentShape(Rectangle())
+            .background { if on { Color.clear.choiceSurface(true, path: path) } }
+        }
+    }
+
+    private func choice(_ product: Product, on: Bool, @ViewBuilder label: () -> some View) -> some View {
+        let label = label()
+        return Button { chosenID = product.id } label: { label }
+            .buttonStyle(PressableButtonStyle())
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityIdentifier("pro.plan.\(product.id)")
+            .disabled(purchases.operation != .idle)
+    }
+
+    private func plan(_ product: Product) -> some View {
+        let on = product.id == chosen?.id, kind = ProProduct(rawValue: product.id)
+        return choice(product, on: on) {
             VStack(alignment: .leading, spacing: Space.tight) {
                 HStack(spacing: Space.close) {
-                    Text(monthly ? "Monthly" : "Lifetime").typography(.label)
+                    Text(kind == .monthly ? "Monthly" : kind == .weekly ? "Weekly" : "Lifetime").typography(.label)
                     Spacer(minLength: 0)
-                    Image(systemName: on ? "checkmark.circle.fill" : "circle").font(.title3)
-                        .foregroundStyle(on ? Palette.accent(for: path) : Palette.disabledMark)
-                        .accessibilityHidden(true)
+                    mark(on)
                 }
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .firstTextBaseline, spacing: Space.tight) { price(product, monthly: monthly) }
-                    VStack(alignment: .leading, spacing: 0) { price(product, monthly: monthly) }
+                    HStack(alignment: .firstTextBaseline, spacing: Space.tight) { price(product, kind) }
+                    VStack(alignment: .leading, spacing: 0) { price(product, kind) }
                 }
+                Text(kind == .monthly ? "For the whole climb" : kind == .weekly ? "For one big moment" : "Or pay once")
+                    .typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(.horizontal, Inset.button).padding(.vertical, Inset.row)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .foregroundStyle(Palette.ink)
             .choiceSurface(on, path: path)
             .overlay(alignment: .topLeading) {
-                if !monthly, purchases.regular != nil {
-                    Text("Launch offer").typography(.caption).foregroundStyle(Palette.onGold)
+                if kind == .monthly, let saving = monthlySaving {
+                    Text("Save \(saving)%").typography(.caption).foregroundStyle(Palette.onGold)
+                        .accessibilityLabel("Save \(saving)% compared with paying weekly")
                         .lineLimit(1).minimumScaleFactor(0.7)
                         .padding(.horizontal, Space.close).padding(.vertical, Space.tight)
                         .background(Palette.gold, in: Capsule())
@@ -702,19 +790,12 @@ struct ProView: View {
                 }
             }
         }
-        .buttonStyle(PressableButtonStyle())
-        .accessibilityAddTraits(on ? .isSelected : [])
-        .accessibilityIdentifier("pro.plan.\(product.id)")
-        .disabled(purchases.operation != .idle)
     }
 
-    @ViewBuilder private func price(_ product: Product, monthly: Bool) -> some View {
+    @ViewBuilder private func price(_ product: Product, _ kind: ProProduct?) -> some View {
         Text(product.displayPrice).typography(.title).lineLimit(1).minimumScaleFactor(0.7)
-        if monthly {
-            Text("a month").typography(.caption).foregroundStyle(Palette.inkSecondary)
-        } else if let regular = purchases.regular {
-            Text(regular.displayPrice).strikethrough().typography(.label).foregroundStyle(Palette.inkSecondary).lineLimit(1)
-                .accessibilityLabel("Regular price \(regular.displayPrice)")
+        if kind?.isSubscription == true {
+            Text(kind == .weekly ? "a week" : "a month").typography(.caption).foregroundStyle(Palette.inkSecondary)
         }
     }
 }
@@ -794,7 +875,7 @@ struct WelcomeOfferSheet: View {
                 Text("Lifetime").typography(.label)
                 if let lifetime = purchases.lifetime {
                     // The price they just saw on the plans page.
-                    Text("Instead of \(lifetime.displayPrice)").typography(.caption).foregroundStyle(Palette.inkSecondary)
+                    Text("Regular price \(Text(lifetime.displayPrice).strikethrough())").typography(.caption).foregroundStyle(Palette.inkSecondary)
                 }
             }
             if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 0) }

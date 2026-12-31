@@ -4,14 +4,14 @@ import Foundation
 /// transactions for these IDs may be converted to an access grant.
 public enum ProProduct: String, CaseIterable, Sendable {
     case monthly = "com.dantopspin.boldshift.pro.monthly"
+    case weekly = "com.dantopspin.boldshift.pro.weekly"
     case lifetime = "com.dantopspin.boldshift.pro.lifetime"
     /// The same lifetime access at the welcome price. Never listed on the plans page.
     case welcome = "com.dantopspin.boldshift.pro.lifetime.welcome"
-    /// The same lifetime access at the launch price. While the App Store offers it, it takes
-    /// Lifetime's place on the plans page; ending it there needs no app update.
-    case launch = "com.dantopspin.boldshift.pro.lifetime.launch"
-    /// What the plans page sells.
-    public static let plans: [ProProduct] = [.monthly, .lifetime]
+    /// What the plans page sells, in its order.
+    public static let plans: [ProProduct] = [.monthly, .weekly, .lifetime]
+    /// Renews until it's cancelled; the others are paid once.
+    public var isSubscription: Bool { self == .monthly || self == .weekly }
 }
 
 /// The user's explicit reason for opening plans. No data is persisted or sent.
@@ -78,19 +78,12 @@ public struct ProGrant: Equatable, Sendable {
         self.gracePeriodExpiration = gracePeriodExpiration
     }
     private var hasExpectedShape: Bool {
-        switch product {
-        case .monthly: expiration != nil
-        case .lifetime, .welcome, .launch: expiration == nil && gracePeriodExpiration == nil
-        }
+        product.isSubscription ? expiration != nil : expiration == nil && gracePeriodExpiration == nil
     }
     public func allowsAccess(at date: Date) -> Bool {
         guard hasExpectedShape, !revoked, !upgraded else { return false }
-        switch product {
-        case .monthly:
-            guard let expiration else { return false }
-            return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
-        case .lifetime, .welcome, .launch: return expiration == nil && gracePeriodExpiration == nil
-        }
+        guard let expiration else { return true }
+        return expiration > date || (gracePeriodExpiration.map { $0 > date } ?? false)
     }
 
     /// The caller must first verify the transaction and reconcile current
@@ -257,17 +250,14 @@ public struct PlansFacts: Equatable, Sendable {
 
 /// What the plans page may say about its prices, worked out from the store's own.
 public enum PlansComparison {
-    /// The first whole number of months that costs more than Lifetime. Nil when there's nothing fair
-    /// or useful to say: a price or currency is missing, the currencies differ, or it takes over a year.
-    public static func monthsAbove(lifetime: Decimal?, currency: String?, monthly: Decimal?, monthlyCurrency: String?) -> Int? {
-        guard let lifetime, let monthly, let currency, currency == monthlyCurrency, monthly > 0, lifetime > monthly else { return nil }
-        return (2...12).first { lifetime < monthly * Decimal($0) }
-    }
-
-    /// Whether the regular price may be crossed out: both prices are known, in one currency, and the
-    /// launch price is really lower.
-    public static func isReduced(from regular: Decimal, currency: String, to launch: Decimal, launchCurrency: String) -> Bool {
-        currency == launchCurrency && launch > 0 && launch < regular
+    /// How much less a month of Monthly costs than paying weekly for a month (52 weeks over 12 months),
+    /// in whole percent, rounded down. Nil when a price is missing, the currencies differ, or it's under 5%.
+    public static func monthlySaving(monthly: Decimal?, currency: String?, weekly: Decimal?, weeklyCurrency: String?) -> Int? {
+        guard let monthly, let weekly, let currency, currency == weeklyCurrency, monthly > 0, weekly > 0 else { return nil }
+        var percent = 100 * (1 - monthly * 12 / (weekly * 52)), whole = Decimal()
+        NSDecimalRound(&whole, &percent, 0, .down)
+        let saving = NSDecimalNumber(decimal: whole).intValue
+        return saving >= 5 ? saving : nil
     }
 }
 

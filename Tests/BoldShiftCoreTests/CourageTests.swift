@@ -259,21 +259,21 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
     #expect(!WelcomeOffer(shown: 3, lastDay: 110).canFollowPlans(to: atCamp, today: 111))
 }
 
-@Test func lifetimeIsComparedWithMonthlyOnlyWhenItIsFair() throws {
-    func months(_ lifetime: String?, _ monthly: String?, _ currency: String? = "USD", _ other: String? = "USD") -> Int? {
-        PlansComparison.monthsAbove(lifetime: lifetime.flatMap { Decimal(string: $0) }, currency: currency,
-                                    monthly: monthly.flatMap { Decimal(string: $0) }, monthlyCurrency: other)
+@Test func monthlySavingIsOnlyClaimedWhenItIsTrue() {
+    func saving(_ monthly: String?, _ weekly: String?, _ currency: String? = "USD", _ other: String? = "USD") -> Int? {
+        PlansComparison.monthlySaving(monthly: monthly.flatMap { Decimal(string: $0) }, currency: currency,
+                                      weekly: weekly.flatMap { Decimal(string: $0) }, weeklyCurrency: other)
     }
-    #expect(months("79.99", "14.99") == 6)
-    #expect(months("30", "10") == 4, "Exactly three months is not less than three")
-    #expect(months("119.99", "10") == 12)
-    #expect(months("120", "10") == nil)
-    #expect(months("9.99", "14.99") == nil)
-    #expect(months("79.99", "0") == nil)
-    #expect(months(nil, "14.99") == nil)
-    #expect(months("79.99", nil) == nil)
-    #expect(months("79.99", "14.99", "USD", "EUR") == nil)
-    #expect(months("79.99", "14.99", nil, nil) == nil)
+    #expect(saving("14.99", "4.99") == 30, "30.7%, rounded down")
+    #expect(saving("26", "12") == 50)
+    #expect(saving("20.80", "4.99") == nil, "Under 5% isn't worth a tag")
+    #expect(saving("21.99", "4.99") == nil)
+    #expect(saving("14.99", "0") == nil)
+    #expect(saving("0", "4.99") == nil)
+    #expect(saving(nil, "4.99") == nil)
+    #expect(saving("14.99", nil) == nil)
+    #expect(saving("14.99", "4.99", "USD", "EUR") == nil)
+    #expect(saving("14.99", "4.99", nil, nil) == nil)
 }
 
 /// Three begun paths can only come from Pro, so the fixture is built with it.
@@ -330,15 +330,4 @@ private func begun(_ paths: [BoldShiftCore.Path], selected: BoldShiftCore.Path) 
     // Pro again: everything opens, and a later end asks afresh.
     try value.switchPath(to: .assertiveness, entitled: true)
     #expect(value.access(to: .social, entitled: false) == .keep)
-}
-
-@Test func regularPriceIsOnlyCrossedOutWhenTheLaunchPriceIsLower() {
-    func reduced(_ regular: String, _ launch: String, _ other: String = "USD") -> Bool {
-        PlansComparison.isReduced(from: Decimal(string: regular)!, currency: "USD", to: Decimal(string: launch)!, launchCurrency: other)
-    }
-    #expect(reduced("79.99", "59.99"))
-    #expect(!reduced("59.99", "59.99"))
-    #expect(!reduced("49.99", "59.99"))
-    #expect(!reduced("79.99", "0"))
-    #expect(!reduced("79.99", "59.99", "EUR"))
 }

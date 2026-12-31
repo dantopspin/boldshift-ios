@@ -606,3 +606,10 @@ The first spark and the widgets (boards 122 to 125):
 | 502 | "I did it" sits on the challenge in the list, and "Add a challenge" turns grey meanwhile | Keep it behind a tap on the card | It's the one thing left to do |
 | 503 | The slide starts at the very end without letting go | Only on release, as before | The owner held it there and nothing happened |
 | 504 | The plans page for challenges gets "All 60 steps on every path" as a third line; left out on short iPhones | "Priority support" | There's no support address yet, so it can't be promised |
+| 505 | "Save 30%" tag on Monthly, worked out from the store's prices | No tag; "$6 less a month" | People liked the tag, and here it compares two prices anyone can pay |
+| 506 | "For the whole climb" and "For one big moment" on the cards | "Cancel anytime" on both | Helps them choose; cancelling is explained under the button |
+| 507 | "Your journal and rehearsals stay free" is left out when the next step is named | A smaller picture | Keeps all three prices in view; the terms already say their steps and journal stay |
+| 508 | "Or pay once: Lifetime" becomes a full card at the largest text sizes | The same line, wrapped over four rows | Easier to read and to tap |
+| 509 | A subscriber can buy Lifetime from their Pro page: "Pay once instead" | Keep refusing, as before | Without it the reminder on board 287 could never appear, and they had no way to switch |
+| 510 | The reminder stays on the Pro page until the subscription is off | Say it once, after buying | Paying twice is the worst surprise we could cause |
+| 511 | The launch product is removed from the app | Keep it hidden | The owner replaced it, and nobody could have bought it yet |

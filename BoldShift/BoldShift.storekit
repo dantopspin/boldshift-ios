@@ -5,7 +5,7 @@
   ],
   "products" : [
     {
-      "displayPrice" : "79.99",
+      "displayPrice" : "69.99",
       "familyShareable" : false,
       "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E12",
       "localizations" : [
@@ -32,21 +32,6 @@
       ],
       "productID" : "com.dantopspin.boldshift.pro.lifetime.welcome",
       "referenceName" : "Pro Lifetime Welcome",
-      "type" : "NonConsumable"
-    },
-    {
-      "displayPrice" : "59.99",
-      "familyShareable" : false,
-      "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E16",
-      "localizations" : [
-        {
-          "description" : "Every step on every path, for good, at the launch price.",
-          "displayName" : "BoldShift Pro Lifetime (Launch)",
-          "locale" : "en_US"
-        }
-      ],
-      "productID" : "com.dantopspin.boldshift.pro.lifetime.launch",
-      "referenceName" : "Pro Lifetime Launch",
       "type" : "NonConsumable"
     }
   ],
@@ -88,6 +73,34 @@
           "productID" : "com.dantopspin.boldshift.pro.monthly",
           "recurringSubscriptionPeriod" : "P1M",
           "referenceName" : "Pro Monthly",
+          "subscriptionGroupID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E13",
+          "type" : "RecurringSubscription",
+          "winbackOffers" : [
+
+          ]
+        },
+        {
+          "adHocOffers" : [
+
+          ],
+          "codeOffers" : [
+
+          ],
+          "displayPrice" : "4.99",
+          "familyShareable" : false,
+          "groupNumber" : 2,
+          "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E17",
+          "introductoryOffer" : null,
+          "localizations" : [
+            {
+              "description" : "Every step on every path, renewed weekly.",
+              "displayName" : "BoldShift Pro Weekly",
+              "locale" : "en_US"
+            }
+          ],
+          "productID" : "com.dantopspin.boldshift.pro.weekly",
+          "recurringSubscriptionPeriod" : "P1W",
+          "referenceName" : "Pro Weekly",
           "subscriptionGroupID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E13",
           "type" : "RecurringSubscription",
           "winbackOffers" : [
