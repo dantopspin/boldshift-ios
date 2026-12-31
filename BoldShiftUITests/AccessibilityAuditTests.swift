@@ -3464,8 +3464,8 @@ final class StoreKitFlowTests: XCTestCase {
         let plan = app.buttons["pro.plan." + Self.lifetime]
         wait(plan)
         plan.tap()
-        reveal(app.buttons["Get Lifetime for $69.99"], in: app)
-        app.buttons["Get Lifetime for $69.99"].tap()
+        reveal(app.buttons["Get Lifetime for $99.99"], in: app)
+        app.buttons["Get Lifetime for $99.99"].tap()
         wait(app.staticTexts["The whole trail is open."])
         XCTAssertFalse(app.buttons["Go to step 8"].exists)
         app.buttons["Back to my plan"].tap()
@@ -3505,8 +3505,8 @@ final class StoreKitFlowTests: XCTestCase {
         defer { app.terminate(); session.clearTransactions(); session.resetToDefaultState() }
         openAndClosePlans(app, from: "Keep climbing")
         wait(app.staticTexts["A welcome price for you"])
-        XCTAssertTrue(app.descendants(matching: .any)["welcome.price"].firstMatch.label.contains("$49.99"))
-        XCTAssertTrue(app.descendants(matching: .any)["welcome.price"].firstMatch.label.contains("$69.99"))
+        XCTAssertTrue(app.descendants(matching: .any)["welcome.price"].firstMatch.label.contains("$59.99"))
+        XCTAssertTrue(app.descendants(matching: .any)["welcome.price"].firstMatch.label.contains("$99.99"))
         keep(app, "Welcome-offer")
         try app.performAccessibilityAudit(for: [.contrast, .dynamicType, .sufficientElementDescription, .textClipped, .hitRegion]) { issue in
             // The trail behind the sheet is dimmed on purpose.
@@ -3572,7 +3572,7 @@ final class StoreKitFlowTests: XCTestCase {
         openAndClosePlans(app, from: "Keep climbing")
         wait(app.staticTexts["One last time, the welcome price"])
         keep(app, "Welcome-last")
-        app.buttons["Get Lifetime for $49.99"].tap()
+        app.buttons["Get Lifetime for $59.99"].tap()
         wait(app.staticTexts["The whole trail is open."])
         keep(app, "Welcome-bought")
         XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Self.lifetime + ".welcome"])
@@ -3591,10 +3591,10 @@ final class StoreKitFlowTests: XCTestCase {
         let lifetime = app.buttons["pro.plan." + Self.lifetime]
         wait(lifetime)
         XCTAssertTrue(monthly.isSelected)
-        XCTAssertTrue(monthly.label.contains("$14.99") && monthly.label.contains("Save 30%"), monthly.label)
-        XCTAssertTrue(weekly.label.contains("$4.99") && weekly.label.contains("a week"), weekly.label)
+        XCTAssertTrue(monthly.label.contains("$14.99") && monthly.label.contains("Save 50%"), monthly.label)
+        XCTAssertTrue(weekly.label.contains("$6.99") && weekly.label.contains("a week"), weekly.label)
         XCTAssertFalse(weekly.label.contains("Save"))
-        XCTAssertTrue(lifetime.label.contains("$69.99"), lifetime.label)
+        XCTAssertTrue(lifetime.label.contains("$99.99"), lifetime.label)
         let subscribe = app.buttons["Subscribe for $14.99 a month"]
         for plan in [monthly, weekly, lifetime] {
             XCTAssertTrue(plan.isHittable, "Every price is in view without scrolling")
@@ -3609,15 +3609,15 @@ final class StoreKitFlowTests: XCTestCase {
         }
         let place = lifetime.frame
         lifetime.tap()
-        wait(app.buttons["Get Lifetime for $69.99"])
+        wait(app.buttons["Get Lifetime for $99.99"])
         RunLoop.current.run(until: .now + 1)
         XCTAssertEqual(lifetime.frame.minY, place.minY, accuracy: 1, "Choosing a plan never moves the page")
         wait(app.staticTexts["Pay once. Nothing to cancel."])
         keep(app, "Plans-lifetime")
         weekly.tap()
-        wait(app.staticTexts["Renews at $4.99 a week until you cancel in Apple settings. Your steps and journal stay yours."])
+        wait(app.staticTexts["Renews at $6.99 a week until you cancel in Apple settings. Your steps and journal stay yours."])
         keep(app, "Plans-weekly")
-        app.buttons["Subscribe for $4.99 a week"].tap()
+        app.buttons["Subscribe for $6.99 a week"].tap()
         wait(app.staticTexts["The whole trail is open."])
         XCTAssertFalse(app.descendants(matching: .any)["pro.renewing"].exists, "Nothing to turn off for a subscriber")
         XCTAssertEqual(session.allTransactions().map(\.productIdentifier), [Self.weekly])
@@ -3632,7 +3632,7 @@ final class StoreKitFlowTests: XCTestCase {
         let active = app.buttons["you.pro.active"]
         reveal(active, in: app)
         active.tap()
-        let once = app.buttons["Pay once instead: $69.99"]
+        let once = app.buttons["Pay once instead: $99.99"]
         reveal(once, in: app)
         keep(app, "Pro-subscribed")
         once.tap()
@@ -3688,7 +3688,7 @@ final class StoreKitFlowTests: XCTestCase {
     }
 
     private func checkTag(on plan: XCUIElement) {
-        let tag = plan.staticTexts["Save 30% compared with paying weekly"], name = plan.staticTexts["Monthly"]
+        let tag = plan.staticTexts["Save 50% compared with paying weekly"], name = plan.staticTexts["Monthly"]
         XCTAssertLessThanOrEqual(tag.frame.maxY, name.frame.minY + 1, "The tag must not cover the plan's name")
     }
 
@@ -3743,7 +3743,7 @@ final class StoreKitFlowTests: XCTestCase {
 
         reveal(plan, in: app)
         plan.tap()
-        let buy = app.buttons["Get Lifetime for $69.99"]
+        let buy = app.buttons["Get Lifetime for $99.99"]
         reveal(buy, in: app)
         buy.tap()
         wait(app.staticTexts["The whole trail is open."])

@@ -5,7 +5,7 @@
   ],
   "products" : [
     {
-      "displayPrice" : "69.99",
+      "displayPrice" : "99.99",
       "familyShareable" : false,
       "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E12",
       "localizations" : [
@@ -20,7 +20,7 @@
       "type" : "NonConsumable"
     },
     {
-      "displayPrice" : "49.99",
+      "displayPrice" : "59.99",
       "familyShareable" : false,
       "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E15",
       "localizations" : [
@@ -86,7 +86,7 @@
           "codeOffers" : [
 
           ],
-          "displayPrice" : "4.99",
+          "displayPrice" : "6.99",
           "familyShareable" : false,
           "groupNumber" : 2,
           "internalID" : "6B2C1F40-6E0B-4D7A-9C1E-0A6D2B1F7E17",

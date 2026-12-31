@@ -131,7 +131,7 @@ Seeds write to `Application Support/BoldShift-debug/` and never touch real progr
 
 ### Testing purchases
 
-Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $14.99 and Weekly $4.99 (auto-renewable), Lifetime $69.99 and its welcome price $49.99 (both non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
+Running from Xcode uses `BoldShift/BoldShift.storekit`: Monthly $14.99 and Weekly $6.99 (auto-renewable), Lifetime $99.99 and its welcome price $59.99 (both non-consumable), with no charge. Clear test purchases in Xcode › Debug › StoreKit › Manage Transactions. `simctl` launches don't load the file, so test the paywall from Xcode.
 
 ## Status
 

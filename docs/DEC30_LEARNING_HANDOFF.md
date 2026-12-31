@@ -76,7 +76,7 @@ Speaking in a rehearsal and in the journal (permission, a call coming in, the lo
 ## Before a release, in this order
 
 1. **A person reads the words:** 465 exercises, 42 lessons and 24 rehearsals, for tone, safety and sense. All of them are drafts. Someone who works with social anxiety would be best.
-2. App Store Connect: Monthly $14.99, Weekly $4.99, Lifetime $69.99, and `com.dantopspin.boldshift.pro.lifetime.welcome` at $49.99; the App Group; agreements and tax.
+2. App Store Connect: Monthly $14.99, Weekly $6.99, Lifetime $99.99, and `com.dantopspin.boldshift.pro.lifetime.welcome` at $59.99; the App Group; agreements and tax.
 3. A public address for the privacy policy (`ProLinks.privacy` is empty) and a support email.
 4. The real iPhone list above, with VoiceOver from start to finish.
 5. TestFlight with a few people outside the team; see where they stop in the first week.

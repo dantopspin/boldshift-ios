@@ -264,6 +264,7 @@ private func profile(steps: Int = 0, from start: Int = 100, note: String? = nil)
         PlansComparison.monthlySaving(monthly: monthly.flatMap { Decimal(string: $0) }, currency: currency,
                                       weekly: weekly.flatMap { Decimal(string: $0) }, weeklyCurrency: other)
     }
+    #expect(saving("14.99", "6.99") == 50, "50.5%, rounded down")
     #expect(saving("14.99", "4.99") == 30, "30.7%, rounded down")
     #expect(saving("26", "12") == 50)
     #expect(saving("20.80", "4.99") == nil, "Under 5% isn't worth a tag")
