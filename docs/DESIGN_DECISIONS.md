@@ -614,3 +614,4 @@ The first spark and the widgets (boards 122 to 125):
 | 510 | The reminder stays on the Pro page until the subscription is off | Say it once, after buying | Paying twice is the worst surprise we could cause |
 | 511 | The launch product is removed from the app | Keep it hidden | The owner replaced it, and nobody could have bought it yet |
 | 512 | Prices: $6.99 weekly, $14.99 monthly, $99.99 lifetime, $59.99 welcome (approved by the owner) | $4.99, $14.99, $69.99, $49.99 | Close to what similar confidence and speaking apps ask; Lifetime was well below most of them |
+| 513 | VoiceOver meets the mountain on the welcome page as one picture named "Trail" | Hide it from VoiceOver | It works the same on the Climb and the "climb is ready" pages, and hiding the pieces one by one still left nameless buttons |

@@ -129,6 +129,11 @@ struct OnboardingView: View {
             // The Climb scene, full screen, as mockup 8 draws it.
             TrailScene(progress: PathProgress(path: .social), path: .social, showsPip: false)
                 .ignoresSafeArea()
+                // Its stones and flag answer a touch but have no names: one picture, as on the Climb.
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Trail")
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("trailScene")
             LinearGradient(stops: [.init(color: Palette.ground.opacity(0), location: 0.30),
                                    .init(color: Palette.ground.opacity(0.96), location: 0.62)],
                            startPoint: .top, endPoint: .bottom)

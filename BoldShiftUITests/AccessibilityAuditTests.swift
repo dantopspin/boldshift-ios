@@ -223,7 +223,8 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Harder than I thought"])
         app.buttons["Harder than I thought"].tap()
         wait(for: app.staticTexts["You did it."])
-        try audit(app)
+        // `testEventLargeText` audits this page covering the whole screen.
+        try audit(app, overList: true)
         app.buttons["Back to my climb"].tap()
         wait(for: app.staticTexts["Public speaking"])
         XCTAssertFalse(app.buttons["Better than I thought"].exists)
@@ -252,6 +253,11 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.staticTexts["How did it go?"])
         reveal(app.buttons["It was moved"], in: app)
         capture(app, name: "Large-event-after")
+        reveal(app.buttons["Harder than I thought"], in: app)
+        app.buttons["Harder than I thought"].tap()
+        wait(for: app.staticTexts["You did it."])
+        RunLoop.current.run(until: .now + 1)
+        try audit(app, types: [.elementDetection, .hitRegion, .textClipped, .sufficientElementDescription])
     }
 
     /// Added on You after setup: two questions, the plan, then the trail of its path.
@@ -1687,7 +1693,7 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = false
         let app = launch("fresh", extraArguments: audited ? [] : largeText)
         wait(for: app.buttons["Get started"])
-        openInvite(12, in: app)
+        openInvite(12)
         let title = app.staticTexts["friend.title"]
         wait(for: title)
         let step = title.label
@@ -1721,7 +1727,7 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = false
         let app = launch("ready", extraArguments: Self.tipsSeen)
         wait(for: app.buttons["Start"])
-        openInvite(1012, in: app)
+        openInvite(1012)
         let title = app.staticTexts["friend.title"]
         wait(for: title)
         let step = title.label
@@ -1766,8 +1772,22 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.staticTexts["What do you keep putting off?"])
     }
 
-    private func openInvite(_ step: Int, in app: XCUIApplication) {
-        app.open(URL(string: "boldshift://with?step=\(step)")!)
+    /// Most invites are tapped while BoldShift is closed. iOS starts it without a seed, so this only looks.
+    func testFriendLinkOpensAClosedApp() throws {
+        continueAfterFailure = false
+        let app = launch("fresh")
+        wait(for: app.buttons["Get started"])
+        app.terminate()
+        XCTAssertTrue(app.wait(for: .notRunning, timeout: 10))
+        openInvite(12)
+        XCTAssertTrue(app.staticTexts["friend.title"].waitForExistence(timeout: 25), "The invite was lost on the way in")
+        capture(app, name: "Friend-closed-app")
+        app.terminate()
+    }
+
+    private func openInvite(_ step: Int) {
+        // Opened by iOS, as a tapped link is. `app.open` restarts the app, and Xcode 16 loses the link.
+        XCUIDevice.shared.system.open(URL(string: "boldshift://with?step=\(step)")!)
         let open = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
         if open.waitForExistence(timeout: 2) { open.tap() }
     }
@@ -2119,6 +2139,9 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(very, in: app)
         capture(app, name: "NervesLargeText")
         very.tap()
+        let going = app.buttons["Okay, I'm going"]
+        reveal(going, in: app)
+        going.tap()
         reveal(app.buttons["I did it"], in: app)
     }
 
@@ -3016,7 +3039,9 @@ final class AccessibilityAuditTests: XCTestCase {
             let gap = app.windows.firstMatch.frame.maxY - last.frame.maxY
             XCTAssertTrue(last.isHittable)
             XCTAssertLessThan(gap, 80, "Step \(step) leaves a gap")
-            app.buttons.matching(identifier: "Done").allElementsBoundByIndex.last?.tap()
+            // The list behind has a Done of its own.
+            let done = app.buttons.matching(identifier: "Done").allElementsBoundByIndex.first { $0.isHittable }
+            try XCTUnwrap(done, "No Done to tap").tap()
             XCTAssertTrue(last.waitForNonExistence(timeout: 3))
         }
     }
@@ -3148,7 +3173,17 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["This is your free second path. The third comes with Pro."].exists)
         RunLoop.current.run(until: .now + 1)
         capture(app, name: "Path-second")
-        try audit(app)
+        // `testSecondPathLargeText` audits this page covering the whole screen.
+        try audit(app, overList: true)
+    }
+
+    func testSecondPathLargeText() throws {
+        let app = launch("ready", extraArguments: ["-tab", "you"] + largeText)
+        tapPath("Public speaking", in: app)
+        wait(for: element("switch.note", in: app))
+        RunLoop.current.run(until: .now + 1)
+        try audit(app, types: [.elementDetection, .hitRegion, .textClipped, .sufficientElementDescription])
+        reveal(app.buttons["Stay here"], in: app)
     }
 
     func testThirdPathComesWithPro() throws {
