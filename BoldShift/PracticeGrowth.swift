@@ -694,8 +694,16 @@ private extension ReflectionMood {
 struct GrowthView: View {
     let model: AppModel
     let profile: Profile
-    @State private var reflection: ReflectionTarget?
-    @State private var addingMoment = false
+    private enum Sheet: Identifiable {
+        case note(ReflectionTarget), moment
+        var id: String {
+            switch self {
+            case .note(let target): "note-\(target.id)"
+            case .moment: "moment"
+            }
+        }
+    }
+    @State private var sheet: Sheet?
     @State private var sharing = false
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     private var path: Path { profile.selectedPath }
@@ -728,8 +736,12 @@ struct GrowthView: View {
             .clippedBelowStatusBar()
             .background(Palette.ground.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
-            .sheet(item: $reflection) { target in ReflectionEditor(model: model, target: target).holdClimbRoute(model) }
-            .sheet(isPresented: $addingMoment) { BraveMomentSheet(model: model, path: path).holdClimbRoute(model) }
+            .sheet(item: $sheet) { current in
+                switch current {
+                case .note(let target): ReflectionEditor(model: model, target: target).holdClimbRoute(model)
+                case .moment: BraveMomentSheet(model: model, path: path).holdClimbRoute(model)
+                }
+            }
             .fullScreenCover(isPresented: $sharing) {
                 ShareMomentView(moment: ShareMoment(count: progress.completedCount, step: model.stepTitle(progress.completedCount, profile: profile)), path: path)
                     .holdClimbRoute(model)
@@ -815,7 +827,7 @@ struct GrowthView: View {
                 if !moments.isEmpty {
                     NavigationLink("See all") { BraveMomentsView(model: model) }.buttonStyle(SecondaryFillStyle())
                 }
-                Button("Add a moment") { addingMoment = true }.buttonStyle(SecondaryFillStyle())
+                Button("Add a moment") { sheet = .moment }.buttonStyle(SecondaryFillStyle())
             }
             .padding(.top, Space.tight)
         }
@@ -834,7 +846,7 @@ struct GrowthView: View {
                     LazyHStack(spacing: Space.beside) {
                         ForEach(Array(steps.enumerated()), id: \.element.challengeID) { index, completion in
                             SavedPhotoPreview(model: model, path: path, challengeID: completion.challengeID, pixels: 640) { photo, finished in
-                                Button { reflection = ReflectionTarget(path: path, completion: completion) } label: {
+                                Button { sheet = .note(ReflectionTarget(path: path, completion: completion)) } label: {
                                     PolaroidPhoto(image: photo, caption: caption(for: completion),
                                                   tilt: index.isMultiple(of: 2) ? -2 : 1.5, finished: finished)
                                         .frame(width: 168)
@@ -976,7 +988,7 @@ struct GrowthView: View {
         VStack(alignment: .leading, spacing: Space.beside) {
             Eyebrow("Journal")
             if let latest {
-                Button { reflection = latest } label: { JournalCard(model: model, profile: profile, target: latest) }
+                Button { sheet = .note(latest) } label: { JournalCard(model: model, profile: profile, target: latest) }
                     .buttonStyle(PressableButtonStyle())
                     .accessibilityIdentifier("growth.latestJournal")
             }

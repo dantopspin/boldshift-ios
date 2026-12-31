@@ -72,8 +72,19 @@ private struct RepeatStepView: View {
     let model: AppModel
     let profile: Profile
     let plan: RepeatPlan
-    @State private var asksToStop = false
-    @State private var showingPro = false
+    /// One sheet, never two on the page: iOS can drop one of them, and the button then does nothing.
+    private enum Sheet: Identifiable {
+        case stop, plans, welcome(last: Bool)
+        var id: String {
+            switch self {
+            case .stop: "stop"
+            case .plans: "plans"
+            case .welcome: "welcome"
+            }
+        }
+    }
+    @State private var sheet: Sheet?
+    @State private var plansOpen = false
     @State private var saving = false
     @State private var saveFailed = false
     /// The slide latches after a commit. A failed write gets a fresh control,
@@ -111,7 +122,7 @@ private struct RepeatStepView: View {
                     })
                 } answers: {
                     PrimaryButton(title: String(localized: "Back to Practice"), path: path) { dismiss() }
-                    QuietButton(title: "Stop these steps") { asksToStop = true }
+                    QuietButton(title: "Stop these steps") { sheet = .stop }
                 }
             }
         }
@@ -119,10 +130,25 @@ private struct RepeatStepView: View {
         .foregroundStyle(Palette.ink)
         .background(Palette.ground.ignoresSafeArea())
         .haptic(.finish, trigger: finished)
-        .traySheet(isPresented: $asksToStop) { stopTray }
-        .plansSheet(isPresented: $showingPro, model: model, profile: profile,
-                    reason: plan.programLength.map { .preparation(plan.situation, length: $0, remaining: plan.stepsLeft) }
-                        ?? .event(plan.situation, days: plan.eventDay.map { $0 - today }, steps: plan.stepsLeft), backTitle: "Back to my steps")
+        .sheet(item: $sheet, onDismiss: plansClosed) { sheet in
+            switch sheet {
+            case .stop: TrayContainer { stopTray }
+            case .plans: ProView(model: model, profile: profile, backTitle: "Back to my steps", reason: plansReason)
+            case .welcome(let last): WelcomeOfferSheet(model: model, profile: profile, backTitle: "Back to my steps", isLast: last)
+            }
+        }
+    }
+
+    private var plansReason: PlansReason {
+        plan.programLength.map { .preparation(plan.situation, length: $0, remaining: plan.stepsLeft) }
+            ?? .event(plan.situation, days: plan.eventDay.map { $0 - today }, steps: plan.stepsLeft)
+    }
+
+    /// The welcome price follows the plans when it's due, as everywhere else.
+    private func plansClosed() {
+        guard plansOpen else { return }
+        plansOpen = false
+        if let last = model.plansClosed() { sheet = .welcome(last: last) }
     }
 
     private var stopTray: some View {
@@ -131,11 +157,11 @@ private struct RepeatStepView: View {
             Text("The ones you've done stay in Growth. You can plan them again whenever you like.")
                 .typography(.body).foregroundStyle(Palette.inkSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Keep them") { asksToStop = false }.buttonStyle(PrimaryFillStyle(path: path))
+            Button("Keep them") { sheet = nil }.buttonStyle(PrimaryFillStyle(path: path))
             QuietButton(title: "Stop them") {
                 Task {
                     guard await model.stopRepeat(plan) else { return }
-                    asksToStop = false
+                    sheet = nil
                     dismiss()
                 }
             }
@@ -193,7 +219,7 @@ private struct RepeatStepView: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             if let say = step.say { SayCard(text: say) }
-            TaskLink(title: "Stop these steps", path: path) { asksToStop = true }.disabled(saving)
+            TaskLink(title: "Stop these steps", path: path) { sheet = .stop }.disabled(saving)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -208,7 +234,7 @@ private struct RepeatStepView: View {
             })
         } answers: {
             PrimaryButton(title: String(localized: "Done"), path: path) { dismiss() }
-            if plan.stepsLeft > 0 { QuietButton(title: "Stop these steps") { asksToStop = true } }
+            if plan.stepsLeft > 0 { QuietButton(title: "Stop these steps") { sheet = .stop } }
         }
     }
 
@@ -221,8 +247,8 @@ private struct RepeatStepView: View {
                     .typography(.body).foregroundStyle(Palette.inkSecondary)
             })
         } answers: {
-            PrimaryButton(title: String(localized: "See plans"), path: path) { showingPro = true }
-            QuietButton(title: "Stop these steps") { asksToStop = true }
+            PrimaryButton(title: String(localized: "See plans"), path: path) { plansOpen = true; sheet = .plans }
+            QuietButton(title: "Stop these steps") { sheet = .stop }
         }
     }
 }

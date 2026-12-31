@@ -139,11 +139,14 @@ struct QuietButton: View {
     let title: LocalizedStringKey
     let action: () -> Void
     var body: some View {
-        Button(title, action: action)
-            .typography(.button)
-            .foregroundStyle(Palette.inkSecondary)
-            .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
-            .contentShape(Rectangle())
+        // The room around the words is part of the button, so a tap beside them counts too.
+        Button(action: action) {
+            Text(title)
+                .typography(.button)
+                .foregroundStyle(Palette.inkSecondary)
+                .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)
+                .contentShape(Rectangle())
+        }
     }
 }
 

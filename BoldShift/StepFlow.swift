@@ -770,8 +770,8 @@ struct FinishStepFlow: View {
     @State private var easierCount = 0
     /// They asked a friend to do this one too: telling them comes first.
     @State private var tellsFriend = false
-    @State private var telling = false
-    @State private var addingMemory = false
+    private enum Sheet: String, Identifiable { case telling, memory; var id: String { rawValue } }
+    @State private var sheet: Sheet?
     @State private var memorySaved = false
     /// What was true when the flow opened; the parent's values move on once the step is saved.
     @State private var opened: Opened?
@@ -820,18 +820,20 @@ struct FinishStepFlow: View {
             return true
         }
         .haptic(.finishSoftly, trigger: burst) { _, new in new > 0 && celebration == .steady }
-        .sheet(isPresented: $telling) {
-            ShareSheet(items: [String(localized: "I did it: “\(subject.title)”. How did yours go?")]) { sent in
-                telling = false
-                guard sent else { return }
-                friendTold()
-                withAnimation(Motion.change(reduceMotion)) { tellsFriend = false }
-            }
-            .presentationDetents([.medium, .large])
-        }
-        .sheet(isPresented: $addingMemory) {
-            if case .step(let challenge) = subject {
-                MemoryEditor(model: model, path: path, challengeID: challenge.id) { memorySaved = true }
+        .sheet(item: $sheet) { current in
+            switch current {
+            case .telling:
+                ShareSheet(items: [String(localized: "I did it: “\(subject.title)”. How did yours go?")]) { sent in
+                    sheet = nil
+                    guard sent else { return }
+                    friendTold()
+                    withAnimation(Motion.change(reduceMotion)) { tellsFriend = false }
+                }
+                .presentationDetents([.medium, .large])
+            case .memory:
+                if case .step(let challenge) = subject {
+                    MemoryEditor(model: model, path: path, challengeID: challenge.id) { memorySaved = true }
+                }
             }
         }
         .onAppear {
@@ -963,7 +965,7 @@ struct FinishStepFlow: View {
                     holdButton
                 } else {
                     if tellsFriend {
-                        PrimaryButton(title: String(localized: "Tell my friend"), path: path) { telling = true }
+                        PrimaryButton(title: String(localized: "Tell my friend"), path: path) { sheet = .telling }
                         QuietButton(title: onward) { friendTold(); goOn() }
                     } else {
                         Button(onward, action: goOn).buttonStyle(PrimaryFillStyle(path: path))
@@ -1252,7 +1254,7 @@ struct FinishStepFlow: View {
                 .typography(.label).foregroundStyle(Palette.inkSecondary)
                 .frame(minHeight: Metrics.minTapTarget)
         } else {
-            Button { addingMemory = true } label: {
+            Button { sheet = .memory } label: {
                 Label("Add a photo or note", systemImage: "camera")
                     .typography(.label).foregroundStyle(Palette.accent(for: path))
                     .frame(maxWidth: .infinity, minHeight: Metrics.minTapTarget)

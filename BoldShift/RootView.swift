@@ -220,12 +220,13 @@ private struct YouView: View {
     let travel: TrailTravel
     let onTravel: () -> Void
     private enum Sheet: Identifiable {
-        case switching(Path), profile, support
+        case switching(Path), profile, support, event
         var id: String {
             switch self {
             case .switching(let path): "switching-\(path.rawValue)"
             case .profile: "profile"
             case .support: "support"
+            case .event: "event"
             }
         }
     }
@@ -236,8 +237,6 @@ private struct YouView: View {
     @State private var wants: Path?
     private func access(_ item: Path) -> PathAccess { profile.access(to: item, entitled: model.purchases.hasPro) }
     @State private var eventCover: EventCover?
-    /// The countdown of the event on the climb.
-    @State private var showingEvent = false
     @State private var eventSheetHeight: CGFloat = 0
     @State private var picture = PagePicture.Source()
     /// The picture on the profile card, in window space: where Pip hops from to a new trail.
@@ -323,7 +322,7 @@ private struct YouView: View {
                         }
                         // Always its own row: a real event can come up in the meantime.
                         EventRow(profile: profile, phase: eventPhase, again: nil, today: model.day(for: profile) ?? 0) {
-                            if eventPhase == nil { eventCover = .add } else { showingEvent = true }
+                            if eventPhase == nil { eventCover = .add } else { sheet = .event }
                         }
                         .disabled(model.busy)
                         if !model.purchases.checked {
@@ -460,7 +459,7 @@ private struct YouView: View {
         .background { PagePicture(source: picture) }
         .animation(Motion.choose(reduceMotion), value: travel.isLit(path))
         // The trip starts once the sheet is gone, so Pip leaves from a page that is in view.
-        .traySheet(item: $sheet, onDismiss: {
+        .sheet(item: $sheet, onDismiss: {
             if let wanted = wants {
                 wants = nil
                 plansReason = .path(wanted)
@@ -474,29 +473,23 @@ private struct YouView: View {
             Group {
                 switch shown {
                 case .switching(let new):
-                    PathSwitchTray(model: model, profile: profile, path: new, access: access(new),
-                                   onSwitch: { agreed = new; sheet = nil }, onStay: { sheet = nil },
-                                   onPlans: { wants = new; sheet = nil })
+                    TrayContainer {
+                        PathSwitchTray(model: model, profile: profile, path: new, access: access(new),
+                                       onSwitch: { agreed = new; sheet = nil }, onStay: { sheet = nil },
+                                       onPlans: { wants = new; sheet = nil })
+                    }
                 case .profile:
-                    ProfileEditor(model: model, person: profile.person, path: path) { sheet = nil }
+                    TrayContainer { ProfileEditor(model: model, person: profile.person, path: path) { sheet = nil } }
                 case .support:
-                    SupportTray { sheet = nil }
+                    TrayContainer { SupportTray { sheet = nil } }
+                case .event:
+                    eventSheet
                 }
             }
             .holdClimbRoute(model)
         }
         .eventCover($eventCover, model: model) { destination in
             if path == destination { onTravel() } else { go(to: destination) }
-        }
-        .sheet(isPresented: $showingEvent) {
-            if let today = model.day(for: profile), let event = profile.event {
-                EventSheet(model: model, profile: profile, today: today,
-                           page: event.eventDay.map { $0 < today } ?? false ? .after : .days, onHeight: { eventSheetHeight = $0 })
-                    .contentMargins(.all, 0, for: .scrollContent)
-                    .presentationDetents(dynamicTypeSize.isAccessibilitySize || eventSheetHeight <= 0
-                                         ? [.large] : [.height(eventSheetHeight)])
-                    .holdClimbRoute(model)
-            }
         }
         .listSectionSpacing(Space.peer)
         .contentMargins(.top, Space.close, for: .scrollContent)
@@ -506,6 +499,17 @@ private struct YouView: View {
         .background(Palette.ground.ignoresSafeArea())
         .foregroundStyle(Palette.ink)
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// The countdown of the event on the climb.
+    @ViewBuilder private var eventSheet: some View {
+        if let today = model.day(for: profile), let event = profile.event {
+            EventSheet(model: model, profile: profile, today: today,
+                       page: event.eventDay.map { $0 < today } ?? false ? .after : .days, onHeight: { eventSheetHeight = $0 })
+                .contentMargins(.all, 0, for: .scrollContent)
+                .presentationDetents(dynamicTypeSize.isAccessibilitySize || eventSheetHeight <= 0
+                                     ? [.large] : [.height(eventSheetHeight)])
+        }
     }
 }
 

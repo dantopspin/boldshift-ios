@@ -3164,7 +3164,8 @@ final class AccessibilityAuditTests: XCTestCase {
         capture(app, name: "Switch-ask")
         // `testSecondPathLargeText` audits this page covering the whole screen.
         try audit(app, overList: true)
-        app.buttons["Stay here"].tap()
+        // Beside the words, where a thumb lands: the whole row is the button.
+        app.buttons["Stay here"].coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
         XCTAssertTrue(app.buttons["Switch path"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.tabBars.buttons["You"].isSelected)
         // The audit's text size check can leave the list scrolled past the paths.
