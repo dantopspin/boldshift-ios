@@ -34,15 +34,19 @@ final class AccessibilityAuditTests: XCTestCase {
         auditCount += 1
         let test = name.split(separator: " ").last.map { $0.dropLast() } ?? ""
         capture(app, name: "\(test)-\(auditCount)")
-        try app.performAccessibilityAudit(for: types) { issue in
-            // The trail scene is decorative and hidden from VoiceOver; its drawn stops and
-            // posts are not controls, so contrast checks on its pixels are false positives.
-            if issue.auditType == .contrast, issue.element?.identifier == "trailScene" { return true }
-            if overList, issue.auditType == .elementDetection, issue.element == nil { return true }
-            // One line per issue in the log, naming the element, so failures are quick to find.
-            let element = issue.element
-            print("AUDIT \(issue.auditType) | \(issue.compactDescription) | \(issue.detailedDescription) | id=\(element?.identifier ?? "") | label=\(element?.label ?? "") | type=\(element.map { String(describing: $0.elementType) } ?? "") | frame=\(element?.frame ?? .zero)")
-            return false
+        // Looking for unread text comes first: the text size check resizes the page and can leave it
+        // stretched or scrolled, and words that moved are then reported as missing.
+        for part in [types.intersection(.elementDetection), types.subtracting(.elementDetection)] where !part.isEmpty {
+            try app.performAccessibilityAudit(for: part) { issue in
+                // The trail scene is decorative and hidden from VoiceOver; its drawn stops and
+                // posts are not controls, so contrast checks on its pixels are false positives.
+                if issue.auditType == .contrast, issue.element?.identifier == "trailScene" { return true }
+                if overList, issue.auditType == .elementDetection, issue.element == nil { return true }
+                // One line per issue in the log, naming the element, so failures are quick to find.
+                let element = issue.element
+                print("AUDIT \(issue.auditType) | \(issue.compactDescription) | \(issue.detailedDescription) | id=\(element?.identifier ?? "") | label=\(element?.label ?? "") | type=\(element.map { String(describing: $0.elementType) } ?? "") | frame=\(element?.frame ?? .zero)")
+                return false
+            }
         }
     }
 
@@ -398,8 +402,7 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(app.buttons["A presentation"], in: app)
         app.buttons["A presentation"].tap()
         app.buttons["Continue"].tap()
-        reveal(app.buttons["Later, or not sure"], in: app)
-        app.buttons["Later, or not sure"].tap()
+        tapLater(app)
         climbUpToIt(app)
         wait(for: app.staticTexts["What worries you most?"])
         reveal(app.buttons["Skip"], in: app)
@@ -516,7 +519,9 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["Continue"].tap()
         tap(button("Yes, on a certain day", in: app), "dated")
         app.buttons["Continue"].tap()
-        tap(app.buttons["Later, or not sure"], "when")
+        wait(for: app.buttons["Later, or not sure"])
+        capture(app, name: "Large-when")
+        tapLater(app)
         tap(app.buttons["Questions I can't answer"], "worry")
         app.buttons["Continue"].tap()
         // Nothing is timed at this size.
@@ -543,8 +548,7 @@ final class AccessibilityAuditTests: XCTestCase {
         dated.tap()
         app.buttons["Continue"].tap()
         wait(for: app.buttons["Later, or not sure"])
-        reveal(app.buttons["Later, or not sure"], in: app)
-        app.buttons["Later, or not sure"].tap()
+        tapLater(app)
         wait(for: app.buttons["Questions I can't answer"])
         reveal(app.buttons["Questions I can't answer"], in: app)
         app.buttons["Questions I can't answer"].tap()
@@ -827,8 +831,7 @@ final class AccessibilityAuditTests: XCTestCase {
         app = launch("fresh")
         startWithADate(app, "Job interviews")
         wait(for: app.buttons["Later, or not sure"])
-        reveal(app.buttons["Later, or not sure"], in: app)
-        app.buttons["Later, or not sure"].tap()
+        tapLater(app)
         wait(for: app.buttons["Questions I can't answer"])
         closeAndReopen(app)
         wait(for: app.buttons["Questions I can't answer"])
@@ -2321,8 +2324,7 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(app.buttons["A job interview"], in: app)
         app.buttons["A job interview"].tap()
         app.buttons["Continue"].tap()
-        reveal(app.buttons["Later, or not sure"], in: app)
-        app.buttons["Later, or not sure"].tap()
+        tapLater(app)
         wait(for: element("ready.once", in: app))
         element("ready.once", in: app).tap()
         wait(for: app.staticTexts["Which one is closest?"])
@@ -2354,8 +2356,7 @@ final class AccessibilityAuditTests: XCTestCase {
         reveal(presentation, in: app)
         presentation.tap()
         app.buttons["Continue"].tap()
-        reveal(app.buttons["Later, or not sure"], in: app)
-        app.buttons["Later, or not sure"].tap()
+        tapLater(app)
         let daily = element("ready.daily", in: app)
         reveal(daily, in: app)
         capture(app, name: largeText ? "Get-ready-AX5" : "Get-ready")
@@ -2772,6 +2773,15 @@ final class AccessibilityAuditTests: XCTestCase {
         add(attachment)
     }
 
+    /// It ends the page, just above the pinned Continue. Half under it, a tap lands on Continue instead.
+    private func tapLater(_ app: XCUIApplication) {
+        let later = app.buttons["Later, or not sure"]
+        reveal(later, in: app)
+        app.swipeUp()
+        XCTAssertLessThanOrEqual(later.frame.maxY, app.buttons["Continue"].frame.minY + 1, "Continue covers it")
+        later.tap()
+    }
+
     /// `above`: the control is known to be higher on the page, so go straight there.
     private func reveal(_ element: XCUIElement, in app: XCUIApplication, above: Bool = false) {
         if !above {
@@ -3152,10 +3162,13 @@ final class AccessibilityAuditTests: XCTestCase {
         wait(for: app.buttons["Switch path"])
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'You start at step 1'")).firstMatch.exists)
         capture(app, name: "Switch-ask")
-        try audit(app)
+        // `testSecondPathLargeText` audits this page covering the whole screen.
+        try audit(app, overList: true)
         app.buttons["Stay here"].tap()
         XCTAssertTrue(app.buttons["Switch path"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.tabBars.buttons["You"].isSelected)
+        // The audit's text size check can leave the list scrolled past the paths.
+        reveal(row, in: app, above: true)
         XCTAssertNotEqual(row.value as? String, "Current path")
     }
 
