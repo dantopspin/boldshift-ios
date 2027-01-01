@@ -15,6 +15,24 @@ public enum EventPhase: Equatable, Sendable {
     case unscheduled, counting(days: Int), today, after(days: Int)
 }
 
+/// The days a calendar offers for an event, in whole weeks from this one.
+public struct EventDays: Equatable, Sendable {
+    /// Two full weeks ahead, whatever today's weekday is.
+    public static let reach = 14
+
+    /// Every day drawn. The ones outside `offered` are there only to fill their week.
+    public let shown: Range<Int>
+    public let offered: ClosedRange<Int>
+
+    /// `weekday` counts from 0, the first day of the user's week. With `weeks`, every day left in them is offered.
+    public init(today: Int, weekday: Int, weeks: Int? = nil) {
+        let first = today - weekday
+        let count = weeks ?? (weekday + Self.reach) / 7 + 1
+        shown = first..<(first + count * 7)
+        offered = today...(weeks == nil ? today + Self.reach : shown.upperBound - 1)
+    }
+}
+
 /// A climb towards one real event. Its steps take the next places on one path, so sparks,
 /// history, photos and backups follow the same rules as every other step.
 public struct EventPlan: Codable, Equatable, Sendable {

@@ -380,13 +380,14 @@ struct EventSetupView: View {
 
 // MARK: - When
 
-/// This week and the next ones. A tap picks the day; the page's button goes on. At large text sizes the days become a list.
+/// Two full weeks ahead, or whole `weeks`. A tap picks the day; the page's button goes on. At large text sizes the days become a list.
 struct EventCalendar: View {
     let today: Int
     let timezoneID: String
     let selected: Int?
     let path: Path
-    var weeks = 2
+    /// Nil reaches `EventDays.reach` days ahead; the days after that are grey.
+    var weeks: Int?
     /// The date it had before, outlined.
     var was: Int?
     /// A question's calendar has a card of its own; the sheet already is one.
@@ -400,8 +401,8 @@ struct EventCalendar: View {
         return calendar
     }
     private func date(_ day: Int) -> Date { (try? DayPolicy(timezoneID: timezoneID).date(for: day)) ?? .now }
-    private var firstDay: Int {
-        today - (calendar.component(.weekday, from: date(today)) - calendar.firstWeekday + 7) % 7
+    private var days: EventDays {
+        EventDays(today: today, weekday: (calendar.component(.weekday, from: date(today)) - calendar.firstWeekday + 7) % 7, weeks: weeks)
     }
     private func spoken(_ day: Int) -> String {
         let name = date(day).formatted(.dateTime.weekday(.wide).day().month(.wide))
@@ -413,7 +414,7 @@ struct EventCalendar: View {
         Group {
             if dynamicTypeSize.isAccessibilitySize {
                 VStack(spacing: Space.beside) {
-                    ForEach(today..<(firstDay + weeks * 7), id: \.self) { day in
+                    ForEach(days.offered, id: \.self) { day in
                         ChoiceRow(title: spoken(day), selected: isOn(day), path: path) { onChoose(day) }
                     }
                 }
@@ -428,14 +429,15 @@ struct EventCalendar: View {
     }
 
     private var grid: some View {
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.tight), count: 7), spacing: Space.close) {
+        let days = days
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Space.tight), count: 7), spacing: Space.close) {
             ForEach(0..<7, id: \.self) { index in
                 Text(calendar.veryShortStandaloneWeekdaySymbols[(calendar.firstWeekday - 1 + index) % 7])
                     .typography(.caption).foregroundStyle(Palette.inkSecondary)
                     .accessibilityHidden(true)
             }
-            ForEach(firstDay..<(firstDay + weeks * 7), id: \.self) { day in
-                if day < today {
+            ForEach(days.shown, id: \.self) { day in
+                if !days.offered.contains(day) {
                     number(day).foregroundStyle(Palette.disabledMark).accessibilityHidden(true)
                 } else {
                     Button { onChoose(day) } label: {

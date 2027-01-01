@@ -276,6 +276,9 @@ final class AccessibilityAuditTests: XCTestCase {
         app.buttons["A presentation"].tap()
         app.buttons["Continue"].tap()
         wait(for: app.buttons["event.day.9"])
+        // Two full weeks on any weekday; the days after that are only drawn.
+        XCTAssertTrue(app.buttons["event.day.14"].exists)
+        XCTAssertFalse(app.buttons["event.day.15"].exists)
         try audit(app)
         app.buttons["event.day.9"].tap()
         app.buttons["Continue"].tap()

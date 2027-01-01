@@ -30,10 +30,23 @@ private func started(_ plan: EventPlan, _ c: Curriculum) throws -> Profile {
     #expect(try titles(nil, daysLeft: 13).count == 9)
 }
 
+/// The calendar used to stop after next week, so a Saturday reached only 7 days ahead.
+@Test func theCalendarReachesTwoFullWeeksOnEveryWeekday() {
+    for weekday in 0..<7 {
+        let today = 700 + weekday
+        let days = EventDays(today: today, weekday: weekday)
+        #expect(days.offered == today...(today + 14))
+        #expect(days.shown == 700..<721)
+        // Moving a date still offers every day left in its four weeks.
+        let moving = EventDays(today: today, weekday: weekday, weeks: 4)
+        #expect(moving.shown == 700..<728 && moving.offered == today...727)
+    }
+}
+
 @Test func everyClimbOpensWithTheLineAndGrowsOneStepAtATime() throws {
     for worry in EventWorry.allCases + [nil] {
         var shorter: [String] = []
-        for days in 1...13 {
+        for days in 1...EventDays.reach {
             let now = try titles(worry, daysLeft: days)
             #expect(now.first == "Say your opening line")
             #expect(now.count == min(days, worry == nil ? 9 : 12) && Set(now).count == now.count)

@@ -616,3 +616,5 @@ The first spark and the widgets (boards 122 to 125):
 | 512 | Prices: $6.99 weekly, $14.99 monthly, $99.99 lifetime, $59.99 welcome (approved by the owner) | $4.99, $14.99, $69.99, $49.99 | Close to what similar confidence and speaking apps ask; Lifetime was well below most of them |
 | 513 | VoiceOver meets the mountain on the welcome page as one picture named "Trail" | Hide it from VoiceOver | It works the same on the Climb and the "climb is ready" pages, and hiding the pieces one by one still left nameless buttons |
 | 514 | The whole row of a quiet grey button answers a tap, not only its words | Keep the tap area to the words | A thumb often lands beside short words like "Skip", and nothing happening feels broken |
+| 515 | A new event's calendar always reaches 14 days ahead, in three rows (approved by the owner, boards 290-291) | Two rows, as in 59; fix only the tests | Two rows reached 7 to 13 days, depending on the weekday, and 14 practice days never fitted |
+| 516 | The days after the 14th are grey, like past days | Offer every day in the third row; leave the spaces empty | The reach stays the same every day, and the grid stays whole |
